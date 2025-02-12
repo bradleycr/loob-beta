@@ -123,16 +123,32 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
   const handleInteractiveElement = (element: InteractiveElement) => {
     const elementId = uuidv4();
     
-    // Convert InteractiveElement to UIElement
-    const uiElement = {
+    // Map interactive element types to UI element types
+    const getUIElementType = (type: InteractiveElement['type']): UIElement['type'] => {
+      switch (type) {
+        case 'survey':
+        case 'loobricate':
+          return 'modal';
+        case 'link':
+          return 'link';
+        case 'choice':
+          return 'button';
+        default:
+          return 'button';
+      }
+    };
+
+    const uiElement: UIElement = {
       id: elementId,
-      type: element.type === 'survey' ? 'modal' : 'button',
+      type: getUIElementType(element.type),
       props: {
         label: element.text,
         variant: element.style?.variant || 'primary',
         icon: element.style?.icon,
         animation: element.style?.animation,
-        action: () => handleElementAction(element, elementId)
+        action: () => handleElementAction(element, elementId),
+        modalType: element.action.modalType,
+        url: element.action.url
       },
       state: {
         isVisible: true,
@@ -164,6 +180,10 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
       } catch (error) {
         console.error('Error fetching modal data:', error);
       }
+    }
+
+    if (element.action.url) {
+      window.open(element.action.url, '_blank');
     }
 
     if (element.action.nextState) {
@@ -222,36 +242,57 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
                     exit={{ opacity: 0, y: -20 }}
                     transition={{ duration: 0.3, staggerChildren: 0.1 }}
                   >
-                    {Object.values(elements).map((element: UIElement) => (
-                      <ComponentRegistry
-                        key={element.id}
-                        type={element.type}
-                        props={element.props}
-                      />
+                    {structuredContent.interactiveElements?.map((element) => (
+                      <motion.div
+                        key={element.text}
+                        className="interactive-element"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3 }}
+                      >
+                        {element.type === 'link' ? (
+                          <Link 
+                            href={element.action.url || '#'} 
+                            target="_blank"
+                            className="interactive-link"
+                          >
+                            {element.text}
+                          </Link>
+                        ) : (
+                          <button
+                            onClick={() => handleElementAction(element, uuidv4())}
+                            className={`interactive-button ${element.style?.variant || 'primary'}`}
+                          >
+                            {element.style?.icon && <span className="icon">{element.style.icon}</span>}
+                            {element.text}
+                          </button>
+                        )}
+                      </motion.div>
                     ))}
                   </motion.div>
                 </AnimatePresence>
 
                 {/* Handle modals */}
-                {activeModal?.type === 'survey' && modalData.survey && (
-                  <SurveyModal
-                    isOpen={true}
-                    onClose={() => setActiveModal(null)}
-                    onSelectSurvey={(survey) => {
-                      // Handle survey selection
-                      setActiveModal(null);
-                    }}
-                    {...modalData.survey}
-                  />
-                )}
-                
-                {activeModal?.type === 'loobricate' && modalData.loobricate && (
-                  <LoobricateProfile
-                    loobricate={modalData.loobricate}
-                    onClose={() => setActiveModal(null)}
-                    onUpdate={() => {}}
-                  />
-                )}
+                <AnimatePresence>
+                  {activeModal?.type === 'survey' && modalData.survey && (
+                    <SurveyModal
+                      isOpen={true}
+                      onClose={() => setActiveModal(null)}
+                      onSelectSurvey={(survey) => {
+                        setActiveModal(null);
+                      }}
+                      {...modalData.survey}
+                    />
+                  )}
+                  
+                  {activeModal?.type === 'loobricate' && modalData.loobricate && (
+                    <LoobricateProfile
+                      loobricate={modalData.loobricate}
+                      onClose={() => setActiveModal(null)}
+                      onUpdate={() => {}}
+                    />
+                  )}
+                </AnimatePresence>
               </motion.div>
             );
           }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getCollection } from '../../../lib/astraDB';
+import { astraDb } from '@/lib/astraDB';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import OpenAI from 'openai';
 
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get the appropriate collection based on data type
-    const collection = await getCollection(
+    const collection = await astraDb(
       body.dataType === 'loobricate' ? 'usersandloobricates' : 'library'
     );
 

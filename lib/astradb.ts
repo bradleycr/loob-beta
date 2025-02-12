@@ -1,20 +1,39 @@
 // lib/astraDB.ts
 import { AstraDB } from '@datastax/astra-db-ts';
 
-const {
-  ASTRA_DB_APPLICATION_TOKEN,
-  ASTRA_DB_ENDPOINT,
-  ASTRA_DB_NAMESPACE,
-} = process.env;
+// Validate required environment variables
+const requiredEnvVars = {
+  ASTRA_DB_APPLICATION_TOKEN: process.env.ASTRA_DB_APPLICATION_TOKEN,
+  ASTRA_DB_ENDPOINT: process.env.ASTRA_DB_ENDPOINT,
+  ASTRA_DB_NAMESPACE: process.env.ASTRA_DB_NAMESPACE,
+};
 
-// Initialize AstraDB connection
-const astraDb = new AstraDB(
-  ASTRA_DB_APPLICATION_TOKEN,
-  ASTRA_DB_ENDPOINT,
-  ASTRA_DB_NAMESPACE
+// Check for missing environment variables
+const missingVars = Object.entries(requiredEnvVars)
+  .filter(([key, value]) => !value)
+  .map(([key]) => key);
+
+if (missingVars.length > 0) {
+  throw new Error(
+    `Missing required environment variables: ${missingVars.join(", ")}`
+  );
+}
+
+// Initialize AstraDB client
+export const astraDb = new AstraDB(
+  process.env.ASTRA_DB_APPLICATION_TOKEN!,
+  process.env.ASTRA_DB_ENDPOINT!,
+  process.env.ASTRA_DB_NAMESPACE!
 );
 
-export { astraDb };
+// Export collections for convenience
+export const collections = {
+  library: () => astraDb.collection('library'),
+  messages: () => astraDb.collection('messages'),
+  usersandloobricates: () => astraDb.collection('usersandloobricates'),
+};
+
+export default astraDb;
 
 /**
  * Initializes a collection with vector capabilities.

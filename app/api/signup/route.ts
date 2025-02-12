@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getCollection } from '../../../lib/astraDB';
+import { astraDb } from '@/lib/astraDB';
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '', missingFields: string[] = []) => {
@@ -8,10 +8,10 @@ const handleError = (message: string, status: number, code: string = '', missing
   return NextResponse.json({ error: message, code, missingFields }, { status });
 };
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     console.log('Processing signup request...');
-    const body = await req.json();
+    const body = await request.json();
     const { pseudonym, email, phone, password } = body;
 
     // Validate required fields
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Get the collection
-    const collection = await getCollection('usersandloobricates');
+    const collection = await astraDb.collection('usersandloobricates');
 
     // Check for duplicate email (case insensitive)
     const duplicateEmail = await collection.findOne({
