@@ -67,6 +67,5 @@ export const getCollection = async (collectionName: string) => {
 };
 
 export async function getAstraClient() {
-  // ... existing client initialization code
-  return client;
+  return astraDb;
 }
