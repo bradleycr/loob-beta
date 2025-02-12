@@ -19,12 +19,26 @@ if (missingVars.length > 0) {
   );
 }
 
-// Initialize AstraDB client
-export const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+// Validate endpoint URL format
+try {
+  new URL(process.env.ASTRA_DB_ENDPOINT!);
+} catch (error) {
+  throw new Error(`Invalid ASTRA_DB_ENDPOINT URL format: ${error instanceof Error ? error.message : 'Unknown error'}`);
+}
+
+// Initialize AstraDB client with connection validation
+let astraDb: AstraDB;
+
+try {
+  astraDb = new AstraDB(
+    process.env.ASTRA_DB_APPLICATION_TOKEN!,
+    process.env.ASTRA_DB_ENDPOINT!,
+    process.env.ASTRA_DB_NAMESPACE!
+  );
+} catch (error) {
+  console.error('Failed to initialize AstraDB client:', error);
+  throw error;
+}
 
 // Export collections for convenience
 export const collections = {
@@ -32,6 +46,18 @@ export const collections = {
   messages: () => astraDb.collection('messages'),
   usersandloobricates: () => astraDb.collection('usersandloobricates'),
 };
+
+// Validate connection function
+export async function validateConnection() {
+  try {
+    const collection = await astraDb.collection('usersandloobricates');
+    await collection.find({}, { limit: 1 }).toArray();
+    return true;
+  } catch (error) {
+    console.error('AstraDB connection validation failed:', error);
+    return false;
+  }
+}
 
 export default astraDb;
 
@@ -52,8 +78,10 @@ export const initializeCollection = async (
       },
     });
     console.log(`Collection "${collectionName}" created:`, res);
+    return res;
   } catch (e) {
-    console.log(`Collection "${collectionName}" already exists.`);
+    console.log(`Collection "${collectionName}" already exists or error:`, e);
+    throw e;
   }
 };
 
