@@ -1,8 +1,8 @@
-import { create } from 'zustand';
+import create from 'zustand';
 
 export interface UIElement {
   id: string;
-  type: 'button' | 'card' | 'modal' | 'survey' | 'loobricate' | 'link' | 'action' | 'choice';
+  type: 'button' | 'card' | 'modal';
   props: any;
   state?: {
     isVisible: boolean;

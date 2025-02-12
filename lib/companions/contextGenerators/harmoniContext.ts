@@ -295,7 +295,7 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
     
     try {
       // First, get all survey documents
-      const query = {
+    const query = {
         $or: [
           { dataType: 'survey' },
           { dataType: 'study' }
@@ -398,9 +398,9 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
       // Find relevant surveys if appropriate
       if (messageTopic === 'research_participation') {
         console.log('Finding relevant surveys for research participation...');
-        const surveys = await this.findRelevantSurveys(embedding, contextPath);
-        
-        if (surveys && surveys.length > 0) {
+      const surveys = await this.findRelevantSurveys(embedding, contextPath);
+      
+      if (surveys && surveys.length > 0) {
           console.log(`Found ${surveys.length} relevant surveys`);
           const surveyResponses = surveys.map(survey => this.formatDocument(survey));
           

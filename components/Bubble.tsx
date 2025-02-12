@@ -123,32 +123,16 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
   const handleInteractiveElement = (element: InteractiveElement) => {
     const elementId = uuidv4();
     
-    // Map interactive element types to UI element types
-    const getUIElementType = (type: InteractiveElement['type']): UIElement['type'] => {
-      switch (type) {
-        case 'survey':
-        case 'loobricate':
-          return 'modal';
-        case 'link':
-          return 'link';
-        case 'choice':
-          return 'button';
-        default:
-          return 'button';
-      }
-    };
-
-    const uiElement: UIElement = {
+    // Convert InteractiveElement to UIElement
+    const uiElement = {
       id: elementId,
-      type: getUIElementType(element.type),
+      type: element.type === 'survey' ? 'modal' : 'button',
       props: {
         label: element.text,
         variant: element.style?.variant || 'primary',
         icon: element.style?.icon,
         animation: element.style?.animation,
-        action: () => handleElementAction(element, elementId),
-        modalType: element.action.modalType,
-        url: element.action.url
+        action: () => handleElementAction(element, elementId)
       },
       state: {
         isVisible: true,
@@ -182,10 +166,6 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
       }
     }
 
-    if (element.action.url) {
-      window.open(element.action.url, '_blank');
-    }
-
     if (element.action.nextState) {
       setCurrentState(element.action.nextState);
     }
@@ -198,167 +178,99 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
   const renderContent = () => {
     if (role === 'assistant') {
       try {
-        // Check if the content is a valid JSON string
-        if (content.content.startsWith('{') && content.content.endsWith('}')) {
-          const structuredContent: StructuredContent = JSON.parse(content.content);
-          
-          if (structuredContent.text) {
-            return (
-              <motion.div
-                className={`bubble-content ${structuredContent.visualState?.mood || ''}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-              >
-                <motion.div
-                  className="message-text"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                >
-                  <Markdown remarkPlugins={[remarkGfm]}>
-                    {structuredContent.text}
-                  </Markdown>
-                </motion.div>
-
-                {feedback && (
-                  <motion.div
-                    className="feedback-text"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    {feedback}
-                  </motion.div>
-                )}
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentState}
-                    className="interactive-elements-container"
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -20 }}
-                    transition={{ duration: 0.3, staggerChildren: 0.1 }}
-                  >
-                    {structuredContent.interactiveElements?.map((element) => (
-                      <motion.div
-                        key={element.text}
-                        className="interactive-element"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3 }}
-                      >
-                        {element.type === 'link' ? (
-                          <Link 
-                            href={element.action.url || '#'} 
-                            target="_blank"
-                            className="interactive-link"
-                          >
-                            {element.text}
-                          </Link>
-                        ) : (
-                          <button
-                            onClick={() => handleElementAction(element, uuidv4())}
-                            className={`interactive-button ${element.style?.variant || 'primary'}`}
-                          >
-                            {element.style?.icon && <span className="icon">{element.style.icon}</span>}
-                            {element.text}
-                          </button>
-                        )}
-                      </motion.div>
-                    ))}
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Handle modals */}
-                <AnimatePresence>
-                  {activeModal?.type === 'survey' && modalData.survey && (
-                    <SurveyModal
-                      isOpen={true}
-                      onClose={() => setActiveModal(null)}
-                      onSelectSurvey={(survey) => {
-                        setActiveModal(null);
-                      }}
-                      {...modalData.survey}
-                    />
-                  )}
-                  
-                  {activeModal?.type === 'loobricate' && modalData.loobricate && (
-                    <LoobricateProfile
-                      loobricate={modalData.loobricate}
-                      onClose={() => setActiveModal(null)}
-                      onUpdate={() => {}}
-                    />
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            );
-          }
-        }
+        const structuredContent: StructuredContent = JSON.parse(content.content);
         
-        // If not JSON or no text field, render as plain text
-        return (
-          <motion.div 
-            className="bubble-content"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="message-text">
-              <Markdown remarkPlugins={[remarkGfm]}>
-                {content.content}
-              </Markdown>
-            </div>
-          </motion.div>
-        );
+        if (structuredContent.text) {
+          return (
+            <motion.div
+              className={`bubble-content ${structuredContent.visualState?.mood || ''}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <motion.div
+                className="message-text"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.1 }}
+              >
+                {structuredContent.text}
+              </motion.div>
+
+              {feedback && (
+                <motion.div
+                  className="feedback-text"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {feedback}
+                </motion.div>
+              )}
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentState}
+                  className="interactive-elements-container"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ duration: 0.3, staggerChildren: 0.1 }}
+                >
+                  {Object.values(elements).map((element: UIElement) => (
+                    <ComponentRegistry
+                      key={element.id}
+                      type={element.type}
+                      props={element.props}
+                    />
+                  ))}
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Handle modals */}
+              {activeModal?.type === 'survey' && modalData.survey && (
+                <SurveyModal
+                  isOpen={true}
+                  onClose={() => setActiveModal(null)}
+                  onSelectSurvey={(survey) => {
+                    // Handle survey selection
+                    setActiveModal(null);
+                  }}
+                  {...modalData.survey}
+                />
+              )}
+              
+              {activeModal?.type === 'loobricate' && modalData.loobricate && (
+                <LoobricateProfile
+                  loobricate={modalData.loobricate}
+                  onClose={() => setActiveModal(null)}
+                  onUpdate={() => {}}
+                />
+              )}
+            </motion.div>
+          );
+        }
       } catch (e) {
-        // If JSON parsing fails, render as plain text
-        return (
-          <motion.div 
-            className="bubble-content"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="message-text">
-              <Markdown remarkPlugins={[remarkGfm]}>
-                {content.content}
-              </Markdown>
-            </div>
-          </motion.div>
-        );
+        // If parsing fails, render as plain text
+        return <div className="bubble-content">{content.content}</div>;
       }
     }
     
-    // For user messages
-    return (
-      <motion.div 
-        className="bubble-content"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-      >
-        <div className="message-text">
-          {content.content}
-        </div>
-      </motion.div>
-    );
+    // For user messages or fallback
+    return <div className="bubble-content">{content.content}</div>;
   };
 
-  // Update the useEffect for processing interactive elements
+  // Process any interactive elements when content changes
   useEffect(() => {
     if (role === 'assistant') {
       try {
-        if (content.content.startsWith('{') && content.content.endsWith('}')) {
-          const structuredContent: StructuredContent = JSON.parse(content.content);
-          if (structuredContent.interactiveElements) {
-            structuredContent.interactiveElements.forEach(handleInteractiveElement);
-          }
+        const structuredContent: StructuredContent = JSON.parse(content.content);
+        if (structuredContent.interactiveElements) {
+          structuredContent.interactiveElements.forEach(handleInteractiveElement);
         }
       } catch (e) {
-        console.debug('Content is not structured JSON:', e);
+        console.error('Error processing interactive elements:', e);
       }
     }
   }, [content]);

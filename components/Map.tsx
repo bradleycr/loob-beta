@@ -864,7 +864,7 @@ const Map: React.FC = () => {
   const showPsyDAOTripKits = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    
+
     // Filter nodes to find PsyDAO trip kits
     const tripKits = nodes.filter(node => 
       node.type === 'gear' && 
