@@ -65,7 +65,10 @@ const Profile: React.FC<{
     clearUserState,
     connectedLoobricates: rawConnectedLoobricates,
     setConnectedLoobricates: setRawConnectedLoobricates,
-    setUserState
+    setUserState,
+    activeCompanion,
+    hasChosenCompanion,
+    discoveredCompanions
   } = useGlobalState();
 
   const [entries, setEntries] = useState<any[]>([]);
@@ -122,33 +125,46 @@ const Profile: React.FC<{
       if (isAnonymous || !userId || userId.startsWith('anon-')) {
         setRouteMessage('You are browsing anonymously. Sign in to access more features.');
         setLoadingState('success');
+        setHasLoadedInitialData(true);
         return;
       }
 
       try {
         setLoadingState('loading');
         console.log('Fetching data for user:', userId);
-        const response = await fetch(`/api/users/${userId}/data`);
+        const response = await fetch(`/api/profile?uid=${encodeURIComponent(userId)}`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
         const data = await response.json();
         
-        if (response.ok) {
+        if (data) {
           console.log('Profile - Received user data:', data);
           
-          const shouldUpdateGlobal = 
-            data.pseudonym !== pseudonym ||
-            data.email !== email ||
-            data.phone !== phone ||
-            JSON.stringify(data.connectedLoobricates) !== JSON.stringify(rawConnectedLoobricates);
+          // Only update if we have valid data
+          if (data.user) {
+            const shouldUpdateGlobal = 
+              data.user.pseudonym !== pseudonym ||
+              data.user.email !== email ||
+              data.user.phone !== phone ||
+              JSON.stringify(data.connectedLoobricates) !== JSON.stringify(rawConnectedLoobricates);
 
-          if (shouldUpdateGlobal) {
-            setUserState({
-              userId: data._id,
-              pseudonym: data.pseudonym,
-              email: data.email,
-              phone: data.phone,
-              isAnonymous: false,
-              connectedLoobricates: data.connectedLoobricates || []
-            });
+            if (shouldUpdateGlobal) {
+              // Preserve existing state while updating with new data
+              setUserState({
+                userId: userId,
+                pseudonym: data.user.pseudonym,
+                email: data.user.email,
+                phone: data.user.phone,
+                isAnonymous: false,
+                connectedLoobricates: data.connectedLoobricates || [],
+                activeCompanion: data.user.activeCompanion || activeCompanion,
+                hasChosenCompanion: data.user.hasChosenCompanion ?? hasChosenCompanion,
+                discoveredCompanions: data.user.discoveredCompanions || discoveredCompanions || []
+              });
+            }
           }
           
           // Set local state

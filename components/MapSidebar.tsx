@@ -16,9 +16,9 @@ export interface Node {
   details: string;
   contact: string;
   visualType: VisualView;
-  loobricate?: string;       // Single loobricate relationship
-  loobricates?: string[];    // Multiple loobricate relationships
-  isLoobricate?: boolean;    // Is this node itself a loobricate
+  loobricate?: string;
+  loobricates?: string[];
+  isLoobricate?: boolean;
   members?: string[];
   admins?: string[];
 }
@@ -32,14 +32,16 @@ interface MapSidebarProps {
   onMoreInfo: (node: Node) => void;
   sidebarActive: boolean;
   toggleSidebar: () => void;
+  selectedType?: string | null;
+  selectedLoobricate?: string | null;
 }
 
-// Update type constants to ensure exact matches
+// Add type constants at the top of the file
 const NODE_TYPES = {
-  VENUE: "venue",
-  TALENT: "talent",
-  GEAR: "gear",
-  LOOBRICATE: "loobricate"
+  VENUE: "Venue",
+  TALENT: "Talent",
+  GEAR: "Gear",
+  LOOBRICATE: "Loobricate"
 } as const;
 
 /**
@@ -51,11 +53,17 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
   onMoreInfo,
   sidebarActive,
   toggleSidebar,
+  selectedType: externalSelectedType,
+  selectedLoobricate: externalSelectedLoobricate,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedLoobricate, setSelectedLoobricate] = useState<string>("");
-  const [selectedType, setSelectedType] = useState<string>("");
+  const [internalSelectedType, setInternalSelectedType] = useState<string>("");
+  const [internalSelectedLoobricate, setInternalSelectedLoobricate] = useState<string>("");
   const [loobricates, setLoobricates] = useState<any[]>([]);
+
+  // Use external or internal state
+  const selectedType = externalSelectedType ?? internalSelectedType;
+  const selectedLoobricate = externalSelectedLoobricate ?? internalSelectedLoobricate;
 
   // Fetch loobricates when sidebar is active
   useEffect(() => {
@@ -76,87 +84,50 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
     }
   }, [sidebarActive]);
 
-  // Update the filteredNodes logic
+  // Memoized filtered nodes based on selected loobricate and type
   const filteredNodes = useMemo(() => {
-    // Log all nodes for debugging
-    console.log("All nodes:", nodes.map(node => ({
-      type: node.type.toLowerCase(),
-      label: node.label,
-      loobricate: node.loobricate
-    })));
-    
     return nodes.filter((node) => {
-      // Normalize types for comparison
-      const nodeType = node.type.toLowerCase().trim();
-      const selectedTypeLC = selectedType.toLowerCase().trim();
-
       // Match Loobricate selection
       const matchesLoobricate = !selectedLoobricate || 
         selectedLoobricate === "All" || 
-        (node.loobricate && node.loobricate.toLowerCase() === selectedLoobricate.toLowerCase()) ||
-        (Array.isArray(node.loobricates) && 
-          node.loobricates.some(l => l.toLowerCase() === selectedLoobricate.toLowerCase())) ||
-        (node.isLoobricate && node.label.toLowerCase() === selectedLoobricate.toLowerCase());
+        (node.loobricates && node.loobricates.includes(selectedLoobricate)) ||
+        (node.isLoobricate && node.label === selectedLoobricate);
 
       // Match type selection
-      const matchesType = !selectedType || nodeType === selectedTypeLC;
+      const matchesType = !selectedType || 
+        node.type.toLowerCase() === selectedType.toLowerCase();
 
       // Match search query
-      const matchesSearch = !searchQuery || 
-        node.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        node.details?.toLowerCase().includes(searchQuery.toLowerCase());
-
-      // Debug logging for all filtering
-      console.log("Node filtering:", {
-        id: node.id,
-        label: node.label,
-        type: nodeType,
-        selectedType: selectedTypeLC,
-        loobricate: node.loobricate,
-        matchesType,
-        matchesLoobricate,
-        matchesSearch
-      });
+      const matchesSearch = node.label.toLowerCase().includes(searchQuery.toLowerCase());
 
       return matchesLoobricate && matchesType && matchesSearch;
     });
   }, [nodes, searchQuery, selectedLoobricate, selectedType]);
 
-  /**
-   * Handles the selection of a node.
-   */
   const handleNodeSelect = (node: Node) => {
-    console.log("Selected node:", node); // Add logging for node selection
     onNodeSelect(node);
     if (window.innerWidth <= 768) {
       toggleSidebar();
     }
   };
 
-  /**
-   * Toggles the selected type filter.
-   */
   const handleTypeSelection = (type: string) => {
-    // Convert type to lowercase for consistency
-    const normalizedType = type.toLowerCase();
-    
-    console.log("Type selection:", {
-      currentType: selectedType,
-      newType: normalizedType,
-      matchingNodes: nodes.filter(node => 
-        node.type.toLowerCase().trim() === normalizedType
-      ).map(n => ({
-        label: n.label,
-        type: n.type,
-        loobricate: n.loobricate
-      }))
-    });
-    
-    setSelectedType(prevType => {
-      const newType = prevType.toLowerCase() === normalizedType ? "" : normalizedType;
-      console.log("New selected type:", newType);
-      return newType;
-    });
+    setInternalSelectedType(prevType => prevType === type ? "" : type);
+  };
+
+  const handleLoobricateChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selectedValue = e.target.value;
+    setInternalSelectedLoobricate(selectedValue);
+
+    // Find the loobricate node and trigger selection
+    if (selectedValue && selectedValue !== "All") {
+      const loobricateNode = nodes.find(node => 
+        node.isLoobricate && node.label === selectedValue
+      );
+      if (loobricateNode) {
+        onNodeSelect(loobricateNode);
+      }
+    }
   };
 
   return (
@@ -181,8 +152,8 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
             <h3 className="search-by-title">Explore your Loobrary</h3>
             <select
               className="explore-dropdown"
-              value={selectedLoobricate}
-              onChange={(e) => setSelectedLoobricate(e.target.value)}
+              value={selectedLoobricate || ""}
+              onChange={handleLoobricateChange}
             >
               <option value="">Select Loobricate</option>
               <option value="All">All Loobricates</option>
@@ -193,24 +164,22 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
               ))}
             </select>
             <div className="search-by-icons">
-              {Object.entries(NODE_TYPES).map(([key, value]) => (
-                key !== 'LOOBRICATE' && (
-                  <div
-                    key={value}
-                    className={`search-icon ${selectedType.toLowerCase() === value ? "active" : ""}`}
-                    onClick={() => handleTypeSelection(value)}
-                    aria-label={value}
-                  >
-                    {value === NODE_TYPES.VENUE ? (
-                      <FaMapMarkerAlt className="icon" />
-                    ) : value === NODE_TYPES.TALENT ? (
-                      <FaUser className="icon" />
-                    ) : (
-                      <FaTools className="icon" />
-                    )}
-                    <span>{value.charAt(0).toUpperCase() + value.slice(1)}</span>
-                  </div>
-                )
+              {[NODE_TYPES.VENUE, NODE_TYPES.TALENT, NODE_TYPES.GEAR].map((type) => (
+                <div
+                  key={type}
+                  className={`search-icon ${selectedType === type ? "active" : ""}`}
+                  onClick={() => handleTypeSelection(type)}
+                  aria-label={type}
+                >
+                  {type === NODE_TYPES.VENUE ? (
+                    <FaMapMarkerAlt className="icon" />
+                  ) : type === NODE_TYPES.TALENT ? (
+                    <FaUser className="icon" />
+                  ) : (
+                    <FaTools className="icon" />
+                  )}
+                  <span>{type}</span>
+                </div>
               ))}
             </div>
           </div>

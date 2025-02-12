@@ -1,44 +1,79 @@
-import { NextRequest } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { NextRequest, NextResponse } from 'next/server';
+import { astraDb } from '@/lib/astraDB';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { userId: string } }
+  context: { params: { userId: string } }
 ) {
   try {
-    const userId = params.userId;
+    // Properly await and destructure the userId
+    const params = await Promise.resolve(context.params);
+    const { userId } = params;
+    
     console.log('Fetching user data for:', userId);
     
+    // Ensure userId is available before using it
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID is required' },
+        { status: 400 }
+      );
+    }
+
     const libraryCollection = await astraDb.collection('usersandloobricates');
     
-    // Split the query into two separate operations since $or with _id is not supported
-    let userDoc = await libraryCollection.findOne({ _id: userId });
-    
-    if (!userDoc) {
-      // If not found by _id, try finding by pseudonym
-      userDoc = await libraryCollection.findOne({ pseudonym: userId });
+    // Find user data using _id
+    const userData = await libraryCollection.findOne({
+      _id: userId,
+      dataType: 'userAccount'
+    });
+
+    if (!userData) {
+      console.log('User not found:', userId);
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
     }
 
-    if (!userDoc) {
-      return new Response(JSON.stringify({ error: 'User not found' }), {
-        status: 404,
-      });
+    // Initialize discoveredCompanions if it doesn't exist
+    if (!userData.discoveredCompanions) {
+      await libraryCollection.updateOne(
+        { _id: userId, dataType: 'userAccount' },
+        { 
+          $set: { 
+            discoveredCompanions: [],
+            updatedAt: new Date().toISOString()
+          } 
+        }
+      );
+      userData.discoveredCompanions = [];
     }
 
-    return new Response(JSON.stringify(userDoc), {
-      status: 200,
+    // Find connected loobricates where user is either a member or admin
+    const loobricates = await libraryCollection.find({
+      dataType: 'loobricate',
+      $or: [
+        { members: userId },
+        { admins: userId }
+      ]
+    }).toArray();
+
+    console.log('Found loobricates:', loobricates);
+
+    // Return both user data and loobricates
+    return NextResponse.json({
+      user: userData,
+      connectedLoobricates: loobricates || []
     });
 
   } catch (error) {
     console.error('Error fetching user data:', error);
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-    });
+    return NextResponse.json(
+      { error: 'Failed to fetch user data' },
+      { status: 500 }
+    );
   }
 } 

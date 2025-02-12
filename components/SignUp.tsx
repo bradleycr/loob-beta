@@ -53,13 +53,15 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
   };
 
   // Navigate to Next Phase
-  const handleNext = () => {
+  const handleNext = async () => {
+    if (isSubmitting) return;
+    
     if (currentPhase === 1 && validatePhase1()) {
       setError('');
       setCurrentPhase(2);
     } else if (currentPhase === 2 && validatePhase2()) {
       setError('');
-      handleSubmit();
+      await handleSubmit();
     }
   };
 
@@ -71,12 +73,16 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
 
   // Handle Form Submission
   const handleSubmit = async () => {
+    if (isSubmitting) return; // Prevent double submissions
     setError('');
     setIsSubmitting(true);
 
     try {
       const payload = {
-        ...formData,
+        pseudonym: formData.pseudonym.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone?.trim() || null,
+        password: formData.password,
         dataType: 'userAccount',
         createdAt: new Date().toISOString(),
       };
@@ -87,40 +93,48 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
         body: JSON.stringify(payload),
       });
 
+      const data = await response.json();
+
       if (response.ok) {
-        const data = await response.json();
-        
         // Set user state with the ID from the API response
-        setUserState({
+        const userState = {
           userId: data.user.id,
-          pseudonym: formData.pseudonym,
-          email: formData.email,
-          phone: formData.phone,
+          pseudonym: data.user.pseudonym,
+          email: data.user.email,
+          phone: data.user.phone,
           isAnonymous: false,
-          connectedLoobricates: []
-        });
+          connectedLoobricates: [],
+          discoveredCompanions: data.user.discoveredCompanions || [],
+          hasChosenCompanion: data.user.hasChosenCompanion || false,
+          activeCompanion: data.user.activeCompanion || null
+        };
+        
+        setUserState(userState);
         
         // Store login state
         localStorage.setItem('isLoggedIn', 'true');
-        localStorage.setItem('userState', JSON.stringify({
-          userId: data.user.id,
-          pseudonym: formData.pseudonym,
-          email: formData.email,
-          phone: formData.phone,
-          isAnonymous: false,
-          connectedLoobricates: []
-        }));
+        localStorage.setItem('userState', JSON.stringify(userState));
 
         setSubmissionSuccess(true);
         setCurrentPhase(3);
       } else {
-        const errorData = await response.json();
-        setError(errorData.error || errorData.message || 'An error occurred.');
+        // Handle specific error cases
+        if (data.code === 'duplicate_email') {
+          setError('This email is already registered. Please use a different email.');
+        } else if (data.code === 'duplicate_pseudonym') {
+          setError('This pseudonym is already taken. Please choose another one.');
+        } else if (data.code === 'missing_fields') {
+          setError(`Missing required fields: ${data.missingFields.join(', ')}`);
+        } else if (data.code === 'invalid_email') {
+          setError('Please enter a valid email address.');
+        } else {
+          setError(data.error || 'An error occurred during signup.');
+        }
+        setIsSubmitting(false);
       }
     } catch (err) {
       console.error('Error submitting form:', err);
-      setError('An unexpected error occurred.');
-    } finally {
+      setError('An unexpected error occurred. Please try again.');
       setIsSubmitting(false);
     }
   };
@@ -163,7 +177,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
     <>
       <h2 className="title">Contact Info</h2>
       <p className="description">Email so we can contact you about your Loobrary card. Phone number if you want to join our Telegram group.</p>
-      <form>
+      <form onSubmit={(e) => e.preventDefault()}>
         <input
           type="email"
           name="email"
@@ -172,6 +186,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
           value={formData.email}
           onChange={handleInputChange}
           required
+          disabled={isSubmitting}
           className="inputField"
         />
         <input
@@ -181,6 +196,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
           aria-label="Phone"
           value={formData.phone}
           onChange={handleInputChange}
+          disabled={isSubmitting}
           className="inputField"
         />
         {error && <p className="error">{error}</p>}
@@ -188,6 +204,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
           <button
             type="button"
             onClick={handlePreviousPhase}
+            disabled={isSubmitting}
             className="actionButton secondary"
           >
             Back
@@ -198,7 +215,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
             disabled={isSubmitting}
             className="actionButton"
           >
-            {isSubmitting ? 'Submitting...' : 'Submit'}
+            {isSubmitting ? 'Creating Account...' : 'Submit'}
           </button>
         </div>
       </form>

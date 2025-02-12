@@ -1,0 +1,177 @@
+.interactive-link {
+  color: #FF69B4;
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0.1em 0.3em;
+  border-radius: 0.2em;
+  background-color: rgba(255, 105, 180, 0.1);
+  transition: all 0.2s ease;
+}
+
+.interactive-link:hover {
+  background-color: rgba(255, 105, 180, 0.2);
+  color: #FF1493;
+  text-decoration: none;
+}
+
+.interactive-link:active {
+  background-color: rgba(255, 105, 180, 0.3);
+}
+
+.bubble-content {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.bubble-content.calm {
+  background: linear-gradient(135deg, rgba(255, 148, 148, 0.05), rgba(255, 148, 148, 0.1));
+}
+
+.bubble-content.excited {
+  background: linear-gradient(135deg, rgba(255, 148, 148, 0.1), rgba(255, 148, 148, 0.2));
+}
+
+.bubble-content.focused {
+  background: linear-gradient(135deg, rgba(255, 148, 148, 0.15), rgba(255, 148, 148, 0.25));
+}
+
+.message-text {
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.feedback-text {
+  font-size: 0.9rem;
+  color: rgba(255, 148, 148, 0.9);
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: rgba(255, 148, 148, 0.1);
+}
+
+.choices-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.choice-button {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.choice-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.choice-button:hover::before {
+  opacity: 1;
+}
+
+.choice-button.selected {
+  transform: scale(0.98);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.choice-button.selected::after {
+  content: '✓';
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: currentColor;
+  opacity: 0.8;
+}
+
+/* Animation variants */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { 
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes expandIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.fade {
+  animation: fadeIn 0.3s ease forwards;
+}
+
+.slide {
+  animation: slideIn 0.3s ease forwards;
+}
+
+.expand {
+  animation: expandIn 0.3s ease forwards;
+}
+
+/* Visual state animations */
+@keyframes gentlePulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+@keyframes gentleFade {
+  0% { opacity: 0.8; }
+  50% { opacity: 1; }
+  100% { opacity: 0.8; }
+}
+
+.gentle-pulse {
+  animation: gentlePulse 2s ease-in-out infinite;
+}
+
+.gentle-fade {
+  animation: gentleFade 3s ease-in-out infinite;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .choices-container {
+    margin-top: 0.5rem;
+  }
+
+  .choice-button {
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  .message-text {
+    font-size: 0.9rem;
+  }
+
+  .feedback-text {
+    font-size: 0.8rem;
+  }
+} 

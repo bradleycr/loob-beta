@@ -375,3 +375,27 @@ a, button, input, select, textarea {
     0 8px 12px -3px rgba(0, 0, 0, 0.2),
     0 4px 6px -2px rgba(0, 0, 0, 0.1);
 }
+
+/* Component-specific styles */
+.example-component {
+  @apply bg-white p-4 rounded-lg;
+}
+
+.example-title {
+  @apply text-xl font-bold text-gray-800 mb-2;
+}
+
+@layer components {
+  .custom-card {
+    @apply bg-white rounded-xl shadow-md p-6 border border-gray-200;
+  }
+  
+  .primary-button {
+    @apply px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors;
+  }
+}
+
+/* Scoped to specific component using unique class */
+.stick-dashboard-panel {
+  @apply p-4 bg-white rounded-lg shadow-sm border border-gray-100;
+}

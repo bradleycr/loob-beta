@@ -4,6 +4,7 @@ import { AstraDB } from "@datastax/astra-db-ts";
 import Pusher from 'pusher';
 import generateDocContext from './generateDocContext';
 import { parseAnalysis } from './utils';
+import { getCompanionConfig, generateSystemPrompt } from '@/lib/companions/companionSystem';
 
 // Validate environment variables
 const requiredEnvVars = {
@@ -61,12 +62,20 @@ const brushstrokes = [
 // Save a message to the database
 async function saveMessageToDatabase(userId: string, content: string, role: string, analysis: any = null) {
   const messagesCollection = await astraDb.collection("messages");
+  
+  // Generate embedding for the message content
+  const embeddingResponse = await openai.embeddings.create({
+    model: "text-embedding-ada-002",
+    input: content,
+  });
+
   const messageData = {
     userId,
     role,
     content,
     length: content.length,
     createdAt: new Date(),
+    $vector: embeddingResponse.data[0].embedding,
     mood: analysis?.mood,
     keywords: analysis?.keywords,
     drink: analysis?.drink,
@@ -89,20 +98,50 @@ function createErrorResponse(error: any, status = 500) {
 }
 
 export async function POST(req: Request) {
-  const { messages, userId, connectedLoobricates, systemPrompt, contextPath } = await req.json();
+  const { messages, userId, connectedLoobricates, companion } = await req.json();
 
   try {
     // Get the last message
     const lastMessage = messages[messages.length - 1];
 
-    // Generate document context
-    const docContext = await generateDocContext(lastMessage.content, astraDb, openai, contextPath);
+    // Log request details
+    console.log("=== Chat Request Details ===");
+    console.log("Companion:", companion);
+    console.log("User ID:", userId);
+    console.log("Last Message:", lastMessage.content);
 
-    // Create the messages array with the system prompt if available
+    // Get companion configuration
+    const companionConfig = companion ? getCompanionConfig(companion.id) : getCompanionConfig('base-loob');
+    console.log("Companion Config:", {
+      id: companionConfig.id,
+      name: companionConfig.name,
+      contextPath: companionConfig.contextPath
+    });
+
+    // Generate document context using companion's context path
+    const docContext = await generateDocContext(
+      lastMessage.content, 
+      astraDb, 
+      openai, 
+      companionConfig.contextPath,
+      companion?.id || 'base-loob'
+    );
+
+    // Generate the full system prompt
+    const systemPrompt = companion ? generateSystemPrompt(companion) : generateSystemPrompt({
+      id: 'base-loob',
+      name: 'Loob',
+      description: 'Your guide to navigating the app and discovering resources',
+      systemPrompt: '',
+      icon: '/favicon.ico',
+      isBaseCompanion: true
+    });
+
+    // Create the messages array with the system prompt
     const chatMessages = [
       {
         role: 'system',
-        content: systemPrompt || "Hi there! I'm Loob. Ask me about planning an event—gear, venues, or talent."
+        content: systemPrompt
       },
       // Add context message if available
       ...(docContext ? [{

@@ -8,6 +8,12 @@ const astraDb = new AstraDB(
   process.env.ASTRA_DB_NAMESPACE!
 );
 
+// Utility function for handling errors
+const handleError = (message: string, status: number, code: string = '') => {
+  console.error(`[ERROR]: ${message}`);
+  return NextResponse.json({ error: message, code }, { status });
+};
+
 async function getLibraryCollection() {
   try {
     return await astraDb.collection('usersandloobricates');
@@ -16,11 +22,6 @@ async function getLibraryCollection() {
     throw new Error('Database connection failed.');
   }
 }
-
-const handleError = (message: string, status: number, code: string = '') => {
-  console.error(`[ERROR] ${message}`);
-  return NextResponse.json({ error: message, code }, { status });
-};
 
 export async function POST(request: NextRequest) {
   try {
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
     // Remove sensitive data and ensure required fields
     const { password: _, ...userData } = userDoc;
     
+    // Initialize any missing fields with defaults
     const safeUserData = {
       _id: userData._id,
       id: userData._id, // Include both for compatibility
@@ -58,8 +60,33 @@ export async function POST(request: NextRequest) {
       email: userData.email || null,
       phone: userData.phone || null,
       connectedLoobricates: userData.connectedLoobricates || [],
+      discoveredCompanions: userData.discoveredCompanions || [],
+      hasChosenCompanion: userData.hasChosenCompanion || false,
+      activeCompanion: userData.activeCompanion || null,
+      settings: userData.settings || {
+        notifications: true,
+        privacy: 'public',
+        theme: 'light'
+      },
       dataType: 'userAccount'
     };
+
+    // Update the user document if any fields were missing
+    if (!userData.connectedLoobricates || !userData.discoveredCompanions || !userData.settings) {
+      await libraryCollection.updateOne(
+        { _id: userData._id },
+        { 
+          $set: {
+            connectedLoobricates: safeUserData.connectedLoobricates,
+            discoveredCompanions: safeUserData.discoveredCompanions,
+            hasChosenCompanion: safeUserData.hasChosenCompanion,
+            activeCompanion: safeUserData.activeCompanion,
+            settings: safeUserData.settings,
+            updatedAt: new Date().toISOString()
+          }
+        }
+      );
+    }
 
     return NextResponse.json({
       message: 'Login successful.',

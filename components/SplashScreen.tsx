@@ -4,16 +4,18 @@ import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGlobalState } from "./GlobalStateContext";
 import LoobrarySignUp from "./SignUp";
+import CompanionSelection from "./CompanionSelection";
 import "./SplashScreen.css";
 import Image from 'next/image';
 
 const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { setUserState, setSessionId } = useGlobalState();
-  const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "closing">("introPhase");
+  const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "companionPhase" | "closing">("introPhase");
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
+  const [selectedCompanion, setSelectedCompanion] = useState(null);
 
   useEffect(() => {
     if (phase === "introPhase") {
@@ -40,7 +42,7 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       }
 
       // Check if user has a previously chosen companion
-      const hasExistingCompanion = data.user.activeServitor || data.user.hasChosenCompanion;
+      const hasExistingCompanion = data.user.activeCompanion || data.user.hasChosenCompanion;
 
       const userData = {
         userId: data.user._id,
@@ -49,7 +51,8 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         phone: data.user.phone || null,
         isAnonymous: false,
         hasChosenCompanion: hasExistingCompanion,
-        activeServitor: data.user.activeServitor || null,
+        activeCompanion: data.user.activeCompanion || null,
+        discoveredCompanions: data.user.discoveredCompanions || [],
         connectedLoobricates: data.user.connectedLoobricates || []
       };
 
@@ -60,8 +63,13 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userState', JSON.stringify(userData));
 
-      setPhase("closing");
-      setTimeout(() => onClose(), 1000);
+      if (!hasExistingCompanion) {
+        // Transition to companion selection if no existing companion
+        setPhase("companionPhase");
+      } else {
+        setPhase("closing");
+        setTimeout(() => onClose(), 1000);
+      }
 
     } catch (error) {
       console.error("Login error:", error);
@@ -80,7 +88,8 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       phone: null,
       isAnonymous: true,
       hasChosenCompanion: false,
-      activeServitor: null,
+      activeCompanion: null,
+      discoveredCompanions: [],
       connectedLoobricates: []
     };
     
@@ -93,14 +102,21 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   const handleSignUpComplete = () => {
-    // Ensure new users start without a companion
-    const newUserData = {
-      hasChosenCompanion: false,
-      activeServitor: null
+    // After signup, move to companion selection
+    setPhase("companionPhase");
+  };
+
+  const handleCompanionSelected = (companion) => {
+    setSelectedCompanion(companion);
+    const userState = JSON.parse(localStorage.getItem('userState') || '{}');
+    const updatedState = {
+      ...userState,
+      hasChosenCompanion: true,
+      activeCompanion: companion
     };
     
-    setUserState(newUserData);
-    localStorage.setItem('userState', JSON.stringify(newUserData));
+    setUserState(updatedState);
+    localStorage.setItem('userState', JSON.stringify(updatedState));
     
     setPhase("closing");
     setTimeout(() => onClose(), 1000);
@@ -202,6 +218,25 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <LoobrarySignUp
               onBack={() => setPhase("loginPhase")}
               onExplore={handleSignUpComplete}
+            />
+          </motion.div>
+        )}
+
+        {phase === "companionPhase" && (
+          <motion.div
+            key="companion"
+            className="content companion"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+          >
+            <CompanionSelection
+              isOpen={true}
+              onClose={() => {
+                setPhase("closing");
+                setTimeout(() => onClose(), 1000);
+              }}
+              onSelect={handleCompanionSelected}
             />
           </motion.div>
         )}

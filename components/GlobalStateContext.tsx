@@ -26,9 +26,9 @@ interface UserState {
   isAnonymous: boolean;
   connectedLoobricates: Loobricate[];
   activeLoobricate: Loobricate | null;
-  activeServitor: Servitor | null;
+  activeCompanion: Companion | null;
   hasChosenCompanion: boolean;
-  discoveredServitors: string[];
+  discoveredCompanions: string[];
 }
 
 interface GlobalState extends UserState {
@@ -38,7 +38,7 @@ interface GlobalState extends UserState {
   clearUserState: () => void;
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
   setConnectedLoobricates: (loobricates: Loobricate[]) => void;
-  setActiveServitor: (servitor: Servitor | null) => void;
+  setActiveCompanion: (companion: Companion | null) => void;
 }
 
 const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
@@ -62,6 +62,8 @@ const fetchConnectedLoobricates = async (userId: string) => {
 
 export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [sessionId, setSessionIdState] = useState<string | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [userState, setUserStateData] = useState<UserState>({
     userId: null,
     pseudonym: null,
@@ -70,61 +72,110 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     isAnonymous: true,
     connectedLoobricates: [],
     activeLoobricate: null,
-    activeServitor: null,
+    activeCompanion: null,
     hasChosenCompanion: false,
-    discoveredServitors: []
+    discoveredCompanions: []
   });
 
-  // Initialize state from localStorage with logging
+  // Single effect to handle initialization and user data fetching
   useEffect(() => {
-    const initializeState = () => {
+    const initializeState = async () => {
       console.log('Initializing GlobalStateContext...');
-      const storedState = localStorage.getItem('userState');
-      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      setIsLoading(true);
       
-      console.log('Stored login state:', { isLoggedIn, storedState });
-      
-      if (storedState && isLoggedIn === 'true') {
-        try {
+      try {
+        const storedState = localStorage.getItem('userState');
+        const isLoggedIn = localStorage.getItem('isLoggedIn');
+        
+        console.log('Stored login state:', { isLoggedIn, hasStoredState: !!storedState });
+        
+        if (storedState && isLoggedIn === 'true') {
           const parsedState = JSON.parse(storedState);
           console.log('Found stored user state:', parsedState);
-          setUserStateData(parsedState);
-        } catch (error) {
-          console.error('Error parsing stored state:', error);
-          localStorage.removeItem('userState');
-          localStorage.removeItem('isLoggedIn');
+          
+          if (parsedState.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
+            // First set the basic user state with validated companion data
+            setUserStateData(prevState => ({
+              ...prevState,
+              ...parsedState,
+              isAnonymous: false,
+              activeCompanion: parsedState.activeCompanion || null,
+              hasChosenCompanion: parsedState.hasChosenCompanion || false,
+              discoveredCompanions: parsedState.discoveredCompanions || []
+            }));
+            
+            // Then fetch fresh data
+            try {
+              const response = await fetch(`/api/users/${parsedState.userId}/data`);
+              const data = await response.json();
+              
+              if (response.ok && data.user) {
+                setUserStateData(prev => ({
+                  ...prev,
+                  ...parsedState,
+                  connectedLoobricates: data.connectedLoobricates || [],
+                  activeCompanion: data.user.activeCompanion || prev.activeCompanion,
+                  hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
+                  discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions,
+                  isAnonymous: false
+                }));
+              }
+            } catch (error) {
+              console.error('Error fetching user data:', error);
+            }
+          } else {
+            console.log('Invalid stored user state, clearing...');
+            localStorage.removeItem('userState');
+            localStorage.removeItem('isLoggedIn');
+            setUserStateData(prev => ({
+              ...prev,
+              userId: null,
+              isAnonymous: true,
+              activeCompanion: null,
+              hasChosenCompanion: false,
+              discoveredCompanions: []
+            }));
+          }
+        } else {
+          console.log('No stored user state found or user not logged in');
+          setUserStateData(prev => ({
+            ...prev,
+            userId: null,
+            isAnonymous: true
+          }));
         }
-      } else {
-        console.log('No stored user state found or user not logged in');
+      } catch (error) {
+        console.error('Error initializing state:', error);
+        localStorage.removeItem('userState');
+        localStorage.removeItem('isLoggedIn');
+        setUserStateData(prev => ({
+          ...prev,
+          userId: null,
+          isAnonymous: true
+        }));
+      } finally {
+        setIsLoading(false);
+        setIsInitialized(true);
       }
     };
 
     initializeState();
-  }, []);
+  }, []); // Only run once on mount
 
-  // Persist state changes to localStorage
+  // Persist state changes to localStorage, but only after initialization
   useEffect(() => {
-    if (userState.userId) {
-      localStorage.setItem('userState', JSON.stringify(userState));
-    }
-  }, [userState]);
+    if (!isInitialized || isLoading) return;
 
-  // Update useEffect to fetch connected loobricates when userId changes
-  useEffect(() => {
     if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX)) {
-      fetchConnectedLoobricates(userState.userId).then(loobricates => {
-        setUserStateData(prev => ({
-          ...prev,
-          connectedLoobricates: loobricates
-        }));
-      });
+      console.log('Persisting user state to localStorage:', userState);
+      localStorage.setItem('userState', JSON.stringify(userState));
+      localStorage.setItem('isLoggedIn', 'true');
+    } else if (!userState.userId) {
+      // Clear storage if no userId
+      localStorage.removeItem('userState');
+      localStorage.removeItem('isLoggedIn');
     }
-  }, [userState.userId]);
-
-  // Log state changes
-  useEffect(() => {
-    console.log('GlobalStateContext - Current User State:', userState);
-  }, [userState]);
+  }, [userState, isInitialized, isLoading]);
 
   const setSessionId = (id: string | null) => {
     setSessionIdState(id);
@@ -139,20 +190,17 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     console.log('Setting new user state:', newState);
     setUserStateData(prev => {
       const updated = { ...prev, ...newState };
+      // Ensure isAnonymous is correctly set based on userId
       updated.isAnonymous = !updated.userId || updated.userId.startsWith(ANONYMOUS_PREFIX);
-      
-      // Only persist if user is logged in
-      if (!updated.isAnonymous) {
-        localStorage.setItem('userState', JSON.stringify(updated));
-        console.log('Updated GlobalStateContext - Full User State:', updated);
-      }
-      
       return updated;
     });
   };
 
   const clearUserState = () => {
     console.log('Clearing user state...');
+    localStorage.removeItem('userState');
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('sessionId');
     setUserStateData({
       userId: null,
       pseudonym: null,
@@ -161,13 +209,10 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
       isAnonymous: true,
       connectedLoobricates: [],
       activeLoobricate: null,
-      activeServitor: null,
+      activeCompanion: null,
       hasChosenCompanion: false,
-      discoveredServitors: []
+      discoveredCompanions: []
     });
-    localStorage.removeItem('userState');
-    localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('sessionId');
     console.log('User state cleared');
   };
 
@@ -185,10 +230,10 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     }));
   };
 
-  const setActiveServitor = (servitor: Servitor | null) => {
+  const setActiveCompanion = (companion: Companion | null) => {
     setUserStateData(prev => ({
       ...prev,
-      activeServitor: servitor
+      activeCompanion: companion
     }));
   };
 
@@ -202,10 +247,10 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
         clearUserState,
         setActiveLoobricate,
         setConnectedLoobricates,
-        setActiveServitor,
+        setActiveCompanion,
       }}
     >
-      {children}
+      {!isLoading ? children : null}
     </GlobalStateContext.Provider>
   );
 };

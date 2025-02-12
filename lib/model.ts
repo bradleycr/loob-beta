@@ -99,304 +99,84 @@ interface BenchmarkResults {
   memoryUsage: number;
 }
 
-export class ModelManager {
-  private model: tf.LayersModel | null = null;
-  private readonly storagePrefix = 'loobricate-models';
-  private readonly modelListKey = `${this.storagePrefix}-list`;
+interface Model {
+  id: string;
+  name: string;
+  createdAt: number;
+  model: tf.LayersModel;
+}
 
-  constructor() {
-    // Initialize IndexedDB for model storage with error handling
+class ModelManager {
+  private models: Map<string, Model> = new Map();
+  private currentModel: Model | null = null;
+
+  async loadModel(modelPath: string): Promise<tf.LayersModel> {
     try {
-      tf.setBackend('webgl').catch(err => {
-        console.warn('WebGL backend not available, falling back to CPU:', err);
-        return tf.setBackend('cpu');
-      });
+      return await tf.loadLayersModel(modelPath);
     } catch (error) {
-      console.error('Failed to initialize TensorFlow backend:', error);
-      throw new ModelError('Failed to initialize TensorFlow backend');
+      console.error('Error loading model:', error);
+      throw error;
     }
   }
 
-  // Improved error handling for model operations
-  async setModel(model: tf.LayersModel) {
+  async addModel(id: string, name: string, modelPath: string) {
     try {
-      if (this.model) {
-        this.model.dispose();
-      }
-      this.model = model;
-    } catch (error) {
-      throw new ModelError(`Failed to set model: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
-
-  private async getModelList(): Promise<SavedModel[]> {
-    try {
-      const listJson = localStorage.getItem(this.modelListKey);
-      return listJson ? JSON.parse(listJson) : [];
-    } catch (err) {
-      throw new StorageError(`Failed to get model list: ${err instanceof Error ? err.message : 'Unknown error'}`);
-    }
-  }
-
-  private async saveModelList(models: SavedModel[]): Promise<void> {
-    try {
-      localStorage.setItem(this.modelListKey, JSON.stringify(models));
-    } catch (err) {
-      throw new StorageError(`Failed to save model list: ${err instanceof Error ? err.message : 'Unknown error'}`);
-    }
-  }
-
-  async listModels(): Promise<SavedModel[]> {
-    return this.getModelList();
-  }
-
-  async uploadModel(
-    modelFile: File,
-    weightsFile: File | null,
-    name: string,
-    description: string = ''
-  ): Promise<SavedModel> {
-    try {
-      const modelId = uuidv4();
-      const modelPath = `${this.storagePrefix}-${modelId}`;
-      
-      // Load the model from files
-      let model: tf.LayersModel;
-      if (weightsFile) {
-        // Handle separate model and weights files
-        model = await tf.loadLayersModel(
-          tf.io.browserFiles([modelFile, weightsFile])
-        );
-      } else {
-        // Handle combined model file
-        const modelJson = await modelFile.text();
-        model = await tf.loadLayersModel(tf.io.fromMemory(JSON.parse(modelJson)));
-      }
-
-      // Save the model to IndexedDB
-      await model.save(`indexeddb://${modelPath}`);
-
-      // Create model metadata
-      const savedModel: SavedModel = {
-        id: modelId,
+      const model = await this.loadModel(modelPath);
+      const modelInfo: Model = {
+        id,
         name,
-        description,
         createdAt: Date.now(),
-        path: modelPath,
-        type: 'uploaded',
-        version: '1.0',
-        frameworkVersion: '2.0'
+        model
       };
-
-      // Update model list
-      const models = await this.getModelList();
-      models.push(savedModel);
-      await this.saveModelList(models);
-
-      return savedModel;
-    } catch (err) {
-      console.error('Failed to upload model:', err);
-      throw new Error('Failed to upload model: ' + err.message);
+      this.models.set(id, modelInfo);
+      if (!this.currentModel) {
+        this.currentModel = modelInfo;
+      }
+    } catch (error) {
+      console.error(`Failed to add model ${name}:`, error);
+      throw error;
     }
   }
 
-  async deleteModel(modelId: string): Promise<void> {
-    try {
-      const models = await this.getModelList();
-      const model = models.find(m => m.id === modelId);
-      if (!model) {
-        throw new Error('Model not found');
-      }
-
-      // Remove from IndexedDB
-      await tf.io.removeModel(`indexeddb://${model.path}`);
-
-      // Update model list
-      const updatedModels = models.filter(m => m.id !== modelId);
-      await this.saveModelList(updatedModels);
-
-      // If current model was deleted, clear it
-      if (this.model && model.path === this.getCurrentModelPath()) {
-        this.model = null;
-      }
-    } catch (err) {
-      console.error('Failed to delete model:', err);
-      throw new Error('Failed to delete model');
+  async switchModel(modelId: string) {
+    const model = this.models.get(modelId);
+    if (!model) {
+      throw new Error(`Model ${modelId} not found`);
     }
-  }
-
-  async switchModel(modelId: string): Promise<void> {
-    if (this.model) {
-      this.model.dispose();
-    }
-    try {
-      const models = await this.getModelList();
-      const model = models.find(m => m.id === modelId);
-      if (!model) {
-        throw new Error('Model not found');
-      }
-
-      // Load the model from IndexedDB
-      this.model = await tf.loadLayersModel(`indexeddb://${model.path}`);
-    } catch (err) {
-      console.error('Failed to switch model:', err);
-      throw new Error('Failed to switch model');
-    }
-  }
-
-  private getCurrentModelPath(): string | null {
-    if (!this.model) return null;
-    const modelArtifacts = (this.model as any).modelTopology;
-    if (!modelArtifacts) return null;
-    return modelArtifacts.modelPath;
+    this.currentModel = model;
   }
 
   async getModel(): Promise<tf.LayersModel> {
-    if (!this.model) {
-        this.model = await createModel();
+    if (!this.currentModel) {
+      throw new Error('No model currently selected');
     }
-    return this.model;
+    return this.currentModel.model;
   }
 
-  async saveTrainedModel(name: string, description: string = ''): Promise<SavedModel> {
-    if (!this.model) {
-      throw new Error('No model to save');
+  listModels(): Model[] {
+    return Array.from(this.models.values());
+  }
+
+  getCurrentModel(): Model | null {
+    return this.currentModel;
+  }
+
+  async predict(input: tf.Tensor): Promise<tf.Tensor> {
+    if (!this.currentModel) {
+      throw new Error('No model currently selected');
     }
+    return this.currentModel.model.predict(input) as tf.Tensor;
+  }
 
-    try {
-      const modelId = uuidv4();
-      const modelPath = `${this.storagePrefix}-${modelId}`;
-
-      // Save the model to IndexedDB
-      await this.model.save(`indexeddb://${modelPath}`);
-
-      // Create model metadata
-      const savedModel: SavedModel = {
-        id: modelId,
-        name,
-        description,
-        createdAt: Date.now(),
-        path: modelPath,
-        type: 'custom',
-        metadata: {
-          trainedOn: new Date().toISOString(),
-        },
-        version: '1.0',
-        frameworkVersion: '2.0'
-      };
-
-      // Update model list
-      const models = await this.getModelList();
-      models.push(savedModel);
-      await this.saveModelList(models);
-
-      return savedModel;
-    } catch (err) {
-      console.error('Failed to save trained model:', err);
-      throw new Error('Failed to save trained model');
+  async dispose() {
+    for (const model of this.models.values()) {
+      model.model.dispose();
     }
-  }
-
-  // Add memory management
-  private disposeAndCleanup() {
-    try {
-      if (this.model) {
-        this.model.dispose();
-        this.model = null;
-      }
-      // Clean up any dangling tensors
-      tf.disposeVariables();
-    } catch (error) {
-      console.error('Error during cleanup:', error);
-    }
-  }
-
-  // Add this to handle backend initialization
-  private async ensureBackendInitialized() {
-    if (!tf.getBackend()) {
-      try {
-        await tf.setBackend('webgl');
-      } catch (err) {
-        console.warn('WebGL backend failed, trying CPU:', err);
-        await tf.setBackend('cpu');
-      }
-    }
-  }
-
-  // Improved model prediction with error handling
-  async predictImage(
-    image: HTMLImageElement | HTMLVideoElement
-  ): Promise<{ x: number; y: number; width: number; height: number }> {
-    try {
-      await this.ensureBackendInitialized();
-      
-      if (!this.model) {
-        throw new ModelError('No model loaded');
-      }
-
-      // Convert image to tensor
-      const tensor = tf.tidy(() => {
-        const img = tf.browser.fromPixels(image);
-        const resized = tf.image.resizeBilinear(img, [MODEL_CONFIG.inputShape[0], MODEL_CONFIG.inputShape[1]]);
-        return resized.expandDims(0).toFloat().div(255);
-      });
-
-      try {
-        const prediction = await this.model.predict(tensor) as tf.Tensor;
-        const [x, y, width, height] = Array.from(await prediction.data());
-        
-        // Cleanup
-        tensor.dispose();
-        prediction.dispose();
-
-        return { x, y, width, height };
-      } catch (error) {
-        tensor.dispose();
-        throw error;
-      }
-    } catch (error) {
-      throw new ModelError(`Prediction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
-
-  // Add destructor
-  destroy() {
-    this.disposeAndCleanup();
-  }
-
-  async clearCache(): Promise<void> {
-    this.disposeAndCleanup();
-    await tf.ready();
-    // Clear the backend
-    tf.engine().reset();
-  }
-
-  async benchmarkModel(modelId: string): Promise<BenchmarkResults> {
-    const testData = await prepareTestData();
-    const model = await this.getModel();
-    
-    // Measure inference speed
-    const startTime = performance.now();
-    const predictions = model.predict(testData as tf.Tensor4D) as tf.Tensor;
-    await predictions.data(); // Wait for async operations
-    const inferenceSpeed = performance.now() - startTime;
-
-    // Measure memory usage
-    const memoryUsage = tf.memory().numBytes;
-    
-    // Cleanup
-    predictions.dispose();
-    testData.dispose();
-
-    return {
-      inferenceSpeed,
-      accuracy: 0.95, // Replace with actual accuracy calculation
-      memoryUsage
-    };
+    this.models.clear();
+    this.currentModel = null;
   }
 }
 
-// Export a singleton instance of ModelManager
 export const modelManager = new ModelManager();
 
 // Export the predictImage function

@@ -5,7 +5,7 @@ import Bubble from "./Bubble";
 import { useChat } from "ai/react";
 import PromptSuggestionRow from "./PromptSuggestions/PromptSuggestionsRow";
 import AudioRecorder from "./AudioRecorder";
-import ServitorManager, { Servitor } from "./ServitorManager";
+import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
 
@@ -24,37 +24,34 @@ const TypingIndicator = () => (
   </div>
 );
 
-const getIntroMessage = (activeServitor: Servitor | null, isAnonymous: boolean) => {
+const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean) => {
+  if (activeCompanion?.isBaseCompanion) {
+    return "Hi there! I'm Loob, your base companion. I can help you navigate the app, understand its features, and discover resources.";
+  }
+
   if (isAnonymous) {
-    return "Hi there! I'm Loob. Ask me about planning an event—gear, venues, or talent.";
+    return "Hi there! I'm Loob. I can help you navigate the app and discover resources.";
   }
 
-  if (!activeServitor) {
-    return "Welcome back! Select a Servitor to get started, or ask me about planning an event.";
+  if (!activeCompanion) {
+    return "Welcome back! Select a companion to get started.";
   }
 
-  const introMessages = {
-    'harm-reduction': "I'm your Harm Reduction Guide. I'm here to provide compassionate, evidence-based guidance for safer practices. How can I assist you today?",
-    'citizen-science': "Ready to contribute to citizen science? I'll help you document and analyze experiences with structured frameworks while maintaining anonymity.",
-    'loobrary-matcher': "Welcome to your Resource Matcher! I'll help you find the perfect gear, venues, and talent from your local Loobricates. What are you looking for?",
-    'servitor-trainer': "Welcome to the Servitor Training Program! I'll help you create and customize your own AI companions. Would you like to start creating or learn more about training?"
-  };
-
-  return introMessages[activeServitor.id] || "Hi! How can I help you today?";
+  return `Hi! I'm ${activeCompanion.name}, ${activeCompanion.description}. I'm excited to assist you!`;
 };
 
 export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps) {
-  const { activeLoobricate, userId, activeServitor, setActiveServitor, isAnonymous } = useGlobalState();
+  const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous } = useGlobalState();
   const [showServitorManager, setShowServitorManager] = useState(false);
   
   const { append, messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat({
     body: {
       userId: userId || undefined,
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
-      systemPrompt: activeServitor?.systemPrompt,
-      contextPath: activeServitor?.contextPath
+      companion: activeCompanion,
+      contextPath: activeCompanion?.contextPath
     },
-    id: activeServitor?.id
+    id: activeCompanion?.id
   });
   
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -63,6 +60,12 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
+
+  // Clear messages when companion changes
+  useEffect(() => {
+    setMessages([]);
+    setShowIntroMessage(true);
+  }, [activeCompanion?.id]);
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
@@ -236,21 +239,29 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
       {/* Chat Header with Servitor Button */}
       <div className="flex items-center gap-2 mb-4">
         <button
-          onClick={() => setShowServitorManager(true)}
+          onClick={() => isAnonymous ? setShowServitorManager(true) : setShowServitorManager(true)}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-all duration-300 group relative"
         >
-          <div className="flex items-center gap-3">
-            <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
-              {activeServitor?.icon || '🤖'}
-            </span>
+          <div className="flex items-center gap-2">
+            {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
+              <div className="w-8 h-8 relative flex items-center justify-center">
+                <img 
+                  src="/favicon.ico" 
+                  alt="Loob" 
+                  className="w-full h-full object-contain transform group-hover:scale-110 transition-transform duration-300"
+                />
+              </div>
+            ) : (
+              <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
+                {activeCompanion?.icon || '🤖'}
+              </span>
+            )}
             <div className="flex flex-col items-start">
               <span className="text-sm text-gray-400">
-                {isAnonymous ? 'Current Assistant' : 'Active Companion'}
+                Active Companion
               </span>
               <span className="text-base text-gray-200 font-medium">
-                {isAnonymous
-                  ? (activeServitor?.name || 'Loob Assistant')
-                  : (activeServitor?.name || 'Choose Your Companion')}
+                {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
               </span>
             </div>
           </div>
@@ -275,9 +286,9 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
                 key="intro-message"
                 content={{
                   role: "system",
-                  content: getIntroMessage(activeServitor, isAnonymous),
+                  content: getIntroMessage(activeCompanion, isAnonymous),
                 }}
-                icon={activeServitor?.icon || '🤖'}
+                icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
               />
             </div>
           )}
@@ -288,7 +299,7 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
             >
               <Bubble 
                 content={message} 
-                icon={activeServitor?.icon || '🤖'}
+                icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
               />
             </div>
           ))}
@@ -352,16 +363,17 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
             setIsProcessing(false);
           }}
           className="audio-recorder-mobile"
+          autoStart={false}
         />
       </div>
 
       {/* ServitorManager Modal */}
-      <ServitorManager
+      <CompanionManager
         isOpen={showServitorManager}
         onClose={() => setShowServitorManager(false)}
-        onSelect={(servitor) => {
-          setActiveServitor(servitor);
-          // Clear messages when switching Servitors
+        onSelect={(companion) => {
+          setActiveCompanion(companion);
+          // Clear messages when switching Companions
           setMessages([]);
           setShowServitorManager(false);
         }}

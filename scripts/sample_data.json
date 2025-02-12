@@ -240,5 +240,124 @@
     "phone": "+4915733324887",
     "loobricates": ["dasYRadio"],
     "dataType": "userEntry"
+  },
+  {
+    "title": "Loob App Structure",
+    "content": "The Loob app features a comprehensive navigation header with the following tabs from left to right:\n1. Add to Loobrary - Add communities, gear, talent, and venues\n2. NFC Scanner - Scan chips to unlock new companions and loobricates\n3. Loob Chat - Main chat interface with AI companions\n4. Map/Explore - Discover and explore community resources\n5. Profile - Personal info, loobricate memberships, and daily dumps\n6. Settings - Tools, toys, and app configuration",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["app", "navigation", "structure"]
+  },
+  {
+    "title": "Base Loob Companion Guide",
+    "content": "Base Loob is your primary companion for navigating the app and understanding its features. Key responsibilities include:\n- Explaining the Loobrary system for adding and discovering resources\n- Guiding users through NFC chip scanning for unlocking content\n- Helping with daily dumps and profile management\n- Providing map navigation assistance\n- Explaining tools and toys in settings",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["companion", "guide", "features"]
+  },
+  {
+    "title": "Harmoni's Integration Framework",
+    "content": "Harmoni specializes in connecting users with transformative experiences and research opportunities. Core functions include:\n- Matching users with relevant citizen science projects and surveys\n- Providing integration support and guidance\n- Tracking community vibe reports and feedback\n- Offering harm reduction resources and information\n- Facilitating connections with integration specialists",
+    "dataType": "memory",
+    "contextPath": "/contexts/harmoni",
+    "tags": ["harmoni", "integration", "research"]
+  },
+  {
+    "title": "Current Active Studies",
+    "content": "Active research opportunities through Harmoni:\n1. Psychedelic Integration Practices Survey (University of Berlin)\n2. Community Wellness Tracking Study (Charité Research)\n3. Mindfulness in Digital Spaces (TU Berlin)\n4. Collective Consciousness Mapping Project (Max Planck Institute)",
+    "dataType": "study",
+    "contextPath": "/contexts/harmoni",
+    "tags": ["study", "research", "survey"],
+    "status": "active"
+  },
+  {
+    "title": "Logis Resource Management System",
+    "content": "Logis helps coordinate and optimize resource sharing within the community. Primary functions:\n- Event planning and space optimization\n- Equipment and resource tracking\n- Budget management tools\n- Timeline coordination\n- Capacity planning and management",
+    "dataType": "memory",
+    "contextPath": "/contexts/logis",
+    "tags": ["logis", "resources", "planning"]
+  },
+  {
+    "title": "Nexus Community Framework",
+    "content": "Nexus facilitates connections and collaboration within the community network. Key features:\n- Community mapping and visualization\n- Resource sharing coordination\n- Project collaboration tools\n- Network growth strategies\n- Cross-community initiatives",
+    "dataType": "memory",
+    "contextPath": "/contexts/nexus",
+    "tags": ["nexus", "community", "collaboration"]
+  },
+  {
+    "title": "Daily Dumps Feature Guide",
+    "content": "The Daily Dumps feature in your profile allows you to:\n- Record daily reflections and experiences\n- Track personal growth and patterns\n- Share insights with your communities\n- Contribute to collective intelligence\n- Access historical entries and trends",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["feature", "daily-dumps", "profile"]
+  },
+  {
+    "title": "Loobrary System Overview",
+    "content": "The Loobrary is Loob's central database for community resources, including:\n- Venues and spaces\n- Equipment and gear\n- Talent and skills\n- Communities (Loobricates)\n- Events and gatherings\nUsers can add, discover, and connect with resources through the Add to Loobrary tab.",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["loobrary", "features", "resources"]
+  },
+  {
+    "title": "NFC Companion Unlock System",
+    "content": "The NFC scanner tab enables users to:\n- Scan physical chips at events and venues\n- Unlock new AI companions\n- Join new Loobricates (communities)\n- Access special features and content\n- Verify attendance at events",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["nfc", "features", "unlock"]
+  },
+  {
+    "title": "Map and Explore Features",
+    "content": "The Map/Explore tab provides:\n- Real-time community resource visualization\n- Event and venue discovery\n- Gear and talent location mapping\n- Community hotspot identification\n- Interactive filtering and search",
+    "dataType": "memory",
+    "contextPath": "/contexts/base",
+    "tags": ["map", "explore", "features"]
+  },
+  {
+    "title": "Molecule Office",
+    "offeringType": "venue",
+    "description": "PsyDAO's central hub for harm reduction and community support. A welcoming space featuring a resource library, trip-sitting training facilities, and a safe space for integration circles. The venue includes private consultation rooms, a communal area for workshops, and a peaceful garden for grounding practices.",
+    "location": "Warschauer Str. 70A, 10243 Berlin",
+    "pseudonym": "MoleculeHQ",
+    "email": "molecule@psydao.org",
+    "phone": "+49123456789",
+    "loobricates": ["PsyDAO"],
+    "tags": ["venue", "harm-reduction", "education", "community", "integration"],
+    "dataType": "userEntry"
+  },
+  {
+    "title": "Solo Explorer Trip Kit",
+    "offeringType": "gear",
+    "description": "Compact harm reduction kit designed for individual use. Includes: eye mask, noise-canceling earplugs, grounding crystals, essential oil blend, integration journal, emergency contacts card, and harm reduction guide. Perfect for personal exploration and home sessions.",
+    "location": "Warschauer Str. 70A, 10243 Berlin",
+    "pseudonym": "PsyDAO Gear",
+    "email": "gear@psydao.org",
+    "phone": "+49123456789",
+    "loobricates": ["PsyDAO"],
+    "tags": ["harm-reduction", "solo", "kit", "personal", "safety"],
+    "dataType": "userEntry"
+  },
+  {
+    "title": "House Party Trip Kit",
+    "offeringType": "gear",
+    "description": "Comprehensive kit for small group sessions (5-10 people). Includes: multiple eye masks and earplugs, bluetooth speaker, LED ambient lights, grounding stones set, essential oils collection, group integration materials, first aid supplies, and detailed facilitation guide. Ideal for house gatherings and small ceremonies.",
+    "location": "Warschauer Str. 70A, 10243 Berlin",
+    "pseudonym": "PsyDAO Gear",
+    "email": "gear@psydao.org",
+    "phone": "+49123456789",
+    "loobricates": ["PsyDAO"],
+    "tags": ["harm-reduction", "group", "kit", "party", "safety"],
+    "dataType": "userEntry"
+  },
+  {
+    "title": "Event Organizer Trip Kit",
+    "offeringType": "gear",
+    "description": "Professional-grade harm reduction kit for large events (20+ people). Features: multiple comfort stations (cushions, blankets, eye masks), professional sound system, programmable LED lighting system, multiple integration spaces equipment, comprehensive first aid supplies, walkie-talkies for trip sitters, and complete event safety manual. Perfect for festivals, large ceremonies, and professional events.",
+    "location": "Warschauer Str. 70A, 10243 Berlin",
+    "pseudonym": "PsyDAO Gear",
+    "email": "gear@psydao.org",
+    "phone": "+49123456789",
+    "loobricates": ["PsyDAO"],
+    "tags": ["harm-reduction", "event", "kit", "professional", "safety"],
+    "dataType": "userEntry"
   }
 ]

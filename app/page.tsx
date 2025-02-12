@@ -12,7 +12,7 @@ import CompanionSelection from '../components/CompanionSelection';
 import { useGlobalState } from '../components/GlobalStateContext';
 
 export default function Page() {
-  const { hasChosenCompanion, setUserState, activeServitor, isAnonymous } = useGlobalState();
+  const { hasChosenCompanion, setUserState, activeCompanion, isAnonymous } = useGlobalState();
   const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader">("Chat");
   const [showModal, setShowModal] = useState(false);
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -20,17 +20,17 @@ export default function Page() {
 
   useEffect(() => {
     // Only show companion selection for logged-in users without a companion
-    const shouldShowSelection = !isAnonymous && !hasChosenCompanion && !activeServitor;
+    const shouldShowSelection = !isAnonymous && !hasChosenCompanion && !activeCompanion;
     
     console.log('Companion Selection State:', {
       isAnonymous,
       hasChosenCompanion,
-      activeServitor,
+      activeCompanion,
       shouldShowSelection
     });
 
     setShowCompanionSelection(shouldShowSelection);
-  }, [isAnonymous, hasChosenCompanion, activeServitor]);
+  }, [isAnonymous, hasChosenCompanion, activeCompanion]);
 
   const handleToggleView = (newView: "Chat" | "Profile" | "Map" | "NFCReader") => {
     setView(newView);
@@ -43,9 +43,9 @@ export default function Page() {
   const handleCompanionSelect = (servitor) => {
     console.log('Companion Selected:', servitor);
     
-    // Update both the active servitor and mark as chosen
+    // Update both the active companion and mark as chosen
     setUserState({ 
-      activeServitor: servitor,
+      activeCompanion: servitor,
       hasChosenCompanion: true 
     });
 
@@ -54,7 +54,7 @@ export default function Page() {
     if (userState) {
       const updatedState = {
         ...JSON.parse(userState),
-        activeServitor: servitor,
+        activeCompanion: servitor,
         hasChosenCompanion: true
       };
       localStorage.setItem('userState', JSON.stringify(updatedState));
@@ -76,7 +76,7 @@ export default function Page() {
             isOpen={true}
             onClose={() => {
               // If they try to close without selecting, we'll still mark it as chosen
-              // but they won't have an active servitor
+              // but they won't have an active companion
               setUserState({ hasChosenCompanion: true });
               setShowCompanionSelection(false);
             }}

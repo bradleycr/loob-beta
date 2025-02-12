@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getCollection } from '../../../lib/astraDb';
+import { getCollection } from '../../../lib/astraDB';
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '', missingFields: string[] = []) => {
@@ -40,40 +40,80 @@ export async function POST(req: NextRequest) {
     // Get the collection
     const collection = await getCollection('usersandloobricates');
 
-    // Check for duplicate email or pseudonym
-    const duplicate = await collection.findOne({
-      $or: [{ email }, { pseudonym }],
+    // Check for duplicate email (case insensitive)
+    const duplicateEmail = await collection.findOne({
+      email: email.toLowerCase(),
+      dataType: 'userAccount'
     });
 
-    if (duplicate) {
-      return handleError('An account with this email or pseudonym already exists.', 400, 'duplicate_account');
+    if (duplicateEmail) {
+      return handleError('An account with this email already exists.', 400, 'duplicate_email');
     }
 
-    // Insert the new user
+    // Check for duplicate pseudonym (case insensitive)
+    // AstraDB doesn't support regex, so we'll do a direct comparison with lowercase
+    const duplicatePseudonym = await collection.findOne({
+      pseudonym: pseudonym.toLowerCase(),
+      dataType: 'userAccount'
+    });
+
+    if (duplicatePseudonym) {
+      return handleError('This pseudonym is already taken.', 400, 'duplicate_pseudonym');
+    }
+
+    // Create the new user document
     const userDocument = {
-      pseudonym,
-      email,
-      phone: phone || 'N/A',
+      pseudonym: pseudonym.toLowerCase(), // Store pseudonym in lowercase for consistent comparison
+      displayPseudonym: pseudonym, // Store original pseudonym for display
+      email: email.toLowerCase(),
+      phone: phone || null,
       password: hashedPassword,
       dataType: 'userAccount',
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      connectedLoobricates: [],
+      discoveredCompanions: [],
+      hasChosenCompanion: false,
+      activeCompanion: null,
+      settings: {
+        notifications: true,
+        privacy: 'public',
+        theme: 'light'
+      }
     };
 
+    // Insert the new user
     const result = await collection.insertOne(userDocument);
-    const insertedUser = await collection.findOne({ _id: result.insertedId });
+    
+    if (!result.insertedId) {
+      return handleError('Failed to create user account', 500, 'creation_failed');
+    }
+
+    // Fetch the inserted user to ensure all fields are present
+    const insertedUser = await collection.findOne({ 
+      _id: result.insertedId,
+      dataType: 'userAccount'
+    });
 
     if (!insertedUser) {
       return handleError('Failed to create user account', 500, 'creation_failed');
     }
 
-    console.log('User signup successful.');
+    console.log('User signup successful:', { id: result.insertedId, pseudonym });
+    
+    // Return success response with safe user data
     return NextResponse.json({ 
       message: 'Account created successfully.',
       user: {
         id: result.insertedId,
-        pseudonym: insertedUser.pseudonym,
+        pseudonym: insertedUser.displayPseudonym, // Use the display version
         email: insertedUser.email,
-        phone: insertedUser.phone
+        phone: insertedUser.phone,
+        connectedLoobricates: insertedUser.connectedLoobricates,
+        discoveredCompanions: insertedUser.discoveredCompanions,
+        hasChosenCompanion: insertedUser.hasChosenCompanion,
+        activeCompanion: insertedUser.activeCompanion,
+        settings: insertedUser.settings
       }
     }, { status: 201 });
   } catch (error) {

@@ -33,33 +33,42 @@ const nextConfig = {
     ]
   },
   reactStrictMode: true,
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, nextRuntime }) => {
     // Optimize webpack configuration
     if (dev) {
+      // Determine the appropriate cache name based on the runtime
+      let cacheName = 'next-client-cache';
+      if (isServer) {
+        cacheName = nextRuntime === 'edge' ? 'next-edge-cache' : 'next-server-cache';
+      }
+
       config.cache = {
         type: 'filesystem',
         buildDependencies: {
           config: [__filename],
         },
-        name: isServer ? 'server-development' : 'client-development',
-        version: `${isServer ? 'server' : 'client'}-development`,
+        name: cacheName,
+        version: `${cacheName}-${process.env.NODE_ENV}`,
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
       };
     }
-    // This will ignore the canvas module on the server
-    config.resolve.fallback = {
-      ...config.resolve.fallback,
-      canvas: false,
-    };
+
+    // Ignore canvas module on the server
+    if (isServer && nextRuntime !== 'edge') {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        canvas: false,
+      };
+    }
+
     return config;
   },
-  // Configure external packages for serverless environment
+  // External packages for serverless environment
   serverExternalPackages: ['sharp', 'canvas'],
-  // Add this to skip generating 404 during build
+  // Optimize output for production
   output: 'standalone',
-  // Add other Next.js config options here
+  // Security: Remove X-Powered-By header
   poweredByHeader: false,
-  swcMinify: true,
 }
 
 module.exports = nextConfig

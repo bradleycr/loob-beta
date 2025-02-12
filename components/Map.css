@@ -40,35 +40,40 @@
 .map-marker {
   width: 20px;
   height: 20px;
+  background-color: #ff9f1c;
   border-radius: 50%;
-  background: #ffa07a;
-  box-shadow: 0 0 15px 4px rgba(255, 160, 122, 0.6);
   cursor: pointer;
   transition: all 0.3s ease;
   pointer-events: auto;
   will-change: transform;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
+  box-shadow: 0 0 15px 4px rgba(255, 160, 122, 0.6);
 }
 
 .map-marker.loobricate {
   width: 30px;
   height: 30px;
-  background: #ff7f50;
-  box-shadow: 0 0 25px 8px rgba(255, 127, 80, 0.8);
+  background-color: #ffb5c2;  /* Pastel pink */
+  border: 2px solid #ff8fa3;  /* Slightly darker pink border */
+  box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
   animation: pulse 2s infinite;
 }
 
 @keyframes pulse {
   0% {
-    box-shadow: 0 0 25px 8px rgba(255, 127, 80, 0.8);
+    box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
   }
   50% {
-    box-shadow: 0 0 35px 12px rgba(255, 127, 80, 0.9);
+    box-shadow: 0 0 35px 12px rgba(255, 181, 194, 0.9);
   }
   100% {
-    box-shadow: 0 0 25px 8px rgba(255, 127, 80, 0.8);
+    box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
   }
+}
+
+.map-marker:hover {
+  transform: scale(1.2);
 }
 
 /* ============================
@@ -525,25 +530,26 @@
 
 .recenter-button {
   position: fixed;
+  bottom: 100px;
   right: 20px;
-  bottom: 140px; /* Adjusted position */
-  width: 45px;
-  height: 45px;
-  background: rgba(0, 0, 0, 0.7);
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  width: 44px;
+  height: 44px;
+  background: rgba(26, 27, 38, 0.9);
+  border: none;
   border-radius: 50%;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   cursor: pointer;
-  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(8px);
+  z-index: 1000;
   transition: all 0.3s ease;
 }
 
 .recenter-button:hover {
-  background: rgba(0, 0, 0, 0.8);
   transform: scale(1.1);
+  background: rgba(26, 27, 38, 0.95);
 }
 
 .recenter-button:active {
@@ -553,52 +559,45 @@
 .recenter-icon {
   width: 24px;
   height: 24px;
-  background: linear-gradient(45deg, #ffb6b9, #fae3d9);
-  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  transform: translateY(-2px);
   position: relative;
+  border: 2px solid rgba(255, 148, 148, 0.8);
+  border-radius: 50%;
 }
 
 .recenter-icon::after {
   content: '';
   position: absolute;
-  bottom: -4px;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  width: 6px;
-  height: 6px;
-  background: #ffb6b9;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  background: rgba(255, 148, 148, 0.8);
   border-radius: 50%;
 }
 
-/* Mobile optimizations */
 @media (max-width: 768px) {
-  .tilt-controller {
-    display: none; /* Hide tilt controls on mobile */
-  }
-
   .recenter-button {
+    bottom: 120px;
     right: 16px;
-    bottom: 100px;
-    width: 50px;
-    height: 50px;
+    width: 40px;
+    height: 40px;
   }
 
   .recenter-icon {
-    width: 28px;
-    height: 28px;
+    width: 20px;
+    height: 20px;
   }
-}
-
-/* Add a subtle pulse when we're not centered on user */
-@keyframes subtlePulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); }
 }
 
 .recenter-button.not-centered {
   animation: subtlePulse 2s infinite;
+}
+
+@keyframes subtlePulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 .tilt-controller {
@@ -860,21 +859,22 @@
 
 /* Update location status message styling */
 .location-status-message {
-  position: fixed;
-  top: 20px;
+  position: absolute;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  z-index: 2000;
-  background: rgba(0, 0, 0, 0.9);
+  transform: translate(-50%, -50%);
+  background: rgba(26, 27, 38, 0.95);
+  padding: 1rem;
   border-radius: 12px;
-  padding: 16px 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
   max-width: 90%;
   width: auto;
   text-align: center;
-  color: white;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .status-content {
@@ -931,9 +931,8 @@
 /* Mobile optimizations */
 @media (max-width: 768px) {
   .location-status-message {
-    top: auto;
-    bottom: 90px;
-    padding: 12px 16px;
+    width: 90%;
+    padding: 0.75rem;
   }
 
   .location-accuracy-indicator {
@@ -1006,110 +1005,62 @@
 .companion-overlay {
   position: absolute;
   top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(26, 27, 38, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 12px;
   z-index: 10;
-  pointer-events: none;
 }
 
 .companion-status {
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(10px);
-  border-radius: 20px;
-  padding: 8px 16px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 12px;
 }
 
 .companion-icon {
-  font-size: 24px;
-  filter: drop-shadow(0 0 5px rgba(255, 148, 148, 0.5));
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.companion-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.companion-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .companion-name {
-  color: white;
-  font-weight: 500;
+  color: #fff;
+  font-weight: 600;
   font-size: 16px;
 }
 
-/* Animations */
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
+.companion-level {
+  color: #ff9494;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  background: rgba(255, 148, 148, 0.1);
+  border-radius: 12px;
+  display: inline-block;
 }
 
-@keyframes expand {
-  0% {
-    transform: scale(0.8);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.2);
-    opacity: 0.2;
-  }
-  100% {
-    transform: scale(0.8);
-    opacity: 0.8;
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateX(-50%) translateY(0);
-  }
-  50% {
-    transform: translateX(-50%) translateY(-5px);
-  }
-}
-
-/* Mobile Optimizations */
-@media (max-width: 768px) {
-  .user-marker {
-    width: 32px;
-    height: 32px;
-  }
-
-  .companion-indicator {
-    font-size: 20px;
-    top: -16px;
-  }
-
-  .pulsing-ring {
-    width: 80px;
-    height: 80px;
-  }
-
-  .companion-status {
-    padding: 6px 12px;
-  }
-
-  .companion-icon {
-    font-size: 20px;
-  }
-
-  .companion-name {
-    font-size: 14px;
-  }
-}
-
-/* iOS Specific Fixes */
-@supports (-webkit-touch-callout: none) {
-  .map-container {
-    height: -webkit-fill-available;
-  }
-}
-
-/* Servitor Markers */
-.servitor-marker {
+/* Update marker styles to use companion instead of servitor */
+.companion-marker {
   width: 48px;
   height: 48px;
   background: rgba(255, 148, 148, 0.1);
@@ -1124,7 +1075,7 @@
   position: relative;
 }
 
-.servitor-marker::before {
+.companion-marker::before {
   content: '';
   position: absolute;
   top: -10px;
@@ -1137,37 +1088,37 @@
   transition: opacity 0.3s ease;
 }
 
-.servitor-marker.nearby {
+.companion-marker.nearby {
   background: rgba(255, 148, 148, 0.2);
   border-color: rgba(255, 148, 148, 0.8);
   animation: markerFloat 3s ease-in-out infinite;
 }
 
-.servitor-marker.nearby::before {
+.companion-marker.nearby::before {
   opacity: 1;
   animation: pulseRing 2s ease-out infinite;
 }
 
-.servitor-marker .servitor-icon {
+.companion-marker .companion-icon {
   font-size: 24px;
   filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5));
   transition: transform 0.3s ease;
 }
 
-.servitor-marker:hover .servitor-icon {
+.companion-marker:hover .companion-icon {
   transform: scale(1.2);
 }
 
-.servitor-marker:not(.nearby) {
+.companion-marker:not(.nearby) {
   filter: grayscale(1) opacity(0.5);
   animation: markerIdle 4s ease-in-out infinite;
 }
 
-.servitor-marker:not(.nearby):hover {
+.companion-marker:not(.nearby):hover {
   filter: grayscale(0.5) opacity(0.7);
 }
 
-.servitor-marker:not(.nearby):hover::after {
+.companion-marker:not(.nearby):hover::after {
   content: '❌';
   position: absolute;
   top: -20px;
@@ -1178,6 +1129,8 @@
   text-shadow: 0 0 10px rgba(255, 148, 148, 0.5);
   animation: fadeInOut 1s ease-in-out infinite;
 }
+
+/* Keep existing animations */
 
 /* Spawn animation */
 @keyframes spawnIn {
@@ -1239,40 +1192,23 @@
 
 /* Mobile optimizations */
 @media (max-width: 768px) {
-  .servitor-marker {
+  .companion-marker {
     width: 40px;
     height: 40px;
   }
 
-  .servitor-marker .servitor-icon {
+  .companion-marker .companion-icon {
     font-size: 20px;
   }
 
-  .servitor-marker.nearby {
+  .companion-marker.nearby {
     animation: markerFloat 2s ease-in-out infinite;
   }
 }
 
-/* Add new spawn effect */
-.spawn-effect {
-  position: absolute;
-  pointer-events: none;
-  width: 200px;
-  height: 200px;
-  transform: translate(-50%, -50%);
-  animation: spawnEffect 2s ease-out forwards;
-}
-
-@keyframes spawnEffect {
-  0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0;
-  }
-  50% {
-    opacity: 0.8;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0;
+/* iOS Specific Fixes */
+@supports (-webkit-touch-callout: none) {
+  .map-container {
+    height: -webkit-fill-available;
   }
 }

@@ -1,75 +1,70 @@
 import { AstraDB } from "@datastax/astra-db-ts";
 import OpenAI from "openai";
+import BaseContextGenerator from "@/lib/companions/contextGenerators/baseContext";
+import HarmoniContextGenerator from "@/lib/companions/contextGenerators/harmoniContext";
+import LogisContextGenerator from "@/lib/companions/contextGenerators/logisContext";
+import NexusContextGenerator from "@/lib/companions/contextGenerators/nexusContext";
+
+const COMPANION_TYPES = {
+  'base-loob': BaseContextGenerator,
+  'harmoni': HarmoniContextGenerator,
+  'logis': LogisContextGenerator,
+  'nexus': NexusContextGenerator
+};
 
 export default async function generateDocContext(
   latestMessage: string,
   astraDb: AstraDB,
   openai: OpenAI,
-  contextPath?: string
+  contextPath?: string,
+  companionType: string = 'base-loob'
 ): Promise<string> {
   try {
-    console.log("Generating embedding for user query...");
+    console.log("=== Starting Context Generation ===");
+    console.log(`Companion Type: ${companionType}`);
+    console.log(`Context Path: ${contextPath || '/contexts/base'}`);
+    console.log(`Message: "${latestMessage.substring(0, 100)}..."`);
+
+    // Validate the companion type
+    if (!COMPANION_TYPES[companionType]) {
+      console.warn(`Unknown companion type: ${companionType}, falling back to base-loob`);
+      companionType = 'base-loob';
+    }
     
-    // Generate embedding for the user query
-    const embeddingRes = await openai.embeddings.create({
-      model: "text-embedding-ada-002",
-      input: latestMessage,
-    });
-
-    const embedding = embeddingRes.data[0].embedding;
-    const messagesCollection = await astraDb.collection("messages");
-
-    // Build the query based on contextPath
-    const query: any = {
-      $vector: embedding,
-    };
-
-    // If contextPath is provided, add it to the query
-    if (contextPath) {
-      query.contextPath = contextPath;
+    // Get the appropriate context generator class
+    const ContextGeneratorClass = COMPANION_TYPES[companionType];
+    
+    // Create an instance of the context generator
+    const contextGenerator = new ContextGeneratorClass(astraDb, openai);
+    
+    // Verify database connection and check library collection
+    try {
+      const collection = await astraDb.collection("library");
+      const count = await collection.count({});
+      console.log(`Total documents in library: ${count}`);
+    } catch (dbError) {
+      console.error("Database connection error:", dbError);
+      throw new Error("Failed to connect to database");
+    }
+    
+    // Generate context using the specialized generator
+    const context = await contextGenerator.generateContext(latestMessage, contextPath || '/contexts/base');
+    
+    if (!context) {
+      console.log("No context generated - this might indicate a data issue");
+      // Return a minimal context to prevent complete hallucination
+      return `Note: I should only discuss features and capabilities that I can verify in the available data. Currently, I don't have specific information about ${companionType === 'base-loob' ? 'the app' : 'this topic'}.`;
     }
 
-    // Find similar documents
-    const documents = await messagesCollection
-      .find(query, {
-        sort: {
-          $vector: embedding,
-        },
-        limit: 5,
-      })
-      .toArray();
+    console.log("=== Context Generation Complete ===");
+    console.log(`Generated context length: ${context.length} characters`);
+    
+    return context;
 
-    if (!documents || documents.length === 0) {
-      console.log("No relevant documents found.");
-      return "";
-    }
-
-    // Format retrieved documents
-    const formattedDocuments = documents.map((doc) => {
-      const title = doc.title || "Untitled";
-      
-      if (doc.dataType === "memory") {
-        return `Title: ${title}\nContent: ${doc.content || "No content available"}`;
-      } else if (doc.dataType === "userEntry") {
-        return `
-          Title: ${title}
-          Offering Type: ${doc.offeringType || "Unknown"}
-          Description: ${doc.description || "No description available"}
-          Location: ${doc.location || "Unknown"}
-          Email: ${doc.email || "No email provided"}
-          Phone: ${doc.phone || "No phone number provided"}
-        `;
-      } else {
-        return `Title: ${title}\nData Type: Unrecognized`;
-      }
-    });
-
-    console.log("Formatted retrieved documents successfully.");
-
-    return formattedDocuments.join("\n\n");
   } catch (error) {
-    console.error("Error generating document context:", error);
-    return "An error occurred while retrieving library listings. Please try again later.";
+    console.error("Error in generateDocContext:", error);
+    // Return a safe fallback that prevents hallucination
+    return "I apologize, but I'm having trouble accessing the necessary information. I should only make statements about features and capabilities that I can verify.";
   }
 }
   

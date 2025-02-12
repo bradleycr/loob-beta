@@ -14,11 +14,18 @@ function getFileExtension(mimeType: string): string {
     'audio/wav': 'wav',
     'audio/x-m4a': 'm4a',
     'audio/aac': 'aac',
-    'audio/webm;codecs=opus': 'webm',  // Add explicit support for opus codec
+    'audio/webm;codecs=opus': 'webm',
     'audio/ogg': 'ogg',
     'audio/ogg;codecs=opus': 'ogg'
   };
-  return mimeToExt[mimeType] || 'webm';
+
+  // Default to webm for unknown types
+  const ext = mimeToExt[mimeType];
+  if (!ext) {
+    console.log(`⚠️ Unknown MIME type: ${mimeType}, defaulting to webm`);
+    return 'webm';
+  }
+  return ext;
 }
 
 // Initialize OpenAI with error handling
@@ -89,35 +96,49 @@ export async function POST(request: NextRequest) {
       
       // Convert File to Blob with explicit type handling
       const arrayBuffer = await audioFile.arrayBuffer();
-      const mimeType = audioFile.type || 'audio/webm';
-      const extension = getFileExtension(mimeType);
       
-      // Create a new File with proper naming and type
-      const fileName = `audio-${Date.now()}.${extension}`;
-      const file = new File([arrayBuffer], fileName, {
-        type: mimeType
-      });
-
-      // Log file details before sending to OpenAI
-      console.log('Prepared file for OpenAI:', {
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        extension
-      });
-
-      // Validate file before sending to OpenAI
-      if (file.size === 0) {
-        throw new Error('File conversion resulted in empty file');
+      // Validate minimum file size (36 bytes is too small for valid audio)
+      if (arrayBuffer.byteLength < 1024) { // Minimum 1KB
+        throw new Error('Audio file is too small to be valid');
       }
 
+      // Ensure proper MIME type based on file extension and content
+      let mimeType = 'audio/webm'; // Default to webm
+      if (audioFile.name.endsWith('.webm')) {
+        mimeType = 'audio/webm';
+      } else if (audioFile.name.endsWith('.m4a') || audioFile.type === 'audio/mp4') {
+        mimeType = 'audio/mp4';
+      } else if (audioFile.name.endsWith('.mp3')) {
+        mimeType = 'audio/mpeg';
+      } else if (audioFile.name.endsWith('.wav')) {
+        mimeType = 'audio/wav';
+      }
+      
+      // Create a temporary file path
+      const tempDir = tmpdir();
+      const tempPath = join(tempDir, `audio-${Date.now()}.${getFileExtension(mimeType)}`);
+      
+      // Write the buffer to a temporary file
+      await writeFile(tempPath, Buffer.from(arrayBuffer));
+      
+      // Log file details before sending to OpenAI
+      console.log('Prepared file for OpenAI:', {
+        path: tempPath,
+        type: mimeType,
+        size: arrayBuffer.byteLength
+      });
+
+      // Send the file from disk to OpenAI
       const transcription = await openai.audio.transcriptions.create({
-        file: file,
+        file: await import('fs').then(fs => fs.createReadStream(tempPath)),
         model: 'whisper-1',
         response_format: 'json',
         temperature: 0.3,
         language: 'en'
       });
+
+      // Clean up temp file
+      await import('fs/promises').then(fs => fs.unlink(tempPath).catch(() => {}));
 
       if (!transcription.text) {
         throw new Error('No transcription text received from OpenAI');

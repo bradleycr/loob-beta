@@ -94,28 +94,54 @@ export async function GET(request: NextRequest) {
 
     // Build the user object
     const userObj = {
+      userId: uid,
       pseudonym: userDoc.pseudonym ?? uid,
       email: userDoc.email ?? "",
       phone: userDoc.phone ?? "",
       description: userDoc.description ?? "",
+      hasChosenCompanion: userDoc.hasChosenCompanion ?? false,
+      activeCompanion: userDoc.activeCompanion ?? null,
+      discoveredCompanions: userDoc.discoveredCompanions ?? []
     };
 
-    // Filter docs that are considered "entries" (like dataType === 'userEntry', 'memory', or any logic)
+    // Filter docs that are considered "entries"
     const entryDocs = docs.filter(
       (doc) =>
         doc.dataType === "userEntry" ||
         doc.dataType === "memory" ||
-        doc.offeringType // or any logic you prefer
+        doc.dataType === "daily_dump" ||
+        doc.offeringType
     );
 
     // Map them to the shape your Profile expects
     const entries = entryDocs.map(transformDocToVenue);
 
-    // Return combined user + entries
+    // Get discoveries
+    const discoveries = docs.filter(doc => doc.dataType === "discovery")
+      .map(doc => ({
+        id: doc._id,
+        type: doc.type,
+        timestamp: doc.timestamp,
+        details: doc.details
+      }));
+
+    // Return combined data
     return NextResponse.json(
       {
         user: userObj,
         entries,
+        discoveries,
+        connectedLoobricates: docs.filter(doc => doc.dataType === "loobricate")
+          .map(doc => ({
+            id: doc._id || doc.id || `loobricate-${Date.now()}`,
+            name: doc.name || 'Unnamed Loobricate',
+            type: doc.type || 'community',
+            role: doc.role || 'member',
+            description: doc.description || '',
+            tags: doc.tags || [],
+            members: doc.members || [],
+            admins: doc.admins || []
+          }))
       },
       { status: 200 }
     );

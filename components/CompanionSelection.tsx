@@ -1,24 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Servitor } from './ServitorManager';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Companion } from './CompanionManager';
 import { useGlobalState } from './GlobalStateContext';
 import './CompanionSelection.css';
 
 interface CompanionSelectionProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (servitor: Servitor) => void;
-  initialServitor?: Servitor;
+  onSelect: (companion: Companion) => void;
+  initialCompanion?: Companion;
 }
 
-const PHASES = {
-  INTRO: 'intro',
-  MEET: 'meet',
-  CHOOSE: 'choose',
-  RITUAL: 'ritual',
-  CONFIRM: 'confirm'
-};
-
-const defaultServitors: Servitor[] = [
+const defaultCompanions: Companion[] = [
   {
     id: 'logis',
     name: 'Logis',
@@ -48,277 +41,276 @@ const defaultServitors: Servitor[] = [
   }
 ];
 
-const getServitorIntroText = (servitor: Servitor) => {
-  switch (servitor.id) {
-    case 'logis':
-      return "I am Logis, your Architect's Companion. Together we'll create structure from chaos, turning ideas into reality through precise planning and resource management. Are you ready to build something extraordinary?";
-    case 'harmoni':
-      return "I am Harmoni, your Explorer's Companion. Through our connection, we'll navigate the delicate balance of energy and consciousness, creating spaces for transformation. Shall we begin our journey?";
-    case 'nexus':
-      return "I am Nexus, your Alchemist's Companion. Our bond will weave networks of possibility, connecting resources with needs and people with purpose. Are you prepared to catalyze change?";
-    default:
-      return "";
-  }
-};
-
 const CompanionSelection: React.FC<CompanionSelectionProps> = ({ 
   isOpen, 
   onClose, 
   onSelect,
-  initialServitor 
+  initialCompanion
 }) => {
-  const { setUserState, isAnonymous } = useGlobalState();
-  const [phase, setPhase] = useState(initialServitor ? PHASES.RITUAL : PHASES.INTRO);
-  const [selectedServitor, setSelectedServitor] = useState<Servitor | null>(initialServitor || null);
-  const [dialogText, setDialogText] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const [shouldSkipAnimation, setShouldSkipAnimation] = useState(false);
-  const [ritualProgress, setRitualProgress] = useState(0);
-  const [isRitualComplete, setIsRitualComplete] = useState(false);
-
-  const anonymousIntroText = "Welcome to Loob! I'm here to help you discover and connect with underground culture, events, and resources. Log in to unlock personalized companions and enhanced features.";
-  
-  const introText = "Welcome, seeker! I'm Professor Loob, your guide into this realm of community and connection. Let's find your perfect companion for this journey...";
-  
-  const meetText = "Three unique Servitors await, each with special gifts to share. Feel their energy and choose the one that resonates with your spirit...";
+  const { setUserState } = useGlobalState();
+  const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
+  const [phase, setPhase] = useState<'intro' | 'selection' | 'ritual' | 'completion'>('intro');
+  const [dialogText, setDialogText] = useState('Welcome, seeker. To begin your journey with Loob, you must choose a companion. Each has unique gifts to share, and while you start with one, you may discover others along your path.');
+  const [typedText, setTypedText] = useState('');
+  const [isTyping, setIsTyping] = useState(true);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
-    if (isOpen) {
-      setPhase(initialServitor ? PHASES.RITUAL : PHASES.INTRO);
-      setSelectedServitor(initialServitor || null);
-      setRitualProgress(0);
-      setIsRitualComplete(false);
-      typeText(isAnonymous ? anonymousIntroText : introText);
+    if (!isOpen) {
+      setSelectedCompanion(null);
+      setPhase('intro');
+      setCurrentIndex(0);
     }
-    return () => {
-      setShouldSkipAnimation(false);
+  }, [isOpen]);
+
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+    
+    const typeText = async () => {
+      setIsTyping(true);
+      setTypedText('');
+      
+      for (let i = 0; i <= dialogText.length; i++) {
+        await new Promise(resolve => {
+          timeoutId = setTimeout(resolve, 30);
+        });
+        setTypedText(dialogText.slice(0, i));
+      }
+      
       setIsTyping(false);
     };
-  }, [isOpen, isAnonymous, initialServitor]);
 
-  const typeText = async (text: string) => {
-    if (shouldSkipAnimation) {
-      setDialogText(text);
-      setIsTyping(false);
-      return;
-    }
+    typeText();
 
-    setIsTyping(true);
-    let currentText = '';
+    return () => clearTimeout(timeoutId);
+  }, [dialogText]);
+
+  const handleCompanionSelect = (companion: Companion) => {
+    setSelectedCompanion(companion);
+    setDialogText(`Ah, you are drawn to ${companion.name}. Their energy resonates with yours. Shall we begin the summoning?`);
+  };
+
+  const handleBeginRitual = () => {
+    if (!selectedCompanion) return;
     
-    try {
-      for (let i = 0; i < text.length; i++) {
-        if (shouldSkipAnimation) {
-          setDialogText(text);
-          break;
+    setPhase('ritual');
+    setDialogText(`Close your eyes. Feel the energy building as we summon ${selectedCompanion.name}...`);
+    
+    setTimeout(() => {
+      setDialogText(`${selectedCompanion.name} approaches...`);
+      setTimeout(() => {
+        setDialogText(`${selectedCompanion.name} has been summoned! They are now your companion.`);
+        setTimeout(() => {
+          setPhase('completion');
+          setDialogText(`${selectedCompanion.name} is ready to assist you on your journey.`);
+        }, 2000);
+      }, 2000);
+    }, 2000);
+  };
+
+  const handleConfirm = async () => {
+    if (selectedCompanion) {
+      // Get current state to preserve existing discovered companions
+      const existingState = localStorage.getItem('userState');
+      const parsedState = existingState ? JSON.parse(existingState) : {};
+      const existingDiscovered = parsedState.discoveredCompanions || [];
+
+      // Create new state with merged discovered companions
+      const newState = {
+        activeCompanion: selectedCompanion,
+        hasChosenCompanion: true,
+        discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
+      };
+
+      // Update local state
+      setUserState(newState);
+      
+      // Update localStorage
+      const userState = localStorage.getItem('userState');
+      if (userState) {
+        const parsedState = JSON.parse(userState);
+        const updatedState = {
+          ...parsedState,
+          ...newState
+        };
+        localStorage.setItem('userState', JSON.stringify(updatedState));
+
+        // Persist to AstraDB
+        try {
+          const response = await fetch(`/api/users/${parsedState.userId}/companions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(newState)
+          });
+
+          if (!response.ok) {
+            console.error('Failed to persist companion data to AstraDB');
+          }
+        } catch (error) {
+          console.error('Error persisting companion data:', error);
         }
-        currentText += text[i];
-        setDialogText(currentText);
-        await new Promise(resolve => setTimeout(resolve, 30));
       }
-    } finally {
-      setIsTyping(false);
+      
+      onSelect(selectedCompanion);
+      onClose();
+    }
+  };
+
+  const handleContinue = () => {
+    if (phase === 'intro') {
+      setPhase('selection');
+      setDialogText('Three unique companions await. Feel their energy and choose the one that resonates with your spirit...');
     }
   };
 
   const handleNext = () => {
-    if (isTyping) {
-      setShouldSkipAnimation(true);
-      return;
-    }
-
-    switch (phase) {
-      case PHASES.INTRO:
-        setPhase(PHASES.MEET);
-        typeText(meetText);
-        break;
-      case PHASES.MEET:
-        setPhase(PHASES.CHOOSE);
-        break;
-      case PHASES.CHOOSE:
-        if (selectedServitor) {
-          setPhase(PHASES.RITUAL);
-          beginRitual();
-        }
-        break;
-      case PHASES.RITUAL:
-        if (isRitualComplete) {
-          setPhase(PHASES.CONFIRM);
-          typeText(getServitorIntroText(selectedServitor!));
-        }
-        break;
-      case PHASES.CONFIRM:
-        if (selectedServitor) {
-          setUserState({
-            activeServitor: selectedServitor,
-            hasChosenCompanion: true
-          });
-          
-          const userState = localStorage.getItem('userState');
-          if (userState) {
-            const updatedState = {
-              ...JSON.parse(userState),
-              activeServitor: selectedServitor,
-              hasChosenCompanion: true
-            };
-            localStorage.setItem('userState', JSON.stringify(updatedState));
-          }
-          
-          onSelect(selectedServitor);
-          onClose();
-        }
-        break;
-    }
+    setCurrentIndex((prevIndex) => (prevIndex + 1) % defaultCompanions.length);
   };
 
-  const beginRitual = async () => {
-    setRitualProgress(0);
-    setIsRitualComplete(false);
-    typeText("Initiating the bonding ritual... Feel the connection forming...");
-    
-    for (let i = 0; i <= 100; i += 10) {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setRitualProgress(i);
-    }
-
-    setIsRitualComplete(true);
-    if (selectedServitor) {
-      typeText(getServitorIntroText(selectedServitor));
-    }
-  };
-
-  const handleServitorSelect = (servitor: Servitor) => {
-    setSelectedServitor(servitor);
-    typeText(`The ${servitor.name} resonates with your energy. They embody ${servitor.traits?.join(", ").toLowerCase()}. Shall we begin the bonding ritual?`);
+  const handlePrev = () => {
+    setCurrentIndex((prevIndex) => 
+      prevIndex === 0 ? defaultCompanions.length - 1 : prevIndex - 1
+    );
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="companion-selection-overlay">
+    <motion.div
+      className="companion-selection-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+    >
       <div className="companion-selection-container">
         <div className="companion-selection-content">
-          {/* Basic Loob Section for Anonymous Users */}
-          {isAnonymous ? (
-            <div className="professor-section">
-              <div className="professor-avatar">
-                <img 
-                  src="/favicon.ico" 
-                  alt="Loob" 
-                  width={48} 
-                  height={48}
-                  className="basic-loob-icon"
-                />
-              </div>
-              <div className="dialog-box">
-                <p className={`dialog-text ${isTyping ? 'typing' : ''}`}>{dialogText}</p>
-                <div className="anonymous-note">
-                  <p>Log in to unlock personalized companions and enhanced features</p>
-                  <button 
-                    onClick={onClose}
-                    className="next-button"
-                  >
-                    Continue as Guest →
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* Existing Professor and Dialog Section */}
-              {(phase === PHASES.INTRO || phase === PHASES.MEET || phase === PHASES.CHOOSE) && (
-                <div className="professor-section">
-                  <div className="professor-avatar">
-                    🧙‍♂️
-                  </div>
-                  <div className="dialog-box">
-                    <p className={`dialog-text ${isTyping ? 'typing' : ''}`}>{dialogText}</p>
-                    {!isTyping && phase !== PHASES.CHOOSE && (
-                      <button 
-                        onClick={handleNext}
-                        className="next-button"
-                      >
-                        Next →
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+          <div className="professor-section">
+            <div className="professor-avatar">🧙‍♂️</div>
+            <motion.div 
+              className="dialog-box"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+            >
+              <p className={`dialog-text ${isTyping ? 'typing' : ''}`}>
+                {typedText}
+              </p>
+            </motion.div>
+          </div>
 
-              {/* Servitor Selection Section */}
-              {phase === PHASES.CHOOSE && (
-                <div className="servitor-selection">
-                  <h2 className="text-2xl font-bold text-white mb-6">Choose Your Companion</h2>
-                  <div className="servitor-grid">
-                    {defaultServitors.map((servitor) => (
-                      <button
-                        key={servitor.id}
-                        onClick={() => handleServitorSelect(servitor)}
-                        className={`servitor-card ${selectedServitor?.id === servitor.id ? 'selected' : ''}`}
-                      >
-                        <div className="servitor-icon">{servitor.icon}</div>
-                        <h3 className="servitor-name">{servitor.name}</h3>
-                        <p className="servitor-description">{servitor.description}</p>
-                        <div className="servitor-traits">
-                          {servitor.traits?.map((trait, index) => (
-                            <span key={index} className="trait-tag">{trait}</span>
-                          ))}
-                        </div>
-                      </button>
+          <AnimatePresence mode="wait">
+            {phase === 'intro' && (
+              <motion.button
+                onClick={handleContinue}
+                className="btn btn-primary w-full sm:w-auto mx-auto"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                Begin Your Journey
+              </motion.button>
+            )}
+
+            {phase === 'selection' && (
+              <motion.div 
+                className="companion-carousel"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                <div 
+                  className="carousel-container"
+                  style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+                >
+                  {defaultCompanions.map((companion, index) => (
+                    <motion.div
+                      key={companion.id}
+                      className={`companion-card ${selectedCompanion?.id === companion.id ? 'selected' : ''}`}
+                      onClick={() => handleCompanionSelect(companion)}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <div className="companion-icon">{companion.icon}</div>
+                      <h3 className="companion-name">{companion.name}</h3>
+                      <p className="companion-description">{companion.description}</p>
+                      <div className="companion-traits">
+                        {companion.traits.map((trait) => (
+                          <span key={trait} className="trait-tag">
+                            {trait}
+                          </span>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+
+                <div className="carousel-controls">
+                  <button 
+                    onClick={handlePrev}
+                    className="carousel-nav"
+                    aria-label="Previous companion"
+                  >
+                    ←
+                  </button>
+
+                  <div className="carousel-dots">
+                    {defaultCompanions.map((_, index) => (
+                      <div
+                        key={index}
+                        className={`carousel-dot ${index === currentIndex ? 'active' : ''}`}
+                        onClick={() => setCurrentIndex(index)}
+                      />
                     ))}
                   </div>
-                  {selectedServitor && (
-                    <button 
-                      onClick={handleNext}
-                      className="confirm-button"
-                    >
-                      Begin Ritual with {selectedServitor.name}
-                    </button>
-                  )}
-                </div>
-              )}
 
-              {/* Ritual Section */}
-              {phase === PHASES.RITUAL && selectedServitor && (
-                <div className="ritual-section">
-                  <div className="ritual-circle">
-                    <div className="servitor-icon large ritual-icon">{selectedServitor.icon}</div>
-                    <div className="ritual-progress" style={{ '--progress': `${ritualProgress}%` } as any}>
-                      <div className="ritual-energy"></div>
-                    </div>
-                  </div>
-                  <div className="ritual-text">
-                    <p className={`dialog-text ${isTyping ? 'typing' : ''}`}>{dialogText}</p>
-                    {!isTyping && isRitualComplete && (
-                      <button onClick={handleNext} className="next-button">
-                        Complete Ritual →
-                      </button>
-                    )}
-                  </div>
+                  <button 
+                    onClick={handleNext}
+                    className="carousel-nav"
+                    aria-label="Next companion"
+                  >
+                    →
+                  </button>
                 </div>
-              )}
-
-              {/* Confirmation Section */}
-              {phase === PHASES.CONFIRM && selectedServitor && (
-                <div className="confirmation-section">
-                  <div className="selected-servitor-card">
-                    <div className="servitor-icon large">{selectedServitor.icon}</div>
-                    <h2 className="text-2xl font-bold text-white mb-2">You've Summoned {selectedServitor.name}</h2>
-                    <p className="text-gray-300 mb-4">{selectedServitor.description}</p>
-                    <button 
-                      onClick={handleNext}
-                      className="start-journey-button"
-                    >
-                      Begin Your Journey Together
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
+
+        <AnimatePresence>
+          {selectedCompanion && phase === 'selection' && !isTyping && (
+            <motion.button
+              onClick={handleBeginRitual}
+              className="btn btn-primary w-full sm:w-auto mx-auto mt-4"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              Begin Summoning
+            </motion.button>
+          )}
+
+          {phase === 'completion' && !isTyping && (
+            <motion.button
+              onClick={handleConfirm}
+              className="btn btn-primary w-full sm:w-auto mx-auto mt-4"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              Begin Your Journey
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
+    </motion.div>
   );
 };
 

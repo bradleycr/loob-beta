@@ -66,7 +66,7 @@ const Header: React.FC<HeaderProps> = ({
     height={24}
     className="h-6 w-6 mr-2"
   />
-  Loob
+  Chat
 </button>
 
 <button

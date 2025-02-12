@@ -1,37 +1,46 @@
 import PromptSuggestionButton from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
 
-const servitorPrompts = {
+const companionPrompts = {
   'logis': [
-    "Help me plan an event",
-    "I need to track resources",
-    "Optimize my event logistics"
+    "Help me plan an event layout",
+    "Track equipment inventory",
+    "Create a budget breakdown",
+    "Optimize event schedule"
   ],
   'harmoni': [
-    "Guide me in vibe curation",
-    "Help with harm reduction",
-    "Support my integration process"
+    "I want to contribute to science",
+    "Suggest music for the vibe",
+    "Safety guidelines for the space",
+    "Integration practices"
   ],
   'nexus': [
-    "Connect me with resources",
-    "Help build collaborations",
-    "Map community connections"
+    "Find collaboration opportunities",
+    "Share resources with others",
+    "Map community connections",
+    "Build decentralized networks"
+  ],
+  'base-loob': [
+    "Show me around the app",
+    "Discover new companions",
+    "Learn about features",
+    "Connect with community"
   ]
 };
 
-// Updated anonymous user prompts
+// Default prompts for anonymous users
 const defaultPrompts = [
-  "Find underground events near me",
-  "Connect me with local resources",
-  "Learn about harm reduction",
-  "Discover community spaces"
+  "Show me around the app",
+  "Find local events",
+  "Learn about features",
+  "Connect with community"
 ];
 
 const PromptSuggestionRow = ({ onPromptClick }) => {
-  const { activeServitor, isAnonymous } = useGlobalState();
+  const { activeCompanion, isAnonymous } = useGlobalState();
   
-  const prompts = (!isAnonymous && activeServitor?.id) 
-    ? servitorPrompts[activeServitor.id] || defaultPrompts
+  const prompts = (!isAnonymous && activeCompanion?.id) 
+    ? companionPrompts[activeCompanion.id] || defaultPrompts
     : defaultPrompts;
   
   return (

@@ -14,6 +14,8 @@ const astraDb = new AstraDB(
   ASTRA_DB_NAMESPACE
 );
 
+export { astraDb };
+
 /**
  * Initializes a collection with vector capabilities.
  * @param {string} collectionName - Name of the collection.

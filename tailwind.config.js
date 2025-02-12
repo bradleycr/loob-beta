@@ -1,10 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
-    './app/**/*.{js,ts,jsx,tsx}', // If using the App Router
-    './components/**/*.{js,ts,jsx,tsx}',
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}',
     './layouts/**/*.{js,ts,jsx,tsx}',
-    './lib/**/*.{js,ts,jsx,tsx}',
+    './lib/**/*.{js,ts,jsx,tsx,mdx}',
     './styles/**/*.css',
   ],  
   theme: {
@@ -50,6 +50,10 @@ module.exports = {
           light: '#FFFFFF',
           dark: '#121212',
         },
+        brand: {
+          primary: '#2563EB',
+          secondary: '#10B981'
+        }
       },
       screens: {
         'xs': '360px',

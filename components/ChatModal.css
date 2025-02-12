@@ -100,6 +100,15 @@ html, body {
   margin-bottom: 0.5rem;
 }
 
+.talk-bubble.agent {
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(4px);
+}
+
+.talk-bubble.agent svg {
+  opacity: 0.02;
+}
+
 .talk-bubble:not(.user) {
   border-bottom-left-radius: 0;
   float: left;

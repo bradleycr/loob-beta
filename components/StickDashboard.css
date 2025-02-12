@@ -111,34 +111,25 @@
 }
 
 .tab-button {
-  position: relative;
-  z-index: 3;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0.75rem 1rem;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  color: #9ca3af;
   font-size: 0.875rem;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  opacity: 0.7;
+  font-weight: 500;
+  transition: all 0.2s;
 }
 
 .tab-button:hover {
-  opacity: 1;
-  color: var(--text-primary);
   background: rgba(255, 255, 255, 0.05);
+  color: white;
 }
 
 .tab-button.active {
-  color: var(--text-primary);
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--border-primary);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
 }
 
 .tab-button svg {
@@ -149,87 +140,73 @@
 
 /* Progress bar styling */
 .training-progress {
-  width: 100%;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 1px;
+  width: 200px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
   overflow: hidden;
-  margin: 1rem 0;
+  margin-bottom: 1rem;
 }
 
 .progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, 
-    rgba(255, 182, 193, 0.5),
-    rgba(255, 218, 185, 0.5)
-  );
-  border-radius: 1px;
-  transition: width 0.3s ease;
+  background: linear-gradient(90deg, #ec4899, #f97316);
+  border-radius: 2px;
+  position: relative;
 }
 
 .progress-glow {
   position: absolute;
   top: 0;
+  left: 0;
   right: 0;
-  width: 20px;
-  height: 100%;
-  background: linear-gradient(90deg, 
-    transparent,
-    rgba(255, 255, 255, 0.1),
-    transparent
-  );
-  animation: progressGlow 1.5s infinite;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  animation: progress-glow 1.5s linear infinite;
 }
 
-@keyframes progressGlow {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(500%); }
+@keyframes progress-glow {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .dashboard-content {
   position: relative;
   z-index: 1;
-  padding: 1.5rem;
-  min-height: 400px;
 }
 
 .loading-state {
-  position: relative;
-  z-index: 2;
-  text-align: center;
   padding: 2rem;
-  color: var(--text-secondary);
+  border-radius: 1rem;
   background: rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
-  backdrop-filter: blur(4px);
-  animation: fadeIn 0.5s ease-out;
+  backdrop-filter: blur(12px);
+  text-align: center;
 }
 
 .error-message {
-  position: relative;
-  z-index: 4;
-  background: rgba(255, 0, 0, 0.1);
-  border: 1px solid rgba(255, 0, 0, 0.2);
-  border-radius: 8px;
-  padding: 1rem;
-  margin: 1rem 0;
-  backdrop-filter: blur(5px);
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .validation-error {
-  margin: 0.5rem 0;
-  padding: 0.75rem;
-  border-radius: 6px;
-  background: var(--background-secondary);
-  animation: slideIn 0.3s ease-out;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.2);
 }
 
 .validation-error.error {
-  border-left: 3px solid #ff4444;
+  border-left: 4px solid #ef4444;
 }
 
 .validation-error.warning {
-  border-left: 3px solid #ffbb33;
+  border-left: 4px solid #f59e0b;
 }
 
 .dataset-info {
@@ -266,23 +243,19 @@
 }
 
 .debug-toggle {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.5rem;
   padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
   font-size: 0.875rem;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  margin-top: 1rem;
+  transition: all 0.2s;
 }
 
 .debug-toggle:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 /* Loading Spinner */
@@ -310,17 +283,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
   }
 }
 
@@ -355,4 +317,9 @@
   .tab-button {
     padding: 0.75rem 1.25rem;
   }
+}
+
+/* Remove glass effect classes as we're using more modern styling */
+.glass-effect {
+  background: transparent;
 } 

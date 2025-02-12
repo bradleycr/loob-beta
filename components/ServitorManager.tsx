@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useGlobalState } from './GlobalStateContext';
-import ServitorInfoModal from './ServitorInfoModal';
-import './ServitorManager.css';
+import CompanionInfoModal from './CompanionInfoModal';
+import './CompanionManager.css';
 
-export interface Servitor {
+export interface Companion {
   id: string;
   name: string;
   description: string;
@@ -18,9 +18,10 @@ export interface Servitor {
     lng: number;
     radius: number; // meters
   };
+  isBaseCompanion?: boolean;
 }
 
-export const defaultServitors: Servitor[] = [
+export const defaultCompanions: Companion[] = [
   {
     id: 'logis',
     name: 'Logis',
@@ -68,58 +69,103 @@ export const defaultServitors: Servitor[] = [
   }
 ];
 
-interface ServitorManagerProps {
+export const baseLoobCompanion: Companion = {
+  id: 'base-loob',
+  name: 'Loob',
+  description: 'Your guide to navigating the app and discovering resources',
+  systemPrompt: "Hi there! I'm Loob. I can help you navigate the app, understand its features, and discover resources.",
+  icon: '/favicon.ico',
+  traits: ['Helpful', 'Knowledgeable', 'Friendly'],
+  level: 1,
+  isBaseCompanion: true
+};
+
+interface CompanionManagerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (servitor: Servitor) => void;
+  onSelect: (companion: Companion) => void;
 }
 
-export default function ServitorManager({ isOpen, onClose, onSelect }: ServitorManagerProps) {
-  const { userId, isAnonymous, discoveredServitors = [] } = useGlobalState();
-  const [selectedServitor, setSelectedServitor] = useState<Servitor | null>(null);
+export default function CompanionManager({ isOpen, onClose, onSelect }: CompanionManagerProps) {
+  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion } = useGlobalState();
+  const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
 
   if (!isOpen) return null;
 
-  // Filter servitors to only show discovered ones
-  const availableServitors = defaultServitors.filter(servitor => 
-    discoveredServitors.includes(servitor.id)
-  );
-
-  const handleServitorSelect = (servitor: Servitor) => {
-    setSelectedServitor(servitor);
-  };
-
-  const handleConfirmSelection = () => {
-    if (selectedServitor) {
-      onSelect(selectedServitor);
-      onClose();
-    }
-  };
-
-  // If no discovered servitors, show a message about finding them on the map
-  if (availableServitors.length === 0) {
+  // For anonymous users, only show base Loob
+  if (isAnonymous) {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
         <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] overflow-hidden flex flex-col p-6">
-          <div className="text-center">
-            <h2 className="text-xl md:text-2xl font-semibold text-white mb-4">
-              No Companions Discovered Yet
-            </h2>
-            <p className="text-gray-400 mb-6">
-              Explore the map to find and summon companions! Each companion can be discovered at specific locations throughout the city.
-            </p>
+          <div className="flex justify-end mb-4">
             <button
               onClick={onClose}
+              className="text-gray-400 hover:text-white transition-colors p-2"
+            >
+              ✕
+            </button>
+          </div>
+          
+          <div className="text-center">
+            <h2 className="text-xl md:text-2xl font-semibold text-white mb-4">
+              Your Active Companion
+            </h2>
+            <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-6 rounded-lg relative">
+              <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
+                Active
+              </div>
+              <div className="w-16 h-16 mx-auto mb-4 relative flex items-center justify-center">
+                <img 
+                  src="/favicon.ico" 
+                  alt="Loob"
+                  className="w-full h-full object-contain transform transition-transform duration-300 hover:scale-110"
+                />
+              </div>
+              <h3 className="text-lg font-medium text-white mb-2">{baseLoobCompanion.name}</h3>
+              <p className="text-gray-400 mb-4">{baseLoobCompanion.description}</p>
+              <div className="flex flex-wrap gap-1.5 justify-center">
+                {baseLoobCompanion.traits?.map((trait, index) => (
+                  <span 
+                    key={index}
+                    className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
+                  >
+                    {trait}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <p className="text-gray-400 mb-6">
+              Log in to unlock more companions with unique abilities!
+            </p>
+            <button
+              onClick={() => window.location.reload()}
               className="px-4 py-2 bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494] rounded-lg transition-colors"
             >
-              Explore Map →
+              Log In →
             </button>
           </div>
         </div>
       </div>
     );
   }
+
+  // For logged-in users, show base Loob and discovered companions
+  const availableCompanions = [
+    baseLoobCompanion,
+    ...defaultCompanions.filter(companion => discoveredCompanions.includes(companion.id))
+  ];
+
+  const handleCompanionSelect = (companion: Companion) => {
+    setSelectedCompanion(companion);
+  };
+
+  const handleConfirmSelection = () => {
+    if (selectedCompanion) {
+      onSelect(selectedCompanion);
+      onClose();
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
@@ -147,40 +193,50 @@ export default function ServitorManager({ isOpen, onClose, onSelect }: ServitorM
               className="flex items-center gap-2 px-3 py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-sm whitespace-nowrap"
             >
               <span>ℹ️</span>
-              Servitor Guide
+              Companion Guide
             </button>
           </div>
         </div>
 
-        {/* Servitor Grid - Scrollable */}
+        {/* Companion Grid - Scrollable */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {availableServitors.map((servitor) => (
+            {availableCompanions.map((companion) => (
               <button
-                key={servitor.id}
-                onClick={() => handleServitorSelect(servitor)}
+                key={companion.id}
+                onClick={() => handleCompanionSelect(companion)}
                 className={`
                   flex flex-col items-center p-4 rounded-lg transition-all duration-300 h-full
-                  ${selectedServitor?.id === servitor.id 
+                  ${selectedCompanion?.id === companion.id 
                     ? 'bg-[#ff9494]/20 border-2 border-[#ff9494]' 
                     : 'bg-[#2a2b36] border-2 border-transparent hover:border-[#ff9494]/50'}
+                  ${activeCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
                   relative overflow-hidden group
                 `}
               >
+                {activeCompanion?.id === companion.id && (
+                  <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
+                    Active
+                  </div>
+                )}
                 <div className="relative mb-3">
-                  <span className="text-4xl md:text-5xl transform transition-transform duration-300 group-hover:scale-110 block">
-                    {servitor.icon}
-                  </span>
+                  {companion.isBaseCompanion ? (
+                    <img src={companion.icon} alt={companion.name} className="w-12 h-12 transform transition-transform duration-300 group-hover:scale-110" />
+                  ) : (
+                    <span className="text-4xl md:text-5xl transform transition-transform duration-300 group-hover:scale-110 block">
+                      {companion.icon}
+                    </span>
+                  )}
                   <span className="absolute -top-1 -right-1 bg-[#ff9494]/20 text-[#ff9494] text-xs px-2 py-0.5 rounded-full">
-                    Lvl {servitor.level}
+                    Lvl {companion.level}
                   </span>
                 </div>
                 
-                <h3 className="text-base md:text-lg font-semibold text-white mb-2">{servitor.name}</h3>
-                <p className="text-sm text-gray-400 text-center mb-3 line-clamp-2">{servitor.description}</p>
+                <h3 className="text-base md:text-lg font-semibold text-white mb-2">{companion.name}</h3>
+                <p className="text-sm text-gray-400 text-center mb-3 line-clamp-2">{companion.description}</p>
                 
                 <div className="flex flex-wrap gap-1.5 justify-center mt-auto">
-                  {servitor.traits?.map((trait, index) => (
+                  {companion.traits?.map((trait, index) => (
                     <span 
                       key={index}
                       className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
@@ -195,13 +251,13 @@ export default function ServitorManager({ isOpen, onClose, onSelect }: ServitorM
         </div>
 
         {/* Footer Actions */}
-        {selectedServitor && (
+        {selectedCompanion && (
           <div className="border-t border-[#2a2b36] p-4 md:p-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div className="text-gray-300">
-                <span className="text-base font-medium">{selectedServitor.name}</span>
+                <span className="text-base font-medium">{selectedCompanion.name}</span>
                 <span className="mx-2 text-gray-600">•</span>
-                <span className="text-gray-400">Level {selectedServitor.level}</span>
+                <span className="text-gray-400">Level {selectedCompanion.level}</span>
               </div>
               <button
                 onClick={handleConfirmSelection}
@@ -214,7 +270,7 @@ export default function ServitorManager({ isOpen, onClose, onSelect }: ServitorM
           </div>
         )}
 
-        <ServitorInfoModal
+        <CompanionInfoModal
           isOpen={showInfoModal}
           onClose={() => setShowInfoModal(false)}
         />

@@ -1,0 +1,194 @@
+.survey-modal-overlay {
+  @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4;
+  backdrop-filter: blur(4px);
+}
+
+.survey-modal-container {
+  @apply bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh];
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.modal-header {
+  @apply p-6 border-b border-[#2a2b36] flex-shrink-0;
+  background: linear-gradient(to right, #1a1b26, #2a2b36);
+}
+
+.companion-message {
+  @apply flex items-start gap-4;
+}
+
+.companion-avatar {
+  @apply w-12 h-12 rounded-full flex items-center justify-center text-2xl;
+  background: linear-gradient(135deg, #ff9494, #ff94d4);
+}
+
+.message-content {
+  @apply flex-1;
+}
+
+.message-text {
+  @apply text-gray-200 leading-relaxed text-lg;
+}
+
+.contribution-options {
+  @apply p-6 space-y-4 overflow-y-auto;
+}
+
+.option-card {
+  @apply bg-[#2a2b36] rounded-lg p-4 transition-all duration-300 cursor-pointer;
+  border: 1px solid rgba(255, 148, 148, 0.1);
+}
+
+.option-card:hover {
+  border-color: rgba(255, 148, 148, 0.3);
+  transform: translateY(-2px);
+}
+
+.option-header {
+  @apply flex justify-between items-start mb-3;
+}
+
+.option-title {
+  @apply text-lg font-medium text-white;
+}
+
+.option-reward {
+  @apply bg-[#ff9494]/20 text-[#ff9494] px-3 py-1.5 rounded-full text-sm;
+}
+
+.option-description {
+  @apply text-gray-400 text-sm mb-4 line-clamp-2;
+}
+
+.option-footer {
+  @apply flex items-center justify-between text-sm;
+}
+
+.option-meta-group {
+  @apply flex items-center gap-3;
+}
+
+.option-meta {
+  @apply text-gray-500 flex items-center;
+}
+
+.action-button {
+  @apply px-4 py-2 rounded-lg transition-all duration-300 text-sm font-medium flex items-center gap-2;
+}
+
+.primary-button {
+  @apply bg-[#ff9494]/20 text-[#ff9494] hover:bg-[#ff9494]/30;
+}
+
+.secondary-button {
+  @apply bg-[#2a2b36] text-gray-300 hover:bg-[#32333e];
+}
+
+.modal-footer {
+  @apply p-6 border-t border-[#2a2b36] bg-[#1a1b26] flex-shrink-0;
+}
+
+.footer-content {
+  @apply flex justify-between items-center text-sm text-gray-400;
+}
+
+.privacy-note {
+  @apply flex items-center gap-2;
+}
+
+.privacy-icon {
+  @apply text-[#ff9494];
+}
+
+/* Detail View Styles */
+.survey-detail-view {
+  @apply flex flex-col h-full;
+}
+
+.back-button {
+  @apply text-gray-400 hover:text-white transition-colors mb-4 flex items-center gap-2;
+}
+
+.detail-title {
+  @apply text-xl font-semibold text-white mb-4;
+}
+
+.detail-content {
+  @apply p-6 overflow-y-auto;
+}
+
+.detail-meta {
+  @apply flex flex-wrap gap-4 mb-6;
+}
+
+.meta-item {
+  @apply flex items-center gap-2 text-gray-400;
+}
+
+.meta-icon {
+  @apply text-[#ff9494];
+}
+
+.institution {
+  @apply text-gray-300 font-medium;
+}
+
+.detail-description {
+  @apply text-gray-300 leading-relaxed mb-6;
+}
+
+.detail-tags {
+  @apply flex flex-wrap gap-2 mb-6;
+}
+
+.tag {
+  @apply bg-[#2a2b36] text-gray-400 px-3 py-1 rounded-full text-sm;
+}
+
+.detail-actions {
+  @apply flex justify-end;
+}
+
+/* Responsive Design */
+@media (max-width: 640px) {
+  .survey-modal-container {
+    @apply h-[100vh] max-h-[100vh] rounded-none;
+  }
+
+  .option-header {
+    @apply flex-col gap-2;
+  }
+
+  .option-meta-group {
+    @apply flex-col items-start gap-2;
+  }
+}
+
+/* Animations */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.slide-enter {
+  animation: slideIn 0.3s ease-out forwards;
+}
+
+.fade-enter {
+  animation: fadeIn 0.3s ease-out forwards;
+} 
