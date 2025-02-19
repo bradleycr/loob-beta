@@ -6,6 +6,59 @@
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600&display=swap');
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
 
+/* ============= Root Variables ============= */
+:root {
+  /* Colors */
+  --text-primary: #ffffff;
+  --text-secondary: #a6aaae;
+  --text-tertiary: #6b6f73;
+  --background-primary: #121212;
+  --background-secondary: #232323;
+  --background-soft: #1e1e1e;
+  --border-primary: #3a3a3a;
+  
+  /* Gradients */
+  --gradient-primary: linear-gradient(to right, #fed7aa, #fcd1d1);
+  --gradient-user: linear-gradient(to right, #fcd1d1, #fed7aa);
+  
+  /* Shadows */
+  --shadow-primary: 0px 6px 16px 0px #00000050, 
+                   0px 4px 14px 0px #00000040, 
+                   0px 8px 10px 0px #00000030;
+  
+  /* Spacing */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 0.75rem;
+  --spacing-lg: 1rem;
+  --spacing-xl: 1.5rem;
+  
+  /* Border Radius */
+  --border-radius-sm: 4px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 12px;
+  --border-radius-full: 9999px;
+  
+  /* Typography */
+  --font-family-primary: 'Nunito', 'Varela Round', sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  
+  /* Z-index */
+  --z-index-modal: 1000;
+  --z-index-overlay: 900;
+  --z-index-dropdown: 800;
+  --z-index-header: 700;
+  
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+  --transition-slow: 350ms ease;
+}
+
 /* ============= Tailwind CSS Directives ============= */
 @tailwind base;
 @tailwind components;
@@ -31,35 +84,11 @@ html, body {
   color: var(--text-primary, #ffffff);
 }
 
-/* ============= Root Variables ============= */
-:root {
-  --font-primary: var(--font-space-grotesk), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --text-primary: #ffffff;
-  --text-secondary: #a6aaae;
-  --text-tertiary: #6b6f73;
-  --background-primary: #121212;
-  --background-secondary: #1a1a1a;
-  --background-soft: #1e1e1e;
-  --border-primary: rgba(255, 255, 255, 0.1);
-  --gradient-primary: linear-gradient(135deg, #ffb199, #ff9999);
-  --gradient-user: linear-gradient(135deg, #FF9999, #FFCDC7);
-  --shadow-primary: 
-    0 10px 30px -5px rgba(0, 0, 0, 0.3),
-    0 4px 6px -2px rgba(0, 0, 0, 0.05),
-    0 0 1px 0 rgba(0, 0, 0, 0.1);
-  --border-radius-default: 8px;
-  --padding-default: 0.75rem;
-  --font-size-default: 14px;
-  --transition-default: all 0.2s ease;
-  --font-fallback: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 
-                   Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-}
-
 /* ============= Global Styles ============= */
 body {
   line-height: 1.6;
   word-wrap: break-word;
-  font-family: var(--font-primary);
+  font-family: var(--font-family-primary);
 }
 
 input,
@@ -67,11 +96,11 @@ textarea {
   background-color: var(--background-soft) !important;
   color: var(--text-primary) !important;
   border: 1px solid var(--border-primary) !important;
-  border-radius: var(--border-radius-default);
-  padding: var(--padding-default);
+  border-radius: var(--border-radius-md);
+  padding: var(--spacing-md);
   font-family: inherit;
   font-size: 1rem;
-  transition: var(--transition-default);
+  transition: var(--transition-normal);
   backdrop-filter: blur(8px);
 }
 
@@ -159,16 +188,16 @@ input::placeholder {
   color: var(--text-primary);
   background: var(--gradient-primary);
   border: none;
-  border-radius: var(--border-radius-default);
+  border-radius: var(--border-radius-md);
   cursor: pointer;
-  transition: var(--transition-default);
+  transition: var(--transition-normal);
   height: fit-content;
   min-height: 2.75rem;
   box-shadow: 
     0 4px 6px -1px rgba(0, 0, 0, 0.1),
     0 2px 4px -1px rgba(0, 0, 0, 0.06);
   position: relative;
-  font-family: var(--font-primary);
+  font-family: var(--font-family-primary);
 }
 
 .base-button:hover {
@@ -361,12 +390,12 @@ a, button, input, select, textarea {
 .glass-effect {
   background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--border-primary);
-  box-shadow: var(--shadow-primary);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .hover-lift {
-  transition: var(--transition-default);
+  transition: var(--transition-normal);
 }
 
 .hover-lift:hover {
@@ -398,4 +427,12 @@ a, button, input, select, textarea {
 /* Scoped to specific component using unique class */
 .stick-dashboard-panel {
   @apply p-4 bg-white rounded-lg shadow-sm border border-gray-100;
+}
+
+/* Global utility classes */
+.text-gradient {
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }

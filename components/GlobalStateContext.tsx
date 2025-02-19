@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { Servitor } from './ServitorManager';
+import { Companion } from './CompanionManager';
 
 export type Loobricate = {
   id: string;

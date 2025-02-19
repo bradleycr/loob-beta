@@ -1,7 +1,0 @@
-.container {
-  @apply bg-white p-4 rounded-lg shadow-md;
-}
-
-.title {
-  @apply text-xl font-bold text-gray-800 mb-2;
-} 

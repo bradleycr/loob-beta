@@ -51,6 +51,17 @@ interface MapNode extends Node {
   isLoobricate?: boolean;
 }
 
+// Add these new interfaces after the existing Node interface
+interface ClusterNode extends Node {
+  children: Node[];
+  clusterSize: number;
+}
+
+interface ProcessedNodes {
+  loobricates: ClusterNode[];
+  orphanedNodes: Node[];
+}
+
 // Berlin center (longitude, latitude)
 const DEFAULT_LOCATION: [number, number] = [13.405, 52.52];
 const MAP_PITCH = 75;
@@ -140,12 +151,77 @@ const smoothlyUpdatePosition = (
   animate();
 };
 
+// Add this helper function before the Map component
+const processNodesIntoClusters = (nodes: MapNode[]): ProcessedNodes => {
+  const loobricateMap = new globalThis.Map<string, ClusterNode>();
+  const orphanedNodes: Node[] = [];
+
+  // First pass: identify all loobricates
+  nodes.filter(node => node.isLoobricate).forEach(loobricate => {
+    loobricateMap.set(loobricate.id, {
+      ...loobricate,
+      children: [],
+      clusterSize: 0
+    });
+  });
+
+  // Second pass: associate other nodes with their loobricates
+  nodes.filter(node => !node.isLoobricate).forEach(node => {
+    if (node.loobricates && node.loobricates.length > 0) {
+      // Find the first valid loobricate for this node
+      const loobricate = node.loobricates.find(id => loobricateMap.has(id));
+      if (loobricate) {
+        const cluster = loobricateMap.get(loobricate);
+        if (cluster) {
+          cluster.children.push(node);
+          cluster.clusterSize++;
+        }
+      } else {
+        orphanedNodes.push(node);
+      }
+    } else {
+      orphanedNodes.push(node);
+    }
+  });
+
+  return {
+    loobricates: Array.from(loobricateMap.values()),
+    orphanedNodes
+  };
+};
+
+// Update the calculateOrbitalPosition function to create a tighter, more organized cluster
+const calculateOrbitalPosition = (
+  center: [number, number],
+  index: number,
+  total: number,
+  radius: number
+): [number, number] => {
+  // Calculate the number of rings needed based on total items
+  const itemsPerRing = 6; // Maximum items in the outer ring
+  const ringIndex = Math.floor(index / itemsPerRing);
+  const itemsInThisRing = Math.min(itemsPerRing, total - ringIndex * itemsPerRing);
+  const itemIndexInRing = index % itemsPerRing;
+  
+  // Calculate the angle for this item in its ring
+  const angle = (itemIndexInRing / itemsInThisRing) * 2 * Math.PI;
+  
+  // Increase radius for outer rings
+  const ringRadius = radius * (ringIndex + 1) * 0.5;
+  
+  // Calculate position with latitude correction
+  const lon = center[0] + (ringRadius * Math.cos(angle)) / Math.cos(center[1] * Math.PI / 180);
+  const lat = center[1] + ringRadius * Math.sin(angle);
+  
+  return [lon, lat];
+};
+
 const Map: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
 
   // We'll store references to the markers so we can remove them if needed.
-  const markersRef = useRef<Marker[]>([]);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
 
   // Our array of nodes from DB
   const [nodes, setNodes] = useState<MapNode[]>([]);
@@ -298,190 +374,55 @@ const Map: React.FC = () => {
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-  setIsMapLoading(true);
+    setIsMapLoading(true);
 
-      const map = new maplibregl.Map({
-        container: mapContainerRef.current,
-        ...INITIAL_MAP_STATE,
-    style: MAP_STYLE,
-    interactive: true, // Enable all interactive features
-    dragRotate: true, // Enable rotation
-    pitchWithRotate: true // Enable pitch with rotation
-  });
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      ...INITIAL_MAP_STATE,
+      style: MAP_STYLE,
+      interactive: true,
+      dragRotate: false, // Disable rotation for better mobile experience
+      touchZoomRotate: true,
+      dragPan: true,
+      touchPitch: false, // Disable pitch changes on mobile
+      maxTileCacheSize: 50, // Optimize for mobile memory
+      preserveDrawingBuffer: false, // Better performance
+      attributionControl: false, // Hide attribution for cleaner mobile UI
+      antialias: true // Smoother rendering
+    });
 
-  mapInstanceRef.current = map;
+    mapInstanceRef.current = map;
 
-  // Enable zoom controls with compass
-  map.addControl(new maplibregl.NavigationControl({
-    visualizePitch: true, // Show pitch control
-    showCompass: true // Show compass
-  }), 'top-right');
+    // Add touch-friendly navigation control
+    map.addControl(new maplibregl.NavigationControl({
+      showCompass: false, // Hide compass for simpler UI
+      showZoom: true,
+      visualizePitch: false
+    }), 'top-right');
 
-  // Remove the disableControls function and instead enable the controls we want
-  map.dragRotate.enable(); // Enable drag rotation
-  map.touchZoomRotate.enable(); // Enable touch zoom and rotate
-  map.dragPan.enable(); // Enable drag panning
-  map.scrollZoom.enable(); // Enable scroll zooming
-  map.keyboard.enable(); // Enable keyboard controls
-  
-  // Enable drag with right mouse button only
-  map.dragPan.disable(); // Disable left-click drag
-  map.on('mousedown', (e) => {
-    if (e.originalEvent.button === 2) { // Right mouse button
-      map.dragPan.enable();
-    }
-  });
-  
-  map.on('mouseup', () => {
-    map.dragPan.disable();
-  });
-  
-  // Prevent context menu on right-click
-  map.getCanvas().addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
+    // Enable smooth touch panning
+    map.dragPan.enable();
+    map.touchZoomRotate.enable();
 
-  // Enhanced touch handling for mobile
-  let startTouchY = 0;
-  map.on('touchstart', (e) => {
-    if (e.points.length === 1) { // Single touch
-      startTouchY = e.points[0].y;
-    }
-  });
-
-  map.on('touchmove', (e) => {
-    if (e.points.length === 1) { // Single touch
-      const deltaY = e.points[0].y - startTouchY;
-      const newPitch = Math.max(0, Math.min(85, map.getPitch() - deltaY * 0.5));
-      map.setPitch(newPitch);
-      startTouchY = e.points[0].y;
-    }
-  });
-
-  // Enhanced device orientation handling
-  const handleDeviceOrientation = (event: DeviceOrientationEvent) => {
-    if (!mapInstanceRef.current) return;
-    
-    let heading: number | null = null;
-    let pitch: number | null = null;
-
-    if ('webkitCompassHeading' in event) {
-      // iOS
-      heading = (event as any).webkitCompassHeading as number;
-      pitch = event.beta as number;
-    } else if (event.alpha !== null) {
-      // Android
-      heading = 360 - event.alpha;
-      pitch = event.beta;
-    }
-
-    if (heading !== null) {
-      mapInstanceRef.current.setBearing(heading);
-    }
-
-    if (pitch !== null) {
-      const mapPitch = Math.max(0, Math.min(85, (pitch - 45) * 1.5));
-      mapInstanceRef.current.setPitch(mapPitch);
-    }
-  };
-
-  // Request device orientation permission and add listener
-  const requestOrientationPermission = async () => {
-    if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
-      try {
-        const permission = await (DeviceOrientationEvent as any).requestPermission();
-        if (permission === 'granted') {
-          window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-        }
-      } catch (e) {
-        console.warn('Device orientation permission denied');
+    // Optimize touch handling
+    map.on('touchstart', (e) => {
+      if (e.points.length === 1) {
+        map.dragPan.enable();
       }
-    } else {
-      window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-    }
-  };
+    });
 
-  // Initialize orientation handling
-  requestOrientationPermission();
-
-  // Optimize user marker creation
-  const createUserMarker = () => {
-    const userAvatarEl = document.createElement('div');
-    userAvatarEl.className = 'user-arrow';
-    return new maplibregl.Marker({
-      element: userAvatarEl,
-      anchor: 'center',
-      rotationAlignment: 'map',
-      scale: 1.2
-    }).setLngLat(DEFAULT_LOCATION).addTo(map);
-  };
-
-  userMarkerRef.current = createUserMarker();
-
-  // Optimize loading check
-  const loadStates = { tiles: false, style: false };
-  const checkLoading = () => {
-    if (loadStates.tiles && loadStates.style) {
+    map.once('load', () => {
       setIsMapLoading(false);
-    }
-  };
+      startWatchingLocation(map);
+    });
 
-  map.once('load', () => {
-    map.getCanvas().style.filter = "grayscale(100%)";
-    loadStates.style = true;
-    checkLoading();
-    startWatchingLocation(map);
-  });
-
-  map.once('idle', () => {
-    loadStates.tiles = true;
-    checkLoading();
-  });
-
-  map.on('error', () => {
-    console.error('Map loading error');
-    setIsMapLoading(false);
-  });
-
-  // Preload surrounding tiles
-  const preloadTiles = () => {
-    const center = map.getCenter();
-    const zoom = map.getZoom();
-    
-    // Force load surrounding tiles
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        const lat = center.lat + (i * 0.1);
-        const lng = center.lng + (j * 0.1);
-        map.setCenter([lng, lat]);
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
       }
-    }
-    
-    // Reset to original position
-    map.setCenter([center.lng, center.lat]);
-    map.setZoom(zoom);
-  };
-
-  map.on('load', preloadTiles);
-
-  // Hide the modal when the map moves
-  map.on("move", () => {
-    setShowPreviewPopup(false); // Hide the mini modal
-    setPreviewNode(null); // Reset the preview node
-  });
-
-  return () => {
-    window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
-    if (watchIdRef.current) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-    }
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.remove();
-      mapInstanceRef.current = null;
-    }
-  };
-}, []);
-
+    };
+  }, []);
 
   /**
    * 4) Whenever `nodes` changes, we remove old markers and add new ones.
@@ -490,44 +431,76 @@ const Map: React.FC = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    // Remove existing markers from the map
+    // Remove existing markers
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
 
-    // Add new markers
-    nodes.forEach((node) => {
-      const markerEl = document.createElement("div");
-      markerEl.className = `map-marker ${node.isLoobricate ? 'loobricate' : ''}`;
+    // Process nodes into clusters
+    const { loobricates, orphanedNodes } = processNodesIntoClusters(nodes);
 
-      // Create the marker with a consistent anchor point
-      const marker = new maplibregl.Marker({ element: markerEl, anchor: 'bottom' })
-        .setLngLat([node.lon, node.lat])
+    // Create markers for each cluster
+    loobricates.forEach((cluster) => {
+      // Create the main loobricate marker
+      const markerEl = document.createElement("div");
+      markerEl.className = `map-marker loobricate-cluster size-${Math.min(5, Math.ceil(cluster.clusterSize / 2))}`;
+
+      // Create the main marker with proper anchoring and alignment
+      const marker = new maplibregl.Marker({
+        element: markerEl,
+        anchor: 'center',
+        pitchAlignment: 'map',
+        rotationAlignment: 'map'
+      })
+        .setLngLat([cluster.lon, cluster.lat])
         .addTo(map);
 
-      // Add click event listener
-      marker.getElement().addEventListener("click", () => {
-        selectNode(map, node);
-      });
-
       markersRef.current.push(marker);
+
+      // Add orbital markers for children
+      if (cluster.children.length > 0) {
+        const baseRadius = 0.0002; // Smaller fixed base radius for tighter clustering
+        
+        cluster.children.forEach((child, index) => {
+          const childMarkerEl = document.createElement("div");
+          childMarkerEl.className = `map-marker orbital-node ${child.type.toLowerCase()}`;
+          
+          // Calculate orbital position
+          const [lon, lat] = calculateOrbitalPosition(
+            [cluster.lon, cluster.lat],
+            index,
+            cluster.children.length,
+            baseRadius
+          );
+
+          // Create child marker with proper anchoring and alignment
+          const childMarker = new maplibregl.Marker({
+            element: childMarkerEl,
+            anchor: 'center',
+            pitchAlignment: 'map',
+            rotationAlignment: 'map'
+          })
+            .setLngLat([lon, lat])
+            .addTo(map);
+
+          markersRef.current.push(childMarker);
+
+          childMarkerEl.addEventListener("click", () => {
+            selectNode(map, child);
+          });
+        });
+      }
+
+      markerEl.addEventListener("click", () => {
+        selectNode(map, cluster);
+      });
     });
 
-    // Update marker positions on map move and zoom
-    const updateMarkerPositions = () => {
-      markersRef.current.forEach((marker, index) => {
-        const node = nodes[index];
-        if (node) {
-          marker.setLngLat([node.lon, node.lat]);
-        }
-      });
-    };
-
-    map.on('move', updateMarkerPositions);
-    map.on('zoom', updateMarkerPositions);
+    // Remove the updateMarkerPositions function as it's no longer needed
+    // The markers will stay properly anchored to their geographic coordinates
 
     return () => {
-      map.off('move', updateMarkerPositions);
-      map.off('zoom', updateMarkerPositions);
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
     };
   }, [nodes]);
 

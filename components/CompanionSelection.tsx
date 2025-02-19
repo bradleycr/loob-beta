@@ -238,7 +238,7 @@ const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                       <h3 className="companion-name">{companion.name}</h3>
                       <p className="companion-description">{companion.description}</p>
                       <div className="companion-traits">
-                        {companion.traits.map((trait) => (
+                        {(companion.traits ?? []).map((trait) => (
                           <span key={trait} className="trait-tag">
                             {trait}
                           </span>

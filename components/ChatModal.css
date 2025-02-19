@@ -6,11 +6,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600&display=swap');
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
 
-/* ============= Tailwind CSS Directives ============= */
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 /* ============= CSS Reset for Consistency ============= */
 * {
   margin: 0;

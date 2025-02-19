@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
+import { astraDb } from '../../../lib/astraDB';
 import OpenAI from "openai";
 import { v4 as uuidv4 } from "uuid";
 
-// Initialize OpenAI and AstraDB
+// Initialize OpenAI
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN,
-  process.env.ASTRA_DB_ENDPOINT,
-  process.env.ASTRA_DB_NAMESPACE
-);
 
 export async function POST(req: Request) {
   try {

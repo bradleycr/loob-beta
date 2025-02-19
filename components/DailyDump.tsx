@@ -63,7 +63,7 @@ const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, isOpen }
     setSaveSuccess(false);
     
     try {
-      // Save the dump
+      // Save the dump using the API route
       const response = await fetch("/api/daily-dumps", {
         method: "POST",
         headers: {
@@ -82,9 +82,8 @@ const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, isOpen }
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
+        const data = await response.json();
         throw new Error(data.error || "Failed to save dump");
       }
 

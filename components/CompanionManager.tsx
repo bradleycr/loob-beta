@@ -207,10 +207,10 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
-      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] overflow-hidden flex flex-col">
+      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] md:max-h-[calc(100vh-160px)] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="p-4 md:p-6 border-b border-[#2a2b36]">
-          <div className="flex items-center justify-between mb-2">
+        <div className="p-4 md:p-4 border-b border-[#2a2b36]">
+          <div className="flex items-center justify-between mb-1 md:mb-2">
             <h2 className="text-xl md:text-2xl font-semibold text-white">
               Choose Your Companion
             </h2>
@@ -222,7 +222,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             </button>
           </div>
           
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <p className="text-sm text-gray-400">
               Each companion has unique traits and specialties
             </p>
@@ -237,14 +237,14 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         </div>
 
         {/* Companion Grid - Scrollable */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex-1 overflow-y-auto p-4 md:p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {availableCompanions.map((companion) => (
               <button
                 key={companion.id}
                 onClick={() => handleCompanionSelect(companion)}
                 className={`
-                  flex flex-col items-center p-4 rounded-lg transition-all duration-300 h-full
+                  flex flex-col items-center p-3 md:p-4 rounded-lg transition-all duration-300 h-full
                   ${selectedCompanion?.id === companion.id 
                     ? 'bg-[#ff9494]/20 border-2 border-[#ff9494]' 
                     : 'bg-[#2a2b36] border-2 border-transparent hover:border-[#ff9494]/50'}
@@ -270,10 +270,10 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   </span>
                 </div>
                 
-                <h3 className="text-base md:text-lg font-semibold text-white mb-2">{companion.name}</h3>
-                <p className="text-sm text-gray-400 text-center mb-3 line-clamp-2">{companion.description}</p>
+                <h3 className="text-base md:text-lg font-semibold text-white mb-1 md:mb-2">{companion.name}</h3>
+                <p className="text-sm text-gray-400 text-center mb-2 md:mb-3 line-clamp-2">{companion.description}</p>
                 
-                <div className="flex flex-wrap gap-1.5 justify-center mt-auto">
+                <div className="flex flex-wrap gap-1.5 justify-center mt-1 md:mt-auto">
                   {companion.traits?.map((trait, index) => (
                     <span 
                       key={index}
@@ -285,6 +285,34 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 </div>
               </button>
             ))}
+            
+            {/* Mystery Companion Card */}
+            <button
+              className={`
+                flex flex-col items-center p-4 rounded-lg transition-all duration-300 h-full
+                bg-[#2a2b36]/50 mystery-card
+                relative overflow-hidden group
+              `}
+              onClick={() => {}}
+            >
+              <div className="mystery-glow"></div>
+              <div className="relative mb-3">
+                <span className="text-4xl md:text-5xl transform transition-transform duration-300 group-hover:scale-110 block mystery-icon">
+                  ❔
+                </span>
+              </div>
+              
+              <h3 className="text-base md:text-lg font-semibold text-gray-400 mb-2">???</h3>
+              <p className="text-sm text-gray-500 text-center mb-3">
+                Explore Loob to meet new companions...
+              </p>
+              
+              <div className="flex flex-wrap gap-1.5 justify-center mt-auto opacity-50">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-400">
+                  Undiscovered
+                </span>
+              </div>
+            </button>
           </div>
         </div>
 

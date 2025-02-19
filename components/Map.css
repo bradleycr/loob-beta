@@ -5,7 +5,10 @@
   position: relative;
   width: 100%;
   height: 100vh;
+  height: -webkit-fill-available; /* Fix for iOS */
   overflow: hidden;
+  touch-action: pan-x pan-y; /* Enable smooth touch scrolling */
+  -webkit-overflow-scrolling: touch; /* Smooth iOS scrolling */
 }
 
 .map-layer {
@@ -15,6 +18,7 @@
   width: 100%;
   height: 100%;
   z-index: 1;
+  touch-action: none; /* Let the map library handle touch events */
 }
 
 /* Add map visualization container styling */
@@ -38,42 +42,154 @@
    MAP MARKER STYLING
 ============================ */
 .map-marker {
-  width: 20px;
-  height: 20px;
-  background-color: #ff9f1c;
-  border-radius: 50%;
+  position: relative;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: transform 0.2s ease;
   pointer-events: auto;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
   will-change: transform;
-  transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
-  box-shadow: 0 0 15px 4px rgba(255, 160, 122, 0.6);
+  -webkit-font-smoothing: antialiased;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.map-marker.loobricate {
-  width: 30px;
-  height: 30px;
-  background-color: #ffb5c2;  /* Pastel pink */
-  border: 2px solid #ff8fa3;  /* Slightly darker pink border */
-  box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
-  animation: pulse 2s infinite;
+/* Loobricate cluster styling */
+.map-marker.loobricate-cluster {
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 181, 194, 0.9);
+  border: 3px solid #ff8fa3;
+  border-radius: 50%;
+  box-shadow: 0 0 20px rgba(255, 139, 163, 0.4);
+  z-index: 2;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+  position: absolute;
 }
 
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
+/* Size variations for clusters based on number of children */
+.loobricate-cluster.size-1 { transform: scale(0.8); }
+.loobricate-cluster.size-2 { transform: scale(0.9); }
+.loobricate-cluster.size-3 { transform: scale(1.0); }
+.loobricate-cluster.size-4 { transform: scale(1.1); }
+.loobricate-cluster.size-5 { transform: scale(1.2); }
+
+/* Orbital node styling */
+.map-marker.orbital-node {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid rgba(255, 139, 163, 0.6);
+  box-shadow: 0 0 10px rgba(255, 139, 163, 0.2);
+  z-index: 1;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+  position: absolute;
+}
+
+/* Type-specific colors for orbital nodes */
+.orbital-node.venue {
+  background: rgba(255, 159, 28, 0.8);
+  border-color: #e67e00;
+}
+
+.orbital-node.gear {
+  background: rgba(103, 216, 144, 0.8);
+  border-color: #3c8f54;
+}
+
+.orbital-node.talent {
+  background: rgba(100, 149, 237, 0.8);
+  border-color: #3264c8;
+}
+
+/* Update hover states for touch devices */
+@media (hover: hover) {
+  .map-marker:hover {
+    transform: scale(1.1);
+    z-index: 10;
   }
-  50% {
-    box-shadow: 0 0 35px 12px rgba(255, 181, 194, 0.9);
+
+  .loobricate-cluster:hover {
+    box-shadow: 0 0 30px rgba(255, 139, 163, 0.6);
   }
-  100% {
-    box-shadow: 0 0 25px 8px rgba(255, 181, 194, 0.8);
+
+  .orbital-node:hover {
+    transform: scale(1.3);
+    box-shadow: 0 0 15px rgba(255, 139, 163, 0.4);
   }
 }
 
-.map-marker:hover {
-  transform: scale(1.2);
+/* Active states for touch devices */
+@media (hover: none) {
+  .map-marker:active {
+    transform: scale(0.95);
+    transition: transform 0.1s ease;
+  }
+
+  .loobricate-cluster:active {
+    box-shadow: 0 0 15px rgba(255, 139, 163, 0.3);
+  }
+
+  .orbital-node:active {
+    transform: scale(1.1);
+  }
+}
+
+/* Mobile-specific optimizations */
+@media (max-width: 768px) {
+  .map-container {
+    height: calc(100vh - env(safe-area-inset-bottom)); /* Account for iOS safe areas */
+  }
+
+  .loobricate-cluster {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .orbital-node {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Disable hover effects on mobile */
+  .map-marker:hover {
+    transform: none;
+  }
+
+  /* Optimize touch feedback */
+  .map-marker:active {
+    opacity: 0.8;
+    transition: opacity 0.1s ease;
+  }
+}
+
+/* iOS-specific fixes */
+@supports (-webkit-touch-callout: none) {
+  .map-container {
+    height: -webkit-fill-available;
+  }
+
+  .map-marker {
+    cursor: default; /* Remove cursor on iOS */
+  }
+}
+
+/* Connection lines between parent and children */
+.orbital-node::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 20px;
+  background: linear-gradient(to top, rgba(255, 139, 163, 0.4), transparent);
+  transform-origin: top;
+  pointer-events: none;
 }
 
 /* ============================

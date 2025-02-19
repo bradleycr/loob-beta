@@ -1,53 +1,56 @@
 // lib/astraDB.ts
 import { AstraDB } from '@datastax/astra-db-ts';
 
-const {
-  ASTRA_DB_APPLICATION_TOKEN,
-  ASTRA_DB_ENDPOINT,
-  ASTRA_DB_NAMESPACE,
-} = process.env;
-
 // Initialize AstraDB connection
 const astraDb = new AstraDB(
-  ASTRA_DB_APPLICATION_TOKEN,
-  ASTRA_DB_ENDPOINT,
-  ASTRA_DB_NAMESPACE
+  process.env.ASTRA_DB_APPLICATION_TOKEN!,
+  process.env.ASTRA_DB_ENDPOINT!,
+  process.env.ASTRA_DB_NAMESPACE!
 );
 
+// Export the initialized instance
 export { astraDb };
 
 /**
- * Initializes a collection with vector capabilities.
- * @param {string} collectionName - Name of the collection.
- * @param {string} similarityMetric - Similarity metric (e.g., 'cosine').
+ * Get a collection with error handling
+ * @param collectionName - Name of the collection to get
+ * @returns The collection instance
  */
-export const initializeCollection = async (
-  collectionName: string,
-  similarityMetric: 'cosine' | 'euclidean' | 'dot_product' = 'cosine'
-) => {
+export async function getCollection(collectionName: string) {
   try {
-    const res = await astraDb.createCollection(collectionName, {
-      vector: {
-        dimension: 1536, // Ensure this matches your embedding model's dimension
-        metric: similarityMetric,
-      },
-    });
-    console.log(`Collection "${collectionName}" created:`, res);
-  } catch (e) {
-    console.log(`Collection "${collectionName}" already exists.`);
+    return await astraDb.collection(collectionName);
+  } catch (error) {
+    console.error(`Error getting collection ${collectionName}:`, error);
+    throw new Error(`Failed to get collection ${collectionName}`);
   }
-};
+}
 
 /**
- * Retrieves a collection.
- * @param {string} collectionName - Name of the collection.
- * @returns {Collection} - AstraDB Collection Instance
+ * Initialize a collection with vector search capabilities
+ * @param collectionName - Name of the collection
+ * @param dimension - Vector dimension (default: 1536 for OpenAI embeddings)
+ * @param metric - Similarity metric to use (default: cosine)
  */
-export const getCollection = async (collectionName: string) => {
-  return await astraDb.collection(collectionName);
-};
-
-export async function getAstraClient() {
-  // ... existing client initialization code
-  return client;
+export async function initializeCollection(
+  collectionName: string,
+  dimension: number = 1536,
+  metric: 'cosine' | 'euclidean' | 'dot_product' = 'cosine'
+) {
+  try {
+    await astraDb.createCollection(collectionName, {
+      vector: {
+        dimension,
+        metric,
+      },
+    });
+    console.log(`Collection "${collectionName}" created successfully`);
+  } catch (error) {
+    // If collection already exists, this is fine
+    if (error instanceof Error && error.message.includes('already exists')) {
+      console.log(`Collection "${collectionName}" already exists`);
+      return;
+    }
+    console.error(`Error creating collection ${collectionName}:`, error);
+    throw error;
+  }
 }

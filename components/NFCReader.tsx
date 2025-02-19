@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from "react";
-import ItemProfile from "./GearProfile"; // Import the updated ItemProfile component
-
+import ItemProfile from "./GearProfile"; // Import the updated ItemProfile componen
 export default function NFCReader() {
   const [isScanning, setIsScanning] = useState(false);
   const [nfcMessage, setNfcMessage] = useState<string | null>(null);

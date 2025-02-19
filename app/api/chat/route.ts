@@ -12,6 +12,7 @@ const requiredEnvVars = {
   ASTRA_DB_APPLICATION_TOKEN: process.env.ASTRA_DB_APPLICATION_TOKEN,
   ASTRA_DB_ENDPOINT: process.env.ASTRA_DB_ENDPOINT,
   ASTRA_DB_NAMESPACE: process.env.ASTRA_DB_NAMESPACE,
+  TOGETHER_API_KEY: process.env.TOGETHER_API_KEY,
 };
 
 // Optional environment variables
@@ -59,15 +60,55 @@ const brushstrokes = [
   "star"
 ];
 
+// Helper function to generate embeddings with fallback
+export async function generateEmbeddingsWithFallback(input: string) {
+  // Try OpenAI embeddings first
+  try {
+    const embeddingResponse = await openai.embeddings.create({
+      model: "text-embedding-ada-002",
+      input,
+    });
+    console.log('Using OpenAI embeddings');
+    return embeddingResponse.data[0].embedding;
+  } catch (error: any) {
+    // If quota exceeded, try Together.ai embeddings
+    if (error.code === 'insufficient_quota') {
+      console.log('OpenAI embeddings quota exceeded, falling back to Together.ai');
+      try {
+        const togetherResponse = await fetch('https://api.together.xyz/v1/embeddings', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'togethercomputer/m2-bert-80M-8k-base',
+            input: input,
+          }),
+        });
+        
+        if (!togetherResponse.ok) {
+          throw new Error('Together.ai embeddings request failed');
+        }
+        
+        const result = await togetherResponse.json();
+        console.log('Using Together.ai embeddings');
+        return result.data[0].embedding;
+      } catch (togetherError) {
+        console.error('Together.ai embeddings fallback failed:', togetherError);
+        throw new Error('All available embedding models failed. Please try again later.');
+      }
+    }
+    throw error;
+  }
+}
+
 // Save a message to the database
 async function saveMessageToDatabase(userId: string, content: string, role: string, analysis: any = null) {
   const messagesCollection = await astraDb.collection("messages");
   
-  // Generate embedding for the message content
-  const embeddingResponse = await openai.embeddings.create({
-    model: "text-embedding-ada-002",
-    input: content,
-  });
+  // Generate embedding with fallback mechanism
+  const embedding = await generateEmbeddingsWithFallback(content);
 
   const messageData = {
     userId,
@@ -75,7 +116,7 @@ async function saveMessageToDatabase(userId: string, content: string, role: stri
     content,
     length: content.length,
     createdAt: new Date(),
-    $vector: embeddingResponse.data[0].embedding,
+    $vector: embedding,
     mood: analysis?.mood,
     keywords: analysis?.keywords,
     drink: analysis?.drink,
@@ -97,8 +138,159 @@ function createErrorResponse(error: any, status = 500) {
   );
 }
 
+// Helper function to attempt chat completion with fallback models
+export async function createChatCompletionWithFallback(messages: any[], selectedModel = 'gpt-4') {
+  // Check if it's a Together.ai model
+  if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || selectedModel.includes('zero-one-ai/')) {
+    console.log(`Using Together.ai model: ${selectedModel}`);
+    try {
+      const response = await fetch('https://api.together.xyz/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: selectedModel,
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1024
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Together.ai request failed: ${response.status}`);
+      }
+      
+      return { type: 'together', response, model: selectedModel };
+    } catch (error) {
+      console.error('Together.ai Error:', error);
+      // Fallback to GPT-3.5 if Together.ai fails
+      console.log('Together.ai failed, falling back to GPT-3.5-turbo');
+      selectedModel = 'gpt-3.5-turbo';
+    }
+  }
+
+  // Handle OpenAI models
+  try {
+    const response = await openai.chat.completions.create({
+      model: selectedModel,
+      stream: true,
+      messages,
+    });
+    console.log(`Using OpenAI model: ${selectedModel}`);
+    return { type: 'openai', response, model: selectedModel };
+  } catch (error: any) {
+    // Log detailed error information
+    console.error(`${selectedModel} Error Details:`, {
+      code: error.code,
+      type: error.type,
+      message: error.message
+    });
+
+    // If not already on GPT-3.5, try it as fallback
+    if (selectedModel !== 'gpt-3.5-turbo') {
+      console.log(`${selectedModel} failed, falling back to GPT-3.5-turbo`);
+      try {
+        const response = await openai.chat.completions.create({
+          model: 'gpt-3.5-turbo',
+          stream: true,
+          messages,
+        });
+        return { type: 'openai', response, model: 'gpt-3.5-turbo' };
+      } catch (fallbackError) {
+        console.error('GPT-3.5 fallback failed:', fallbackError);
+      }
+    }
+
+    // Final fallback to Mixtral
+    console.log('OpenAI services unavailable, falling back to Together.ai Mixtral');
+    try {
+      const response = await fetch('https://api.together.xyz/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'mistralai/Mixtral-8x7B-Instruct-v0.1',
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1024
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Together.ai request failed: ${response.status}`);
+      }
+      
+      return { type: 'together', response, model: 'Mixtral-8x7B' };
+    } catch (togetherError) {
+      console.error('Together.ai Error:', togetherError);
+      throw new Error('All available models failed. Please try again later.');
+    }
+  }
+}
+
+// Helper function to convert Together.ai stream to proper format
+async function* togetherStreamParser(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No response body');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (line.trim() === '') continue;
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6);
+        if (data === '[DONE]') return;
+        try {
+          const json = JSON.parse(data);
+          if (json.choices?.[0]?.delta?.content) {
+            yield {
+              id: json.id,
+              choices: [{
+                delta: {
+                  content: json.choices[0].delta.content
+                }
+              }]
+            };
+          }
+        } catch (e) {
+          console.error('Error parsing Together.ai stream:', e);
+        }
+      }
+    }
+  }
+}
+
+// Helper function to convert async generator to ReadableStream
+function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
+  return new ReadableStream({
+    async pull(controller) {
+      const { value, done } = await generator.next();
+      if (done) {
+        controller.close();
+      } else {
+        controller.enqueue(value);
+      }
+    },
+  });
+}
+
 export async function POST(req: Request) {
-  const { messages, userId, connectedLoobricates, companion } = await req.json();
+  const { messages, userId, connectedLoobricates, companion, llm } = await req.json();
 
   try {
     // Get the last message
@@ -151,31 +343,30 @@ export async function POST(req: Request) {
       ...messages
     ];
 
-    // Create stream
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4',
-      stream: true,
-      messages: chatMessages,
-    });
+    // Create stream using fallback mechanism with selected model
+    const { type, response, model } = await createChatCompletionWithFallback(chatMessages, llm);
+    console.log(`Using model: ${model}`);
 
     // Create and return the streaming response
-    const stream = OpenAIStream(response as any, {
-      async onCompletion(completion) {
-        const analysis = parseAnalysis(completion);
-        if (analysis) {
-          try {
-            await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
-            // Trigger Pusher event for visualization
-            const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
-            await pusher.trigger("loob-channel", randomAction, {
-              message: "New message saved",
-            });
-          } catch (error) {
-            console.error("Error in completion handler:", error);
-          }
-        }
-      },
-    });
+    const stream = type === 'openai' 
+      ? OpenAIStream(response as any, {
+          async onCompletion(completion) {
+            const analysis = parseAnalysis(completion);
+            if (analysis) {
+              try {
+                await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
+                // Trigger Pusher event for visualization
+                const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
+                await pusher.trigger("loob-channel", randomAction, {
+                  message: "New message saved",
+                });
+              } catch (error) {
+                console.error("Error in completion handler:", error);
+              }
+            }
+          },
+        })
+      : generatorToStream(togetherStreamParser(response as Response));
 
     return new StreamingTextResponse(stream);
   } catch (error) {

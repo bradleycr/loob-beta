@@ -1,12 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
-
-// Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN,
-  process.env.ASTRA_DB_ENDPOINT,
-  process.env.ASTRA_DB_NAMESPACE
-);
+import { astraDb } from '@/lib/astraDB';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

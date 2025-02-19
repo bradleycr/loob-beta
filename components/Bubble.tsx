@@ -1,17 +1,14 @@
-import React, { useState, useEffect, forwardRef, RefObject } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './Bubble.css';
 import SurveyModal from './SurveyModal';
 import LoobricateProfile from './LoobricateProfile';
 import Link from "next/link";
-import { JSXElementConstructor, useMemo } from "react";
+import {forwardRef, JSXElementConstructor, useMemo, RefObject} from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { LoobricateData } from '../types/loobricate';
 import type { Survey } from '../types/survey';
-import { ComponentRegistry } from '../lib/components/ComponentRegistry';
-import useUIStore, { UIElement } from '../lib/store/uiStore';
-import { v4 as uuidv4 } from 'uuid';
 
 interface InteractiveElement {
   type: 'survey' | 'loobricate' | 'link' | 'action' | 'choice';
@@ -98,7 +95,7 @@ const InteractiveChoice: React.FC<{
   );
 };
 
-const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content, icon }, ref) {
+const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ content, icon }, ref) {
   const { role } = content;
   const isUser = role === "user";
   const [activeModal, setActiveModal] = useState<InteractiveElement | null>(null);
@@ -110,52 +107,19 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Get UI store methods
-  const { addElement, removeElement, elements } = useUIStore();
-
   useEffect(() => {
-    // Clean up UI elements when component unmounts
-    return () => {
-      Object.keys(elements).forEach(id => removeElement(id));
-    };
-  }, []);
+    const fetchModalData = async () => {
+      if (!activeModal?.action.id) return;
 
-  const handleInteractiveElement = (element: InteractiveElement) => {
-    const elementId = uuidv4();
-    
-    // Convert InteractiveElement to UIElement
-    const uiElement = {
-      id: elementId,
-      type: element.type === 'survey' ? 'modal' : 'button',
-      props: {
-        label: element.text,
-        variant: element.style?.variant || 'primary',
-        icon: element.style?.icon,
-        animation: element.style?.animation,
-        action: () => handleElementAction(element, elementId)
-      },
-      state: {
-        isVisible: true,
-        isActive: false
-      }
-    };
-
-    addElement(uiElement);
-  };
-
-  const handleElementAction = async (element: InteractiveElement, elementId: string) => {
-    if (element.action.modalType) {
-      setActiveModal(element);
-      
       try {
-        if (element.type === 'survey' && element.action.id) {
-          const response = await fetch(`/api/surveys/${element.action.id}`);
+        if (activeModal.type === 'survey') {
+          const response = await fetch(`/api/surveys/${activeModal.action.id}`);
           if (response.ok) {
             const survey = await response.json();
             setModalData(prev => ({ ...prev, survey }));
           }
-        } else if (element.type === 'loobricate' && element.action.id) {
-          const response = await fetch(`/api/loobricates/${element.action.id}`);
+        } else if (activeModal.type === 'loobricate') {
+          const response = await fetch(`/api/loobricates/${activeModal.action.id}`);
           if (response.ok) {
             const loobricate = await response.json();
             setModalData(prev => ({ ...prev, loobricate }));
@@ -164,14 +128,28 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
       } catch (error) {
         console.error('Error fetching modal data:', error);
       }
+    };
+
+    if (activeModal) {
+      fetchModalData();
+    } else {
+      setModalData({});
+    }
+  }, [activeModal]);
+
+  const handleChoiceClick = (element: InteractiveElement) => {
+    setSelectedChoice(element.text);
+    
+    if (element.action.feedback) {
+      setFeedback(element.action.feedback);
     }
 
     if (element.action.nextState) {
       setCurrentState(element.action.nextState);
     }
 
-    if (element.action.feedback) {
-      setFeedback(element.action.feedback);
+    if (element.action.modalType) {
+      setActiveModal(element);
     }
   };
 
@@ -212,31 +190,29 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentState}
-                  className="interactive-elements-container"
+                  className="choices-container"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -20 }}
                   transition={{ duration: 0.3, staggerChildren: 0.1 }}
                 >
-                  {Object.values(elements).map((element: UIElement) => (
-                    <ComponentRegistry
-                      key={element.id}
-                      type={element.type}
-                      props={element.props}
+                  {structuredContent.interactiveElements?.map((element, index) => (
+                    <InteractiveChoice
+                      key={`${element.text}-${index}`}
+                      element={element}
+                      onClick={() => handleChoiceClick(element)}
+                      isSelected={selectedChoice === element.text}
                     />
                   ))}
                 </motion.div>
               </AnimatePresence>
 
-              {/* Handle modals */}
+              {/* Render modals only when we have the full data */}
               {activeModal?.type === 'survey' && modalData.survey && (
                 <SurveyModal
                   isOpen={true}
                   onClose={() => setActiveModal(null)}
-                  onSelectSurvey={(survey) => {
-                    // Handle survey selection
-                    setActiveModal(null);
-                  }}
+                  onSelectSurvey={() => {}}
                   {...modalData.survey}
                 />
               )}
@@ -260,20 +236,6 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
     // For user messages or fallback
     return <div className="bubble-content">{content.content}</div>;
   };
-
-  // Process any interactive elements when content changes
-  useEffect(() => {
-    if (role === 'assistant') {
-      try {
-        const structuredContent: StructuredContent = JSON.parse(content.content);
-        if (structuredContent.interactiveElements) {
-          structuredContent.interactiveElements.forEach(handleInteractiveElement);
-        }
-      } catch (e) {
-        console.error('Error processing interactive elements:', e);
-      }
-    }
-  }, [content]);
 
   return (
     <div ref={ref as RefObject<HTMLDivElement>} className={`block mt-4 md:mt-6 pb-[7px] clear-both ${isUser ? 'float-right' : 'float-left'}`}>
@@ -305,11 +267,11 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
           </svg>
         </motion.div>
       </div>
-      {content.url && (
+      {content.url ? (
         <div className="flex justify-end mt-3">
           <div className="flex items-center gap-2">
             <span className="text-sm">Source:</span>
-            <Link href={content.url} target="_blank">
+            <Link href={content?.url} target="_blank">
               <div className="chatbot-faq-link flex items-center px-2 py-0.5">
                 <svg width="14" height="7" viewBox="0 0 14 7" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M10.3333 0.127197H7.66665V1.46053H10.3333C11.4333 1.46053 12.3333 2.36053 12.3333 3.46053C12.3333 4.56053 11.4333 5.46053 10.3333 5.46053H7.66665V6.79386H10.3333C12.1733 6.79386 13.6666 5.30053 13.6666 3.46053C13.6666 1.62053 12.1733 0.127197 10.3333 0.127197ZM6.33331 5.46053H3.66665C2.56665 5.46053 1.66665 4.56053 1.66665 3.46053C1.66665 2.36053 2.56665 1.46053 3.66665 1.46053H6.33331V0.127197H3.66665C1.82665 0.127197 0.333313 1.62053 0.333313 3.46053C0.333313 5.30053 1.82665 6.79386 3.66665 6.79386H6.33331V5.46053ZM4.33331 2.79386H9.66665V4.1272H4.33331V2.79386Z" />
@@ -319,9 +281,11 @@ const Bubble = forwardRef<HTMLDivElement, BubbleProps>(function Bubble({ content
             </Link>
           </div>
         </div>
-      )}
+      ) :
+        null
+      }
     </div>
-  );
-});
+  )
+})
 
 export default Bubble;

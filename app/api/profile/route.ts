@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AstraDB, Collection } from "@datastax/astra-db-ts";
-
-// Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+import { Collection } from "@datastax/astra-db-ts";
+import { astraDb } from "../../../lib/astraDB";
 
 // Helper to get "library" collection
 async function getLibraryCollection(): Promise<Collection> {
