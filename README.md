@@ -4,7 +4,7 @@
 
 ## Vision
 
-Loob is an in dev platform designed to revitalize community spaces and strengthen social resilience in a post-COVID world. By creating a first-of-its-kind post-digital lending library, we're REDUCING FRICTION for underground communities and experience designers worldwide to access, share, and manage resources.
+Loob is an in dev ecosystem play designed to revitalize community spaces and strengthen social resilience in a post-COVID world. By creating a first-of-its-kind post-digital lending library, we're REDUCING FRICTION for underground communities and experience designers worldwide to access, share, and manage resources.
 
 ## Why Loob?
 
