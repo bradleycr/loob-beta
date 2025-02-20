@@ -24,6 +24,25 @@ interface EnvVars {
 
 // Get environment variables with type checking
 function getEnvVars(): EnvVars {
+  // Check if we're in a browser environment
+  const isBrowser = typeof window !== 'undefined';
+
+  // In browser, we only need public env vars
+  if (isBrowser) {
+    return {
+      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      SUPABASE_SERVICE_ROLE_KEY: '', // Not needed in browser
+      ASTRA_DB_APPLICATION_TOKEN: '',
+      ASTRA_DB_ENDPOINT: '',
+      OPENAI_API_KEY: '',
+      TOGETHER_API_KEY: '',
+      TELEGRAM_BOT_TOKEN: '',
+      NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL!,
+    } as EnvVars;
+  }
+
+  // Server-side environment variables
   const vars = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -36,15 +55,22 @@ function getEnvVars(): EnvVars {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   };
 
-  // Validate all variables are defined
-  Object.entries(vars).forEach(([key, value]) => {
-    if (!value) {
+  // Validate server-side environment variables
+  const missingVars = Object.entries(vars)
+    .filter(([key, value]) => !value)
+    .map(([key]) => key);
+
+  if (missingVars.length > 0) {
+    console.error('Missing required environment variables:', missingVars);
+    
+    // In development, throw error. In production, log warning
+    if (process.env.NODE_ENV === 'development') {
       throw new Error(
-        `Missing required environment variable: ${key}\n` +
+        `Missing required environment variables: ${missingVars.join(', ')}\n` +
         'Please check your .env.local file and ensure all required variables are set.'
       );
     }
-  });
+  }
 
   return vars as EnvVars;
 }
@@ -79,6 +105,5 @@ export const config = {
 
 // Export validation function for use in other files
 export function validateConfig() {
-  // Config is already validated when the module is imported
   return config;
 } 

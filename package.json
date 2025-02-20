@@ -9,7 +9,8 @@
     "seed": "ts-node ./scripts/populateMemory.ts",
     "lint": "next lint",
     "analyze": "cross-env ANALYZE=true next build",
-    "setup-dataset": "ts-node scripts/setupDataset.ts"
+    "setup-dataset": "ts-node scripts/setupDataset.ts",
+    "setup-telegram": "ts-node scripts/setup-telegram-webhook.ts"
   },
   "dependencies": {
     "@astrajs/collections": "^0.0.2",
