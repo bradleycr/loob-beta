@@ -26,20 +26,40 @@ export async function POST(req: Request) {
       );
     }
 
+    // Get the user from usersandloobricates collection
+    const usersCollection = await getCollection('usersandloobricates');
+    const user = await usersCollection.findOne({ _id: userId });
+
+    if (!user) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Update user with Telegram info
+    await usersCollection.updateOne(
+      { _id: userId },
+      {
+        $set: {
+          telegramId: telegramUserId,
+          updatedAt: new Date().toISOString()
+        }
+      }
+    );
+
     // Update the session with the user ID
     sessions[parseInt(telegramUserId)].userId = userId;
 
-    // Store the Telegram-Loob account link in AstraDB
-    const collection = await getCollection('telegram_links');
-    await collection.insertOne({
-      telegramUserId,
-      userId,
-      createdAt: new Date().toISOString()
-    });
-
     return NextResponse.json({ 
       success: true,
-      message: 'Telegram account linked successfully'
+      message: 'Telegram account linked successfully',
+      user: {
+        id: user._id,
+        pseudonym: user.pseudonym,
+        email: user.email,
+        phone: user.phone
+      }
     });
   } catch (error) {
     console.error('Error linking Telegram account:', error);

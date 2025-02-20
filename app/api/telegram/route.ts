@@ -73,15 +73,15 @@ bot.use(async (ctx, next) => {
 
 // Check if user is authenticated
 const isUserAuthenticated = async (telegramUserId: number) => {
-  const collection = await getCollection('telegram_links');
-  const link = await collection.findOne({ telegramUserId: telegramUserId.toString() });
-  return !!link;
+  const collection = await getCollection('usersandloobricates');
+  const user = await collection.findOne({ telegramId: telegramUserId.toString() });
+  return !!user;
 };
 
 // Get user's active companion
-const getUserCompanion = async (userId: string) => {
-  const collection = await getCollection('users');
-  const user = await collection.findOne({ id: userId });
+const getUserCompanion = async (telegramUserId: number) => {
+  const collection = await getCollection('usersandloobricates');
+  const user = await collection.findOne({ telegramId: telegramUserId.toString() });
   return user?.activeCompanion || baseLoobCompanion;
 };
 
@@ -91,16 +91,15 @@ bot.command('start', async (ctx) => {
   session.step = 'idle';
   
   // Check if user is already linked
-  const collection = await getCollection('telegram_links');
-  const existingLink = await collection.findOne({ 
-    telegramUserId: ctx.from.id.toString() 
+  const collection = await getCollection('usersandloobricates');
+  const existingUser = await collection.findOne({ 
+    telegramId: ctx.from.id.toString() 
   });
   
-  if (existingLink) {
+  if (existingUser) {
     // User is already linked
     await ctx.reply(
-      `Welcome back! You're logged in as ${existingLink.username}.\n\n` +
-      'What would you like to do?',
+      `Welcome back ${existingUser.pseudonym}! What would you like to do?`,
       {
         reply_markup: {
           inline_keyboard: [
@@ -134,10 +133,11 @@ bot.command('start', async (ctx) => {
 // Add unlink account handler
 bot.action('unlink_account', async (ctx) => {
   try {
-    const collection = await getCollection('telegram_links');
-    await collection.deleteOne({ 
-      telegramUserId: ctx.from!.id.toString() 
-    });
+    const collection = await getCollection('usersandloobricates');
+    await collection.updateOne(
+      { telegramId: ctx.from!.id.toString() },
+      { $unset: { telegramId: "" } }
+    );
 
     await ctx.reply(
       'Your account has been unlinked. To use the bot again, you\'ll need to link your account.\n\n' +
