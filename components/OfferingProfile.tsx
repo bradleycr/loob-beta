@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import './OfferingProfile.css';
 import VibeEntity from './VibeEntity';
+import { supabase } from '../lib/supabase/client';
 import {
   Box,
   Modal,
@@ -16,6 +17,8 @@ import {
   Chip,
   Stack,
   Alert,
+  Button,
+  CircularProgress,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CloseIcon from '@mui/icons-material/Close';
@@ -24,6 +27,10 @@ import EmailIcon from '@mui/icons-material/Email';
 import PhoneIcon from '@mui/icons-material/Phone';
 import PersonIcon from '@mui/icons-material/Person';
 import NfcIcon from '@mui/icons-material/Nfc';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import TelegramIcon from '@mui/icons-material/Telegram';
+import ArrowBackIosIcon from '@mui/icons-material/ArrowBackIos';
+import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 
 interface Offering {
   _id: string;
@@ -42,7 +49,9 @@ interface Offering {
   lastCheckedOut?: string;
   lastCheckedIn?: string;
   currentHolder?: string;
-  [key: string]: any; // Allow for additional dynamic fields
+  photos?: string[]; // Storage paths
+  photoUrls?: string[]; // Public URLs
+  [key: string]: any;
 }
 
 interface OfferingProfileProps {
@@ -51,7 +60,67 @@ interface OfferingProfileProps {
 }
 
 const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) => {
-  // Helper function to get status color and text
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const [showContactInfo, setShowContactInfo] = useState(false);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [isLoadingImages, setIsLoadingImages] = useState(true);
+
+  useEffect(() => {
+    const loadImages = async () => {
+      // If no photos, exit early
+      if ((!offering.photos || offering.photos.length === 0) && (!offering.photoUrls || offering.photoUrls.length === 0)) {
+        setIsLoadingImages(false);
+        return;
+      }
+
+      try {
+        // If we have photoUrls, use them directly
+        if (offering.photoUrls && offering.photoUrls.length > 0) {
+          setImageUrls(offering.photoUrls);
+          setIsLoadingImages(false);
+          return;
+        }
+
+        // Otherwise, get signed URLs for the storage paths
+        const urls = await Promise.all(
+          (offering.photos || []).map(async (photoPath) => {
+            try {
+              // If it's already a full URL, use it directly
+              if (photoPath.startsWith('http')) {
+                return photoPath;
+              }
+
+              // Otherwise, get a signed URL from Supabase
+              const { data: { signedUrl }, error } = await supabase
+                .storage
+                .from('entry-photos')
+                .createSignedUrl(photoPath, 3600); // 1 hour expiry
+
+              if (error || !signedUrl) {
+                console.error('Error getting signed URL:', error);
+                return null;
+              }
+
+              return signedUrl;
+            } catch (error) {
+              console.error('Error processing photo URL:', error);
+              return null;
+            }
+          })
+        );
+
+        // Filter out any null values and set the URLs
+        setImageUrls(urls.filter((url): url is string => url !== null));
+      } catch (error) {
+        console.error('Error loading images:', error);
+      } finally {
+        setIsLoadingImages(false);
+      }
+    };
+
+    loadImages();
+  }, [offering.photos, offering.photoUrls]);
+
   const getStatusInfo = (status?: string) => {
     switch (status) {
       case 'available':
@@ -104,6 +173,7 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
               right: 8,
               top: 8,
               color: 'var(--text-secondary, #a6aaae)',
+              zIndex: 10,
               '&:hover': {
                 color: 'var(--text-primary, #ffffff)',
                 backgroundColor: 'rgba(255, 255, 255, 0.1)'
@@ -114,6 +184,116 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
           </IconButton>
 
           <CardContent>
+            {/* Image Gallery */}
+            {isLoadingImages ? (
+              <Box 
+                sx={{ 
+                  height: 400, 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  backgroundColor: 'var(--background-soft, #1e1e1e)',
+                  borderRadius: 2,
+                  mb: 4
+                }}
+              >
+                <CircularProgress />
+              </Box>
+            ) : imageUrls.length > 0 ? (
+              <Box sx={{ position: 'relative', mb: 4, borderRadius: 2, overflow: 'hidden' }}>
+                <Box sx={{ 
+                  position: 'relative',
+                  height: 400,
+                  backgroundColor: 'var(--background-soft, #1e1e1e)',
+                }}>
+                  <img
+                    src={imageUrls[selectedPhotoIndex]}
+                    alt={offering.title}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                  {imageUrls.length > 1 && (
+                    <>
+                      <IconButton
+                        onClick={() => setSelectedPhotoIndex(prev => 
+                          prev === 0 ? imageUrls.length - 1 : prev - 1
+                        )}
+                        sx={{
+                          position: 'absolute',
+                          left: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                          '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.7)' }
+                        }}
+                      >
+                        <ArrowBackIosIcon />
+                      </IconButton>
+                      <IconButton
+                        onClick={() => setSelectedPhotoIndex(prev => 
+                          prev === imageUrls.length - 1 ? 0 : prev + 1
+                        )}
+                        sx={{
+                          position: 'absolute',
+                          right: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                          '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.7)' }
+                        }}
+                      >
+                        <ArrowForwardIosIcon />
+                      </IconButton>
+                    </>
+                  )}
+                </Box>
+                {imageUrls.length > 1 && (
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                      mt: 1,
+                      px: 1,
+                      overflowX: 'auto',
+                      '&::-webkit-scrollbar': { height: 6 },
+                      '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: 3 }
+                    }}
+                  >
+                    {imageUrls.map((url, index) => (
+                      <Box
+                        key={index}
+                        onClick={() => setSelectedPhotoIndex(index)}
+                        sx={{
+                          width: 80,
+                          height: 80,
+                          flexShrink: 0,
+                          cursor: 'pointer',
+                          borderRadius: 1,
+                          overflow: 'hidden',
+                          opacity: selectedPhotoIndex === index ? 1 : 0.6,
+                          transition: 'opacity 0.2s',
+                          '&:hover': { opacity: 1 }
+                        }}
+                      >
+                        <img
+                          src={url}
+                          alt={`${offering.title} - ${index + 1}`}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }}
+                        />
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
+              </Box>
+            ) : null}
+
             {/* Header Section */}
             <Typography variant="h4" component="h2" gutterBottom sx={{ color: 'var(--text-primary, #ffffff)', fontWeight: 600, mb: 2 }}>
               {offering.title}
@@ -241,18 +421,32 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                     )}
                     {offering.phone && (
                       <Stack direction="row" spacing={1} alignItems="center">
-                        <PhoneIcon sx={{ color: 'var(--text-secondary, #a6aaae)' }} />
-                        <Typography 
-                          component="a" 
-                          href={`tel:${offering.phone}`}
-                          sx={{ 
-                            color: 'var(--text-secondary, #a6aaae)',
-                            textDecoration: 'none',
-                            '&:hover': {
-                              textDecoration: 'underline'
-                            }
-                          }}
-                        >
+                        <Stack direction="row" spacing={1}>
+                          <IconButton
+                            size="small"
+                            href={`tel:${offering.phone}`}
+                            sx={{ color: 'var(--text-secondary, #a6aaae)' }}
+                          >
+                            <PhoneIcon />
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            href={`https://wa.me/${offering.phone.replace(/[^0-9]/g, '')}`}
+                            target="_blank"
+                            sx={{ color: '#25D366' }}
+                          >
+                            <WhatsAppIcon />
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            href={`https://t.me/${offering.phone}`}
+                            target="_blank"
+                            sx={{ color: '#0088cc' }}
+                          >
+                            <TelegramIcon />
+                          </IconButton>
+                        </Stack>
+                        <Typography sx={{ color: 'var(--text-secondary, #a6aaae)' }}>
                           {offering.phone}
                         </Typography>
                       </Stack>
@@ -290,45 +484,6 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                     <Typography sx={{ color: 'var(--text-secondary, #a6aaae)' }}>
                       {offering.location}
                     </Typography>
-                  </AccordionDetails>
-                </Accordion>
-              )}
-
-              {/* Connected Loobricates */}
-              {offering.loobricates && offering.loobricates.length > 0 && (
-                <Accordion 
-                  sx={{ 
-                    backgroundColor: 'var(--background-soft, #1e1e1e)',
-                    color: 'var(--text-primary, #ffffff)',
-                    '&:before': { display: 'none' },
-                    '& .MuiAccordionSummary-root': {
-                      borderBottom: '1px solid var(--border-primary, #3a3a3a)'
-                    }
-                  }}
-                >
-                  <AccordionSummary 
-                    expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text-secondary, #a6aaae)' }} />}
-                    sx={{
-                      '& .MuiAccordionSummary-content': {
-                        color: 'var(--text-primary, #ffffff)'
-                      }
-                    }}
-                  >
-                    <Typography sx={{ fontWeight: 500 }}>Connected Loobricates</Typography>
-                  </AccordionSummary>
-                  <AccordionDetails sx={{ p: 2 }}>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
-                      {offering.loobricates.map((loobricate, index) => (
-                        <Chip 
-                          key={index} 
-                          label={loobricate}
-                          sx={{ 
-                            background: 'var(--gradient-user)',
-                            color: 'var(--text-primary, #ffffff)',
-                          }}
-                        />
-                      ))}
-                    </Stack>
                   </AccordionDetails>
                 </Accordion>
               )}

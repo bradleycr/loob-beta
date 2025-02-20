@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import VibeEntity from "./VibeEntity";
+import { supabase } from '../lib/supabase/client';
+import { CircularProgress } from '@mui/material';
 
 // Define the structure of history entries
 interface HistoryEntry {
@@ -18,8 +20,9 @@ interface GearProfileProps {
     description: string;
     status: string;
     history: HistoryEntry[];
-    loobricateId: string; // ID of the associated loobricate
-    photos: string[]; // Add this line for photo URLs
+    loobricateId: string;
+    photos?: string[]; // Storage paths
+    photoUrls?: string[]; // Public URLs
   };
   onClose: () => void;
   onAddToMap?: () => void;
@@ -28,6 +31,64 @@ interface GearProfileProps {
 const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(0);
   const [showVibeEntity, setShowVibeEntity] = useState<boolean>(false);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [isLoadingImages, setIsLoadingImages] = useState(true);
+
+  useEffect(() => {
+    const loadImages = async () => {
+      // If no photos, exit early
+      if ((!gear.photos || gear.photos.length === 0) && (!gear.photoUrls || gear.photoUrls.length === 0)) {
+        setIsLoadingImages(false);
+        return;
+      }
+
+      try {
+        // If we have photoUrls, use them directly
+        if (gear.photoUrls && gear.photoUrls.length > 0) {
+          setImageUrls(gear.photoUrls);
+          setIsLoadingImages(false);
+          return;
+        }
+
+        // Otherwise, get signed URLs for the storage paths
+        const urls = await Promise.all(
+          (gear.photos || []).map(async (photoPath) => {
+            try {
+              // If it's already a full URL, use it directly
+              if (photoPath.startsWith('http')) {
+                return photoPath;
+              }
+
+              // Otherwise, get a signed URL from Supabase
+              const { data: { signedUrl }, error } = await supabase
+                .storage
+                .from('entry-photos')
+                .createSignedUrl(photoPath, 3600); // 1 hour expiry
+
+              if (error || !signedUrl) {
+                console.error('Error getting signed URL:', error);
+                return null;
+              }
+
+              return signedUrl;
+            } catch (error) {
+              console.error('Error processing photo URL:', error);
+              return null;
+            }
+          })
+        );
+
+        // Filter out any null values and set the URLs
+        setImageUrls(urls.filter((url): url is string => url !== null));
+      } catch (error) {
+        console.error('Error loading images:', error);
+      } finally {
+        setIsLoadingImages(false);
+      }
+    };
+
+    loadImages();
+  }, [gear.photos, gear.photoUrls]);
 
   return (
     <div
@@ -54,17 +115,21 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         </div>
 
         {/* Main Image Gallery */}
-        {gear.photos && gear.photos.length > 0 && (
+        {isLoadingImages ? (
+          <div className="w-full h-[400px] flex items-center justify-center bg-gray-100 dark:bg-gray-800 rounded-lg mb-8">
+            <CircularProgress />
+          </div>
+        ) : imageUrls.length > 0 ? (
           <div className="mb-8">
             <div className="relative w-full h-[400px] mb-4 rounded-lg overflow-hidden">
               <img
-                src={gear.photos[selectedPhotoIndex]}
+                src={imageUrls[selectedPhotoIndex]}
                 alt={`${gear.name} - Photo ${selectedPhotoIndex + 1}`}
                 className="w-full h-full object-contain bg-gray-100 dark:bg-gray-800"
               />
-              {gear.photos.length > 1 && (
+              {imageUrls.length > 1 && (
                 <div className="absolute inset-x-0 bottom-0 flex justify-center space-x-2 p-4 bg-gradient-to-t from-black/50 to-transparent">
-                  {gear.photos.map((_, index) => (
+                  {imageUrls.map((_, index) => (
                     <button
                       key={index}
                       className={`w-2 h-2 rounded-full transition-all ${
@@ -77,14 +142,14 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
                   ))}
                 </div>
               )}
-              {gear.photos.length > 1 && (
+              {imageUrls.length > 1 && (
                 <>
                   <button
                     className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/75 text-white rounded-full p-3 transition-all"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedPhotoIndex((prev) => 
-                        prev === 0 ? gear.photos.length - 1 : prev - 1
+                        prev === 0 ? imageUrls.length - 1 : prev - 1
                       );
                     }}
                   >
@@ -95,7 +160,7 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedPhotoIndex((prev) => 
-                        prev === gear.photos.length - 1 ? 0 : prev + 1
+                        prev === imageUrls.length - 1 ? 0 : prev + 1
                       );
                     }}
                   >
@@ -104,12 +169,12 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
                 </>
               )}
             </div>
-            {gear.photos.length > 1 && (
+            {imageUrls.length > 1 && (
               <div className="flex gap-2 overflow-x-auto pb-2 px-1">
-                {gear.photos.map((photo, index) => (
+                {imageUrls.map((url, index) => (
                   <img
                     key={index}
-                    src={photo}
+                    src={url}
                     alt={`${gear.name} - Thumbnail ${index + 1}`}
                     className={`w-20 h-20 object-cover rounded-lg cursor-pointer transition-all
                       ${selectedPhotoIndex === index 
@@ -122,7 +187,7 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
               </div>
             )}
           </div>
-        )}
+        ) : null}
 
         {/* Status and Actions Section */}
         <div className="flex items-center justify-between mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">

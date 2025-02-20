@@ -602,18 +602,18 @@ const AddEntry: React.FC = () => {
       setIsSubmitting(true);
 
       // Upload photos to Supabase storage first
-      const photoUrls: string[] = [];
+      const photoData: { url: string; path: string }[] = [];
       if (formData.photos.length > 0) {
         try {
           for (const photo of formData.photos) {
             try {
-              const { url } = await uploadImage(
+              const { url, path } = await uploadImage(
                 photo,
                 'entry-photos',
                 selectedType.toLowerCase(),
                 userId
               );
-              photoUrls.push(url);
+              photoData.push({ url, path });
             } catch (uploadError) {
               console.error('Error uploading photo:', uploadError);
               throw new Error(
@@ -658,9 +658,10 @@ const AddEntry: React.FC = () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         status: 'active',
-        photos: photoUrls,
-        createdBy: userId, // Add user ID to track who created the entry
-        creatorPseudonym: pseudonym // Add pseudonym for display purposes
+        photos: photoData.map(p => p.path), // Store only the paths
+        photoUrls: photoData.map(p => p.url), // Store the URLs separately
+        createdBy: userId,
+        creatorPseudonym: pseudonym
       };
 
       // Prepare type-specific data
@@ -671,8 +672,8 @@ const AddEntry: React.FC = () => {
             name: formData.name,
             adminUsername: formData.adminUsername,
             adminPassword: formData.adminPassword,
-            members: [userId], // Add creator as first member
-            admins: [userId] // Add creator as first admin
+            members: [userId],
+            admins: [userId]
           }
         : {
             ...baseData,

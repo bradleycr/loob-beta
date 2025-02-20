@@ -112,17 +112,16 @@ bot.command('start', async (ctx) => {
       }
     );
   } else {
-    // User needs to log in
-    const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login`;
-    
+    // User is not linked - offer anonymous chat
     await ctx.reply(
-      'Welcome to Loob on Telegram - the fastest way to add resources to the Loobrary or have a quick chat with your companion! 👋\n\n' +
-      'To get started, you need to link your Loob account.\n' +
-      'Click the button below to securely log in:',
+      'Welcome to Loob on Telegram! 👋\n\n' +
+      'You can start chatting with our base companion right away.\n' +
+      'To access all features like adding resources or using custom companions, you\'ll need to link your Loob account.',
       {
         reply_markup: {
           inline_keyboard: [
-            [{ text: '🔐 Login with Loob', url: loginUrl }]
+            [{ text: '💬 Start Chatting', callback_data: 'chat' }],
+            [{ text: '🔐 Link Loob Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
           ]
         }
       }
@@ -173,32 +172,39 @@ bot.action('login', async (ctx) => {
 bot.action('chat', async (ctx) => {
   const session = getSession(ctx.from!.id);
   
-  if (!await isUserAuthenticated(ctx.from!.id)) {
-    await ctx.reply('Please log in first to chat with companions.');
-    await ctx.answerCbQuery();
-    return;
-  }
+  // Check if user is authenticated
+  const isAuth = await isUserAuthenticated(ctx.from!.id);
   
-  // Get user's active companion from database
-  const collection = await getCollection('usersandloobricates');
-  const user = await collection.findOne({ telegramId: ctx.from!.id.toString() });
-  session.activeCompanion = user?.activeCompanion || baseLoobCompanion;
+  if (isAuth) {
+    // Get user's active companion from database
+    const collection = await getCollection('usersandloobricates');
+    const user = await collection.findOne({ telegramId: ctx.from!.id.toString() });
+    session.activeCompanion = user?.activeCompanion || baseLoobCompanion;
+  } else {
+    // Use base companion for anonymous users
+    session.activeCompanion = baseLoobCompanion;
+  }
   
   session.step = 'chatting';
   
+  const buttons = isAuth ? [
+    [{ text: '🔄 Change Companion', callback_data: 'change_companion' }],
+    [{ text: '📝 Add Resource', callback_data: 'add_resource' }]
+  ] : [
+    [{ text: '🔐 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }],
+    [{ text: '📝 Add Resource', callback_data: 'add_resource' }]
+  ];
+
   await ctx.reply(
     `Hi! I'm ${session.activeCompanion.name}. ${session.activeCompanion.description}\n\n` +
     'How can I help you today?\n\n' +
     'You can:\n' +
     '• Chat with me about anything\n' +
-    '• Ask me to help add resources to the Loobrary\n' +
+    (isAuth ? '• Ask me to help add resources to the Loobrary\n' : '• Link your account to add resources\n') +
     '• Get recommendations from the Loobrary',
     {
       reply_markup: {
-        inline_keyboard: [
-          [{ text: '🔄 Change Companion', callback_data: 'change_companion' }],
-          [{ text: '📝 Add Resource', callback_data: 'add_resource' }]
-        ]
+        inline_keyboard: buttons
       }
     }
   );
@@ -277,19 +283,119 @@ bot.action('add_resource', async (ctx) => {
   await ctx.answerCbQuery();
 });
 
-// Handle text messages for resource addition
+// Handle text messages for chat
 bot.on(message('text'), async (ctx) => {
   const session = getSession(ctx.from.id);
   const text = ctx.message.text;
+  const isAuth = await isUserAuthenticated(ctx.from.id);
 
-  if (!await isUserAuthenticated(ctx.from.id)) {
+  // If trying to add resource without auth
+  if (session.step === 'awaiting_title' && !isAuth) {
     await ctx.reply(
-      'Please log in first!\n\n' +
-      'Use /start to begin the login process.'
+      'You need to link your Loob account to add resources.\n\n' +
+      'Click the button below to link your account:',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔐 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
+          ]
+        }
+      }
     );
     return;
   }
 
+  // Allow chat for everyone
+  if (session.step === 'chatting') {
+    try {
+      // Add user message to session history
+      session.messages.push({
+        role: 'user',
+        content: text
+      });
+
+      // If messages exceed 10, keep only the last 10
+      if (session.messages.length > 10) {
+        session.messages = session.messages.slice(-10);
+      }
+
+      // Add companion context to the messages
+      const messagesWithContext = [
+        {
+          role: 'system',
+          content: `You are ${session.activeCompanion.name}. ${session.activeCompanion.description}\n\n` +
+                   'You can help users by:\n' +
+                   '1. Having natural conversations about their interests\n' +
+                   '2. Making recommendations from the Loobrary\n' +
+                   (isAuth ? '3. Helping them add resources (suggest "📝 Add Resource" button)\n' : '3. Suggesting they link their account to add resources\n') +
+                   '4. Answering questions about Loob features'
+        },
+        ...session.messages
+      ];
+
+      // Get chat completion
+      const { response } = await createChatCompletionWithFallback(
+        messagesWithContext,
+        session.activeCompanion.systemPrompt
+      );
+
+      let assistantResponse = '';
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        assistantResponse += decoder.decode(value);
+      }
+
+      // Add assistant response to session history
+      session.messages.push({
+        role: 'assistant',
+        content: assistantResponse
+      });
+
+      // Send response with appropriate buttons
+      const buttons = isAuth ? [
+        [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
+        [{ text: '🔄 Change Companion', callback_data: 'change_companion' }]
+      ] : [
+        [{ text: '🔐 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
+      ];
+
+      await ctx.reply(
+        assistantResponse,
+        {
+          reply_markup: {
+            inline_keyboard: buttons
+          }
+        }
+      );
+
+    } catch (error) {
+      console.error('Chat error:', error);
+      await ctx.reply('Sorry, I encountered an error. Please try again.');
+    }
+    return;
+  }
+
+  // Handle other steps (require auth)
+  if (!isAuth) {
+    await ctx.reply(
+      'You need to link your Loob account first.\n\n' +
+      'Click the button below to link your account:',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔐 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
+          ]
+        }
+      }
+    );
+    return;
+  }
+
+  // Handle text messages for resource addition
   switch (session.step) {
     case 'awaiting_title':
       session.data.title = text;
@@ -333,10 +439,6 @@ bot.on(message('text'), async (ctx) => {
           }
         }
       );
-      break;
-
-    case 'chatting':
-      // ... existing chat handling code ...
       break;
 
     default:
