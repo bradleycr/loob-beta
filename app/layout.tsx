@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { GlobalStateProvider, useGlobalState } from "../components/GlobalStateContext";
+import { createBrowserClient } from '@supabase/ssr';
 import SplashScreen from "../components/SplashScreen";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -10,7 +11,7 @@ import Map from "../components/Map";
 import ConfigureModal from "../components/ConfigureModal";
 import ChatSection from "../components/ChatModal";
 import NFCReader from "../components/NFCReader";
-import AddEntry from "../components/AddEntry"; // Import AddEntry
+import AddEntry from "../components/AddEntry";
 import "./globals.css";
 import { Inter, Space_Grotesk } from "next/font/google";
 import Head from 'next/head';
@@ -23,6 +24,10 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 const RootLayout: React.FC = () => {
+  const [supabase] = useState(() => createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  ));
   const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry">("Chat");
   const [configureOpen, setConfigureOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
