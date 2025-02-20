@@ -4,7 +4,7 @@ import { message } from 'telegraf/filters';
 import { getCollection } from '../../../lib/astraDB';
 import { createChatCompletionWithFallback } from '../chat/route';
 import { auth } from '@clerk/nextjs';
-import { baseLoobCompanion, defaultCompanions } from '../../../components/CompanionManager';
+import { baseLoobCompanion, defaultCompanions } from '../../../lib/companions';
 
 // Initialize bot with your token
 let bot: Telegraf;
