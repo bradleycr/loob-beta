@@ -109,39 +109,37 @@ const AddEntry: React.FC = () => {
   // Update the AuthOverlay component
   const AuthOverlay = () => (
     <div className="relative w-full h-full flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[#121212]/95" />
-      <div className={componentStyles.modal.container}>
-        <div className="relative">
-          {/* Icon */}
-          <div className="w-12 h-12 mb-4 mx-auto rounded-full bg-gradient-to-r from-brand-peach to-brand-rose flex items-center justify-center">
-            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
+      <div className="absolute inset-0 bg-background/95 backdrop-blur-sm" />
+      <div className="relative z-10 max-w-md w-full bg-card rounded-xl shadow-2xl border border-border p-6">
+        {/* Lock Icon */}
+        <div className="w-16 h-16 mb-6 mx-auto rounded-full bg-gradient-to-br from-brand-peach to-brand-rose flex items-center justify-center">
+          <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
 
-          {/* Title */}
-          <h3 className={componentStyles.modal.header}>
-            Sign In to Add Entries
-          </h3>
+        {/* Title */}
+        <h3 className="text-2xl font-bold text-text-primary text-center mb-4">
+          Sign In to Add Entries
+        </h3>
 
-          {/* Content */}
-          <div className={componentStyles.modal.content}>
-            <p>
-              You need to be signed in to add entries to the Loobrary.
-              Your contributions help grow our community.
-            </p>
-            
-            <button
-              onClick={() => window.location.reload()}
-              className={componentStyles.button.base}
-            >
-              Sign In
-            </button>
-            
-            <p className="text-text-tertiary text-sm text-center mt-4">
-              Don't have an account? Sign up when you sign in.
-            </p>
-          </div>
+        {/* Content */}
+        <div className="space-y-6">
+          <p className="text-text-secondary text-center">
+            You need to be signed in to add entries to the Loobrary.
+            Your contributions help grow our community.
+          </p>
+          
+          <button
+            onClick={() => window.location.reload()}
+            className="w-full py-3 px-4 bg-gradient-to-r from-brand-peach to-brand-rose text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
+          >
+            Sign In
+          </button>
+          
+          <p className="text-text-tertiary text-sm text-center">
+            Don't have an account? Sign up when you sign in.
+          </p>
         </div>
       </div>
     </div>
@@ -766,9 +764,9 @@ const AddEntry: React.FC = () => {
   };
 
   return (
-    <div className="add-entry-container relative">
+    <div className="add-entry-container relative min-h-[600px]">
       {isDisabled && <AuthOverlay />}
-      <div className={isDisabled ? 'opacity-50 pointer-events-none' : ''}>
+      <div className={`transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
         <div className="entry-type-sections">
           <div className="loobricate-section">
             <h2 className="section-title">Create a Loobricate</h2>

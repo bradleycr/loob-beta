@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import './Profile.css';
 import LoobricateProfile from './LoobricateProfile';
 import LoobricateAdminPanel from './LoobricateAdminPanel';
@@ -94,11 +94,47 @@ const Profile: React.FC<{
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasLoadedInitialData, setHasLoadedInitialData] = useState(false);
   const [hasDumpedToday, setHasDumpedToday] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [filterType, setFilterType] = useState<string>('all');
 
   // Remove duplicate state
   const [selectedLoobricate, setSelectedLoobricate] = useState<Loobricate | null>(null);
   const [showLoobricateModal, setShowLoobricateModal] = useState(false);
   const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
+
+  // Add function to refresh entries
+  const refreshEntries = useCallback(async () => {
+    if (isAnonymous || !userId || userId.startsWith('anon-')) return;
+    
+    try {
+      const response = await fetch(`/api/profile?uid=${encodeURIComponent(userId)}`);
+      if (!response.ok) throw new Error('Failed to fetch profile data');
+      
+      const data = await response.json();
+      if (data.entries) {
+        const sortedEntries = data.entries.sort((a: Entry, b: Entry) => 
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setEntries(sortedEntries);
+      }
+    } catch (error) {
+      console.error('Error refreshing entries:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to refresh entries');
+    }
+  }, [userId, isAnonymous]);
+
+  // Add effect to refresh entries periodically
+  useEffect(() => {
+    if (isAnonymous || !userId || userId.startsWith('anon-')) return;
+
+    // Initial refresh
+    refreshEntries();
+
+    // Set up periodic refresh every 30 seconds
+    const refreshInterval = setInterval(refreshEntries, 30000);
+
+    return () => clearInterval(refreshInterval);
+  }, [refreshEntries, userId, isAnonymous]);
 
   // Transform raw loobricates into normalized form, handling potential invalid data
   const connectedLoobricates = React.useMemo(() => 
@@ -318,6 +354,25 @@ const Profile: React.FC<{
     window.location.reload();
   };
 
+  // Add function to get filtered and sorted entries
+  const getFilteredAndSortedEntries = useCallback(() => {
+    let filtered = [...entries];
+    
+    // Apply type filter
+    if (filterType !== 'all') {
+      filtered = filtered.filter(entry => entry.offeringType.toLowerCase() === filterType);
+    }
+    
+    // Apply sort
+    filtered.sort((a, b) => {
+      const dateA = new Date(a.createdAt).getTime();
+      const dateB = new Date(b.createdAt).getTime();
+      return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+    });
+    
+    return filtered;
+  }, [entries, filterType, sortOrder]);
+
   return (
     <div className="profile-container">
       <div className="profile-box">
@@ -488,10 +543,45 @@ const Profile: React.FC<{
 
             {/* Recent Entries Section */}
             <div className="profile-section">
-              <h2 className="section-heading">Recent Entries</h2>
-              {entries.length > 0 ? (
+              <div className="section-header flex items-center justify-between mb-4">
+                <h2 className="section-heading text-brand-peach">Recent Entries</h2>
+                <div className="entry-controls flex gap-2">
+                  <select
+                    value={filterType}
+                    onChange={(e) => setFilterType(e.target.value)}
+                    className="bg-card text-text-primary border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-peach"
+                  >
+                    <option value="all">All Types</option>
+                    <option value="venue">Venues</option>
+                    <option value="talent">Talent</option>
+                    <option value="gear">Gear</option>
+                  </select>
+                  <button
+                    onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
+                    className="bg-card hover:bg-card/80 text-text-primary border border-border rounded-lg px-3 py-2 text-sm transition-colors"
+                  >
+                    {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
+                  </button>
+                </div>
+              </div>
+              {loadingState === 'loading' ? (
+                <div className="loading-container">
+                  <div className="loading-spinner"></div>
+                  <p className="loading-text">Loading entries...</p>
+                </div>
+              ) : loadingState === 'error' ? (
+                <div className="error-container">
+                  <p className="error-message">{errorMessage || 'Failed to load entries'}</p>
+                  <button 
+                    onClick={refreshEntries}
+                    className="retry-button"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : getFilteredAndSortedEntries().length > 0 ? (
                 <ul className="list">
-                  {entries.map((entry) => (
+                  {getFilteredAndSortedEntries().map((entry) => (
                     <li key={entry.id} className="list-item">
                       <div className="list-item-content">
                         <div className="entry-header">

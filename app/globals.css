@@ -175,6 +175,53 @@ input::placeholder {
   input {
     background-color: var(--background-soft) !important;
   }
+  
+  /* Add select element styling */
+  select {
+    background-color: var(--background-soft) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-primary) !important;
+    border-radius: var(--border-radius-md);
+    padding: var(--spacing-md);
+    font-family: inherit;
+    font-size: 1rem;
+    transition: var(--transition-normal);
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1em;
+    padding-right: 2.5rem;
+  }
+
+  /* Style select options */
+  select option {
+    background-color: var(--background-soft);
+    color: var(--text-primary);
+    padding: 0.5rem;
+  }
+
+  /* Style select when opened */
+  select:focus {
+    border-color: rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 
+      0 0 0 2px rgba(255, 255, 255, 0.1),
+      0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    outline: none;
+  }
+
+  /* Remove default select arrow in IE */
+  select::-ms-expand {
+    display: none;
+  }
+
+  /* Style disabled state */
+  select:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
 }
 
 /* Buttons */
