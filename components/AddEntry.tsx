@@ -5,6 +5,9 @@ import { FaMapMarkerAlt, FaUser, FaTools, FaUsers } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
+import { supabase, uploadImage } from '../lib/supabase/client';
+import { getModalClasses, getButtonClasses } from '../utils/styles';
+import { componentStyles } from '../styles/theme';
 
 // Add this new type for tag keywords
 type TagKeyword = string;
@@ -18,14 +21,16 @@ interface FormData {
   title: string;
   offeringType: string;
   description: string;
-  location: string; // This will be our single address field
+  location?: string; // Make optional
   name: string;
   adminUsername: string;
   adminPassword: string;
   tags: TagKeyword[];
   loobricateId: string;
-  latitude: number | null;
-  longitude: number | null;
+  latitude?: number | null; // Make optional
+  longitude?: number | null; // Make optional
+  photos: File[];
+  photoUrls: string[];
 }
 
 // Add this after your FormData interface
@@ -47,7 +52,7 @@ interface AddressSuggestion {
 
 const AddEntry: React.FC = () => {
   // Pull initial values from global state
-  const { pseudonym, email, phone } = useGlobalState();
+  const { userId, pseudonym, email, phone, isAnonymous } = useGlobalState();
 
   // Default form type is set to "Location"
   const [selectedType, setSelectedType] = useState<string>('Location');
@@ -69,6 +74,8 @@ const AddEntry: React.FC = () => {
     loobricateId: '',
     latitude: null,
     longitude: null,
+    photos: [],
+    photoUrls: [],
   });
 
   // Replace the currentTag state with a simpler keyword input
@@ -95,6 +102,50 @@ const AddEntry: React.FC = () => {
 
   // Create a ref for the address input
   const addressInputRef = useRef<HTMLInputElement | null>(null);
+
+  // If user is not authenticated, render the form in a disabled state
+  const isDisabled = isAnonymous || !userId || userId.startsWith('anon-');
+
+  // Update the AuthOverlay component
+  const AuthOverlay = () => (
+    <div className="relative w-full h-full flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[#121212]/95" />
+      <div className={componentStyles.modal.container}>
+        <div className="relative">
+          {/* Icon */}
+          <div className="w-12 h-12 mb-4 mx-auto rounded-full bg-gradient-to-r from-brand-peach to-brand-rose flex items-center justify-center">
+            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          {/* Title */}
+          <h3 className={componentStyles.modal.header}>
+            Sign In to Add Entries
+          </h3>
+
+          {/* Content */}
+          <div className={componentStyles.modal.content}>
+            <p>
+              You need to be signed in to add entries to the Loobrary.
+              Your contributions help grow our community.
+            </p>
+            
+            <button
+              onClick={() => window.location.reload()}
+              className={componentStyles.button.base}
+            >
+              Sign In
+            </button>
+            
+            <p className="text-text-tertiary text-sm text-center mt-4">
+              Don't have an account? Sign up when you sign in.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   // Fetch available Loobricates on component mount
   useEffect(() => {
@@ -213,17 +264,32 @@ const AddEntry: React.FC = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Add this function to handle tag suggestions
+  // Update the handleTagInputChange function
   const handleTagInputChange = async (value: string) => {
     setTagInput(value);
+    
+    // Only show suggestions if we have at least 2 characters
     if (value.length >= 2) {
-      try {
-        const response = await fetch(`/api/tag-suggestions?query=${value}`);
-        const suggestions = await response.json();
-        setSuggestedTags(suggestions);
-      } catch (error) {
-        console.error('Error fetching tag suggestions:', error);
-      }
+      // Simple tag suggestions based on predefined categories and common tags
+      const commonTags = [
+        // Location tags
+        'indoor', 'outdoor', 'studio', 'venue', 'rehearsal',
+        // Gear tags
+        'audio', 'lighting', 'video', 'instrument', 'tools', 'equipment',
+        // Talent tags
+        'musician', 'technician', 'artist', 'producer', 'engineer',
+        // Availability tags
+        'weekends', 'weekdays', 'evenings', 'full-time', 'part-time',
+        // Cost tags
+        'free', 'paid', 'negotiable', 'hourly', 'daily'
+      ];
+      
+      // Filter tags that match the input
+      const filteredTags = commonTags.filter(tag => 
+        tag.toLowerCase().includes(value.toLowerCase())
+      );
+      
+      setSuggestedTags(filteredTags);
     } else {
       setSuggestedTags([]);
     }
@@ -357,7 +423,6 @@ const AddEntry: React.FC = () => {
               onChange={handleInputChange}
               className="form-input"
             />
-            <AddressInput />
           </>
         );
       case 'Talent':
@@ -429,11 +494,10 @@ const AddEntry: React.FC = () => {
   const validateForm = (): string[] => {
     const errors: string[] = [];
 
-    if (!formData.location || (!formData.latitude && !formData.longitude)) {
-      errors.push('Please select a valid address from the suggestions');
-    }
-
     if (selectedType === 'Loobricate') {
+      if (!formData.location || (!formData.latitude && !formData.longitude)) {
+        errors.push('Please select a valid address from the suggestions');
+      }
       if (!formData.name?.trim()) errors.push('Loobricate name is required');
       if (!formData.adminUsername?.trim()) errors.push('Admin username is required');
       if (!formData.adminPassword?.trim()) errors.push('Admin password is required');
@@ -452,7 +516,80 @@ const AddEntry: React.FC = () => {
     return errors;
   };
 
-  // Update handleSubmit with better error/success handling
+  // Add this after the renderFormFields function
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    // Convert FileList to array and filter for images
+    const newPhotos = Array.from(files).filter(file => 
+      file.type.startsWith('image/')
+    );
+
+    if (newPhotos.length + formData.photos.length > 5) {
+      setError('Maximum 5 photos allowed');
+      return;
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      photos: [...prev.photos, ...newPhotos]
+    }));
+  };
+
+  const removePhoto = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      photos: prev.photos.filter((_, i) => i !== index)
+    }));
+  };
+
+  // Add this inside the renderFormFields function, before the closing return statement
+  const photoUploadSection = (
+    <div className="photo-upload-section mb-4">
+      <h3 className="text-lg font-bold mb-2">Photos</h3>
+      <div className="photo-upload-container">
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handlePhotoUpload}
+          className="hidden"
+          id="photo-upload"
+        />
+        <label
+          htmlFor="photo-upload"
+          className="cursor-pointer inline-block px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-600 transition-colors"
+        >
+          Select Photos
+        </label>
+        <p className="text-sm text-gray-400 mt-1">
+          Upload up to 5 photos (max 5MB each)
+        </p>
+      </div>
+      {formData.photos.length > 0 && (
+        <div className="photo-preview-grid grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+          {formData.photos.map((photo, index) => (
+            <div key={index} className="relative">
+              <img
+                src={URL.createObjectURL(photo)}
+                alt={`Preview ${index + 1}`}
+                className="w-full h-32 object-cover rounded-md"
+              />
+              <button
+                onClick={() => removePhoto(index)}
+                className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  // Update the handleSubmit function to handle photo uploads
   const handleSubmit = async () => {
     try {
       setError('');
@@ -466,16 +603,66 @@ const AddEntry: React.FC = () => {
 
       setIsSubmitting(true);
 
+      // Upload photos to Supabase storage first
+      const photoUrls: string[] = [];
+      if (formData.photos.length > 0) {
+        try {
+          for (const photo of formData.photos) {
+            try {
+              const { url } = await uploadImage(
+                photo,
+                'entry-photos',
+                selectedType.toLowerCase(),
+                userId
+              );
+              photoUrls.push(url);
+            } catch (uploadError) {
+              console.error('Error uploading photo:', uploadError);
+              throw new Error(
+                uploadError instanceof Error
+                  ? uploadError.message
+                  : 'Failed to upload photo. Please try again.'
+              );
+            }
+          }
+        } catch (error) {
+          setError(error instanceof Error ? error.message : 'Failed to upload photos. Please try again.');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      // For non-Loobricate entries, fetch the Loobricate's location data
+      let locationData = {};
+      if (selectedType !== 'Loobricate' && formData.loobricateId) {
+        try {
+          const response = await fetch(`/api/loobricates/${formData.loobricateId}`);
+          const loobricate = await response.json();
+          locationData = {
+            location: loobricate.location,
+            latitude: loobricate.latitude,
+            longitude: loobricate.longitude
+          };
+        } catch (error) {
+          console.error('Failed to fetch Loobricate location:', error);
+        }
+      }
+
       // Prepare the base submission data
       const baseData = {
-        location: formData.location,
-        latitude: formData.latitude,
-        longitude: formData.longitude,
+        ...(selectedType === 'Loobricate' ? {
+          location: formData.location,
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+        } : locationData),
         description: formData.description,
         tags: formData.tags,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        status: 'active'
+        status: 'active',
+        photos: photoUrls,
+        createdBy: userId, // Add user ID to track who created the entry
+        creatorPseudonym: pseudonym // Add pseudonym for display purposes
       };
 
       // Prepare type-specific data
@@ -486,8 +673,8 @@ const AddEntry: React.FC = () => {
             name: formData.name,
             adminUsername: formData.adminUsername,
             adminPassword: formData.adminPassword,
-            members: [],
-            admins: []
+            members: [userId], // Add creator as first member
+            admins: [userId] // Add creator as first admin
           }
         : {
             ...baseData,
@@ -495,9 +682,9 @@ const AddEntry: React.FC = () => {
             offeringType: selectedType.toLowerCase(),
             title: formData.title,
             loobricateId: formData.loobricateId,
-            pseudonym: pseudonym || 'Anonymously Contributed',
-            email: email || 'Anonymously Contributed',
-            phone: phone || 'N/A'
+            pseudonym,
+            email,
+            phone
           };
 
       const response = await fetch('/api/loobrary-signup', {
@@ -569,6 +756,8 @@ const AddEntry: React.FC = () => {
       loobricateId: '',
       latitude: null,
       longitude: null,
+      photos: [],
+      photoUrls: [],
     });
     setTagInput('');
     setSuggestedTags([]);
@@ -577,164 +766,168 @@ const AddEntry: React.FC = () => {
   };
 
   return (
-    <div className="add-entry-container">
-      <div className="entry-type-sections">
-        <div className="loobricate-section">
-          <h2 className="section-title">Create a Loobricate</h2>
-          <div className="entry-type-icons">
-            <FaUsers
-              className={`icon loobricate-icon ${selectedType === 'Loobricate' ? 'active' : ''}`}
-              onClick={() => handleTypeSelection('Loobricate')}
-            />
-          </div>
-          <p className="loobricate-description">
-            Create a dedicated space for your community to share and collaborate
-          </p>
-        </div>
-
-        <div className="loobrary-section">
-          <h2 className="section-title">Add to Loobrary</h2>
-          <p className="section-description">
-            Add resources to an existing Loobricate community
-          </p>
-          <div className="entry-type-icons">
-            <FaMapMarkerAlt
-              className={`icon ${selectedType === 'Location' ? 'active' : ''}`}
-              onClick={() => handleTypeSelection('Location')}
-            />
-            <FaUser
-              className={`icon ${selectedType === 'Talent' ? 'active' : ''}`}
-              onClick={() => handleTypeSelection('Talent')}
-            />
-            <FaTools
-              className={`icon ${selectedType === 'Gear' ? 'active' : ''}`}
-              onClick={() => handleTypeSelection('Gear')}
-            />
-          </div>
-        </div>
-      </div>
-
-      {selectedType && (
-        <>
-          <h2 className="subtitle">
-            {selectedType === 'Loobricate' 
-              ? 'Spawn Loobricate' 
-              : selectedType === 'Location' 
-                ? 'Add Venue'
-                : `Add ${selectedType}`}
-          </h2>
-          <div className="form-container">
-            {selectedType !== 'Loobricate' && (
-              <div className="loobricate-select-container">
-                <label htmlFor="loobricateId">Select Loobricate Community *</label>
-                <select
-                  id="loobricateId"
-                  name="loobricateId"
-                  value={formData.loobricateId}
-                  onChange={handleInputChange}
-                  className="form-input"
-                  required
-                >
-                  <option value="">Select a Loobricate...</option>
-                  {availableLoobricates.map(loobricate => (
-                    <option key={loobricate.id} value={loobricate.id}>
-                      {loobricate.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="field-description">
-                  All entries must be associated with a Loobricate community
-                </p>
-              </div>
-            )}
-            {renderFormFields()}
-            <div className="tag-section">
-              <h3>Tags</h3>
-              <div className="tag-input-container">
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={(e) => handleTagInputChange(e.target.value)}
-                  placeholder="Add keyword tags..."
-                  className="form-input tag-input"
-                />
-                <button onClick={handleAddTag} className="small-plus">
-                  +
-                </button>
-              </div>
-              
-              {suggestedTags.length > 0 && (
-                <div className="tag-suggestions">
-                  {suggestedTags.map((tag, index) => (
-                    <div
-                      key={index}
-                      className="tag-suggestion"
-                      onClick={() => {
-                        setTagInput(tag);
-                        setSuggestedTags([]);
-                      }}
-                    >
-                      {tag}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {formData.tags.length > 0 && (
-                <div className="tag-list">
-                  {formData.tags.map((tag: string, index: number) => (
-                    <div key={index} className="tag-item">
-                      <span className="tag-label">{tag}</span>
-                      <button className="remove-tag" onClick={() => handleTagRemove(index)}>
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+    <div className="add-entry-container relative">
+      {isDisabled && <AuthOverlay />}
+      <div className={isDisabled ? 'opacity-50 pointer-events-none' : ''}>
+        <div className="entry-type-sections">
+          <div className="loobricate-section">
+            <h2 className="section-title">Create a Loobricate</h2>
+            <div className="entry-type-icons">
+              <FaUsers
+                className={`icon loobricate-icon ${selectedType === 'Loobricate' ? 'active' : ''}`}
+                onClick={() => handleTypeSelection('Loobricate')}
+              />
             </div>
-            {error && (
-              <div className="message error-container">
-                <p className="error-message">{error}</p>
-                <div className="error-help">
-                  <p>Please check:</p>
-                  <ul>
-                    {selectedType === 'Loobricate' ? (
-                      <>
-                        <li>Loobricate name is unique and filled</li>
-                        <li>Admin username and password are set</li>
-                        <li>Location is selected from suggestions</li>
-                        <li>Description explains the purpose of your Loobricate</li>
-                      </>
-                    ) : (
-                      <>
-                        <li>A Loobricate community is selected</li>
-                        <li>Title and description are filled</li>
-                        <li>Location is selected from suggestions</li>
-                        <li>All required fields are complete</li>
-                      </>
-                    )}
-                  </ul>
-                </div>
-              </div>
-            )}
-            <button className="actionButton" onClick={handleSubmit} disabled={isSubmitting}>
-              {isSubmitting ? 'Submitting...' : 'Submit'}
-            </button>
+            <p className="loobricate-description">
+              Create a dedicated space for your community to share and collaborate
+            </p>
           </div>
-        </>
-      )}
 
-      {successMessage && (
-        <div className="message success-container">
-          <p className="success-message">{successMessage}</p>
-          <p className="success-help">
-            {selectedType === 'Loobricate'
-              ? 'Your Loobricate is ready! You can now start adding entries to your community.'
-              : 'Your entry has been added successfully! Add more or explore the Loobrary.'}
-          </p>
+          <div className="loobrary-section">
+            <h2 className="section-title">Add to Loobrary</h2>
+            <p className="section-description">
+              Add resources to an existing Loobricate community
+            </p>
+            <div className="entry-type-icons">
+              <FaMapMarkerAlt
+                className={`icon ${selectedType === 'Location' ? 'active' : ''}`}
+                onClick={() => handleTypeSelection('Location')}
+              />
+              <FaUser
+                className={`icon ${selectedType === 'Talent' ? 'active' : ''}`}
+                onClick={() => handleTypeSelection('Talent')}
+              />
+              <FaTools
+                className={`icon ${selectedType === 'Gear' ? 'active' : ''}`}
+                onClick={() => handleTypeSelection('Gear')}
+              />
+            </div>
+          </div>
         </div>
-      )}
+
+        {selectedType && (
+          <>
+            <h2 className="subtitle">
+              {selectedType === 'Loobricate' 
+                ? 'Spawn Loobricate' 
+                : selectedType === 'Location' 
+                  ? 'Add Venue'
+                  : `Add ${selectedType}`}
+            </h2>
+            <div className="form-container">
+              {selectedType !== 'Loobricate' && (
+                <div className="loobricate-select-container">
+                  <label htmlFor="loobricateId">Select Loobricate Community *</label>
+                  <select
+                    id="loobricateId"
+                    name="loobricateId"
+                    value={formData.loobricateId}
+                    onChange={handleInputChange}
+                    className="form-input"
+                    required
+                  >
+                    <option value="">Select a Loobricate...</option>
+                    {availableLoobricates.map(loobricate => (
+                      <option key={loobricate.id} value={loobricate.id}>
+                        {loobricate.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="field-description">
+                    All entries must be associated with a Loobricate community
+                  </p>
+                </div>
+              )}
+              {renderFormFields()}
+              {photoUploadSection}
+              <div className="tag-section">
+                <h3>Tags</h3>
+                <div className="tag-input-container">
+                  <input
+                    type="text"
+                    value={tagInput}
+                    onChange={(e) => handleTagInputChange(e.target.value)}
+                    placeholder="Add keyword tags..."
+                    className="form-input tag-input"
+                  />
+                  <button onClick={handleAddTag} className="small-plus">
+                    +
+                  </button>
+                </div>
+                
+                {suggestedTags.length > 0 && (
+                  <div className="tag-suggestions">
+                    {suggestedTags.map((tag, index) => (
+                      <div
+                        key={index}
+                        className="tag-suggestion"
+                        onClick={() => {
+                          setTagInput(tag);
+                          setSuggestedTags([]);
+                        }}
+                      >
+                        {tag}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {formData.tags.length > 0 && (
+                  <div className="tag-list">
+                    {formData.tags.map((tag: string, index: number) => (
+                      <div key={index} className="tag-item">
+                        <span className="tag-label">{tag}</span>
+                        <button className="remove-tag" onClick={() => handleTagRemove(index)}>
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {error && (
+                <div className="message error-container">
+                  <p className="error-message">{error}</p>
+                  <div className="error-help">
+                    <p>Please check:</p>
+                    <ul>
+                      {selectedType === 'Loobricate' ? (
+                        <>
+                          <li>Loobricate name is unique and filled</li>
+                          <li>Admin username and password are set</li>
+                          <li>Location is selected from suggestions</li>
+                          <li>Description explains the purpose of your Loobricate</li>
+                        </>
+                      ) : (
+                        <>
+                          <li>A Loobricate community is selected</li>
+                          <li>Title and description are filled</li>
+                          <li>Location is selected from suggestions</li>
+                          <li>All required fields are complete</li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              )}
+              <button className="actionButton" onClick={handleSubmit} disabled={isSubmitting}>
+                {isSubmitting ? 'Submitting...' : 'Submit'}
+              </button>
+            </div>
+          </>
+        )}
+
+        {successMessage && (
+          <div className="message success-container">
+            <p className="success-message">{successMessage}</p>
+            <p className="success-help">
+              {selectedType === 'Loobricate'
+                ? 'Your Loobricate is ready! You can now start adding entries to your community.'
+                : 'Your entry has been added successfully! Add more or explore the Loobrary.'}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

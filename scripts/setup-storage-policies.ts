@@ -1,123 +1,115 @@
 import { createClient } from '@supabase/supabase-js'
 import dotenv from 'dotenv'
-import nodeFetch from 'node-fetch'
+import path from 'path'
 
 // Load environment variables
-dotenv.config({ path: '.env.local' })
-
-// Set up global fetch for Node.js environment
-global.fetch = nodeFetch as any;
+dotenv.config({ path: path.join(process.cwd(), '.env.local') })
 
 async function setupStoragePolicies() {
+  console.log('Setting up Storage Policies...\n')
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error('Missing required environment variables')
+    process.exit(1)
+  }
+
+  // Create Supabase admin client
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false }
+  })
+
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-
-    if (!supabaseUrl || !serviceRoleKey) {
-      throw new Error('Missing required environment variables')
-    }
-
-    console.log('Setting up storage policies...')
-    console.log('Using Supabase URL:', supabaseUrl)
-
-    // Create service role client
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false
-      }
-    })
-
-    // First, enable RLS on the bucket
-    const { error: bucketError } = await supabase
-      .storage
-      .updateBucket('loob-model-training-data', {
-        public: false,
-        allowedMimeTypes: ['image/jpeg', 'image/png'],
-        fileSizeLimit: 52428800 // 50MB
-      })
-
+    // First, verify the bucket exists
+    console.log('Verifying bucket...')
+    const { data: buckets, error: bucketError } = await supabase.storage.listBuckets()
+    
     if (bucketError) {
-      throw bucketError
+      throw new Error(`Failed to list buckets: ${bucketError.message}`)
     }
-    console.log('✅ Bucket settings updated')
 
-    // Test the policies by attempting uploads
-    console.log('\nTesting storage access...')
-    
-    // Create a minimal valid JPEG
-    const minimalJPEG = Buffer.from([
-      0xFF, 0xD8,                   // SOI marker
-      0xFF, 0xE0,                   // APP0 marker
-      0x00, 0x10,                   // Length of APP0 segment
-      0x4A, 0x46, 0x49, 0x46, 0x00, // "JFIF\0"
-      0x01, 0x01,                   // Version 1.1
-      0x00,                         // Units: none
-      0x00, 0x01,                   // X density
-      0x00, 0x01,                   // Y density
-      0x00, 0x00,                   // Thumbnail size
-      0xFF, 0xD9                    // EOI marker
-    ])
-    
-    // Test upload with service role key
-    const { error: uploadError } = await supabase
-      .storage
-      .from('loob-model-training-data')
-      .upload('test-policy.jpg', minimalJPEG, {
-        contentType: 'image/jpeg',
-        upsert: true
-      })
-
-    if (uploadError) {
-      console.log('❌ Upload test failed with service role key')
-      throw uploadError
+    const bucket = buckets.find(b => b.name === 'entry-photos')
+    if (!bucket) {
+      throw new Error('entry-photos bucket not found')
     }
-    console.log('✅ Upload test successful with service role key')
 
-    // Clean up test file
-    await supabase
-      .storage
-      .from('loob-model-training-data')
-      .remove(['test-policy.jpg'])
+    console.log('✅ Bucket verified')
 
-    console.log('✅ Test file cleaned up')
-
-    // Now test with anon key
-    const anonClient = createClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim(), {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false
-      }
+    // Update bucket to be public
+    console.log('\nUpdating bucket configuration...')
+    const { error: updateError } = await supabase.storage.updateBucket('entry-photos', {
+      public: true,
+      fileSizeLimit: 5242880, // 5MB
+      allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp']
     })
 
-    const { error: anonUploadError } = await anonClient
-      .storage
-      .from('loob-model-training-data')
-      .upload('test-anon.jpg', minimalJPEG, {
-        contentType: 'image/jpeg',
-        upsert: true
-      })
-
-    if (anonUploadError) {
-      console.log('Note: Anon key upload failed as expected. You will need to use the service role key for uploads.')
-      console.log('To enable uploads in your application, make sure to:')
-      console.log('1. Use the service role key for the Supabase client when handling uploads')
-      console.log('2. Keep the service role key secure and only use it in server-side code')
-    } else {
-      await anonClient
-        .storage
-        .from('loob-model-training-data')
-        .remove(['test-anon.jpg'])
-      console.log('✅ Anonymous uploads are working (this might be a security concern)')
+    if (updateError) {
+      throw new Error(`Failed to update bucket: ${updateError.message}`)
     }
 
-    console.log('\nStorage setup complete!')
-    console.log('Make sure to use the service role key when uploading files.')
+    console.log('✅ Bucket configuration updated')
+
+    // Create SQL for storage policies
+    const policies = [
+      {
+        name: 'Allow public read access',
+        definition: `
+          CREATE POLICY "Allow public read access" ON storage.objects
+          FOR SELECT USING (bucket_id = 'entry-photos');
+        `
+      },
+      {
+        name: 'Allow authenticated uploads',
+        definition: `
+          CREATE POLICY "Allow authenticated uploads" ON storage.objects
+          FOR INSERT TO authenticated USING (
+            bucket_id = 'entry-photos' AND
+            (storage.foldername(name))[1] != 'private'
+          );
+        `
+      },
+      {
+        name: 'Allow owners to update and delete',
+        definition: `
+          CREATE POLICY "Allow owners to update and delete" ON storage.objects
+          FOR ALL TO authenticated USING (
+            bucket_id = 'entry-photos' AND
+            auth.uid() = owner
+          );
+        `
+      }
+    ]
+
+    // Execute each policy
+    console.log('\nSetting up storage policies...')
+    
+    for (const policy of policies) {
+      console.log(`\nCreating policy: ${policy.name}`)
+      
+      const { error } = await supabase.rpc('create_storage_policy', {
+        policy_name: policy.name,
+        policy_definition: policy.definition
+      })
+
+      if (error) {
+        if (error.message.includes('already exists')) {
+          console.log(`Policy "${policy.name}" already exists`)
+        } else {
+          throw new Error(`Failed to create policy "${policy.name}": ${error.message}`)
+        }
+      } else {
+        console.log(`✅ Created policy: ${policy.name}`)
+      }
+    }
+
+    console.log('\n✅ Storage policies setup complete!')
+    console.log('\nPolicies created:')
+    policies.forEach(p => console.log(`- ${p.name}`))
 
   } catch (error) {
-    console.error('Failed to set up storage:', error)
+    console.error('\n❌ Setup failed:', error instanceof Error ? error.message : String(error))
     process.exit(1)
   }
 }

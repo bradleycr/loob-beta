@@ -27,24 +27,57 @@ const validateTags = (tags: string[]) => {
   return tags.every(tag => typeof tag === 'string' && tag.trim().length > 0);
 };
 
-// Update the validation in POST handler
+// Update the validation to require user data
 const validateEntry = (body: any) => {
   const errors: string[] = [];
   
-  if (!body.location || !body.latitude || !body.longitude) {
-    errors.push('Valid location with coordinates is required');
+  // Require user data for all entries
+  if (!body.createdBy || typeof body.createdBy !== 'string') {
+    errors.push('User ID is required');
+  }
+  if (!body.creatorPseudonym || typeof body.creatorPseudonym !== 'string') {
+    errors.push('Creator pseudonym is required');
   }
 
+  // Only require location for Loobricates
   if (body.dataType === 'loobricate') {
+    if (!body.location || !body.latitude || !body.longitude) {
+      errors.push('Valid location with coordinates is required for Loobricates');
+    }
     if (!body.name?.trim()) errors.push('Loobricate name is required');
     if (!body.adminUsername?.trim()) errors.push('Admin username is required');
     if (!body.adminPassword?.trim()) errors.push('Admin password is required');
+    
+    // Validate members and admins arrays
+    if (!Array.isArray(body.members) || body.members.length === 0) {
+      errors.push('At least one member (creator) is required');
+    }
+    if (!Array.isArray(body.admins) || body.admins.length === 0) {
+      errors.push('At least one admin (creator) is required');
+    }
   } else {
     if (!body.loobricateId) errors.push('Loobricate ID is required');
     if (!body.title?.trim()) errors.push('Title is required');
   }
 
   if (!body.description?.trim()) errors.push('Description is required');
+
+  // Validate photos array if present
+  if (body.photos) {
+    if (!Array.isArray(body.photos)) {
+      errors.push('Photos must be an array of URLs');
+    } else if (body.photos.length > 5) {
+      errors.push('Maximum 5 photos allowed');
+    } else {
+      // Validate each photo URL
+      const invalidUrls = body.photos.filter((url: any) => 
+        typeof url !== 'string' || !url.startsWith('https://')
+      );
+      if (invalidUrls.length > 0) {
+        errors.push('Invalid photo URLs detected');
+      }
+    }
+  }
   
   return errors;
 };
@@ -52,6 +85,15 @@ const validateEntry = (body: any) => {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+
+    // Check if user is anonymous or missing
+    if (!body.createdBy || body.createdBy.startsWith('anon-')) {
+      return handleError(
+        'Authentication required',
+        401,
+        'auth_error'
+      );
+    }
     
     // Validate the entry
     const validationErrors = validateEntry(body);
@@ -73,6 +115,23 @@ export async function POST(req: NextRequest) {
     if (body.dataType === 'loobricate' && body.adminPassword) {
       body.adminPassword = await bcrypt.hash(body.adminPassword, 10);
     }
+
+    // For non-Loobricate entries, ensure we have the Loobricate's location
+    if (body.dataType !== 'loobricate' && body.loobricateId) {
+      const loobricateCollection = await getCollection('usersandloobricates');
+      const loobricate = await loobricateCollection.findOne({ _id: body.loobricateId });
+      
+      if (loobricate) {
+        body.location = loobricate.location;
+        body.latitude = loobricate.latitude;
+        body.longitude = loobricate.longitude;
+      }
+    }
+
+    // Add metadata
+    body.createdAt = new Date().toISOString();
+    body.updatedAt = new Date().toISOString();
+    body.status = 'active';
 
     // Insert document
     const result = await collection.insertOne(body);

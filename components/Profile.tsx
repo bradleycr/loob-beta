@@ -53,6 +53,20 @@ interface ConnectedLoobricate {
   role: string;
 }
 
+// Add interface for Entry type
+interface Entry {
+  id: string;
+  title: string;
+  description: string;
+  offeringType: string;
+  photos: string[];
+  createdAt: string;
+  status: string;
+  loobricateId: string;
+  createdBy: string;
+  creatorPseudonym: string;
+}
+
 const Profile: React.FC<{
   toggleView?: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry") => void;
 }> = ({ toggleView }) => {
@@ -71,7 +85,7 @@ const Profile: React.FC<{
     discoveredCompanions
   } = useGlobalState();
 
-  const [entries, setEntries] = useState<any[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [recentDiscoveries, setRecentDiscoveries] = useState<any[]>([]);
   const [routeMessage, setRouteMessage] = useState('');
   const [showDailyDumpModal, setShowDailyDumpModal] = useState(false);
@@ -152,7 +166,6 @@ const Profile: React.FC<{
               JSON.stringify(data.connectedLoobricates) !== JSON.stringify(rawConnectedLoobricates);
 
             if (shouldUpdateGlobal) {
-              // Preserve existing state while updating with new data
               setUserState({
                 userId: userId,
                 pseudonym: data.user.pseudonym,
@@ -168,11 +181,16 @@ const Profile: React.FC<{
           }
           
           // Set local state
-          setEntries(data.entries || []);
+          if (data.entries) {
+            // Sort entries by creation date, newest first
+            const sortedEntries = data.entries.sort((a: Entry, b: Entry) => 
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            setEntries(sortedEntries);
+          }
           setRecentDiscoveries(data.discoveries || []);
           setLoadingState('success');
           setHasLoadedInitialData(true);
-          // Clear anonymous message if it was set
           setRouteMessage('');
         } else {
           console.error('Failed to fetch user data:', data.error);
@@ -473,25 +491,54 @@ const Profile: React.FC<{
               <h2 className="section-heading">Recent Entries</h2>
               {entries.length > 0 ? (
                 <ul className="list">
-                  {entries.map((e) => (
-                    <li key={e.id} className="list-item">
+                  {entries.map((entry) => (
+                    <li key={entry.id} className="list-item">
                       <div className="list-item-content">
-                        <span>{e.label}</span>
-                        <p>{e.details}</p>
+                        <div className="entry-header">
+                          <span className="entry-title">{entry.title}</span>
+                          <span className="entry-type">{entry.offeringType}</span>
+                        </div>
+                        <p className="entry-description">{entry.description}</p>
+                        {entry.photos && entry.photos.length > 0 && (
+                          <div className="entry-photos">
+                            <img 
+                              src={entry.photos[0]} 
+                              alt={entry.title}
+                              className="entry-thumbnail"
+                            />
+                            {entry.photos.length > 1 && (
+                              <span className="photo-count">+{entry.photos.length - 1}</span>
+                            )}
+                          </div>
+                        )}
+                        <p className="entry-date">
+                          Added on: {new Date(entry.createdAt).toLocaleDateString()}
+                        </p>
                       </div>
                       <div className="button-group">
-                        <button className="inline-button" onClick={handlePlaceholderClick}>
-                          Edit
+                        <button 
+                          className="inline-button"
+                          onClick={() => toggleView && toggleView("Map")}
+                        >
+                          View on Map
                         </button>
                         <button className="inline-button" onClick={handlePlaceholderClick}>
-                          View Details
+                          Edit
                         </button>
                       </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="empty-message">You have not added any entries to the Loobrary yet.</p>
+                <div className="empty-entries">
+                  <p className="empty-message">You have not added any entries to the Loobrary yet.</p>
+                  <button 
+                    onClick={() => toggleView && toggleView("AddEntry")}
+                    className="add-entry-button"
+                  >
+                    Add Your First Entry
+                  </button>
+                </div>
               )}
             </div>
           </>

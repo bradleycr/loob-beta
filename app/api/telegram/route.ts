@@ -1,0 +1,465 @@
+import { NextResponse } from 'next/server';
+import { Telegraf } from 'telegraf';
+import { message } from 'telegraf/filters';
+import { getCollection } from '../../../lib/astraDB';
+import { createChatCompletionWithFallback } from '../chat/route';
+import { auth } from '@clerk/nextjs';
+import { baseLoobCompanion, defaultCompanions } from '../../../components/CompanionManager';
+
+// Initialize bot with your token
+let bot: Telegraf;
+
+try {
+  if (!process.env.TELEGRAM_BOT_TOKEN) {
+    throw new Error('TELEGRAM_BOT_TOKEN is not set');
+  }
+  bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
+  console.log('Telegram bot initialized');
+} catch (error) {
+  console.error('Failed to initialize Telegram bot:', error);
+  throw error;
+}
+
+// Session storage (in-memory for now, can be moved to Redis/DB later)
+const sessions: Record<number, {
+  step: string;
+  data: any;
+  userId?: string;
+  activeCompanion?: any;
+  messages: any[];
+}> = {};
+
+// Helper to get user session
+const getSession = (userId: number) => {
+  if (!sessions[userId]) {
+    sessions[userId] = { 
+      step: 'idle', 
+      data: {},
+      messages: [],
+      activeCompanion: baseLoobCompanion
+    };
+  }
+  return sessions[userId];
+};
+
+// Debug middleware
+bot.use(async (ctx, next) => {
+  const start = Date.now();
+  console.log('Received update:', ctx.update);
+  await next();
+  const ms = Date.now() - start;
+  console.log('Response time:', ms, 'ms');
+});
+
+// Check if user is authenticated
+const isUserAuthenticated = async (telegramUserId: number) => {
+  const collection = await getCollection('telegram_links');
+  const link = await collection.findOne({ telegramUserId: telegramUserId.toString() });
+  return !!link;
+};
+
+// Get user's active companion
+const getUserCompanion = async (userId: string) => {
+  const collection = await getCollection('users');
+  const user = await collection.findOne({ id: userId });
+  return user?.activeCompanion || baseLoobCompanion;
+};
+
+// Setup bot commands and handlers
+bot.command('start', async (ctx) => {
+  const session = getSession(ctx.from.id);
+  session.step = 'idle';
+  
+  const isAuthenticated = await isUserAuthenticated(ctx.from.id);
+  
+  if (!isAuthenticated) {
+    await ctx.reply(
+      'Welcome to Loob! 👋\n\n' +
+      'To get started, you\'ll need to:\n' +
+      '1. Create a Loob account (if you don\'t have one)\n' +
+      '2. Link your Telegram account\n\n' +
+      'What would you like to do?',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🆕 Create Loob Account', url: 'https://loob-beta.vercel.app/sign-up' }],
+            [{ text: '🔗 Link Existing Account', callback_data: 'login' }]
+          ]
+        }
+      }
+    );
+    return;
+  }
+
+  // Get user's active companion
+  const companion = await getUserCompanion(session.userId!);
+  session.activeCompanion = companion;
+  
+  await ctx.reply(
+    `Welcome back! You're chatting with ${companion.name}. What would you like to do?`,
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '💬 Chat', callback_data: 'chat' }],
+          [{ text: '🤖 Change Companion', callback_data: 'change_companion' }],
+          [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
+          [{ text: '🔍 Search Resources', callback_data: 'search_resources' }],
+          [{ text: '❓ Help', callback_data: 'help' }]
+        ]
+      }
+    }
+  );
+});
+
+// Handle login button
+bot.action('login', async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  session.step = 'awaiting_login';
+  
+  // Generate a unique login token
+  const loginToken = Math.random().toString(36).substring(7);
+  session.data.loginToken = loginToken;
+  
+  await ctx.reply(
+    'To link your Loob account:\n\n' +
+    `1. Visit this link: ${process.env.NEXT_PUBLIC_APP_URL}/telegram-auth?token=${loginToken}\n` +
+    '2. Log in with your Loob account\n' +
+    '3. Your Telegram account will be automatically linked\n\n' +
+    'I\'ll let you know once the linking is complete!'
+  );
+  await ctx.answerCbQuery();
+});
+
+// Handle chat button
+bot.action('chat', async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  
+  if (!await isUserAuthenticated(ctx.from!.id)) {
+    await ctx.reply('Please log in first to chat with companions.');
+    await ctx.answerCbQuery();
+    return;
+  }
+  
+  session.step = 'chatting';
+  const companion = session.activeCompanion;
+  
+  await ctx.reply(
+    `Hi! I'm ${companion.name}. ${companion.description}\n\nHow can I help you today?`
+  );
+  await ctx.answerCbQuery();
+});
+
+// Handle change companion button
+bot.action('change_companion', async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  
+  if (!await isUserAuthenticated(ctx.from!.id)) {
+    await ctx.reply('Please log in first to change companions.');
+    await ctx.answerCbQuery();
+    return;
+  }
+  
+  // Get user's discovered companions
+  const collection = await getCollection('users');
+  const user = await collection.findOne({ id: session.userId });
+  const discoveredCompanions = user?.discoveredCompanions || [];
+  
+  // Filter available companions
+  const availableCompanions = [
+    baseLoobCompanion,
+    ...defaultCompanions.filter(c => discoveredCompanions.includes(c.id))
+  ];
+  
+  const companionButtons = availableCompanions.map(companion => [{
+    text: `${companion.icon} ${companion.name}`,
+    callback_data: `select_companion:${companion.id}`
+  }]);
+  
+  await ctx.reply(
+    'Choose your companion:',
+    {
+      reply_markup: {
+        inline_keyboard: [
+          ...companionButtons,
+          [{ text: '🔄 Back', callback_data: 'start' }]
+        ]
+      }
+    }
+  );
+  await ctx.answerCbQuery();
+});
+
+// Handle text messages for chat
+bot.on(message('text'), async (ctx) => {
+  const session = getSession(ctx.from.id);
+  const text = ctx.message.text;
+
+  if (!await isUserAuthenticated(ctx.from.id)) {
+    await ctx.reply(
+      'Please log in first to chat with me!\n\n' +
+      'Use /start to begin the login process.'
+    );
+    return;
+  }
+
+  if (session.step === 'chatting') {
+    try {
+      // Add user message to session history
+      session.messages.push({
+        role: 'user',
+        content: text
+      });
+
+      // Get chat completion
+      const { response } = await createChatCompletionWithFallback(
+        session.messages,
+        session.activeCompanion?.systemPrompt || baseLoobCompanion.systemPrompt
+      );
+
+      let assistantResponse = '';
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        assistantResponse += decoder.decode(value);
+      }
+
+      // Add assistant response to session history
+      session.messages.push({
+        role: 'assistant',
+        content: assistantResponse
+      });
+
+      // Send response to user
+      await ctx.reply(assistantResponse);
+
+    } catch (error) {
+      console.error('Chat error:', error);
+      await ctx.reply('Sorry, I encountered an error. Please try again.');
+    }
+    return;
+  }
+
+  // Handle other steps...
+  switch (session.step) {
+    case 'awaiting_title':
+      session.data.title = text;
+      session.step = 'awaiting_category';
+      await ctx.reply(
+        'What category does this resource belong to?',
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '🏢 Venue', callback_data: 'category_venue' },
+                { text: '🎸 Gear', callback_data: 'category_gear' },
+                { text: '👤 Talent', callback_data: 'category_talent' }
+              ]
+            ]
+          }
+        }
+      );
+      break;
+
+    case 'awaiting_description':
+      session.data.description = text;
+      session.step = 'awaiting_images';
+      await ctx.reply(
+        'Great! Now send me some photos of your resource (up to 5).\n' +
+        'When you\'re done, click "Submit"',
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '✅ Submit', callback_data: 'submit_resource' }],
+              [{ text: '❌ Cancel', callback_data: 'cancel_submission' }]
+            ]
+          }
+        }
+      );
+      break;
+
+    default:
+      await ctx.reply(
+        'Not sure what to do. Try using the menu:',
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🔄 Start Over', callback_data: 'start' }]
+            ]
+          }
+        }
+      );
+  }
+});
+
+// Handle category selection
+bot.action(/category_(.+)/, async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  const category = ctx.match[1];
+  
+  session.data.category = category;
+  session.step = 'awaiting_description';
+  
+  await ctx.reply('Please provide a description of your resource.');
+  await ctx.answerCbQuery();
+});
+
+// Handle photo uploads
+bot.on(message('photo'), async (ctx) => {
+  const session = getSession(ctx.from.id);
+  
+  if (session.step !== 'awaiting_images') {
+    await ctx.reply('I can only accept photos when you\'re adding a resource.');
+    return;
+  }
+
+  if (!session.data.images) {
+    session.data.images = [];
+  }
+
+  if (session.data.images.length >= 5) {
+    await ctx.reply('You\'ve already added the maximum of 5 photos.');
+    return;
+  }
+
+  // Get the largest photo size
+  const photo = ctx.message.photo[ctx.message.photo.length - 1];
+  const file = await ctx.telegram.getFile(photo.file_id);
+  const imageUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${file.file_path}`;
+  
+  session.data.images.push(imageUrl);
+  
+  await ctx.reply(
+    `Photo added! (${session.data.images.length}/5)\n` +
+    'Send more photos or click "Submit" when you\'re done.',
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '✅ Submit', callback_data: 'submit_resource' }],
+          [{ text: '❌ Cancel', callback_data: 'cancel_submission' }]
+        ]
+      }
+    }
+  );
+});
+
+// Handle submission
+bot.action('submit_resource', async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  
+  if (!session.data.title || !session.data.category || !session.data.description) {
+    await ctx.reply('Please provide all required information first.');
+    await ctx.answerCbQuery();
+    return;
+  }
+
+  try {
+    // Submit to Loob API
+    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/resources`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...session.data,
+        telegramUserId: ctx.from!.id,
+        createdAt: new Date().toISOString()
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to submit resource');
+    }
+
+    await ctx.reply(
+      '✅ Your resource has been added to the Loob Library!\n\n' +
+      'Want to add another resource?',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '📝 Add Another Resource', callback_data: 'add_resource' }]
+          ]
+        }
+      }
+    );
+
+    // Clear session
+    session.step = 'idle';
+    session.data = {};
+
+  } catch (error) {
+    console.error('Error submitting resource:', error);
+    await ctx.reply(
+      '❌ Something went wrong. Please try again.',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔄 Try Again', callback_data: 'add_resource' }]
+          ]
+        }
+      }
+    );
+  }
+  
+  await ctx.answerCbQuery();
+});
+
+// Handle cancellation
+bot.action('cancel_submission', async (ctx) => {
+  const session = getSession(ctx.from!.id);
+  session.step = 'idle';
+  session.data = {};
+  
+  await ctx.reply(
+    'Submission cancelled. Want to try again?',
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '📝 Add a Resource', callback_data: 'add_resource' }]
+        ]
+      }
+    }
+  );
+  await ctx.answerCbQuery();
+});
+
+// Export route handlers
+export async function POST(req: Request) {
+  console.log('Received webhook request');
+  
+  try {
+    const body = await req.json();
+    console.log('Webhook body:', body);
+
+    if (!bot) {
+      throw new Error('Telegram bot not initialized');
+    }
+
+    await bot.handleUpdate(body);
+    console.log('Update handled successfully');
+    
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Telegram webhook error:', error);
+    return NextResponse.json({ 
+      ok: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp: new Date().toISOString()
+    }, { 
+      status: 500 
+    });
+  }
+}
+
+// Add GET handler for webhook verification
+export async function GET() {
+  return NextResponse.json({ ok: true, message: 'Telegram webhook endpoint is active' });
+}
+
+// Add HEAD handler for webhook verification
+export async function HEAD() {
+  return new Response(null, { status: 200 });
+}
+
+// Export bot instance for use in other files
+export { bot }; 

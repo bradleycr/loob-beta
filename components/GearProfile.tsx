@@ -19,12 +19,15 @@ interface GearProfileProps {
     status: string;
     history: HistoryEntry[];
     loobricateId: string; // ID of the associated loobricate
+    photos: string[]; // Add this line for photo URLs
   };
   onClose: () => void;
   onAddToMap?: () => void;
 }
 
 const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(0);
+
   return (
     <div
       className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-70 backdrop-blur-sm z-50 px-4 sm:px-6 md:px-8"
@@ -42,6 +45,60 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         >
           &times;
         </button>
+
+        {/* Photo gallery section */}
+        {gear.photos && gear.photos.length > 0 && (
+          <div className="mb-6">
+            <div className="relative w-full h-64 mb-4">
+              <img
+                src={gear.photos[selectedPhotoIndex]}
+                alt={`${gear.name} - Photo ${selectedPhotoIndex + 1}`}
+                className="w-full h-full object-contain rounded-lg"
+              />
+              {gear.photos.length > 1 && (
+                <>
+                  <button
+                    className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white rounded-full p-2 hover:bg-opacity-75"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedPhotoIndex((prev) => 
+                        prev === 0 ? gear.photos.length - 1 : prev - 1
+                      );
+                    }}
+                  >
+                    ←
+                  </button>
+                  <button
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white rounded-full p-2 hover:bg-opacity-75"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedPhotoIndex((prev) => 
+                        prev === gear.photos.length - 1 ? 0 : prev + 1
+                      );
+                    }}
+                  >
+                    →
+                  </button>
+                </>
+              )}
+            </div>
+            {gear.photos.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                {gear.photos.map((photo, index) => (
+                  <img
+                    key={index}
+                    src={photo}
+                    alt={`${gear.name} - Thumbnail ${index + 1}`}
+                    className={`w-16 h-16 object-cover rounded cursor-pointer ${
+                      selectedPhotoIndex === index ? 'ring-2 ring-blue-500' : ''
+                    }`}
+                    onClick={() => setSelectedPhotoIndex(index)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Gear name and description */}
         <h2 className="text-2xl font-bold mb-2 text-center">{gear.name}</h2>
