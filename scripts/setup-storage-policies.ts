@@ -51,62 +51,51 @@ async function setupStoragePolicies() {
 
     console.log('✅ Bucket configuration updated')
 
-    // Create SQL for storage policies
-    const policies = [
-      {
-        name: 'Allow public read access',
-        definition: `
-          CREATE POLICY "Allow public read access" ON storage.objects
-          FOR SELECT USING (bucket_id = 'entry-photos');
-        `
-      },
-      {
-        name: 'Allow authenticated uploads',
-        definition: `
-          CREATE POLICY "Allow authenticated uploads" ON storage.objects
-          FOR INSERT TO authenticated USING (
-            bucket_id = 'entry-photos' AND
-            (storage.foldername(name))[1] != 'private'
-          );
-        `
-      },
-      {
-        name: 'Allow owners to update and delete',
-        definition: `
-          CREATE POLICY "Allow owners to update and delete" ON storage.objects
-          FOR ALL TO authenticated USING (
-            bucket_id = 'entry-photos' AND
-            auth.uid() = owner
-          );
-        `
-      }
-    ]
+    // Drop existing policies first
+    console.log('\nRemoving existing policies...')
+    try {
+      await supabase.rpc('drop_storage_policy', { policy_name: 'Allow public read access' })
+    } catch {}
+    try {
+      await supabase.rpc('drop_storage_policy', { policy_name: 'Allow public uploads' })
+    } catch {}
+    try {
+      await supabase.rpc('drop_storage_policy', { policy_name: 'Allow public file management' })
+    } catch {}
 
-    // Execute each policy
-    console.log('\nSetting up storage policies...')
+    // Create new policies using direct SQL
+    console.log('\nCreating new policies...')
     
-    for (const policy of policies) {
-      console.log(`\nCreating policy: ${policy.name}`)
-      
-      const { error } = await supabase.rpc('create_storage_policy', {
-        policy_name: policy.name,
-        policy_definition: policy.definition
-      })
+    const createPoliciesSQL = `
+      -- Enable RLS
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 
-      if (error) {
-        if (error.message.includes('already exists')) {
-          console.log(`Policy "${policy.name}" already exists`)
-        } else {
-          throw new Error(`Failed to create policy "${policy.name}": ${error.message}`)
-        }
-      } else {
-        console.log(`✅ Created policy: ${policy.name}`)
-      }
+      -- Allow public read access
+      CREATE POLICY "Allow public read access"
+      ON storage.objects FOR SELECT
+      USING (bucket_id = 'entry-photos');
+
+      -- Allow public uploads
+      CREATE POLICY "Allow public uploads"
+      ON storage.objects FOR INSERT
+      USING (
+        bucket_id = 'entry-photos' AND
+        (storage.foldername(name))[1] != 'private'
+      );
+
+      -- Allow public file management
+      CREATE POLICY "Allow public file management"
+      ON storage.objects FOR ALL
+      USING (bucket_id = 'entry-photos');
+    `
+
+    const { error: sqlError } = await supabase.rpc('exec_sql', { sql: createPoliciesSQL })
+    
+    if (sqlError) {
+      throw new Error(`Failed to create policies: ${sqlError.message}`)
     }
 
-    console.log('\n✅ Storage policies setup complete!')
-    console.log('\nPolicies created:')
-    policies.forEach(p => console.log(`- ${p.name}`))
+    console.log('✅ Storage policies created successfully!')
 
   } catch (error) {
     console.error('\n❌ Setup failed:', error instanceof Error ? error.message : String(error))

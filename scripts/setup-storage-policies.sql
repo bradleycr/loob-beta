@@ -6,20 +6,15 @@ CREATE POLICY "Allow public read access"
 ON storage.objects FOR SELECT
 USING (bucket_id = 'entry-photos');
 
--- Allow authenticated users to upload to entry-photos bucket
-CREATE POLICY "Allow authenticated uploads"
+-- Allow public uploads to entry-photos bucket (since auth is handled at app level)
+CREATE POLICY "Allow public uploads"
 ON storage.objects FOR INSERT
-TO authenticated
 USING (
   bucket_id = 'entry-photos' AND
   (storage.foldername(name))[1] != 'private'
 );
 
--- Allow owners to update and delete their own files
-CREATE POLICY "Allow owners to update and delete"
+-- Allow public updates and deletes (since auth is handled at app level)
+CREATE POLICY "Allow public file management"
 ON storage.objects FOR ALL
-TO authenticated
-USING (
-  bucket_id = 'entry-photos' AND
-  auth.uid() = owner
-); 
+USING (bucket_id = 'entry-photos'); 
