@@ -20,14 +20,24 @@ try {
   throw error;
 }
 
-// Session storage (in-memory for now, can be moved to Redis/DB later)
-const sessions: Record<number, {
+// Session types
+export interface TelegramSession {
   step: string;
-  data: any;
+  data: {
+    loginToken?: string;
+    title?: string;
+    category?: string;
+    description?: string;
+    images?: string[];
+    [key: string]: any;
+  };
   userId?: string;
   activeCompanion?: any;
   messages: any[];
-}> = {};
+}
+
+// Session storage (in-memory for now, can be moved to Redis/DB later)
+export const sessions: Record<number, TelegramSession> = {};
 
 // Helper to get user session
 const getSession = (userId: number) => {
@@ -356,6 +366,8 @@ bot.action('submit_resource', async (ctx) => {
   }
 
   try {
+    await ctx.reply('Processing your submission... This may take a moment.');
+
     // Submit to Loob API
     const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/resources`, {
       method: 'POST',
@@ -367,17 +379,31 @@ bot.action('submit_resource', async (ctx) => {
       })
     });
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to submit resource');
+      throw new Error(result.error || 'Failed to submit resource');
     }
 
+    let successMessage = '✅ Your resource has been added to the Loob Library!';
+    
+    // Add warning about failed uploads if any
+    if (result.warnings) {
+      successMessage += `\n\n⚠️ Note: ${result.warnings.message}`;
+      if (result.warnings.failedUploads?.length > 0) {
+        successMessage += `\n${result.warnings.failedUploads.length} image(s) failed to upload.`;
+      }
+    }
+
+    successMessage += '\n\nWant to add another resource?';
+
     await ctx.reply(
-      '✅ Your resource has been added to the Loob Library!\n\n' +
-      'Want to add another resource?',
+      successMessage,
       {
         reply_markup: {
           inline_keyboard: [
-            [{ text: '📝 Add Another Resource', callback_data: 'add_resource' }]
+            [{ text: '📝 Add Another Resource', callback_data: 'add_resource' }],
+            [{ text: '🔄 Start Over', callback_data: 'start' }]
           ]
         }
       }
@@ -389,12 +415,20 @@ bot.action('submit_resource', async (ctx) => {
 
   } catch (error) {
     console.error('Error submitting resource:', error);
+    
+    let errorMessage = '❌ Something went wrong.';
+    if (error instanceof Error) {
+      errorMessage += `\n\nError: ${error.message}`;
+    }
+    errorMessage += '\n\nWould you like to try again?';
+
     await ctx.reply(
-      '❌ Something went wrong. Please try again.',
+      errorMessage,
       {
         reply_markup: {
           inline_keyboard: [
-            [{ text: '🔄 Try Again', callback_data: 'add_resource' }]
+            [{ text: '🔄 Try Again', callback_data: 'add_resource' }],
+            [{ text: '❌ Cancel', callback_data: 'start' }]
           ]
         }
       }
