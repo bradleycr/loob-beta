@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { getCollection } from '../../../lib/astraDB';
 import { sessions } from '../telegram/route';
 import { bot } from '../telegram/route';
-import { auth } from '@clerk/nextjs';
 import crypto from 'crypto';
 
 // Verify Telegram login data
@@ -34,6 +33,16 @@ function verifyTelegramData(data: any): boolean {
 
 export async function POST(req: Request) {
   try {
+    // Get user ID from Authorization header
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return NextResponse.json(
+        { error: 'Missing or invalid authorization header' },
+        { status: 401 }
+      );
+    }
+    const userId = authHeader.split(' ')[1];
+
     const telegramUser = await req.json();
     console.log('Received Telegram user data:', telegramUser);
 
@@ -43,16 +52,6 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: 'Invalid authentication data' },
         { status: 400 }
-      );
-    }
-
-    // Get the authenticated user
-    const { userId } = auth();
-    if (!userId) {
-      console.error('No authenticated user found');
-      return NextResponse.json(
-        { error: 'You must be logged in to link your Telegram account' },
-        { status: 401 }
       );
     }
 
@@ -73,7 +72,7 @@ export async function POST(req: Request) {
     // First check if this Telegram ID is already linked to another account
     const existingLink = await collection.findOne({ 
       telegramId: telegramUser.id.toString(),
-      _id: { $ne: userId } // Not the current user
+      _id: { $ne: userId }
     });
 
     if (existingLink) {
