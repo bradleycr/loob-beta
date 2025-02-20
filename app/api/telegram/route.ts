@@ -80,45 +80,64 @@ bot.command('start', async (ctx) => {
   const session = getSession(ctx.from.id);
   session.step = 'idle';
   
-  const isAuthenticated = await isUserAuthenticated(ctx.from.id);
+  // Check if user is already linked
+  const collection = await getCollection('telegram_links');
+  const existingLink = await collection.findOne({ 
+    telegramUserId: ctx.from.id.toString() 
+  });
   
-  if (!isAuthenticated) {
+  if (existingLink) {
+    // User is already linked
     await ctx.reply(
-      'Welcome to Loob! 👋\n\n' +
-      'To get started, you\'ll need to:\n' +
-      '1. Create a Loob account (if you don\'t have one)\n' +
-      '2. Link your Telegram account\n\n' +
+      `Welcome back! You're logged in as ${existingLink.username}.\n\n` +
       'What would you like to do?',
       {
         reply_markup: {
           inline_keyboard: [
-            [{ text: '🆕 Create Loob Account', url: 'https://loob-beta.vercel.app/sign-up' }],
-            [{ text: '🔗 Link Existing Account', callback_data: 'login' }]
+            [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
+            [{ text: '🔍 View My Resources', callback_data: 'view_resources' }],
+            [{ text: '💬 Chat', callback_data: 'chat' }],
+            [{ text: '❌ Unlink Account', callback_data: 'unlink_account' }]
           ]
         }
       }
     );
-    return;
-  }
-
-  // Get user's active companion
-  const companion = await getUserCompanion(session.userId!);
-  session.activeCompanion = companion;
-  
-  await ctx.reply(
-    `Welcome back! You're chatting with ${companion.name}. What would you like to do?`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '💬 Chat', callback_data: 'chat' }],
-          [{ text: '🤖 Change Companion', callback_data: 'change_companion' }],
-          [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
-          [{ text: '🔍 Search Resources', callback_data: 'search_resources' }],
-          [{ text: '❓ Help', callback_data: 'help' }]
-        ]
+  } else {
+    // User needs to log in
+    const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login`;
+    
+    await ctx.reply(
+      'Welcome to the Loob Bot! 👋\n\n' +
+      'To get started, you\'ll need to link your Loob account.\n' +
+      'Click the button below to securely log in:',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔐 Login with Loob', url: loginUrl }]
+          ]
+        }
       }
-    }
-  );
+    );
+  }
+});
+
+// Add unlink account handler
+bot.action('unlink_account', async (ctx) => {
+  try {
+    const collection = await getCollection('telegram_links');
+    await collection.deleteOne({ 
+      telegramUserId: ctx.from!.id.toString() 
+    });
+
+    await ctx.reply(
+      'Your account has been unlinked. To use the bot again, you\'ll need to link your account.\n\n' +
+      'Send /start to begin.'
+    );
+  } catch (error) {
+    console.error('Error unlinking account:', error);
+    await ctx.reply('Failed to unlink account. Please try again.');
+  }
+  await ctx.answerCbQuery();
 });
 
 // Handle login button
