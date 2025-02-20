@@ -54,11 +54,21 @@ const getSession = (userId: number) => {
 
 // Debug middleware
 bot.use(async (ctx, next) => {
-  const start = Date.now();
-  console.log('Received update:', ctx.update);
-  await next();
-  const ms = Date.now() - start;
-  console.log('Response time:', ms, 'ms');
+  const startTime = Date.now();
+  console.log('\n--- Telegram Bot Debug Log ---');
+  console.log('Update received:', JSON.stringify(ctx.update, null, 2));
+  console.log('From user:', ctx.from);
+  console.log('Chat:', ctx.chat);
+  
+  try {
+    await next();
+  } catch (error) {
+    console.error('Error in bot middleware:', error);
+    throw error;
+  }
+  
+  console.log(`Response time: ${Date.now() - startTime}ms`);
+  console.log('--- End Debug Log ---\n');
 });
 
 // Check if user is authenticated
@@ -478,35 +488,75 @@ bot.action('cancel_submission', async (ctx) => {
 
 // Export route handlers
 export async function POST(req: Request) {
-  console.log('Received webhook request');
+  console.log('\n=== Telegram Webhook Debug ===');
+  console.log('Received webhook request at:', new Date().toISOString());
   
   try {
+    // Log request headers
+    const headers = Object.fromEntries(req.headers.entries());
+    console.log('Request headers:', headers);
+
+    // Parse and log the body
     const body = await req.json();
-    console.log('Webhook body:', body);
+    console.log('Webhook body:', JSON.stringify(body, null, 2));
 
     if (!bot) {
       throw new Error('Telegram bot not initialized');
     }
 
+    // Log bot status
+    console.log('Bot info:', await bot.telegram.getMe());
+    console.log('Webhook info:', await bot.telegram.getWebhookInfo());
+
+    // Handle the update
+    console.log('Processing update...');
     await bot.handleUpdate(body);
-    console.log('Update handled successfully');
+    console.log('Update processed successfully');
     
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ 
+      ok: true,
+      timestamp: new Date().toISOString(),
+      bot_username: (await bot.telegram.getMe()).username
+    });
   } catch (error) {
     console.error('Telegram webhook error:', error);
+    console.error('Stack trace:', error.stack);
+    
     return NextResponse.json({ 
       ok: false,
       error: error instanceof Error ? error.message : 'Unknown error',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
     }, { 
       status: 500 
     });
+  } finally {
+    console.log('=== End Webhook Debug ===\n');
   }
 }
 
-// Add GET handler for webhook verification
-export async function GET() {
-  return NextResponse.json({ ok: true, message: 'Telegram webhook endpoint is active' });
+// Add a test endpoint
+export async function GET(req: Request) {
+  try {
+    const botInfo = await bot.telegram.getMe();
+    const webhookInfo = await bot.telegram.getWebhookInfo();
+    
+    return NextResponse.json({
+      ok: true,
+      message: 'Telegram webhook endpoint is active',
+      bot_info: botInfo,
+      webhook_info: webhookInfo,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    return NextResponse.json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp: new Date().toISOString()
+    }, {
+      status: 500
+    });
+  }
 }
 
 // Add HEAD handler for webhook verification
