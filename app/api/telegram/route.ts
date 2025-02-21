@@ -1,11 +1,33 @@
 import { NextResponse } from 'next/server';
 import { Telegraf } from 'telegraf';
 import { message } from 'telegraf/filters';
+import { InlineKeyboardMarkup } from '@telegraf/types';
 import { getCollection } from '../../../lib/astraDB';
 import { createChatCompletionWithFallback } from '../chat/route';
-import { auth } from '@clerk/nextjs';
+import { auth } from '@clerk/nextjs/server';
 import { baseLoobCompanion, defaultCompanions } from '../../../lib/companions';
-import { kv } from '@vercel/kv';
+import { createClient } from '@vercel/kv';
+import { ChatCompletionChunk } from 'openai/resources/chat';
+import { Stream } from 'openai/streaming';
+import { TelegramError } from 'telegraf';
+
+interface TogetherResponse extends Response {
+  body: ReadableStream;
+}
+
+type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
+
+// Initialize KV client
+const kv = createClient({
+  url: process.env.KV_REST_API_URL!,
+  token: process.env.KV_REST_API_TOKEN!,
+});
+
+// Initialize Redis client
+const sessions = createClient({
+  url: process.env.KV_REST_API_URL!,
+  token: process.env.KV_REST_API_TOKEN!
+});
 
 // Initialize bot with your token
 let bot: Telegraf;
@@ -21,6 +43,21 @@ try {
   throw error;
 }
 
+// Type for Telegram reply markup
+interface InlineKeyboardButton {
+  text: string;
+  url?: string;
+  callback_data?: string;
+}
+
+interface ReplyMarkup {
+  inline_keyboard: InlineKeyboardButton[][];
+}
+
+interface ReplyOptions {
+  reply_markup?: ReplyMarkup;
+}
+
 // Session types
 export interface TelegramSession {
   step: string;
@@ -34,24 +71,45 @@ export interface TelegramSession {
   };
   userId?: string;
   activeCompanion?: any;
-  messages: any[];
+  messages: Array<{
+    role: 'user' | 'assistant' | 'system';
+    content: string;
+  }>;
 }
 
-// Session storage (in-memory for now, can be moved to Redis/DB later)
-export const sessions: Record<number, TelegramSession> = {};
-
 // Helper to get user session
-const getSession = (userId: number) => {
-  if (!sessions[userId]) {
-    sessions[userId] = { 
-      step: 'idle', 
+const getSession = async (userId: number): Promise<TelegramSession> => {
+  let session = await sessions.get<TelegramSession>(`telegram:${userId}`);
+  if (!session) {
+    session = {
+      step: 'idle',
       data: {},
       messages: [],
       activeCompanion: baseLoobCompanion
     };
+    await sessions.set(`telegram:${userId}`, session);
   }
-  return sessions[userId];
+  return session;
 };
+
+// Add rate limiting middleware
+const rateLimit = new Map();
+
+bot.use(async (ctx, next) => {
+  const userId = ctx.from?.id;
+  if (!userId) return next();
+  
+  const now = Date.now();
+  const userLimit = rateLimit.get(userId) || 0;
+  
+  if (now - userLimit < 1000) { // 1 second cooldown
+    await ctx.reply('Please wait before sending another message');
+    return;
+  }
+  
+  rateLimit.set(userId, now);
+  return next();
+});
 
 // Debug middleware
 bot.use(async (ctx, next) => {
@@ -108,7 +166,7 @@ const getOrCreateUserContext = async (telegramUserId: number) => {
 
 // Setup bot commands and handlers
 bot.command('start', async (ctx) => {
-  const session = getSession(ctx.from.id);
+  const session = await getSession(ctx.from.id);
   session.step = 'idle';
   
   // Check if we've met this user before
@@ -152,7 +210,7 @@ bot.command('start', async (ctx) => {
 
 // Handle chat button
 bot.action('chat', async (ctx) => {
-  const session = getSession(ctx.from!.id);
+  const session = await getSession(ctx.from!.id);
   session.step = 'chatting';
   session.activeCompanion = baseLoobCompanion;
   
@@ -175,7 +233,7 @@ bot.action('chat', async (ctx) => {
 
 // Handle text messages for chat
 bot.on(message('text'), async (ctx) => {
-  const session = getSession(ctx.from.id);
+  const session = await getSession(ctx.from.id);
   const text = ctx.message.text;
 
   // Always allow chat with base Loob
@@ -208,14 +266,15 @@ bot.on(message('text'), async (ctx) => {
       const { type, response } = await createChatCompletionWithFallback(
         messagesWithContext,
         baseLoobCompanion.systemPrompt
-      );
+      ) as { type: 'openai' | 'together', response: ChatResponse };
 
       let assistantResponse = '';
       
       if (type === 'openai') {
         // Handle OpenAI response
         try {
-          for await (const chunk of response) {
+          const stream = response as Stream<ChatCompletionChunk>;
+          for await (const chunk of stream) {
             if (chunk.choices[0]?.delta?.content) {
               assistantResponse += chunk.choices[0].delta.content;
             }
@@ -227,7 +286,8 @@ bot.on(message('text'), async (ctx) => {
       } else {
         // Handle Together.ai response
         try {
-          const reader = response.body!.getReader();
+          const togetherResponse = response as TogetherResponse;
+          const reader = togetherResponse.body.getReader();
           const decoder = new TextDecoder();
           let buffer = '';
           
@@ -237,7 +297,7 @@ bot.on(message('text'), async (ctx) => {
             
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
-            buffer = lines.pop() || ''; // Keep the incomplete line in the buffer
+            buffer = lines.pop() || '';
             
             for (const line of lines) {
               if (line.startsWith('data: ')) {
@@ -254,6 +314,7 @@ bot.on(message('text'), async (ctx) => {
               }
             }
           }
+          
           // Process any remaining data in the buffer
           if (buffer) {
             try {
@@ -278,8 +339,8 @@ bot.on(message('text'), async (ctx) => {
       });
 
       // Split response into chunks if it's too long (Telegram has a 4096 character limit)
-      const MAX_MESSAGE_LENGTH = 4000; // Leave some room for formatting
-      const chunks = [];
+      const MAX_MESSAGE_LENGTH = 4000;
+      const chunks: string[] = [];
       let currentChunk = '';
 
       // Split by sentences or newlines to maintain context
@@ -299,17 +360,13 @@ bot.on(message('text'), async (ctx) => {
       // Send each chunk
       for (let i = 0; i < chunks.length; i++) {
         const isLastChunk = i === chunks.length - 1;
-        await ctx.reply(
-          chunks[i],
-          isLastChunk ? {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
-                [{ text: '🔄 Change Companion', callback_data: 'change_companion' }]
-              ]
-            }
-          } : undefined
-        );
+        const replyMarkup: InlineKeyboardMarkup | undefined = isLastChunk ? {
+          inline_keyboard: [
+            [{ text: '🔗 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
+          ]
+        } : undefined;
+        
+        await ctx.reply(chunks[i], { reply_markup: replyMarkup });
       }
 
     } catch (error) {
@@ -408,7 +465,7 @@ bot.on(message('text'), async (ctx) => {
 
 // Handle photo uploads with improved feedback
 bot.on(message('photo'), async (ctx) => {
-  const session = getSession(ctx.from.id);
+  const session = await getSession(ctx.from.id);
   
   if (session.step !== 'awaiting_images') {
     await ctx.reply(
@@ -471,7 +528,7 @@ bot.on(message('photo'), async (ctx) => {
 
 // Handle category selection
 bot.action(/category_(.+)/, async (ctx) => {
-  const session = getSession(ctx.from!.id);
+  const session = await getSession(ctx.from!.id);
   const category = ctx.match[1];
   
   session.data.category = category;
@@ -483,7 +540,7 @@ bot.action(/category_(.+)/, async (ctx) => {
 
 // Handle submission
 bot.action('submit_resource', async (ctx) => {
-  const session = getSession(ctx.from!.id);
+  const session = await getSession(ctx.from!.id);
   
   if (!session.data.title || !session.data.category || !session.data.description) {
     await ctx.reply('Please provide all required information first.');
@@ -566,7 +623,7 @@ bot.action('submit_resource', async (ctx) => {
 
 // Handle cancellation
 bot.action('cancel_submission', async (ctx) => {
-  const session = getSession(ctx.from!.id);
+  const session = await getSession(ctx.from!.id);
   session.step = 'idle';
   session.data = {};
   
@@ -607,7 +664,15 @@ export async function POST(req: Request) {
 
     // Handle the update
     console.log('Processing update...');
-    await bot.handleUpdate(body);
+    try {
+      await bot.handleUpdate(body);
+    } catch (error) {
+      if (error instanceof TelegramError) {
+        // Handle Telegram-specific errors
+      } else {
+        // Handle other errors
+      }
+    }
     console.log('Update processed successfully');
     
     return NextResponse.json({ 
