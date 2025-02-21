@@ -6,9 +6,7 @@ import { useAuth } from '@clerk/nextjs';
 
 declare global {
   interface Window {
-    TelegramLoginWidget: {
-      dataOnauth: (user: any) => void;
-    };
+    onTelegramAuth: (user: any) => void;
   }
 }
 
@@ -17,33 +15,31 @@ export default function TelegramLogin() {
 
   useEffect(() => {
     // Define the global callback that Telegram widget will use
-    window.TelegramLoginWidget = {
-      dataOnauth: async (user) => {
-        console.log('Telegram auth received:', user);
-        
-        try {
-          const response = await fetch('/api/telegram-login', {
-            method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${userId}`
-            },
-            body: JSON.stringify(user)
-          });
+    window.onTelegramAuth = async (user) => {
+      console.log('Telegram auth received:', user);
+      
+      try {
+        const response = await fetch('/api/telegram-login', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${userId}`
+          },
+          body: JSON.stringify(user)
+        });
 
-          const data = await response.json();
-          console.log('Login response:', data);
+        const data = await response.json();
+        console.log('Login response:', data);
 
-          if (response.ok) {
-            // Redirect back to Telegram
-            window.location.href = `https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}`;
-          } else {
-            throw new Error(data.error || 'Failed to link account');
-          }
-        } catch (error) {
-          console.error('Login error:', error);
-          alert(error instanceof Error ? error.message : 'Error linking account');
+        if (response.ok) {
+          // Redirect back to Telegram
+          window.location.href = `https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}`;
+        } else {
+          throw new Error(data.error || 'Failed to link account');
         }
+      } catch (error) {
+        console.error('Login error:', error);
+        alert(error instanceof Error ? error.message : 'Error linking account');
       }
     };
   }, [userId]);
@@ -63,7 +59,7 @@ export default function TelegramLogin() {
             id="telegram-login-loobbot"
             data-telegram-login={process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}
             data-size="large"
-            data-auth-url={`${process.env.NEXT_PUBLIC_APP_URL}/api/telegram-login`}
+            data-onauth="onTelegramAuth(user)"
             data-request-access="write"
           />
         </div>
