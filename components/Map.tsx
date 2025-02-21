@@ -944,9 +944,19 @@ const Map: React.FC = () => {
               <div className="popup-profile-photo">
                 {(() => {
                   const hasProfilePhoto = previewNode.profilePhoto || (previewNode.photoUrls && previewNode.photoUrls.length > 0);
-                  const photoSrc = previewNode.profilePhoto || (previewNode.photoUrls && previewNode.photoUrls[0]);
+                  let photoSrc = previewNode.profilePhoto;
                   
-                  return hasProfilePhoto ? (
+                  // If no profile photo, try photoUrls
+                  if (!photoSrc && previewNode.photoUrls && previewNode.photoUrls.length > 0) {
+                    photoSrc = previewNode.photoUrls[0];
+                  }
+                  
+                  // If we have a photo path but not a full URL, construct it
+                  if (photoSrc && !photoSrc.startsWith('http')) {
+                    photoSrc = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${photoSrc}`;
+                  }
+                  
+                  return hasProfilePhoto && photoSrc ? (
                     <img 
                       src={photoSrc} 
                       alt={`${previewNode.label} profile`}

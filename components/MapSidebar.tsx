@@ -138,9 +138,12 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
   const filteredNodes = useMemo(() => {
     if (!userId) return [];
 
-    return nodes.filter((node) => {
+    // First filter out loobricate nodes - we never want to show these in the list
+    const userEntries = nodes.filter(node => !node.isLoobricate);
+
+    return userEntries.filter((node) => {
       // Skip nodes without proper data
-      if (!node.type && !node.isLoobricate) return false;
+      if (!node.type) return false;
 
       // Handle search query first
       if (searchQuery) {
@@ -154,34 +157,23 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
 
       // Handle loobricate filtering
       if (selectedLoobricate && selectedLoobricate !== "All") {
-        if (node.isLoobricate) {
-          // For loobricate nodes, check if it matches the selected loobricate
-          return node.label === selectedLoobricate;
-        } else {
-          // For non-loobricate nodes, check if they belong to the selected loobricate
-          const selectedLoobricateId = connectedLoobricates.find(
-            l => l.name === selectedLoobricate
-          )?.id;
-          if (!selectedLoobricateId || !node.loobricates?.includes(selectedLoobricateId)) {
-            return false;
-          }
+        const selectedLoobricateId = connectedLoobricates.find(
+          l => l.name === selectedLoobricate
+        )?.id;
+        if (!selectedLoobricateId || !node.loobricates?.includes(selectedLoobricateId)) {
+          return false;
         }
       }
 
       // Handle type filtering
       if (selectedType) {
-        if (node.isLoobricate) return false; // Don't show loobricates when type is selected
         return node.type.toLowerCase() === selectedType.toLowerCase();
       }
 
-      // If no filters are applied, show all nodes that belong to connected loobricates
-      if (node.isLoobricate) {
-        return connectedLoobricateNames.has(node.label);
-      } else {
-        return node.loobricates?.some(id => connectedLoobricateIds.has(id)) ?? false;
-      }
+      // If no filters are applied, show all user entries that belong to connected loobricates
+      return node.loobricates?.some(id => connectedLoobricateIds.has(id)) ?? false;
     });
-  }, [nodes, searchQuery, selectedLoobricate, selectedType, connectedLoobricates, connectedLoobricateNames, connectedLoobricateIds, userId]);
+  }, [nodes, searchQuery, selectedLoobricate, selectedType, connectedLoobricates, connectedLoobricateIds, userId]);
 
   return (
     <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
@@ -207,10 +199,10 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
               value={selectedLoobricate || ""}
               onChange={handleLoobricateChange}
             >
-              <option key="default" value="">Select Loobricate</option>
-              <option key="all" value="All">All My Loobricates</option>
-              {connectedLoobricates.map(loobricate => (
-                <option key={loobricate.id} value={loobricate.name}>
+              <option key="select-default" value="">Select Loobricate</option>
+              <option key="select-all" value="All">All My Loobricates</option>
+              {connectedLoobricates.map((loobricate, index) => (
+                <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
                   {loobricate.name}
                 </option>
               ))}

@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './LoobricateProfile.css';
 import VibeEntity from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
 import LoobricateAdminPanel from './LoobricateAdminPanel';
-import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera } from 'react-icons/fa';
+import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
+import type { Node } from './Map';
 
 interface LoobricateProfileProps {
   loobricate: LoobricateData;
@@ -36,6 +37,9 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [error, setError] = React.useState('');
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
+  const [listings, setListings] = useState<any[]>([]);
+  const [isLoadingListings, setIsLoadingListings] = useState(false);
+  const [listingsError, setListingsError] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,6 +179,162 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
     if (isAdmin && !isUploading) {
       coverInputRef.current?.click();
     }
+  };
+
+  useEffect(() => {
+    async function fetchListings() {
+      setIsLoadingListings(true);
+      setListingsError(null);
+      try {
+        const response = await fetch(`/api/loobricates/${currentLoobricate._id}/listings`);
+        if (!response.ok) {
+          throw new Error('Failed to fetch listings');
+        }
+        const data = await response.json();
+        setListings(data.listings || []);
+      } catch (error) {
+        console.error('Error fetching listings:', error);
+        setListingsError('Failed to load listings');
+      } finally {
+        setIsLoadingListings(false);
+      }
+    }
+
+    fetchListings();
+  }, [currentLoobricate._id]);
+
+  const ListingsSection = ({ currentLoobricate }: { currentLoobricate: any }) => {
+    const [listings, setListings] = useState<any[]>([]);
+    const [metadata, setMetadata] = useState<any>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+      const fetchListings = async () => {
+        try {
+          setIsLoading(true);
+          setError(null);
+          const response = await fetch(`/api/loobricates/${currentLoobricate._id}/listings`);
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to fetch listings');
+          }
+          const data = await response.json();
+          setListings(data.listings || []);
+          setMetadata(data.metadata || null);
+        } catch (error) {
+          console.error('Error fetching listings:', error);
+          setError(error instanceof Error ? error.message : 'Failed to fetch listings');
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      if (currentLoobricate?._id) {
+        fetchListings();
+      }
+    }, [currentLoobricate?._id]);
+
+    if (isLoading) {
+      return (
+        <div className="listings-section">
+          <h2 className="listings-title">Community Listings</h2>
+          <div className="listings-loading">
+            <div className="loading-spinner" />
+            <p>Loading listings...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="listings-section">
+          <h2 className="listings-title">Community Listings</h2>
+          <div className="listings-error">
+            <p>Error: {error}</p>
+            <button onClick={() => window.location.reload()} className="retry-button">
+              Retry
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (!listings.length) {
+      return (
+        <div className="listings-section">
+          <h2 className="listings-title">Community Listings</h2>
+          <div className="listings-empty">
+            <h3>No Listings Yet</h3>
+            <p>This loobricate doesn't have any listings yet. Be the first to add one!</p>
+            <div className="empty-state-actions">
+              <button className="add-listing-btn">
+                Add New Listing
+              </button>
+              {metadata?.message && (
+                <p className="empty-state-message">{metadata.message}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="listings-section">
+        <div className="listings-header">
+          <h2 className="listings-title">Community Listings</h2>
+          {metadata?.total > 0 && (
+            <span className="listings-count">({metadata.total} listings)</span>
+          )}
+        </div>
+        <div className="listings-grid">
+          {listings.map((listing) => (
+            <div key={listing.id} className="listing-card">
+              <div className="listing-image">
+                {listing.photos.gallery[0] ? (
+                  <img 
+                    src={listing.photos.gallery[0]} 
+                    alt={listing.title}
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="listing-image-placeholder">
+                    <FaImage />
+                  </div>
+                )}
+              </div>
+              <div className="listing-content">
+                <div className="listing-header">
+                  <h3 className="listing-title">{listing.title}</h3>
+                  <span className="listing-type">{listing.type}</span>
+                </div>
+                <div className="listing-meta">
+                  <span>
+                    <FaUser />
+                    {listing.author.name}
+                  </span>
+                  {listing.author.location && (
+                    <span>
+                      <FaMapMarkerAlt />
+                      {listing.author.location}
+                    </span>
+                  )}
+                </div>
+                <p className="listing-description">{listing.description}</p>
+                <div className="listing-footer">
+                  <span className="listing-date">
+                    {new Date(listing.metadata.createdAt).toLocaleDateString()}
+                  </span>
+                  <button className="listing-view-btn">View Details</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -420,6 +580,8 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                 </div>
               )}
             </div>
+
+            <ListingsSection currentLoobricate={currentLoobricate} />
 
             <div className="admin-login-section">
               <button

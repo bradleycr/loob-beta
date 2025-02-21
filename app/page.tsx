@@ -7,7 +7,6 @@ import ConfigureModal from "../components/ConfigureModal";
 import Profile from "../components/Profile";
 import Map from "../components/Map";
 import NFCReader from "../components/NFCReader";
-import LoobricatesList from '../components/LoobricatesList';
 import CompanionSelection from '../components/CompanionSelection';
 import { useGlobalState } from '../components/GlobalStateContext';
 
@@ -99,8 +98,6 @@ export default function Page() {
 
             {/* Configure Modal */}
             {configureOpen && <ConfigureModal onClose={() => setConfigureOpen(false)} />}
-
-            <LoobricatesList />
           </>
         )}
       </main>

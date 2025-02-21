@@ -18,30 +18,33 @@ async function getCollection() {
 
 export async function GET(
   request: Request,
-  { params }: { params: { loobricateId: string } }
+  context: { params: { loobricateId: string } }
 ) {
   try {
-    const loobricateId = await Promise.resolve(params.loobricateId);
-    
+    const { loobricateId } = context.params;
     if (!loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
+    console.log('Fetching loobricate:', loobricateId);
     const collection = await getCollection();
+    
     const loobricate = await collection.findOne({
-      _id: loobricateId.toString(),
+      _id: loobricateId,
       dataType: 'loobricate'
     });
 
     if (!loobricate) {
+      console.log('Loobricate not found:', loobricateId);
       return NextResponse.json({ error: 'Loobricate not found' }, { status: 404 });
     }
 
+    console.log('Found loobricate:', loobricate);
     return NextResponse.json(loobricate);
   } catch (error) {
     console.error('Error fetching loobricate:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch loobricate' },
+      { error: 'Failed to fetch loobricate', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }
@@ -52,9 +55,7 @@ export async function PUT(
   { params }: { params: { loobricateId: string } }
 ) {
   try {
-    const loobricateId = await Promise.resolve(params.loobricateId);
-
-    if (!loobricateId) {
+    if (!params?.loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
@@ -82,7 +83,7 @@ export async function PUT(
     // Update the loobricate
     const result = await collection.updateOne(
       { 
-        _id: loobricateId,
+        _id: params.loobricateId,
         dataType: 'loobricate'
       },
       { $set: allowedUpdates }
@@ -104,7 +105,7 @@ export async function PUT(
         { 
           $addToSet: { 
             connectedLoobricates: {
-              id: loobricateId,
+              id: params.loobricateId,
               name: updates.name,
               type: updates.type || 'community',
               role: updates.admins.includes(username) ? 'admin' : 'member'
@@ -117,7 +118,7 @@ export async function PUT(
 
     // Fetch and return the updated document
     const updated = await collection.findOne({
-      _id: loobricateId,
+      _id: params.loobricateId,
       dataType: 'loobricate'
     });
 
@@ -136,9 +137,7 @@ export async function PATCH(
   { params }: { params: { loobricateId: string } }
 ) {
   try {
-    const loobricateId = await Promise.resolve(params.loobricateId);
-
-    if (!loobricateId) {
+    if (!params?.loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
@@ -157,7 +156,7 @@ export async function PATCH(
     // Update the loobricate
     const result = await collection.updateOne(
       { 
-        _id: loobricateId,
+        _id: params.loobricateId,
         dataType: 'loobricate'
       },
       { $set: allowedUpdates }
@@ -172,7 +171,7 @@ export async function PATCH(
 
     // Fetch and return the updated document
     const updated = await collection.findOne({
-      _id: loobricateId,
+      _id: params.loobricateId,
       dataType: 'loobricate'
     });
 

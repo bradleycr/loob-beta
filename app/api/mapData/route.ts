@@ -64,15 +64,35 @@ export async function GET(request: Request) {
       // Generate random Berlin coordinates if none exist
       const coordinates = doc.lat && doc.lon ? { lat: doc.lat, lon: doc.lon } : getRandomBerlinLocation();
 
+      // Process photo URLs
+      const processPhotoUrl = (url: string) => {
+        if (url.startsWith('http')) return url;
+        return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${url}`;
+      };
+
+      // Process profile and cover photos
+      const profilePhoto = doc.profilePhoto ? processPhotoUrl(doc.profilePhoto) : null;
+      const profilePhotoPath = doc.profilePhotoPath || null;
+      const coverPhoto = doc.coverPhoto ? processPhotoUrl(doc.coverPhoto) : null;
+      const coverPhotoPath = doc.coverPhotoPath || null;
+
+      // Process photo arrays
+      const photos = (doc.photos || []).map(processPhotoUrl);
+      const photoUrls = (doc.photoUrls || []).map(processPhotoUrl);
+
       const normalized = {
         ...doc,
         ...coordinates,
         type: normalizedType,
         loobricates: Array.isArray(doc.loobricates) ? doc.loobricates : [],
         isLoobricate: normalizedType === "Loobricate",
-        // Ensure photos and photoUrls are included
-        photos: doc.photos || [],
-        photoUrls: doc.photoUrls || []
+        // Include processed photos
+        photos,
+        photoUrls,
+        profilePhoto,
+        profilePhotoPath,
+        coverPhoto,
+        coverPhotoPath
       };
 
       console.log('Normalized document:', normalized);
