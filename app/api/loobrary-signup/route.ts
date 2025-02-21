@@ -65,16 +65,23 @@ const validateEntry = (body: any) => {
   // Validate photos array if present
   if (body.photos) {
     if (!Array.isArray(body.photos)) {
-      errors.push('Photos must be an array of URLs');
+      errors.push('Photos must be an array');
     } else if (body.photos.length > 5) {
       errors.push('Maximum 5 photos allowed');
+    }
+  }
+
+  // Validate photoUrls array if present
+  if (body.photoUrls) {
+    if (!Array.isArray(body.photoUrls)) {
+      errors.push('PhotoUrls must be an array');
     } else {
       // Validate each photo URL
-      const invalidUrls = body.photos.filter((url: any) => 
+      const invalidUrls = body.photoUrls.filter((url: any) => 
         typeof url !== 'string' || !url.startsWith('https://')
       );
       if (invalidUrls.length > 0) {
-        errors.push('Invalid photo URLs detected');
+        errors.push('Invalid photo URLs detected in photoUrls');
       }
     }
   }
@@ -85,6 +92,7 @@ const validateEntry = (body: any) => {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    console.log('Received submission body:', body);
 
     // Check if user is anonymous or missing
     if (!body.createdBy || body.createdBy.startsWith('anon-')) {
@@ -98,6 +106,7 @@ export async function POST(req: NextRequest) {
     // Validate the entry
     const validationErrors = validateEntry(body);
     if (validationErrors.length > 0) {
+      console.log('Validation errors:', validationErrors);
       return handleError(
         'Validation failed',
         400,

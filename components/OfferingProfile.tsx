@@ -49,8 +49,8 @@ interface Offering {
   lastCheckedOut?: string;
   lastCheckedIn?: string;
   currentHolder?: string;
-  photos?: string[]; // Storage paths
-  photoUrls?: string[]; // Public URLs
+  photos?: string[];        // Storage paths
+  photoUrls?: string[];     // Public URLs
   [key: string]: any;
 }
 
@@ -67,50 +67,54 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
 
   useEffect(() => {
     const loadImages = async () => {
-      // If no photos, exit early
-      if ((!offering.photos || offering.photos.length === 0) && (!offering.photoUrls || offering.photoUrls.length === 0)) {
+      // Debug logging
+      console.log('Full offering data:', {
+        id: offering._id,
+        type: offering.offeringType,
+        photos: offering.photos,
+        photoUrls: offering.photoUrls,
+        allKeys: Object.keys(offering)
+      });
+
+      if (!offering) {
         setIsLoadingImages(false);
         return;
       }
 
       try {
-        // If we have photoUrls, use them directly
-        if (offering.photoUrls && offering.photoUrls.length > 0) {
+        if (offering.photoUrls?.length) {
+          console.log('Found photoUrls:', offering.photoUrls);
           setImageUrls(offering.photoUrls);
           setIsLoadingImages(false);
           return;
         }
 
-        // Otherwise, get signed URLs for the storage paths
-        const urls = await Promise.all(
-          (offering.photos || []).map(async (photoPath) => {
-            try {
-              // If it's already a full URL, use it directly
-              if (photoPath.startsWith('http')) {
-                return photoPath;
-              }
-
-              // Otherwise, get a signed URL from Supabase
-              const { data: { signedUrl }, error } = await supabase
-                .storage
-                .from('entry-photos')
-                .createSignedUrl(photoPath, 3600); // 1 hour expiry
-
-              if (error || !signedUrl) {
-                console.error('Error getting signed URL:', error);
-                return null;
-              }
-
-              return signedUrl;
-            } catch (error) {
-              console.error('Error processing photo URL:', error);
-              return null;
+        if (offering.photos?.length) {
+          console.log('Found photos paths:', offering.photos);
+          const constructedUrls = offering.photos.map(photoPath => {
+            if (photoPath.startsWith('http')) {
+              return photoPath;
             }
-          })
-        );
 
-        // Filter out any null values and set the URLs
-        setImageUrls(urls.filter((url): url is string => url !== null));
+            // Try different path constructions
+            const paths = [
+              // Direct path
+              `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${photoPath}`,
+              // With offering type
+              `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${offering.offeringType}/${photoPath}`,
+              // Full path as stored
+              `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${photoPath}`
+            ];
+
+            console.log('Trying paths:', paths);
+            return paths[0]; // Start with first option
+          });
+
+          console.log('Constructed URLs:', constructedUrls);
+          setImageUrls(constructedUrls);
+        } else {
+          console.log('No photos or photoUrls found in offering:', offering._id);
+        }
       } catch (error) {
         console.error('Error loading images:', error);
       } finally {
@@ -119,7 +123,7 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
     };
 
     loadImages();
-  }, [offering.photos, offering.photoUrls]);
+  }, [offering]);
 
   const getStatusInfo = (status?: string) => {
     switch (status) {
@@ -137,6 +141,20 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
   };
 
   const statusInfo = getStatusInfo(offering.status);
+
+  // Add this console log in the render to debug the current state
+  console.log('Current imageUrls:', imageUrls);
+
+  if (process.env.NODE_ENV === 'development') {
+    console.log('Offering data:', {
+      id: offering._id,
+      title: offering.title,
+      photos: offering.photos,
+      photoUrls: offering.photoUrls,
+      currentImageUrls: imageUrls,
+      isLoading: isLoadingImages
+    });
+  }
 
   return (
     <Modal
@@ -292,10 +310,63 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                   </Stack>
                 )}
               </Box>
-            ) : null}
+            ) : (
+              <Box 
+                sx={{ 
+                  height: 400,
+                  backgroundColor: 'var(--background-soft, #1e1e1e)',
+                  borderRadius: 2,
+                  mb: 4,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px dashed var(--border-primary, #3a3a3a)'
+                }}
+              >
+                <Typography 
+                  variant="body1" 
+                  sx={{ 
+                    color: 'var(--text-secondary, #a6aaae)', 
+                    opacity: 0.5,
+                    fontStyle: 'italic'
+                  }}
+                >
+                  No images available
+                </Typography>
+                {process.env.NODE_ENV === 'development' && (
+                  <Typography 
+                    variant="caption" 
+                    sx={{ 
+                      color: 'var(--text-secondary, #a6aaae)', 
+                      opacity: 0.5,
+                      mt: 1
+                    }}
+                  >
+                    Photos: {offering.photos?.length || 0}, URLs: {offering.photoUrls?.length || 0}
+                  </Typography>
+                )}
+              </Box>
+            )}
+
+            {/* Description - Moved up immediately after image gallery */}
+            <Typography variant="body1" paragraph sx={{ 
+              color: 'var(--text-secondary, #a6aaae)', 
+              mb: 3,
+              position: 'relative', // Ensure it stays above background elements
+              zIndex: 1 // Keep above VibeEntity
+            }}>
+              {offering.description}
+            </Typography>
 
             {/* Header Section */}
-            <Typography variant="h4" component="h2" gutterBottom sx={{ color: 'var(--text-primary, #ffffff)', fontWeight: 600, mb: 2 }}>
+            <Typography variant="h4" component="h2" gutterBottom sx={{ 
+              color: 'var(--text-primary, #ffffff)', 
+              fontWeight: 600, 
+              mb: 2,
+              position: 'relative',
+              zIndex: 1
+            }}>
               {offering.title}
             </Typography>
             
@@ -343,8 +414,13 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                 ` - Last returned: ${new Date(offering.lastCheckedIn).toLocaleDateString()}`}
             </Alert>
 
-            {/* Visual Section */}
-            <Box className="visualization-section" sx={{ my: 3 }}>
+            {/* Visual Section (VibeEntity) - Stays at bottom for background */}
+            <Box className="visualization-section" sx={{ 
+              my: 3,
+              position: 'relative',
+              height: 400, // Give it explicit height
+              zIndex: 0 // Ensure it stays behind content
+            }}>
               <VibeEntity 
                 entityId={offering._id}
                 className="offering-vibe-entity"
@@ -361,11 +437,6 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                 }}
               />
             </Box>
-
-            {/* Description */}
-            <Typography variant="body1" paragraph sx={{ color: 'var(--text-secondary, #a6aaae)', mb: 3 }}>
-              {offering.description}
-            </Typography>
 
             {/* Dynamic Accordion Sections */}
             <Stack spacing={1}>

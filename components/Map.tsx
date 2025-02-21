@@ -6,11 +6,14 @@ import React, {
   useState,
   useCallback,
   MutableRefObject,
+  useContext,
 } from "react";
 import maplibregl, { Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./Map.css";
 import { checkPermission, requestLocationPermission, getPermissionInstructions } from '../utils/permissions';
+import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaUserCircle } from 'react-icons/fa';
+import { GlobalStateContext, Loobricate, GlobalState } from './GlobalStateContext';
 
 // Child components with their prop types
 import VibeEntity from "./VibeEntity";
@@ -45,10 +48,16 @@ export interface Node {
   members?: string[];
   dataType?: string;
   title?: string;    // Add title property
+  profilePhoto?: string;
+  profilePhotoPath?: string;
+  coverPhoto?: string;
+  coverPhotoPath?: string;
+  photoUrls?: string[];
 }
 
 interface MapNode extends Node {
   isLoobricate?: boolean;
+  // Add any additional properties specific to map nodes
 }
 
 // Add these new interfaces after the existing Node interface
@@ -81,6 +90,7 @@ type GeolocationPermissionState = 'prompt' | 'granted' | 'denied';
 interface LocationError {
   type: 'permission' | 'unavailable' | 'timeout';
   message: string;
+  code?: number;
 }
 
 // Add this to your Map component's JSX return statement, before the closing div
@@ -216,83 +226,116 @@ const calculateOrbitalPosition = (
   return [lon, lat];
 };
 
+// Add these utility functions at the top of the file, after the imports
+const calculateCenterFromNodes = (nodes: MapNode[]): [number, number] => {
+  if (nodes.length === 0) return DEFAULT_LOCATION;
+  
+  const validNodes = nodes.filter(node => node.lat && node.lon);
+  if (validNodes.length === 0) return DEFAULT_LOCATION;
+
+  const sum = validNodes.reduce((acc, node) => ({
+    lat: acc.lat + node.lat,
+    lon: acc.lon + node.lon
+  }), { lat: 0, lon: 0 });
+
+  return [
+    sum.lon / validNodes.length,
+    sum.lat / validNodes.length
+  ];
+};
+
+const requestLocation = (): Promise<[number, number]> => {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation not supported'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve([position.coords.longitude, position.coords.latitude]);
+      },
+      (error) => {
+        reject(error);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 5000,
+        maximumAge: 0
+      }
+    );
+  });
+};
+
 const Map: React.FC = () => {
+  const globalState = useContext(GlobalStateContext);
+  if (!globalState) throw new Error('Map must be used within a GlobalStateProvider');
+  
+  const state = globalState as GlobalState;
+  
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<Marker[]>([]);
+  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const watchIdRef = useRef<number | null>(null);
 
-  // We'll store references to the markers so we can remove them if needed.
-  const markersRef = useRef<maplibregl.Marker[]>([]);
-
-  // Our array of nodes from DB
+  // State declarations
   const [nodes, setNodes] = useState<MapNode[]>([]);
-
-  // Current user geolocation
   const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
-
-  // Pop-up / preview logic
   const [previewNode, setPreviewNode] = useState<Node | null>(null);
   const [showPreviewPopup, setShowPreviewPopup] = useState(false);
   const [popupPosition, setPopupPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isMapLoading, setIsMapLoading] = useState(true);
+  const [mapPitch, setMapPitch] = useState(0);
+  
+  // Profile states
+  const [showOfferingProfile, setShowOfferingProfile] = useState(false);
+  const [showLoobricateProfile, setShowLoobricateProfile] = useState(false);
+  const [activeNode, setActiveNode] = useState<Node | null>(null);
+  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
 
   // Venue profile logic
-  const [showOfferingProfile, setShowOfferingProfile] = useState(false);
-  const [activeNode, setActiveNode] = useState<Node | null>(null);
-
-  // "Add Venue" modal logic
   const [showAddVenueModal, setShowAddVenueModal] = useState(false);
 
   // Sidebar logic
   const [sidebarActive, setSidebarActive] = useState(() => window.innerWidth > 768);
 
-  // Add new state for loading
-  const [isMapLoading, setIsMapLoading] = useState(true);
-
-  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const watchIdRef = useRef<number | null>(null);
-
-  // Add new state for permission
-  const [locationPermissionState, setLocationPermissionState] = useState<PermissionState>('prompt');
-
-  // Add new state for pitch
-  const [mapPitch, setMapPitch] = useState(0);
-
-  const deviceOrientationRef = useRef<number | null>(null);
-
-  // Add state for location error
-  const [locationError, setLocationError] = useState<LocationError | null>(null);
-
-  // Add new state for loobricate profile
-  const [showLoobricateProfile, setShowLoobricateProfile] = useState(false);
-  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
+  // Add new state for selected type and loobricate
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedLoobricate, setSelectedLoobricate] = useState<string | null>(null);
 
   // Add new state for survey modal
   const [showSurveyModal, setShowSurveyModal] = useState(false);
 
-  // Add new state for selected type and loobricate
-  const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [selectedLoobricate, setSelectedLoobricate] = useState<string | null>(null);
+  // Add debug logging for photo data
+  useEffect(() => {
+    if (previewNode) {
+      console.log("Preview node updated:", {
+        id: previewNode.id,
+        label: previewNode.label,
+        profilePhoto: previewNode.profilePhoto,
+        photoUrls: previewNode.photoUrls
+      });
+    }
+  }, [previewNode]);
 
   /**
    * 1) On mount, fetch data from /api/mapData
    */
   useEffect(() => {
+    let isMounted = true;
+
     async function fetchData() {
       try {
-        // Fetch both library entries and loobricates
-        const [libraryResponse, loobricatesResponse] = await Promise.all([
-          fetch("/api/mapData"),
-          fetch("/api/loobricates")
-        ]);
+        const libraryResponse = await fetch("/api/mapData");
 
-        if (!libraryResponse.ok || !loobricatesResponse.ok) {
+        if (!libraryResponse.ok) {
           throw new Error(`Error fetching data`);
         }
 
         const libraryData = await libraryResponse.json();
-        const loobricatesData = await loobricatesResponse.json();
 
-        console.log("Library data:", libraryData);
-        console.log("Loobricates data:", loobricatesData);
+        if (!isMounted) return;
 
         function getRandomCoordsNearBerlin(): [number, number] {
           const lon = 13.2 + Math.random() * 0.5;
@@ -300,55 +343,61 @@ const Map: React.FC = () => {
           return [lon, lat];
         }
 
-        // Process library entries
-        const libraryNodes = libraryData.map((entry: any) => {
-          const [lon, lat] = getRandomCoordsNearBerlin();
-          return {
-            id: entry.document_id || `temp-${Math.random()}`,
-            lat,
-            lon,
-            label: entry.title ?? "Untitled Entry",
-            type: entry.offeringType ?? "UserEntry",
-            details: entry.description ?? "No description provided.",
-            contact: entry.email ? `mailto:${entry.email}` : "No contact info",
-            visualType: "Today",
-            isLoobricate: false,
-            location: entry.location,
-            pseudonym: entry.pseudonym,
-            email: entry.email,
-            phone: entry.phone,
-            tags: entry.tags,
-            loobricates: entry.loobricates,
-            dataType: entry.dataType,
-            title: entry.title
-          };
-        });
-
-        // Process loobricate entries
-        const loobricateNodes = loobricatesData.map((loobricate: any) => {
-          const [lon, lat] = getRandomCoordsNearBerlin();
-          return {
-            id: loobricate._id || loobricate.id,
-            lat,
-            lon,
-            label: loobricate.name,
-            type: "Loobricate",
-            details: loobricate.description || "No description provided.",
-            contact: loobricate.email ? `mailto:${loobricate.email}` : "No contact info",
-            visualType: "Today",
-            isLoobricate: true,
-            location: loobricate.addressLine1,
-            members: loobricate.members || [],
-            tags: loobricate.tags || [],
-            dataType: "Loobricate",
-            title: loobricate.name
-          };
-        });
-
-        // Combine both types of nodes
-        const allNodes = [...libraryNodes, ...loobricateNodes];
-        console.log("All nodes:", allNodes);
-        console.log("Loobricate nodes:", allNodes.filter(node => node.isLoobricate));
+        // Process all nodes in one batch
+        const allNodes = [
+          ...libraryData.map((entry: any) => {
+            const [lon, lat] = getRandomCoordsNearBerlin();
+            return {
+              id: entry.document_id || `temp-${Math.random()}`,
+              lat,
+              lon,
+              label: entry.title ?? "Untitled Entry",
+              type: entry.offeringType ?? "UserEntry",
+              details: entry.description ?? "No description provided.",
+              contact: entry.email ? `mailto:${entry.email}` : "No contact info",
+              visualType: "Today",
+              isLoobricate: false,
+              location: entry.location,
+              pseudonym: entry.pseudonym,
+              email: entry.email,
+              phone: entry.phone,
+              tags: entry.tags,
+              loobricates: entry.loobricates || [],
+              dataType: entry.dataType,
+              title: entry.title,
+              profilePhoto: entry.profilePhoto,
+              profilePhotoPath: entry.profilePhotoPath,
+              coverPhoto: entry.coverPhoto,
+              coverPhotoPath: entry.coverPhotoPath,
+              photoUrls: entry.photoUrls || [],
+            };
+          }),
+          ...state.connectedLoobricates.map((loobricate: Loobricate) => {
+            const [lon, lat] = getRandomCoordsNearBerlin();
+            return {
+              id: loobricate.id,
+              lat,
+              lon,
+              label: loobricate.name,
+              type: "Loobricate",
+              details: loobricate.description || "No description provided.",
+              contact: loobricate.email ? `mailto:${loobricate.email}` : "No contact info",
+              visualType: "Today",
+              isLoobricate: true,
+              location: loobricate.address,
+              members: loobricate.members || [],
+              admins: loobricate.admins || [],
+              tags: loobricate.tags || [],
+              dataType: "Loobricate",
+              title: loobricate.name,
+              profilePhoto: loobricate.profilePhoto,
+              profilePhotoPath: loobricate.profilePhotoPath,
+              coverPhoto: loobricate.coverPhoto,
+              coverPhotoPath: loobricate.coverPhotoPath,
+              photoUrls: loobricate.photoUrls,
+            };
+          })
+        ];
 
         setNodes(allNodes);
       } catch (err) {
@@ -357,7 +406,11 @@ const Map: React.FC = () => {
     }
 
     fetchData();
-  }, []);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [state.connectedLoobricates]);
 
   /**
    * 2) Adjust sidebar on window resize
@@ -369,47 +422,44 @@ const Map: React.FC = () => {
   }, []);
 
  /**
- * 3) Map initialization — run once
+ * 3) Map initialization — run once with initial nodes
  */
+  const mapInstance = useRef<maplibregl.Map | null>(null);
+
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    if (!mapContainerRef.current || mapInstance.current) return;
 
-    setIsMapLoading(true);
-
-    const map = new maplibregl.Map({
+    const initialCenter = calculateCenterFromNodes(nodes);
+    
+    mapInstance.current = new maplibregl.Map({
       container: mapContainerRef.current,
       ...INITIAL_MAP_STATE,
       style: MAP_STYLE,
+      center: initialCenter,
       interactive: true,
-      dragRotate: false, // Disable rotation for better mobile experience
+      dragRotate: false,
       touchZoomRotate: true,
       dragPan: true,
-      touchPitch: false, // Disable pitch changes on mobile
-      maxTileCacheSize: 50, // Optimize for mobile memory
-      preserveDrawingBuffer: false, // Better performance
-      attributionControl: false, // Hide attribution for cleaner mobile UI
-      antialias: true // Smoother rendering
+      touchPitch: false,
+      maxTileCacheSize: 50,
+      preserveDrawingBuffer: false,
+      attributionControl: false,
+      antialias: true
     });
 
-    mapInstanceRef.current = map;
+    const map = mapInstance.current;
 
-    // Add touch-friendly navigation control
     map.addControl(new maplibregl.NavigationControl({
-      showCompass: false, // Hide compass for simpler UI
+      showCompass: false,
       showZoom: true,
       visualizePitch: false
     }), 'top-right');
 
-    // Enable smooth touch panning
     map.dragPan.enable();
     map.touchZoomRotate.enable();
 
-    // Optimize touch handling
-    map.on('touchstart', (e) => {
-      if (e.points.length === 1) {
-        map.dragPan.enable();
-      }
-    });
+    // Only start loading animation after map is created
+    setIsMapLoading(true);
 
     map.once('load', () => {
       setIsMapLoading(false);
@@ -417,12 +467,20 @@ const Map: React.FC = () => {
     });
 
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
+      if (watchIdRef.current) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+      if (mapInstance.current) {
+        mapInstance.current.remove();
+        mapInstance.current = null;
       }
     };
-  }, []);
+  }, []); // Empty dependency array since we're using refs
+
+  // Update mapInstanceRef when mapInstance changes
+  useEffect(() => {
+    mapInstanceRef.current = mapInstance.current;
+  }, [mapInstance.current]);
 
   /**
    * 4) Whenever `nodes` changes, we remove old markers and add new ones.
@@ -508,105 +566,63 @@ const Map: React.FC = () => {
    * 5) Geolocation logic
    */
   const startWatchingLocation = useCallback(async (map: maplibregl.Map) => {
-    if (!navigator.geolocation) {
-      console.warn('Geolocation is not supported by this browser');
-      return;
-    }
-
-    // Only request location if we haven't already been denied
-    const permissionState = await checkPermission('geolocation');
-    if (permissionState === 'denied') {
-      return;
-    }
-
-    let hasRequestedPermission = false;
-
-    const options = {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 1000
-    };
-
-    const handleSuccess = ({ coords }: GeolocationPosition) => {
-      const { longitude, latitude, heading, accuracy } = coords;
-      const newPosition: [number, number] = [longitude, latitude];
+    try {
+      const [lon, lat] = await requestLocation();
+      setCurrentLocation([lon, lat]);
       
-      setCurrentLocation(newPosition);
-
-      if (userMarkerRef.current) {
-        const currentPos = userMarkerRef.current.getLngLat();
-        smoothlyUpdatePosition(
-          [currentPos.lng, currentPos.lat],
-          newPosition,
-          map,
-          userMarkerRef.current
-        );
-
-        if (heading !== null) {
-          userMarkerRef.current.setRotation(heading);
-        }
+      // Create or update user marker
+      if (!userMarkerRef.current) {
+        const el = document.createElement('div');
+        el.className = 'user-location-marker';
+        userMarkerRef.current = new maplibregl.Marker(el)
+          .setLngLat([lon, lat])
+          .addTo(map);
+      } else {
+        userMarkerRef.current.setLngLat([lon, lat]);
       }
 
-      // Update accuracy circle
-      updateAccuracyCircle(map, [longitude, latitude], accuracy);
-    };
+      // Smooth movement to user location
+      map.flyTo({
+        center: [lon, lat],
+        zoom: INITIAL_ZOOM,
+        duration: 1000
+      });
 
-    const handleError = (error: GeolocationPositionError) => {
-      let locationError: LocationError;
-
-      switch (error.code) {
-        case error.PERMISSION_DENIED:
-          locationError = {
-            type: 'permission',
-            message: 'Location access was denied. You can enable it in your settings.'
-          };
-          break;
-        case error.POSITION_UNAVAILABLE:
-          locationError = {
-            type: 'unavailable',
-            message: 'Location information is unavailable. Please check your device settings.'
-          };
-          break;
-        case error.TIMEOUT:
-          locationError = {
-            type: 'timeout',
-            message: 'Location request timed out. Please try again.'
-          };
-          break;
-        default:
-          locationError = {
-            type: 'unavailable',
-            message: 'An unknown error occurred while getting location.'
-          };
-      }
-
-      // Only show the error message if we haven't already shown one
-      if (!hasRequestedPermission) {
-        setLocationError(locationError);
-        hasRequestedPermission = true;
-      }
-
-      // Clear the watch if we get a permission denied error
-      if (error.code === error.PERMISSION_DENIED && watchIdRef.current) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
-    };
-
-    // Start watching location
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      handleSuccess,
-      handleError,
-      options
-    );
-
-  }, []);
+      // Start watching position
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        ({ coords }) => {
+          const newPos: [number, number] = [coords.longitude, coords.latitude];
+          setCurrentLocation(newPos);
+          if (userMarkerRef.current) {
+            userMarkerRef.current.setLngLat(newPos);
+          }
+        },
+        undefined,
+        { enableHighAccuracy: true }
+      );
+    } catch (error) {
+      // On error, center map on communities
+      const centerPoint = calculateCenterFromNodes(nodes);
+      map.flyTo({
+        center: centerPoint,
+        zoom: INITIAL_ZOOM - 1, // Slightly more zoomed out to show more context
+        duration: 1000
+      });
+    }
+  }, [nodes]);
 
   /**
    * 6) Node selection logic -> popup
    */
   const selectNode = useCallback((map: maplibregl.Map, node: Node) => {
-    console.log("Selecting node:", node);
+    console.log("Selecting node:", {
+      id: node.id,
+      label: node.label,
+      type: node.type,
+      profilePhoto: node.profilePhoto,
+      photoUrls: node.photoUrls,
+      isLoobricate: node.isLoobricate
+    });
     
     if (!node.lat || !node.lon) {
       console.warn("Node missing coordinates:", node);
@@ -626,7 +642,10 @@ const Map: React.FC = () => {
   
     // Wait for the movement to finish before showing the popup
     map.once("moveend", () => {
-      console.log("Map movement ended, showing popup");
+      console.log("Map movement ended, showing popup with node data:", {
+        profilePhoto: node.profilePhoto,
+        photoUrls: node.photoUrls
+      });
       setPreviewNode(node);
       setShowPreviewPopup(true);
   
@@ -684,7 +703,9 @@ const Map: React.FC = () => {
       tags: ["User-created tag"],
       loobricates: ["User-created loobricate"],
       dataType: "User-created",
-      title: venueName
+      title: venueName,
+      profilePhoto: undefined,
+      photoUrls: [],
     };
 
     setNodes((prev) => [...prev, newNode]);
@@ -699,23 +720,60 @@ const Map: React.FC = () => {
   /**
    * 9) Show venue profile
    */
-  const handleShowOfferingProfile = (node: Node) => {
+  const handleShowOfferingProfile = async (node: Node) => {
     if (node.isLoobricate) {
-      // For loobricates, show the LoobricateProfile
-      setActiveLoobricate({
-        _id: node.id,
-        name: node.label,
-        description: node.details,
-        members: node.members || [],
-        tags: node.tags || [],
-        addressLine1: node.location,
-        city: "Berlin" // Default city
-      });
-      setShowLoobricateProfile(true);
+      // Find the full loobricate data from GlobalState
+      const loobricate = state.connectedLoobricates.find(l => l.id === node.id);
+      if (loobricate) {
+        try {
+          // Fetch fresh data from the server
+          const response = await fetch(`/api/loobricates/${loobricate.id}`);
+          if (!response.ok) {
+            throw new Error('Failed to fetch Loobricate data');
+          }
+          const freshData = await response.json();
+          
+          // Update the selected Loobricate with fresh data
+          setActiveLoobricate({
+            _id: freshData._id,
+            name: freshData.name,
+            description: freshData.description || "",
+            members: freshData.members || [],
+            admins: freshData.admins || [],
+            tags: freshData.tags || [],
+            addressLine1: freshData.addressLine1 || "",
+            city: freshData.city || "Berlin",
+            profilePhoto: freshData.profilePhoto,
+            profilePhotoPath: freshData.profilePhotoPath,
+            coverPhoto: freshData.coverPhoto,
+            coverPhotoPath: freshData.coverPhotoPath,
+            photoUrls: freshData.photoUrls,
+          });
+          setShowLoobricateProfile(true);
+        } catch (error) {
+          console.error('Error fetching Loobricate details:', error);
+          // Fallback to existing data if fetch fails
+          setActiveLoobricate({
+            _id: loobricate.id,
+            name: loobricate.name,
+            description: loobricate.description || "",
+            members: loobricate.members || [],
+            admins: loobricate.admins || [],
+            tags: loobricate.tags || [],
+            addressLine1: loobricate.address || "",
+            city: "Berlin",
+            profilePhoto: node.profilePhoto || loobricate.profilePhoto,
+            profilePhotoPath: node.profilePhotoPath || loobricate.profilePhotoPath,
+            coverPhoto: node.coverPhoto || loobricate.coverPhoto,
+            coverPhotoPath: node.coverPhotoPath || loobricate.coverPhotoPath,
+            photoUrls: node.photoUrls || [],
+          });
+          setShowLoobricateProfile(true);
+        }
+      }
     } else {
-      // For other nodes, show the OfferingProfile
-    setActiveNode(node);
-    setShowOfferingProfile(true);
+      setActiveNode(node);
+      setShowOfferingProfile(true);
     }
   };
 
@@ -738,100 +796,10 @@ const Map: React.FC = () => {
     }
   };
 
-  // Add this useEffect for permission checking
-  useEffect(() => {
-    const checkLocationPermission = async () => {
-      const state = await checkPermission('geolocation');
-      setLocationPermissionState(state);
-      
-      if (state === 'denied') {
-        alert(getPermissionInstructions('geolocation'));
-      }
-    };
-
-    checkLocationPermission();
-
-    // Check when tab becomes visible
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        checkLocationPermission();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, []);
-
   // Add this function to show accuracy radius
-  const updateAccuracyCircle = (map: maplibregl.Map, center: [number, number], accuracy: number) => {
-    const circleId = 'accuracy-circle';
-    
-    if (!map.getSource(circleId)) {
-      map.addSource(circleId, {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: center
-          },
-          properties: {
-            accuracy
-          }
-        }
-      });
-
-      map.addLayer({
-        id: circleId,
-        type: 'circle',
-        source: circleId,
-        paint: {
-          'circle-radius': ['get', 'accuracy'],
-          'circle-color': '#4264fb',
-          'circle-opacity': 0.2,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': '#4264fb'
-        }
-      });
-    } else {
-      const source = map.getSource(circleId) as maplibregl.GeoJSONSource;
-      source.setData({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: center
-        },
-        properties: {
-          accuracy
-        }
-      });
-    }
-  };
-
-  // Add this component to show location errors
-  const LocationErrorMessage = ({ error, onRetry, onDismiss }: {
-    error: LocationError;
-    onRetry: () => void;
-    onDismiss: () => void;
-  }) => (
-    <div className="location-error-message">
-      <div className="error-content">
-        <span>{error.message}</span>
-        <div className="button-group">
-          {error.type !== 'permission' && (
-            <button className="retry-button" onClick={onRetry}>
-              Try Again
-            </button>
-          )}
-          <button className="dismiss-button" onClick={onDismiss}>
-            Dismiss
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  const updateAccuracyCircle = useCallback((map: maplibregl.Map, accuracy: number, position: [number, number]) => {
+    // Implementation of updateAccuracyCircle
+  }, []);
 
   // Add new function to filter and show PsyDAO trip kits
   const showPsyDAOTripKits = useCallback(() => {
@@ -967,17 +935,39 @@ const Map: React.FC = () => {
             <button
               className="close-popup-btn"
               onClick={() => setShowPreviewPopup(false)}
-              style={{ zIndex: 3000 }}
               aria-label="Close preview popup"
             >
               ×
             </button>
-            <div className="popup-title">
-              <h3 style={{ textAlign: "center", margin: "0 0 10px 0" }}>
-                {previewNode.label}
-              </h3>
+            <div className="sphere-preview">
+              {renderSphereForNode(previewNode)}
+              <div className="popup-profile-photo">
+                {(() => {
+                  const hasProfilePhoto = previewNode.profilePhoto || (previewNode.photoUrls && previewNode.photoUrls.length > 0);
+                  const photoSrc = previewNode.profilePhoto || (previewNode.photoUrls && previewNode.photoUrls[0]);
+                  
+                  return hasProfilePhoto ? (
+                    <img 
+                      src={photoSrc} 
+                      alt={`${previewNode.label} profile`}
+                      loading="lazy"
+                      onError={(e) => {
+                        console.error("Error loading image:", e);
+                        e.currentTarget.src = ""; // Clear the src to show placeholder
+                        e.currentTarget.parentElement?.classList.add("error");
+                      }}
+                    />
+                  ) : (
+                    <div className="popup-profile-photo-placeholder">
+                      <FaUserCircle />
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
-            <div className="sphere-preview">{renderSphereForNode(previewNode)}</div>
+            <div className="popup-title">
+              <h3>{previewNode.label}</h3>
+            </div>
             <button
               className="more-info-btn"
               onClick={() => {
@@ -1028,29 +1018,16 @@ const Map: React.FC = () => {
         }}
       />
 
-      {/* Add the location error message */}
-      {locationError && (
-        <LocationErrorMessage
-          error={locationError}
-          onRetry={() => {
-            setLocationError(null);
-            if (mapInstanceRef.current) {
-              startWatchingLocation(mapInstanceRef.current);
-            }
-          }}
-          onDismiss={() => setLocationError(null)}
-        />
-      )}
-
       {showLoobricateProfile && activeLoobricate && (
-        <LoobricateProfile
-          loobricate={activeLoobricate}
-          onClose={() => setShowLoobricateProfile(false)}
-          onUpdate={(updatedLoobricate) => {
-            // Handle loobricate updates if needed
-            setActiveLoobricate(updatedLoobricate);
-          }}
-        />
+        <div className="modal-overlay visible">
+          <LoobricateProfile
+            loobricate={activeLoobricate}
+            onClose={() => setShowLoobricateProfile(false)}
+            onUpdate={(updatedLoobricate) => {
+              setActiveLoobricate(updatedLoobricate);
+            }}
+          />
+        </div>
       )}
 
       <SurveyModal

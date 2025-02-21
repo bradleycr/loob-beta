@@ -13,4 +13,8 @@ export interface LoobricateData {
   type?: string;
   address?: string;
   status?: string;
+  profilePhoto?: string;
+  profilePhotoPath?: string;
+  coverPhoto?: string;
+  coverPhotoPath?: string;
 } 

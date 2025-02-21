@@ -205,55 +205,120 @@
 
 .small-popup-inner {
   position: relative;
-  width: 250px;
+  width: 280px;
   background-color: #2d3748ee;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 1rem;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
   color: #fff;
   pointer-events: auto;
+  backdrop-filter: blur(8px);
 }
 
 .sphere-preview {
   width: 100%;
-  height: 150px;
+  height: 180px;
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   overflow: hidden;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  margin: 0.5rem 0;
 }
 
-.transparent-bg {
-  background: none !important;
+.popup-profile-photo {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: transform 0.3s ease;
+  z-index: 1;
+}
+
+.popup-profile-photo:hover {
+  transform: scale(1.05);
+}
+
+.popup-profile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.popup-profile-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(255, 180, 143, 0.1) 0%, rgba(255, 126, 121, 0.1) 100%);
+}
+
+.popup-profile-photo-placeholder svg {
+  width: 40%;
+  height: 40%;
+  opacity: 0.5;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.popup-title {
+  margin-top: 0.5rem;
+}
+
+.popup-title h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+  color: #fff;
 }
 
 .close-popup-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  background: none;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: rgba(0, 0, 0, 0.3);
   border: none;
-  font-size: 1.2rem;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 1rem;
   color: #fff;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+  z-index: 2;
+}
+
+.close-popup-btn:hover {
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .more-info-btn {
-  display: block;
   width: 100%;
-  margin-top: 0.75rem;
-  padding: 0.5rem;
-  text-align: center;
-  cursor: pointer;
-  background: linear-gradient(to right, #fed7aa, #fcd1d1); /* pastel orange → pink */
-  color: #333;
-  border-radius: 4px;
-  border: none;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  background: linear-gradient(135deg, rgba(255, 180, 143, 0.2) 0%, rgba(255, 126, 121, 0.2) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #fff;
   font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .more-info-btn:hover {
-  opacity: 0.9;
+  background: linear-gradient(135deg, rgba(255, 180, 143, 0.3) 0%, rgba(255, 126, 121, 0.3) 100%);
+  transform: translateY(-1px);
 }
 
 /* ============================
@@ -1326,5 +1391,33 @@
 @supports (-webkit-touch-callout: none) {
   .map-container {
     height: -webkit-fill-available;
+  }
+}
+
+/* Modal Overlay */
+.modal-overlay {
+  position: fixed;
+  top: 4rem; /* Height of header */
+  bottom: 3rem; /* Height of footer */
+  left: 0;
+  right: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.modal-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (max-width: 768px) {
+  .modal-overlay {
+    padding: 0;
   }
 }

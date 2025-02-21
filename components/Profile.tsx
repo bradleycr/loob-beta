@@ -41,7 +41,11 @@ const convertToLoobricateData = (loobricate: Loobricate): LoobricateData => {
     admins: loobricate.admins || [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    status: 'active'
+    status: 'active',
+    profilePhoto: loobricate.profilePhoto,
+    profilePhotoPath: loobricate.profilePhotoPath,
+    coverPhoto: loobricate.coverPhoto,
+    coverPhotoPath: loobricate.coverPhotoPath
   };
 };
 
@@ -290,7 +294,11 @@ const Profile: React.FC<{
         members: freshData.members || [],
         admins: freshData.admins || [],
         description: freshData.description || loobricate.description || '',
-        tags: freshData.tags || loobricate.tags || []
+        tags: freshData.tags || loobricate.tags || [],
+        profilePhoto: freshData.profilePhoto,
+        profilePhotoPath: freshData.profilePhotoPath,
+        coverPhoto: freshData.coverPhoto,
+        coverPhotoPath: freshData.coverPhotoPath
       });
     } catch (error) {
       console.error('Error fetching Loobricate details:', error);
@@ -323,7 +331,11 @@ const Profile: React.FC<{
         tags: updatedData.tags,
         members: updatedData.members,
         admins: updatedData.admins,
-        type: updatedData.type
+        type: updatedData.type,
+        profilePhoto: updatedData.profilePhoto,
+        profilePhotoPath: updatedData.profilePhotoPath,
+        coverPhoto: updatedData.coverPhoto,
+        coverPhotoPath: updatedData.coverPhotoPath
       } : l;
     });
 
@@ -338,7 +350,11 @@ const Profile: React.FC<{
         tags: updatedData.tags,
         members: updatedData.members,
         admins: updatedData.admins,
-        type: updatedData.type
+        type: updatedData.type,
+        profilePhoto: updatedData.profilePhoto,
+        profilePhotoPath: updatedData.profilePhotoPath,
+        coverPhoto: updatedData.coverPhoto,
+        coverPhotoPath: updatedData.coverPhotoPath
       } : null
     );
   };

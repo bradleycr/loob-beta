@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FaMapMarkerAlt, FaUser, FaTools, FaUsers } from 'react-icons/fa';
+import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
@@ -31,6 +31,8 @@ interface FormData {
   longitude?: number | null; // Make optional
   photos: File[];
   photoUrls: string[];
+  profilePhoto?: File | null;
+  profilePhotoUrl?: string;
 }
 
 // Add this after your FormData interface
@@ -76,6 +78,8 @@ const AddEntry: React.FC = () => {
     longitude: null,
     photos: [],
     photoUrls: [],
+    profilePhoto: null,
+    profilePhotoUrl: '',
   });
 
   // Replace the currentTag state with a simpler keyword input
@@ -449,6 +453,43 @@ const AddEntry: React.FC = () => {
         return (
           <>
             <p className="info-text">Provide all required information for Loobricate setup.</p>
+            
+            <div className="profile-photo-section mb-6">
+              <h3 className="text-lg font-bold mb-2">Community Profile Photo</h3>
+              <div 
+                className="profile-photo-container cursor-pointer"
+                onClick={() => document.getElementById('profile-photo-input')?.click()}
+              >
+                {formData.profilePhotoUrl ? (
+                  <img 
+                    src={formData.profilePhotoUrl} 
+                    alt="Profile preview" 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="profile-photo-placeholder">
+                    <FaCamera className="w-12 h-12 opacity-50" />
+                  </div>
+                )}
+                <div className="profile-photo-overlay">
+                  <span className="upload-button">
+                    <FaCamera className="inline-block mr-2" />
+                    Choose Photo
+                  </span>
+                </div>
+              </div>
+              <input
+                id="profile-photo-input"
+                type="file"
+                accept="image/*"
+                onChange={handleProfilePhotoUpload}
+                className="hidden"
+              />
+              <p className="text-sm text-gray-400 mt-2">
+                Upload a square photo (max 5MB)
+              </p>
+            </div>
+
             <input
               type="text"
               name="name"
@@ -542,50 +583,32 @@ const AddEntry: React.FC = () => {
     }));
   };
 
-  // Add this inside the renderFormFields function, before the closing return statement
-  const photoUploadSection = (
-    <div className="photo-upload-section mb-4">
-      <h3 className="text-lg font-bold mb-2">Photos</h3>
-      <div className="photo-upload-container">
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handlePhotoUpload}
-          className="hidden"
-          id="photo-upload"
-        />
-        <label
-          htmlFor="photo-upload"
-          className="cursor-pointer inline-block px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-600 transition-colors"
-        >
-          Select Photos
-        </label>
-        <p className="text-sm text-gray-400 mt-1">
-          Upload up to 5 photos (max 5MB each)
-        </p>
-      </div>
-      {formData.photos.length > 0 && (
-        <div className="photo-preview-grid grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
-          {formData.photos.map((photo, index) => (
-            <div key={index} className="relative">
-              <img
-                src={URL.createObjectURL(photo)}
-                alt={`Preview ${index + 1}`}
-                className="w-full h-32 object-cover rounded-md"
-              />
-              <button
-                onClick={() => removePhoto(index)}
-                className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  // Add profile photo upload handler
+  const handleProfilePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      if (!file.type.startsWith('image/')) {
+        setError('Please upload an image file');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        setError('Image size should be less than 5MB');
+        return;
+      }
+
+      setFormData(prev => ({
+        ...prev,
+        profilePhoto: file,
+        profilePhotoUrl: URL.createObjectURL(file)
+      }));
+    } catch (error) {
+      console.error('Error handling profile photo:', error);
+      setError('Failed to process profile photo');
+    }
+  };
 
   // Update the handleSubmit function to handle photo uploads
   const handleSubmit = async () => {
@@ -600,6 +623,23 @@ const AddEntry: React.FC = () => {
       }
 
       setIsSubmitting(true);
+
+      // Upload profile photo first if it exists (for Loobricate)
+      let profilePhotoData: { url: string; path: string } | null = null;
+      if (selectedType === 'Loobricate' && formData.profilePhoto) {
+        try {
+          profilePhotoData = await uploadImage(
+            formData.profilePhoto,
+            'entry-photos',
+            'profiles',
+            userId
+          );
+        } catch (error) {
+          setError(error instanceof Error ? error.message : 'Failed to upload profile photo');
+          setIsSubmitting(false);
+          return;
+        }
+      }
 
       // Upload photos to Supabase storage first
       const photoData: { url: string; path: string }[] = [];
@@ -658,11 +698,13 @@ const AddEntry: React.FC = () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         status: 'active',
-        photos: photoData.map(p => p.path), // Store only the paths
-        photoUrls: photoData.map(p => p.url), // Store the URLs separately
+        photos: photoData.map(p => p.path),     // Include photos only once
+        photoUrls: photoData.map(p => p.url),   // Include photoUrls only once
         createdBy: userId,
         creatorPseudonym: pseudonym
       };
+
+      console.log('Photo data after upload:', photoData);
 
       // Prepare type-specific data
       const submissionData = selectedType === 'Loobricate' 
@@ -673,18 +715,28 @@ const AddEntry: React.FC = () => {
             adminUsername: formData.adminUsername,
             adminPassword: formData.adminPassword,
             members: [userId],
-            admins: [userId]
+            admins: [userId],
+            profilePhoto: profilePhotoData?.url || null,
           }
         : {
             ...baseData,
             dataType: 'userEntry',
             offeringType: selectedType.toLowerCase(),
             title: formData.title,
-            loobricateId: formData.loobricateId,
+            loobricateId: formData.loobricateId || '',
+            loobricates: [formData.loobricateId],
             pseudonym,
             email,
             phone
           };
+
+      // Add validation before submission
+      if (selectedType !== 'Loobricate' && !formData.loobricateId) {
+        setError('Please select a Loobricate community');
+        return;
+      }
+
+      console.log('Final submission data:', submissionData);
 
       const response = await fetch('/api/loobrary-signup', {
         method: 'POST',
@@ -757,6 +809,8 @@ const AddEntry: React.FC = () => {
       longitude: null,
       photos: [],
       photoUrls: [],
+      profilePhoto: null,
+      profilePhotoUrl: '',
     });
     setTagInput('');
     setSuggestedTags([]);
@@ -838,7 +892,6 @@ const AddEntry: React.FC = () => {
                 </div>
               )}
               {renderFormFields()}
-              {photoUploadSection}
               <div className="tag-section">
                 <h3>Tags</h3>
                 <div className="tag-input-container">

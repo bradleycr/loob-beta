@@ -28,7 +28,11 @@ export async function GET() {
       email: loobricate.email,
       location: loobricate.location || loobricate.address || `${loobricate.addressLine1}, ${loobricate.city}`,
       createdAt: loobricate.createdAt,
-      updatedAt: loobricate.updatedAt
+      updatedAt: loobricate.updatedAt,
+      profilePhoto: loobricate.profilePhoto,
+      profilePhotoPath: loobricate.profilePhotoPath,
+      coverPhoto: loobricate.coverPhoto,
+      coverPhotoPath: loobricate.coverPhotoPath
     }));
 
     return NextResponse.json(formattedLoobricates);

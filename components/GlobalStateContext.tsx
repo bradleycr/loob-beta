@@ -16,6 +16,11 @@ export type Loobricate = {
   email?: string;
   location?: { lat: number; lng: number };
   role?: 'admin' | 'member';
+  profilePhoto?: string;
+  profilePhotoPath?: string;
+  coverPhoto?: string;
+  coverPhotoPath?: string;
+  photoUrls?: string[];
 };
 
 interface UserState {
@@ -31,7 +36,7 @@ interface UserState {
   discoveredCompanions: string[];
 }
 
-interface GlobalState extends UserState {
+export interface GlobalState extends UserState {
   sessionId: string | null;
   setSessionId: (id: string | null) => void;
   setUserState: (state: Partial<UserState>) => void;
@@ -41,7 +46,7 @@ interface GlobalState extends UserState {
   setActiveCompanion: (companion: Companion | null) => void;
 }
 
-const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
+export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
 
 const ANONYMOUS_PREFIX = 'anon-';
 

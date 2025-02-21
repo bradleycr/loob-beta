@@ -17,16 +17,16 @@ async function getCollection() {
 }
 
 export async function GET(
-  request: NextRequest,
+  request: Request,
   { params }: { params: { loobricateId: string } }
 ) {
-  const loobricateId = await Promise.resolve(params.loobricateId);
-
-  if (!loobricateId) {
-    return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
-  }
-
   try {
+    const loobricateId = await Promise.resolve(params.loobricateId);
+    
+    if (!loobricateId) {
+      return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
+    }
+
     const collection = await getCollection();
     const loobricate = await collection.findOne({
       _id: loobricateId.toString(),
@@ -51,9 +51,13 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { loobricateId: string } }
 ) {
-  const loobricateId = await Promise.resolve(params.loobricateId);
-
   try {
+    const loobricateId = await Promise.resolve(params.loobricateId);
+
+    if (!loobricateId) {
+      return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
+    }
+
     const collection = await getCollection();
     const updates = await request.json();
 
@@ -68,6 +72,10 @@ export async function PUT(
       type: updates.type,
       members: updates.members,
       admins: updates.admins,
+      profilePhoto: updates.profilePhoto,
+      profilePhotoPath: updates.profilePhotoPath,
+      coverPhoto: updates.coverPhoto,
+      coverPhotoPath: updates.coverPhotoPath,
       updatedAt: new Date().toISOString()
     };
 
@@ -114,6 +122,69 @@ export async function PUT(
     });
 
     return NextResponse.json(updated);
+  } catch (error) {
+    console.error('Error updating loobricate:', error);
+    return NextResponse.json(
+      { error: 'Failed to update loobricate' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { loobricateId: string } }
+) {
+  try {
+    const loobricateId = await Promise.resolve(params.loobricateId);
+
+    if (!loobricateId) {
+      return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
+    }
+
+    const collection = await getCollection();
+    const updates = await request.json();
+
+    // For PATCH, we only update the specific fields provided
+    const allowedUpdates = {
+      ...(updates.profilePhoto !== undefined && { profilePhoto: updates.profilePhoto }),
+      ...(updates.profilePhotoPath !== undefined && { profilePhotoPath: updates.profilePhotoPath }),
+      ...(updates.coverPhoto !== undefined && { coverPhoto: updates.coverPhoto }),
+      ...(updates.coverPhotoPath !== undefined && { coverPhotoPath: updates.coverPhotoPath }),
+      updatedAt: new Date().toISOString()
+    };
+
+    // Update the loobricate
+    const result = await collection.updateOne(
+      { 
+        _id: loobricateId,
+        dataType: 'loobricate'
+      },
+      { $set: allowedUpdates }
+    );
+
+    if (!result.matchedCount) {
+      return NextResponse.json(
+        { error: 'Loobricate not found' },
+        { status: 404 }
+      );
+    }
+
+    // Fetch and return the updated document
+    const updated = await collection.findOne({
+      _id: loobricateId,
+      dataType: 'loobricate'
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'Failed to fetch updated loobricate' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(updated);
+
   } catch (error) {
     console.error('Error updating loobricate:', error);
     return NextResponse.json(

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FaTimes, FaUserPlus, FaUserMinus } from 'react-icons/fa';
+import { FaTimes, FaUserPlus, FaUserMinus, FaCamera, FaImage } from 'react-icons/fa';
 import './LoobricateAdminPanel.css';
 import type { LoobricateData } from '../types/loobricate';
 import debounce from 'lodash/debounce';
+import { uploadImage } from '../lib/supabase/client';
+import { useGlobalState } from './GlobalStateContext';
 
 interface LoobricateAdminPanelProps {
   loobricateId: string;
@@ -23,6 +25,7 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   onUpdate,
   onViewProfile
 }) => {
+  const { userId, isAnonymous } = useGlobalState();
   const [loobricate, setLoobricate] = useState<LoobricateData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
@@ -49,6 +52,20 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   const [userSuggestions, setUserSuggestions] = useState<UserSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const suggestionsRef = useRef<HTMLDivElement>(null);
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+
+  // Add authentication check at component level
+  useEffect(() => {
+    if (isAnonymous || !userId || userId.startsWith('anon-')) {
+      // Redirect to login
+      onClose();
+      window.location.reload(); // Force reload to show login screen
+    }
+  }, [userId, isAnonymous, onClose]);
 
   // Create debounced search function
   const debouncedSearch = debounce(async (query: string) => {
@@ -162,6 +179,8 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         admins: loobricate.admins || [],
         members: loobricate.members || []
       });
+      setProfilePhoto(loobricate.profilePhoto || null);
+      setCoverPhoto(loobricate.coverPhoto || null);
     }
   }, [loobricate]);
 
@@ -302,6 +321,104 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     }
   };
 
+  const handlePhotoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: 'profile' | 'cover'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      if (!file.type.startsWith('image/')) {
+        setError('Please upload an image file');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        setError('Image size should be less than 5MB');
+        return;
+      }
+
+      // Check authentication before proceeding
+      if (isAnonymous || !userId || userId.startsWith('anon-')) {
+        setError('Please sign in to upload images');
+        onClose();
+        window.location.reload(); // Force reload to show login screen
+        return;
+      }
+
+      setIsUploading(true);
+      setError('');
+
+      // Use the Supabase uploadImage function with authenticated userId
+      const { url, path } = await uploadImage(
+        file,
+        'entry-photos',
+        type === 'profile' ? 'profiles' : 'covers',
+        userId
+      );
+
+      // Prepare the update data
+      const updateData = type === 'profile' 
+        ? {
+            profilePhoto: url,
+            profilePhotoPath: path
+          }
+        : {
+            coverPhoto: url,
+            coverPhotoPath: path
+          };
+
+      // Update the loobricate with the new photo URL
+      const response = await fetch(`/api/loobricates/${loobricateId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to update ${type} photo`);
+      }
+
+      const updatedLoobricate = await response.json();
+
+      // Update local state
+      if (type === 'profile') {
+        setProfilePhoto(url);
+      } else {
+        setCoverPhoto(url);
+      }
+
+      // Update the loobricate state
+      setLoobricate(updatedLoobricate);
+      setHasChanges(true);
+
+      // Notify parent component
+      if (onUpdate) {
+        onUpdate(updatedLoobricate);
+      }
+    } catch (error) {
+      console.error('Error uploading photo:', error);
+      setError(error instanceof Error ? error.message : `Failed to upload ${type} photo`);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleProfilePhotoClick = () => {
+    if (!isUploading) {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const handleCoverPhotoClick = () => {
+    if (!isUploading) {
+      coverInputRef.current?.click();
+    }
+  };
+
   // Enhanced save handler with proper state updates
   const handleSave = async () => {
     setIsSaving(true);
@@ -310,7 +427,9 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         ...loobricate,
         ...formData,
         members: users.members,
-        admins: users.admins
+        admins: users.admins,
+        profilePhoto,
+        coverPhoto
       };
 
       const response = await fetch(`/api/loobricates/${loobricateId}`, {
@@ -375,6 +494,62 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         <section className="info-section">
           <h3>Loobricate Information</h3>
           
+          <div className="cover-photo-section">
+            <div 
+              className="cover-photo-container"
+              onClick={handleCoverPhotoClick}
+            >
+              {coverPhoto ? (
+                <img src={coverPhoto} alt="Community cover" className="cover-photo" />
+              ) : (
+                <div className="cover-photo-placeholder">
+                  <FaImage />
+                </div>
+              )}
+              <div className="cover-photo-overlay">
+                <button className="upload-button" disabled={isUploading}>
+                  <FaCamera style={{ marginRight: '0.5rem' }} />
+                  {isUploading ? 'Uploading...' : 'Upload Cover'}
+                </button>
+              </div>
+            </div>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handlePhotoUpload(e, 'cover')}
+              className="photo-input"
+            />
+          </div>
+
+          <div className="profile-photo-section">
+            <div 
+              className="profile-photo-container"
+              onClick={handleProfilePhotoClick}
+            >
+              {profilePhoto ? (
+                <img src={profilePhoto} alt="Community profile" />
+              ) : (
+                <div className="profile-photo-placeholder">
+                  <FaImage />
+                </div>
+              )}
+              <div className="profile-photo-overlay">
+                <button className="upload-button" disabled={isUploading}>
+                  <FaCamera style={{ marginRight: '0.5rem' }} />
+                  {isUploading ? 'Uploading...' : 'Upload Photo'}
+                </button>
+              </div>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handlePhotoUpload(e, 'profile')}
+              className="photo-input"
+            />
+          </div>
+
           <div className="form-group">
             <label>Name</label>
             <input

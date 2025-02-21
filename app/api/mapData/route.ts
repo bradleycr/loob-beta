@@ -53,6 +53,8 @@ export async function GET(request: Request) {
 
     // Normalize data and ensure proper type assignment
     const normalizedDocuments = documents.map(doc => {
+      console.log('Raw document before normalization:', doc);
+      
       // Ensure the type field is properly capitalized and matches our constants
       let normalizedType = doc.type || doc.offeringType || "Unknown";
       if (typeof normalizedType === 'string') {
@@ -62,13 +64,19 @@ export async function GET(request: Request) {
       // Generate random Berlin coordinates if none exist
       const coordinates = doc.lat && doc.lon ? { lat: doc.lat, lon: doc.lon } : getRandomBerlinLocation();
 
-      return {
+      const normalized = {
         ...doc,
         ...coordinates,
         type: normalizedType,
         loobricates: Array.isArray(doc.loobricates) ? doc.loobricates : [],
-        isLoobricate: normalizedType === "Loobricate"
+        isLoobricate: normalizedType === "Loobricate",
+        // Ensure photos and photoUrls are included
+        photos: doc.photos || [],
+        photoUrls: doc.photoUrls || []
       };
+
+      console.log('Normalized document:', normalized);
+      return normalized;
     });
 
     console.log("Normalized documents:", normalizedDocuments);

@@ -307,4 +307,104 @@
     bottom: calc(5rem + env(safe-area-inset-bottom));
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
+}
+
+.profile-photo-section,
+.cover-photo-section {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.profile-photo-container {
+  width: 200px;
+  height: 200px;
+  margin: 0 auto 1rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  position: relative;
+  background: rgba(0, 0, 0, 0.2);
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.cover-photo-container {
+  width: 100%;
+  height: 240px;
+  margin: 0 auto 1rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  position: relative;
+  background: rgba(0, 0, 0, 0.2);
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.profile-photo-container:hover,
+.cover-photo-container:hover {
+  border-color: rgba(255, 180, 143, 0.5);
+}
+
+.profile-photo-container img,
+.cover-photo-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-photo-placeholder,
+.cover-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(255, 180, 143, 0.05) 0%, rgba(255, 126, 121, 0.05) 100%);
+}
+
+.profile-photo-placeholder svg,
+.cover-photo-placeholder svg {
+  width: 48px;
+  height: 48px;
+  opacity: 0.3;
+  color: var(--text-primary);
+}
+
+.profile-photo-overlay,
+.cover-photo-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.profile-photo-container:hover .profile-photo-overlay,
+.cover-photo-container:hover .cover-photo-overlay {
+  opacity: 1;
+}
+
+.upload-button {
+  background: linear-gradient(135deg, #ffb48f 0%, #ff7e79 100%);
+  border: none;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  color: #1a1a1a;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.upload-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 180, 143, 0.2);
+}
+
+.photo-input {
+  display: none;
 } 
