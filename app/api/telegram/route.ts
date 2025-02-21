@@ -6,7 +6,6 @@ import { getCollection } from '../../../lib/astraDB';
 import { createChatCompletionWithFallback } from '../chat/route';
 import { auth } from '@clerk/nextjs/server';
 import { baseLoobCompanion, defaultCompanions } from '../../../lib/companions';
-import { createClient } from '@vercel/kv';
 import { ChatCompletionChunk } from 'openai/resources/chat';
 import { Stream } from 'openai/streaming';
 import { TelegramError } from 'telegraf';
@@ -16,18 +15,6 @@ interface TogetherResponse extends Response {
 }
 
 type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
-
-// Initialize KV client
-const kv = createClient({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
-});
-
-// Initialize Redis client
-const sessions = createClient({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!
-});
 
 // Initialize bot with your token
 let bot: Telegraf;
@@ -59,37 +46,64 @@ interface ReplyOptions {
 }
 
 // Session types
-export interface TelegramSession {
+interface TelegramSession {
   step: string;
-  data: {
-    loginToken?: string;
-    title?: string;
-    category?: string;
-    description?: string;
-    images?: string[];
-    [key: string]: any;
-  };
-  userId?: string;
-  activeCompanion?: any;
-  messages: Array<{
-    role: 'user' | 'assistant' | 'system';
-    content: string;
-  }>;
+  data: any;
+  messages: Array<{ role: string; content: string }>;
+  activeCompanion: any;
 }
 
-// Helper to get user session
+// Helper to get user session from AstraDB
 const getSession = async (userId: number): Promise<TelegramSession> => {
-  let session = await sessions.get<TelegramSession>(`telegram:${userId}`);
+  const collection = await getCollection('messages');
+  let session = await collection.findOne({
+    telegramUserId: userId.toString(),
+    type: 'telegram_session'
+  });
+
   if (!session) {
-    session = {
+    // Create new session
+    const newSession: TelegramSession = {
       step: 'idle',
       data: {},
       messages: [],
       activeCompanion: baseLoobCompanion
     };
-    await sessions.set(`telegram:${userId}`, session);
+
+    await collection.insertOne({
+      telegramUserId: userId.toString(),
+      type: 'telegram_session',
+      ...newSession,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+
+    return newSession;
   }
-  return session;
+
+  return {
+    step: session.step,
+    data: session.data,
+    messages: session.messages,
+    activeCompanion: session.activeCompanion
+  };
+};
+
+// Helper to update user session
+const updateSession = async (userId: number, sessionData: Partial<TelegramSession>) => {
+  const collection = await getCollection('messages');
+  await collection.updateOne(
+    { 
+      telegramUserId: userId.toString(),
+      type: 'telegram_session'
+    },
+    { 
+      $set: {
+        ...sessionData,
+        updatedAt: new Date().toISOString()
+      }
+    }
+  );
 };
 
 // Add rate limiting middleware
@@ -170,7 +184,11 @@ bot.command('start', async (ctx) => {
   session.step = 'idle';
   
   // Check if we've met this user before
-  const hasMetBefore = await kv.get(`telegram:${ctx.from.id}`);
+  const collection = await getCollection('messages');
+  const hasMetBefore = await collection.findOne({
+    telegramUserId: ctx.from.id.toString(),
+    type: 'telegram_session'
+  });
   
   if (hasMetBefore) {
     await ctx.reply(
@@ -211,8 +229,10 @@ bot.command('start', async (ctx) => {
 // Handle chat button
 bot.action('chat', async (ctx) => {
   const session = await getSession(ctx.from!.id);
-  session.step = 'chatting';
-  session.activeCompanion = baseLoobCompanion;
+  await updateSession(ctx.from!.id, {
+    step: 'chatting',
+    activeCompanion: baseLoobCompanion
+  });
   
   await ctx.reply(
     "I'm all ears! What would you like to know about Loob?\n\n" +
@@ -243,15 +263,14 @@ bot.on(message('text'), async (ctx) => {
       await ctx.sendChatAction('typing');
 
       // Add user message to session history
-      session.messages.push({
-        role: 'user',
-        content: text
-      });
+      const updatedMessages = [
+        ...session.messages,
+        { role: 'user', content: text }
+      ].slice(-10); // Keep last 10 messages
 
-      // Keep last 10 messages for context
-      if (session.messages.length > 10) {
-        session.messages = session.messages.slice(-10);
-      }
+      await updateSession(ctx.from.id, {
+        messages: updatedMessages
+      });
 
       // Add base Loob context to the messages
       const messagesWithContext = [
@@ -259,7 +278,7 @@ bot.on(message('text'), async (ctx) => {
           role: 'system',
           content: baseLoobCompanion.systemPrompt
         },
-        ...session.messages
+        ...updatedMessages
       ];
 
       // Get chat completion
@@ -314,18 +333,6 @@ bot.on(message('text'), async (ctx) => {
               }
             }
           }
-          
-          // Process any remaining data in the buffer
-          if (buffer) {
-            try {
-              const json = JSON.parse(buffer);
-              if (json.choices?.[0]?.delta?.content) {
-                assistantResponse += json.choices[0].delta.content;
-              }
-            } catch (e) {
-              console.error('Error parsing final Together.ai chunk:', e);
-            }
-          }
         } catch (error) {
           console.error('Error processing Together.ai stream:', error);
           throw error;
@@ -333,9 +340,11 @@ bot.on(message('text'), async (ctx) => {
       }
 
       // Add assistant response to session history
-      session.messages.push({
-        role: 'assistant',
-        content: assistantResponse
+      await updateSession(ctx.from.id, {
+        messages: [
+          ...updatedMessages,
+          { role: 'assistant', content: assistantResponse }
+        ]
       });
 
       // Split response into chunks if it's too long (Telegram has a 4096 character limit)
