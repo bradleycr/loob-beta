@@ -5,6 +5,7 @@ import { getCollection } from '../../../lib/astraDB';
 import { createChatCompletionWithFallback } from '../chat/route';
 import { auth } from '@clerk/nextjs';
 import { baseLoobCompanion, defaultCompanions } from '../../../lib/companions';
+import { kv } from '@vercel/kv';
 
 // Initialize bot with your token
 let bot: Telegraf;
@@ -110,45 +111,61 @@ bot.command('start', async (ctx) => {
   const session = getSession(ctx.from.id);
   session.step = 'idle';
   
-  // Get or create user context
-  const user = await getOrCreateUserContext(ctx.from.id);
+  // Check if we've met this user before
+  const hasMetBefore = await kv.get(`telegram:${ctx.from.id}`);
   
-  await ctx.reply(
-    'Welcome to Loob! 👋\n\n' +
-    'I\'m your AI companion, ready to help you discover and share resources.\n\n' +
-    'What would you like to do?',
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '💬 Chat with AI', callback_data: 'chat' }],
-          [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
-          [{ text: '🔍 Browse Resources', callback_data: 'view_resources' }]
-        ]
+  if (hasMetBefore) {
+    await ctx.reply(
+      "Hey! I've moved to a new home! 🏠\n\n" +
+      "To continue chatting with your companion and access your resources, " +
+      "please link your account again. Once linked, you'll have full access to:\n\n" +
+      "• Your companions and their unique abilities\n" +
+      "• Your saved resources in the Loobrary\n" +
+      "• Personalized recommendations\n\n" +
+      "Or we can just chat if you'd like to learn more about Loob!",
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔗 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }],
+            [{ text: '💬 Chat with Loob', callback_data: 'chat' }]
+          ]
+        }
       }
-    }
-  );
+    );
+  } else {
+    await ctx.reply(
+      "Hey! I'm Loob 👋\n\n" +
+      "I can tell you all about the Loob platform and how it helps connect people with resources.\n\n" +
+      "You can chat with me right away, or if you'd like to access the full features " +
+      "(like adding resources or using specialized companions), you can link your account!",
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔗 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }],
+            [{ text: '💬 Chat with Loob', callback_data: 'chat' }]
+          ]
+        }
+      }
+    );
+  }
 });
 
 // Handle chat button
 bot.action('chat', async (ctx) => {
   const session = getSession(ctx.from!.id);
-  const user = await getOrCreateUserContext(ctx.from!.id);
-  
   session.step = 'chatting';
-  session.activeCompanion = user.activeCompanion || baseLoobCompanion;
+  session.activeCompanion = baseLoobCompanion;
   
   await ctx.reply(
-    `Hi! I'm ${session.activeCompanion.name}. ${session.activeCompanion.description}\n\n` +
-    'How can I help you today?\n\n' +
-    'You can:\n' +
-    '• Chat with me about anything\n' +
-    '• Ask about resources in the Loobrary\n' +
-    '• Get recommendations based on your interests',
+    "I'm all ears! What would you like to know about Loob?\n\n" +
+    "I can tell you about:\n" +
+    "• How Loob helps connect people with resources\n" +
+    "• The different types of companions available\n" +
+    "• Features and capabilities of the platform",
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
-          [{ text: '🔄 Change Companion', callback_data: 'change_companion' }]
+          [{ text: '🔗 Link Account', url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login` }]
         ]
       }
     }
@@ -160,9 +177,8 @@ bot.action('chat', async (ctx) => {
 bot.on(message('text'), async (ctx) => {
   const session = getSession(ctx.from.id);
   const text = ctx.message.text;
-  const user = await getOrCreateUserContext(ctx.from.id);
 
-  // Allow chat for everyone
+  // Always allow chat with base Loob
   if (session.step === 'chatting' || !session.step) {
     try {
       // Show typing indicator
@@ -179,16 +195,11 @@ bot.on(message('text'), async (ctx) => {
         session.messages = session.messages.slice(-10);
       }
 
-      // Add companion context to the messages
+      // Add base Loob context to the messages
       const messagesWithContext = [
         {
           role: 'system',
-          content: `You are ${session.activeCompanion.name}. ${session.activeCompanion.description}\n\n` +
-                   'You can help users by:\n' +
-                   '1. Having natural conversations about their interests\n' +
-                   '2. Making recommendations from the Loobrary\n' +
-                   '3. Helping them discover and share resources\n' +
-                   '4. Answering questions about Loob features'
+          content: baseLoobCompanion.systemPrompt
         },
         ...session.messages
       ];
@@ -196,7 +207,7 @@ bot.on(message('text'), async (ctx) => {
       // Get chat completion
       const { type, response } = await createChatCompletionWithFallback(
         messagesWithContext,
-        session.activeCompanion.systemPrompt
+        baseLoobCompanion.systemPrompt
       );
 
       let assistantResponse = '';
