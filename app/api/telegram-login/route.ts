@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs';
+import { auth } from '@clerk/nextjs/server';
 import { createClient } from '@vercel/kv';
 import { createHash, createHmac } from 'crypto';
-import { sendMessage } from '@/lib/telegram';
+import { sendMessage } from '../../../lib/telegram';
 
 const kv = createClient({
   url: process.env.KV_REST_API_URL!,
@@ -38,7 +38,7 @@ function verifyTelegramData(data: any): boolean {
 export async function POST(request: Request) {
   try {
     // Get the authenticated user
-    const { userId } = auth();
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

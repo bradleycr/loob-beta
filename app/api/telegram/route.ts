@@ -165,6 +165,9 @@ bot.on(message('text'), async (ctx) => {
   // Allow chat for everyone
   if (session.step === 'chatting' || !session.step) {
     try {
+      // Show typing indicator
+      await ctx.sendChatAction('typing');
+
       // Add user message to session history
       session.messages.push({
         role: 'user',
@@ -199,36 +202,61 @@ bot.on(message('text'), async (ctx) => {
       let assistantResponse = '';
       
       if (type === 'openai') {
-        for await (const chunk of response.choices[0].delta) {
-          if (chunk.content) {
-            assistantResponse += chunk.content;
+        // Handle OpenAI response
+        try {
+          for await (const chunk of response) {
+            if (chunk.choices[0]?.delta?.content) {
+              assistantResponse += chunk.choices[0].delta.content;
+            }
           }
+        } catch (error) {
+          console.error('Error processing OpenAI stream:', error);
+          throw error;
         }
       } else {
-        // Together.ai response
-        const reader = response.body!.getReader();
-        const decoder = new TextDecoder();
-        
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value);
-          const lines = chunk.split('\n');
+        // Handle Together.ai response
+        try {
+          const reader = response.body!.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
           
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6);
-              if (data === '[DONE]') break;
-              try {
-                const json = JSON.parse(data);
-                if (json.choices?.[0]?.delta?.content) {
-                  assistantResponse += json.choices[0].delta.content;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || ''; // Keep the incomplete line in the buffer
+            
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                const data = line.slice(6);
+                if (data === '[DONE]') continue;
+                try {
+                  const json = JSON.parse(data);
+                  if (json.choices?.[0]?.delta?.content) {
+                    assistantResponse += json.choices[0].delta.content;
+                  }
+                } catch (e) {
+                  console.error('Error parsing Together.ai chunk:', e);
                 }
-              } catch (e) {
-                console.error('Error parsing Together.ai stream:', e);
               }
             }
           }
+          // Process any remaining data in the buffer
+          if (buffer) {
+            try {
+              const json = JSON.parse(buffer);
+              if (json.choices?.[0]?.delta?.content) {
+                assistantResponse += json.choices[0].delta.content;
+              }
+            } catch (e) {
+              console.error('Error parsing final Together.ai chunk:', e);
+            }
+          }
+        } catch (error) {
+          console.error('Error processing Together.ai stream:', error);
+          throw error;
         }
       }
 
@@ -238,22 +266,53 @@ bot.on(message('text'), async (ctx) => {
         content: assistantResponse
       });
 
-      // Send response with action buttons
+      // Split response into chunks if it's too long (Telegram has a 4096 character limit)
+      const MAX_MESSAGE_LENGTH = 4000; // Leave some room for formatting
+      const chunks = [];
+      let currentChunk = '';
+
+      // Split by sentences or newlines to maintain context
+      const sentences = assistantResponse.split(/(?<=[.!?])\s+/);
+      for (const sentence of sentences) {
+        if ((currentChunk + sentence).length > MAX_MESSAGE_LENGTH) {
+          chunks.push(currentChunk);
+          currentChunk = sentence;
+        } else {
+          currentChunk += (currentChunk ? ' ' : '') + sentence;
+        }
+      }
+      if (currentChunk) {
+        chunks.push(currentChunk);
+      }
+
+      // Send each chunk
+      for (let i = 0; i < chunks.length; i++) {
+        const isLastChunk = i === chunks.length - 1;
+        await ctx.reply(
+          chunks[i],
+          isLastChunk ? {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
+                [{ text: '🔄 Change Companion', callback_data: 'change_companion' }]
+              ]
+            }
+          } : undefined
+        );
+      }
+
+    } catch (error) {
+      console.error('Chat error:', error);
       await ctx.reply(
-        assistantResponse,
+        'Sorry, I encountered an error while processing your message. Please try again.',
         {
           reply_markup: {
             inline_keyboard: [
-              [{ text: '📝 Add Resource', callback_data: 'add_resource' }],
-              [{ text: '🔄 Change Companion', callback_data: 'change_companion' }]
+              [{ text: '🔄 Try Again', callback_data: 'chat' }]
             ]
           }
         }
       );
-
-    } catch (error) {
-      console.error('Chat error:', error);
-      await ctx.reply('Sorry, I encountered an error. Please try again.');
     }
     return;
   }
