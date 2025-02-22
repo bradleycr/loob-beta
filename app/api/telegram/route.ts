@@ -7,12 +7,23 @@ import { createChatCompletionWithFallback } from '../chat/route';
 import { baseLoobCompanion } from '../../../lib/companions';
 import { ChatCompletionChunk } from 'openai/resources/chat';
 import { Stream } from 'openai/streaming';
+import generateDocContext from '../chat/generateDocContext';
+import { AstraDB } from "@datastax/astra-db-ts";
+import OpenAI from 'openai';
 
 interface TogetherResponse extends Response {
   body: ReadableStream;
 }
 
 type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
+
+// Initialize OpenAI and AstraDB
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const astraDb = new AstraDB(
+  process.env.ASTRA_DB_APPLICATION_TOKEN,
+  process.env.ASTRA_DB_ENDPOINT,
+  process.env.ASTRA_DB_NAMESPACE
+);
 
 // Initialize bot with your token
 let bot: Telegraf;
@@ -193,6 +204,15 @@ try {
       };
       await messagesCollection.insertOne(userMessageData);
 
+      // Generate document context using companion's context path
+      const docContext = await generateDocContext(
+        ctx.message.text,
+        astraDb,
+        openai,
+        companion.contextPath,
+        companion.id || 'base-loob'
+      );
+
       // Get recent chat history
       const recentMessages = await messagesCollection.find({
         userId: user.telegramId,
@@ -209,6 +229,11 @@ try {
           role: 'system',
           content: companion.systemPrompt
         },
+        // Add context message if available
+        ...(docContext ? [{
+          role: 'system',
+          content: `Here is some relevant context from the knowledge base:\n${docContext}`
+        }] : []),
         ...recentMessages.reverse().map(msg => ({
           role: msg.role,
           content: msg.content
