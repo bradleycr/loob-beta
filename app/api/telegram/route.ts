@@ -17,6 +17,36 @@ type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
 // Initialize bot with your token
 let bot: Telegraf;
 
+// Helper to get or create user session
+const getUserSession = async (telegramId: number) => {
+  const collection = await getCollection('usersandloobricates');
+  let user = await collection.findOne({ telegramId: telegramId.toString() });
+
+  if (!user) {
+    // Create new user with base Loob companion
+    user = {
+      telegramId: telegramId.toString(),
+      createdAt: new Date().toISOString(),
+      activeCompanion: baseLoobCompanion,
+      discoveredCompanions: ['base-loob'],
+      messages: [],
+      isAnonymous: true
+    };
+    await collection.insertOne(user);
+  }
+
+  return user;
+};
+
+// Helper to update user session
+const updateUserSession = async (telegramId: number, update: any) => {
+  const collection = await getCollection('usersandloobricates');
+  await collection.updateOne(
+    { telegramId: telegramId.toString() },
+    { $set: { ...update, updatedAt: new Date().toISOString() } }
+  );
+};
+
 try {
   if (!process.env.TELEGRAM_BOT_TOKEN) {
     throw new Error('TELEGRAM_BOT_TOKEN is not set');
@@ -33,23 +63,61 @@ try {
   bot.command('start', async (ctx) => {
     console.log('Received /start command from:', ctx.from);
     try {
-      await ctx.reply(
+      const user = await getUserSession(ctx.from.id);
+      
+      // Check if this is an auth success callback
+      const args = ctx.message.text.split(' ');
+      if (args[1] === 'auth_success') {
+        await ctx.reply(
+          "🎉 Your account has been successfully linked!\n\n" +
+          "You now have access to:\n" +
+          "• Your personalized companions\n" +
+          "• Synchronized chat history\n" +
+          "• All your preferences and settings\n\n" +
+          "What would you like to do next?",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '💬 Start Chatting', callback_data: 'chat' }],
+                [{ text: '🌐 Visit Web App', url: `${appUrl}` }]
+              ]
+            }
+          }
+        );
+        return;
+      }
+      
+      // Regular start command
+      const welcomeMessage = user.isAnonymous ?
         "Hey! I'm Loob 👋\n\n" +
         "I can help you discover resources and learn about the Loob platform.\n\n" +
         "• Chat with me about resources and communities\n" +
         "• Link your account to access personalized features\n" +
         "• Visit our web app to add and manage resources\n\n" +
-        "What would you like to do?",
+        "What would you like to do?" :
+        `Welcome back ${user.telegramUsername || 'friend'}! 👋\n\n` +
+        "I'm here to help you with:\n" +
+        "• Finding and managing resources\n" +
+        "• Exploring communities\n" +
+        "• Accessing your personalized features\n\n" +
+        "What would you like to do?";
+
+      const keyboard = user.isAnonymous ?
         {
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
-              [{ text: '💬 Chat with Loob', callback_data: 'chat' }],
-              [{ text: '🌐 Visit Web App', url: appUrl }]
-            ]
-          }
-        }
-      );
+          inline_keyboard: [
+            [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
+            [{ text: '💬 Chat with Loob', callback_data: 'chat' }],
+            [{ text: '🌐 Visit Web App', url: appUrl }]
+          ]
+        } :
+        {
+          inline_keyboard: [
+            [{ text: '💬 Start Chatting', callback_data: 'chat' }],
+            [{ text: '🌐 Visit Web App', url: appUrl }]
+          ]
+        };
+
+      await ctx.reply(welcomeMessage, { reply_markup: keyboard });
       console.log('Successfully sent reply to /start command');
     } catch (error) {
       console.error('Error in /start command:', error);
@@ -60,8 +128,11 @@ try {
   // Chat button handler
   bot.action('chat', async (ctx) => {
     try {
+      const user = await getUserSession(ctx.from!.id);
+      const companion = user.activeCompanion || baseLoobCompanion;
+
       await ctx.reply(
-        "I'm all ears! What would you like to know?\n\n" +
+        `I'm ${companion.name}! What would you like to know?\n\n` +
         "I can tell you about:\n" +
         "• How Loob connects people with resources\n" +
         "• Our different communities and their focus\n" +
@@ -89,19 +160,49 @@ try {
       // Show typing indicator
       await ctx.sendChatAction('typing');
 
+      // Get user session and active companion
+      const user = await getUserSession(ctx.from.id);
+      const companion = user.activeCompanion || baseLoobCompanion;
+
+      // Save user message to messages collection
+      const messagesCollection = await getCollection('messages');
+      const userMessageData = {
+        userId: user.telegramId,
+        role: 'user',
+        content: ctx.message.text,
+        length: ctx.message.text.length,
+        createdAt: new Date(),
+        source: 'telegram',
+        chatId: ctx.chat.id.toString()
+      };
+      await messagesCollection.insertOne(userMessageData);
+
+      // Get recent chat history
+      const recentMessages = await messagesCollection.find({
+        userId: user.telegramId,
+        source: 'telegram',
+        chatId: ctx.chat.id.toString()
+      }, {
+        sort: { createdAt: -1 },
+        limit: 10
+      }).toArray();
+
+      // Format messages for chat completion
+      const chatMessages = [
+        {
+          role: 'system',
+          content: companion.systemPrompt
+        },
+        ...recentMessages.reverse().map(msg => ({
+          role: msg.role,
+          content: msg.content
+        }))
+      ];
+
       // Get chat completion
       const { type, response } = await createChatCompletionWithFallback(
-        [
-          {
-            role: 'system',
-            content: baseLoobCompanion.systemPrompt
-          },
-          {
-            role: 'user',
-            content: ctx.message.text
-          }
-        ],
-        baseLoobCompanion.systemPrompt
+        chatMessages,
+        companion.systemPrompt
       ) as { type: 'openai' | 'together', response: ChatResponse };
 
       let assistantResponse = '';
@@ -155,6 +256,19 @@ try {
           throw error;
         }
       }
+
+      // Save assistant response to messages collection
+      const assistantMessageData = {
+        userId: user.telegramId,
+        role: 'assistant',
+        content: assistantResponse,
+        length: assistantResponse.length,
+        createdAt: new Date(),
+        source: 'telegram',
+        chatId: ctx.chat.id.toString(),
+        companion: companion.id
+      };
+      await messagesCollection.insertOne(assistantMessageData);
 
       // Split response into chunks if it's too long (Telegram has a 4096 character limit)
       const MAX_MESSAGE_LENGTH = 4000;
