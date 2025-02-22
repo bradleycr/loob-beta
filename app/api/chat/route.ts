@@ -144,6 +144,10 @@ export async function createChatCompletionWithFallback(messages: any[], selected
   if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || selectedModel.includes('zero-one-ai/')) {
     console.log(`Using Together.ai model: ${selectedModel}`);
     try {
+      if (!process.env.TOGETHER_API_KEY) {
+        throw new Error('Together.ai API key is not configured');
+      }
+      
       const response = await fetch('https://api.together.xyz/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -160,7 +164,13 @@ export async function createChatCompletionWithFallback(messages: any[], selected
       });
       
       if (!response.ok) {
-        throw new Error(`Together.ai request failed: ${response.status}`);
+        const errorBody = await response.text().catch(() => 'No error body');
+        console.error('Together.ai Error Details:', {
+          status: response.status,
+          statusText: response.statusText,
+          body: errorBody
+        });
+        throw new Error(`Together.ai request failed: ${response.status} - ${response.statusText}`);
       }
       
       return { type: 'together', response, model: selectedModel };

@@ -214,9 +214,9 @@ const Settings: React.FC<Props> = ({
   const llmOptions = [
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
-    { id: 'mixtral-8x7b', label: "Mixtral 8x7B (Together.ai)", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
-    { id: 'llama-2-70b', label: "Llama 2 70B (Together.ai)", value: "togethercomputer/llama-2-70b-chat" },
-    { id: 'yi-34b', label: "Yi 34B (Together.ai)", value: "zero-one-ai/Yi-34B-Chat" }
+    { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
+    { id: 'yi-34b-chat', label: "Yi 34B Chat", value: "zero-one-ai/Yi-34B-Chat" },
+    { id: 'llama-2-13b', label: "Llama 2 13B", value: "togethercomputer/llama-2-13b-chat" }
   ];
 
   const handleSave = () => {
@@ -305,9 +305,9 @@ const Settings: React.FC<Props> = ({
                     setActiveLoobricate(selected || null);
                   }}
                 >
-                  <option key="default" value="">Select a Loobricate</option>
+                  <option key="default-option" value="">Select a Loobricate</option>
                   {connectedLoobricates.map((loobricate) => (
-                    <option key={loobricate.id} value={loobricate.id}>
+                    <option key={`loobricate-${loobricate.id}`} value={loobricate.id}>
                       {loobricate.name}
                     </option>
                   ))}

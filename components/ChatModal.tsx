@@ -8,6 +8,7 @@ import AudioRecorder from "./AudioRecorder";
 import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
+import useConfiguration from '../app/hooks/useConfiguration';
 
 interface ChatModalProps {
   onConfigureOpen?: () => void;
@@ -42,6 +43,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
 
 export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps) {
   const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous } = useGlobalState();
+  const { llm } = useConfiguration();
   const [showServitorManager, setShowServitorManager] = useState(false);
   
   const { append, messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat({
@@ -49,7 +51,8 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
       userId: userId || undefined,
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
       companion: activeCompanion,
-      contextPath: activeCompanion?.contextPath
+      contextPath: activeCompanion?.contextPath,
+      llm: llm
     },
     id: activeCompanion?.id
   });
