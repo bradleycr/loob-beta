@@ -21,6 +21,9 @@ export type Loobricate = {
   coverPhoto?: string;
   coverPhotoPath?: string;
   photoUrls?: string[];
+  isLoobricate?: boolean;
+  dataType?: 'loobricate' | 'userEntry';
+  offeringType?: string;
 };
 
 interface UserState {
@@ -44,23 +47,30 @@ export interface GlobalState extends UserState {
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
   setConnectedLoobricates: (loobricates: Loobricate[]) => void;
   setActiveCompanion: (companion: Companion | null) => void;
+  view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile";
+  setView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => void;
 }
 
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
 
 const ANONYMOUS_PREFIX = 'anon-';
 
-const fetchConnectedLoobricates = async (userId: string) => {
+const fetchConnectedLoobricates = async (userId: string | null) => {
   try {
+    // Anonymous users get all valid loobricates
+    if (!userId || userId.startsWith(ANONYMOUS_PREFIX)) {
+      const response = await fetch('/api/loobricates');
+      if (!response.ok) throw new Error('Failed to fetch loobricates');
+      const data = await response.json();
+      return data.filter((l: any) => l.dataType === 'loobricate');
+    }
+
+    // Logged-in users get connected loobricates
     const response = await fetch(`/api/users/${userId}/data`);
     const data = await response.json();
-    
-    if (response.ok && data.connectedLoobricates) {
-      return data.connectedLoobricates;
-    }
-    return [];
+    return data.connectedLoobricates.filter((l: any) => l.dataType === 'loobricate');
   } catch (error) {
-    console.error('Error fetching connected loobricates:', error);
+    console.error('Error fetching loobricates:', error);
     return [];
   }
 };
@@ -81,12 +91,15 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     hasChosenCompanion: false,
     discoveredCompanions: []
   });
+  const [currentView, setCurrentView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile">("Chat");
 
   // Single effect to handle initialization and user data fetching
   useEffect(() => {
     const initializeState = async () => {
       console.log('Initializing GlobalStateContext...');
       setIsLoading(true);
+      
+      let parsedState: UserState | null = null;
       
       try {
         const storedState = localStorage.getItem('userState');
@@ -95,18 +108,18 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
         console.log('Stored login state:', { isLoggedIn, hasStoredState: !!storedState });
         
         if (storedState && isLoggedIn === 'true') {
-          const parsedState = JSON.parse(storedState);
+          parsedState = JSON.parse(storedState);
           console.log('Found stored user state:', parsedState);
           
-          if (parsedState.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
+          if (parsedState && parsedState.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
             // First set the basic user state with validated companion data
             setUserStateData(prevState => ({
               ...prevState,
               ...parsedState,
               isAnonymous: false,
-              activeCompanion: parsedState.activeCompanion || null,
-              hasChosenCompanion: parsedState.hasChosenCompanion || false,
-              discoveredCompanions: parsedState.discoveredCompanions || []
+              activeCompanion: parsedState?.activeCompanion || null,
+              hasChosenCompanion: parsedState?.hasChosenCompanion || false,
+              discoveredCompanions: parsedState?.discoveredCompanions || []
             }));
             
             // Then fetch fresh data
@@ -149,6 +162,13 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
             isAnonymous: true
           }));
         }
+
+        // Now accessible here
+        const loobricates = await fetchConnectedLoobricates(parsedState?.userId || null);
+        setUserStateData(prev => ({
+          ...prev,
+          connectedLoobricates: loobricates
+        }));
       } catch (error) {
         console.error('Error initializing state:', error);
         localStorage.removeItem('userState');
@@ -242,19 +262,25 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     }));
   };
 
+  const handleViewChange = (newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => {
+    setCurrentView(newView);
+  };
+
+  const value = {
+    ...userState,
+    sessionId,
+    setSessionId,
+    setUserState,
+    clearUserState,
+    setActiveLoobricate,
+    setConnectedLoobricates,
+    setActiveCompanion,
+    view: currentView,
+    setView: handleViewChange,
+  };
+
   return (
-    <GlobalStateContext.Provider
-      value={{
-        ...userState,
-        sessionId,
-        setSessionId,
-        setUserState,
-        clearUserState,
-        setActiveLoobricate,
-        setConnectedLoobricates,
-        setActiveCompanion,
-      }}
-    >
+    <GlobalStateContext.Provider value={value}>
       {!isLoading ? children : null}
     </GlobalStateContext.Provider>
   );

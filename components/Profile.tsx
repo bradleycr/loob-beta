@@ -10,10 +10,12 @@ import type { LoobricateData } from '../types/loobricate';
 import DailyDump from './DailyDump';
 import DailyQuest from './DailyQuest';
 import VibeEntity from './VibeEntity';
+import { FaImage, FaMapMarkerAlt } from 'react-icons/fa';
+import { uploadImage } from '../lib/supabase/client';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
-  id: data._id,
+  id: data.id,
   name: data.name,
   description: data.description,
   address: `${data.addressLine1}, ${data.city}`,
@@ -29,7 +31,7 @@ const convertToLoobricate = (data: LoobricateData): Loobricate => ({
 const convertToLoobricateData = (loobricate: Loobricate): LoobricateData => {
   const [addressLine1, city] = loobricate.address?.split(', ') || ['', ''];
   return {
-    _id: loobricate.id,
+    id: loobricate.id,
     name: loobricate.name,
     description: loobricate.description || '',
     addressLine1,
@@ -69,6 +71,7 @@ interface Entry {
   loobricateId: string;
   createdBy: string;
   creatorPseudonym: string;
+  location?: string | { lat: number; lon: number };
 }
 
 const Profile: React.FC<{
@@ -106,30 +109,35 @@ const Profile: React.FC<{
   const [showLoobricateModal, setShowLoobricateModal] = useState(false);
   const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
 
+  // Add new state at the top of the component
+  const [showDiscoveryHint, setShowDiscoveryHint] = useState(false);
+
+  // Add state for edit modal
+  const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+
   // Add function to refresh entries
   const refreshEntries = useCallback(async () => {
-    if (isAnonymous || !userId || userId.startsWith('anon-')) return;
+    if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
     
     try {
-      const response = await fetch(`/api/profile?uid=${encodeURIComponent(userId)}`);
-      if (!response.ok) throw new Error('Failed to fetch profile data');
+      const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(pseudonym)}`);
+      if (!response.ok) throw new Error('Failed to fetch user entries');
       
       const data = await response.json();
       if (data.entries) {
-        const sortedEntries = data.entries.sort((a: Entry, b: Entry) => 
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-        setEntries(sortedEntries);
+        setEntries(data.entries);
       }
     } catch (error) {
       console.error('Error refreshing entries:', error);
       setErrorMessage(error instanceof Error ? error.message : 'Failed to refresh entries');
     }
-  }, [userId, isAnonymous]);
+  }, [userId, isAnonymous, pseudonym]);
 
   // Add effect to refresh entries periodically
   useEffect(() => {
-    if (isAnonymous || !userId || userId.startsWith('anon-')) return;
+    if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
 
     // Initial refresh
     refreshEntries();
@@ -138,7 +146,7 @@ const Profile: React.FC<{
     const refreshInterval = setInterval(refreshEntries, 30000);
 
     return () => clearInterval(refreshInterval);
-  }, [refreshEntries, userId, isAnonymous]);
+  }, [refreshEntries, userId, isAnonymous, pseudonym]);
 
   // Transform raw loobricates into normalized form, handling potential invalid data
   const connectedLoobricates = React.useMemo(() => 
@@ -322,7 +330,7 @@ const Profile: React.FC<{
     // Update the loobricate in the global state
     const updatedLoobricates = rawConnectedLoobricates.map(l => {
       if (typeof l === 'string') return l;
-      return l.id === updatedData._id ? {
+      return l.id === updatedData.id ? {
         ...l,
         name: updatedData.name,
         description: updatedData.description,
@@ -389,6 +397,172 @@ const Profile: React.FC<{
     return filtered;
   }, [entries, filterType, sortOrder]);
 
+  // Add function to handle edit submission
+  const handleEditSubmit = async (updatedEntry: Entry) => {
+    try {
+      setIsUpdating(true);
+      const response = await fetch(`/api/entries/${updatedEntry.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedEntry),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update entry');
+      }
+
+      // Update local state
+      setEntries(prev => 
+        prev.map(entry => 
+          entry.id === updatedEntry.id ? updatedEntry : entry
+        )
+      );
+
+      setIsEditModalOpen(false);
+      setEditingEntry(null);
+    } catch (error) {
+      console.error('Error updating entry:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to update entry');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  // Add this component for the edit modal
+  const EditEntryModal = ({ entry, onClose, onSubmit }: { 
+    entry: Entry; 
+    onClose: () => void;
+    onSubmit: (updatedEntry: Entry) => void;
+  }) => {
+    const [formData, setFormData] = useState(entry);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const { name, value } = e.target;
+      setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files) return;
+
+      try {
+        setIsUploading(true);
+        const newPhotos = Array.from(files).filter(file => file.type.startsWith('image/'));
+        
+        if (newPhotos.length + formData.photos.length > 5) {
+          throw new Error('Maximum 5 photos allowed');
+        }
+
+        const uploadedPhotos = await Promise.all(
+          newPhotos.map(async (file) => {
+            const { url, path } = await uploadImage(
+              file,
+              'entry-photos',
+              formData.offeringType.toLowerCase(),
+              userId
+            );
+            return url;
+          })
+        );
+
+        setFormData(prev => ({
+          ...prev,
+          photos: [...prev.photos, ...uploadedPhotos]
+        }));
+      } catch (error) {
+        console.error('Error uploading photos:', error);
+      } finally {
+        setIsUploading(false);
+      }
+    };
+
+    const removePhoto = (index: number) => {
+      setFormData(prev => ({
+        ...prev,
+        photos: prev.photos.filter((_, i) => i !== index)
+      }));
+    };
+
+    return (
+      <div className="modal-overlay">
+        <div className="edit-modal">
+          <div className="modal-header">
+            <h2>Edit Entry</h2>
+            <button onClick={onClose} className="close-button">×</button>
+          </div>
+          <div className="modal-content">
+            <div className="form-group">
+              <label>Title</label>
+              <input
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleInputChange}
+                className="form-input"
+              />
+            </div>
+            <div className="form-group">
+              <label>Description</label>
+              <textarea
+                name="description"
+                value={formData.description}
+                onChange={handleInputChange}
+                className="form-input"
+                rows={4}
+              />
+            </div>
+            <div className="form-group">
+              <label>Photos</label>
+              <div className="photos-grid">
+                {formData.photos.map((photo, index) => (
+                  <div key={index} className="photo-item">
+                    <img src={photo} alt={`Entry photo ${index + 1}`} />
+                    <button 
+                      onClick={() => removePhoto(index)}
+                      className="remove-photo"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {formData.photos.length < 5 && (
+                  <div className="add-photo">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handlePhotoUpload}
+                      disabled={isUploading}
+                    />
+                    {isUploading ? 'Uploading...' : 'Add Photo'}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button 
+                onClick={() => onSubmit(formData)}
+                className="submit-button"
+                disabled={isUpdating}
+              >
+                {isUpdating ? 'Updating...' : 'Save Changes'}
+              </button>
+              <button 
+                onClick={onClose}
+                className="cancel-button"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="profile-container">
       <div className="profile-box">
@@ -437,13 +611,19 @@ const Profile: React.FC<{
                 </div>
               ) : (
                 <div className="empty-loobricates">
-                  <p>You haven't joined any Loobricates yet</p>
+                  <p className="empty-message">Discover Loobricates in the wild to join them</p>
                   <button 
-                    onClick={() => toggleView && toggleView("AddEntry")}
+                    onClick={() => setShowDiscoveryHint(!showDiscoveryHint)}
                     className="add-loobricate-button"
                   >
-                    Find Loobricates
+                    How to Find Loobricates
                   </button>
+                  
+                  {showDiscoveryHint && (
+                    <div className="discovery-hint">
+                      <p>Currently, Loobricates can only be discovered in real life! Explore your neighborhood and look for the Loob logo at local businesses, community boards, and events near you.</p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -559,13 +739,13 @@ const Profile: React.FC<{
 
             {/* Recent Entries Section */}
             <div className="profile-section">
-              <div className="section-header flex items-center justify-between mb-4">
-                <h2 className="section-heading text-brand-peach">Recent Entries</h2>
-                <div className="entry-controls flex gap-2">
+              <div className="section-header">
+                <h2 className="section-heading">Recent Entries</h2>
+                <div className="entry-controls">
                   <select
                     value={filterType}
                     onChange={(e) => setFilterType(e.target.value)}
-                    className="bg-card text-text-primary border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-peach"
+                    className="filter-select"
                   >
                     <option value="all">All Types</option>
                     <option value="venue">Venues</option>
@@ -574,78 +754,74 @@ const Profile: React.FC<{
                   </select>
                   <button
                     onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-                    className="bg-card hover:bg-card/80 text-text-primary border border-border rounded-lg px-3 py-2 text-sm transition-colors"
+                    className="sort-button"
                   >
                     {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
                   </button>
                 </div>
               </div>
-              {loadingState === 'loading' ? (
-                <div className="loading-container">
-                  <div className="loading-spinner"></div>
-                  <p className="loading-text">Loading entries...</p>
-                </div>
-              ) : loadingState === 'error' ? (
-                <div className="error-container">
-                  <p className="error-message">{errorMessage || 'Failed to load entries'}</p>
-                  <button 
-                    onClick={refreshEntries}
-                    className="retry-button"
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : getFilteredAndSortedEntries().length > 0 ? (
-                <ul className="list">
-                  {getFilteredAndSortedEntries().map((entry) => (
-                    <li key={entry.id} className="list-item">
-                      <div className="list-item-content">
-                        <div className="entry-header">
-                          <span className="entry-title">{entry.title}</span>
-                          <span className="entry-type">{entry.offeringType}</span>
+
+              <div className="entries-grid">
+                {getFilteredAndSortedEntries().map((entry) => (
+                  <div key={entry.id} className="entry-card">
+                    <div className="entry-image">
+                      {entry.photos && entry.photos.length > 0 ? (
+                        <img 
+                          src={entry.photos[0]} 
+                          alt={entry.title}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="entry-image-placeholder">
+                          <FaImage />
                         </div>
-                        <p className="entry-description">{entry.description}</p>
-                        {entry.photos && entry.photos.length > 0 && (
-                          <div className="entry-photos">
-                            <img 
-                              src={entry.photos[0]} 
-                              alt={entry.title}
-                              className="entry-thumbnail"
-                            />
-                            {entry.photos.length > 1 && (
-                              <span className="photo-count">+{entry.photos.length - 1}</span>
-                            )}
-                          </div>
-                        )}
-                        <p className="entry-date">
-                          Added on: {new Date(entry.createdAt).toLocaleDateString()}
-                        </p>
+                      )}
+                    </div>
+                    <div className="entry-content">
+                      <div className="entry-header">
+                        <h3 className="entry-title">{entry.title}</h3>
+                        <span className="entry-type">{entry.offeringType}</span>
                       </div>
-                      <div className="button-group">
-                        <button 
-                          className="inline-button"
-                          onClick={() => toggleView && toggleView("Map")}
-                        >
-                          View on Map
-                        </button>
-                        <button className="inline-button" onClick={handlePlaceholderClick}>
-                          Edit
-                        </button>
+                      <p className="entry-description">{entry.description}</p>
+                      {entry.location && typeof entry.location === 'string' ? (
+                        <div className="entry-location">
+                          <FaMapMarkerAlt />
+                          <span>{entry.location}</span>
+                        </div>
+                      ) : entry.location && typeof entry.location === 'object' ? (
+                        <div className="entry-location">
+                          <FaMapMarkerAlt />
+                          <span>
+                            {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="entry-footer">
+                        <span className="entry-date">
+                          {new Date(entry.createdAt).toLocaleDateString()}
+                        </span>
+                        <div className="entry-actions">
+                          <button 
+                            onClick={() => {
+                              setEditingEntry(entry);
+                              setIsEditModalOpen(true);
+                            }}
+                            className="edit-button"
+                          >
+                            Edit
+                          </button>
+                          <button 
+                            onClick={() => toggleView && toggleView("Map")}
+                            className="view-map-button"
+                          >
+                            View on Map
+                          </button>
+                        </div>
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="empty-entries">
-                  <p className="empty-message">You have not added any entries to the Loobrary yet.</p>
-                  <button 
-                    onClick={() => toggleView && toggleView("AddEntry")}
-                    className="add-entry-button"
-                  >
-                    Add Your First Entry
-                  </button>
-                </div>
-              )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </>
         )}
@@ -712,6 +888,18 @@ const Profile: React.FC<{
             )
           )}
         </div>
+      )}
+
+      {/* Edit Modal */}
+      {isEditModalOpen && editingEntry && (
+        <EditEntryModal
+          entry={editingEntry}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            setEditingEntry(null);
+          }}
+          onSubmit={handleEditSubmit}
+        />
       )}
     </div>
   );

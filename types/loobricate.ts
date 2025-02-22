@@ -1,5 +1,22 @@
+export interface Listing {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  photos: {
+    gallery: string[];
+  };
+  author: {
+    name: string;
+    location?: string;
+  };
+  metadata: {
+    createdAt: string;
+  };
+}
+
 export interface LoobricateData {
-  _id: string;
+  id: string;
   name: string;
   description: string;
   addressLine1: string;
@@ -17,4 +34,5 @@ export interface LoobricateData {
   profilePhotoPath?: string;
   coverPhoto?: string;
   coverPhotoPath?: string;
+  listings?: Listing[];
 } 

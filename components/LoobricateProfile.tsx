@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './LoobricateProfile.css';
 import VibeEntity from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
+import type { Loobricate } from './GlobalStateContext';
 import LoobricateAdminPanel from './LoobricateAdminPanel';
 import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
@@ -98,41 +99,29 @@ const ProfileHeader = ({
   );
 };
 
-const VibeSection = ({
+const VibeSection = ({ 
   currentLoobricate,
   showVibeComparison,
-  onToggleComparison
-}: {
+  onToggleComparison 
+}: { 
   currentLoobricate: LoobricateData;
   showVibeComparison: boolean;
   onToggleComparison: () => void;
 }) => (
   <div className="vibe-section">
     <div className="visualization-section">
-      {showVibeComparison ? (
-        <div className="comparison-mode">
-          <div className="vibe-display">
-            <span className="vibe-label">Loobricate Vibe</span>
-            <div className="vibe-entity-wrapper">
-              <VibeEntity 
-                entityId={currentLoobricate._id}
-                className="loobricate-vibe-entity"
-                onStateUpdate={async (state) => {
-                  try {
-                    await fetch('/api/vibe_entities', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ id: currentLoobricate._id, state })
-                    });
-                  } catch (error) {
-                    console.error('Failed to update vibe state:', error);
-                  }
-                }}
-              />
-            </div>
-          </div>
+      <div className={`vibe-display ${showVibeComparison ? 'comparison-mode' : ''}`}>
+        <div className="vibe-entity-wrapper">
+          <VibeEntity entityId={currentLoobricate.id} />
+          <div className="vibe-label">Community Vibe</div>
         </div>
-      ) : null}
+        {showVibeComparison && (
+          <div className="vibe-entity-wrapper">
+            <VibeEntity entityId={`user-${currentLoobricate.id}`} />
+            <div className="vibe-label">Your Vibe</div>
+          </div>
+        )}
+      </div>
       <button 
         className="compare-button"
         onClick={onToggleComparison}
@@ -176,90 +165,126 @@ const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData 
 );
 
 const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => {
-  const [listings, setListings] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [metadata, setMetadata] = useState<{ total: number } | null>(null);
 
   useEffect(() => {
     const fetchListings = async () => {
-      setIsLoading(true);
       try {
-        const response = await fetch(`/api/listings?loobricateId=${currentLoobricate._id}`);
+        const response = await fetch(`/api/listings?loobricateId=${currentLoobricate.id}`);
+        if (!response.ok) throw new Error('Failed to fetch listings');
         const data = await response.json();
         setListings(data.listings);
-        setMetadata(data.metadata);
       } catch (err) {
-        setError('Failed to load listings');
+        setError(err instanceof Error ? err.message : 'Failed to load listings');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchListings();
-  }, [currentLoobricate._id]);
+  }, [currentLoobricate.id]);
 
-  if (isLoading) return <div className="listings-loading">Loading listings...</div>;
-  if (error) return <div className="listings-error">{error}</div>;
+  if (isLoading) {
+    return (
+      <div className="listings-loading">
+        <div className="loading-spinner" />
+        Loading listings...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="listings-error">
+        {error}
+      </div>
+    );
+  }
 
   return (
     <div className="listings-section">
-      <div className="listings-header">
-        <h2 className="listings-title">Community Listings</h2>
-        {metadata?.total > 0 && (
-          <span className="listings-count">({metadata.total} listings)</span>
-        )}
-      </div>
-      <div className="listings-grid">
-        {listings.map((listing) => (
-          <div key={listing.id} className="listing-card">
-            <div className="listing-image">
-              {listing.photos.gallery[0] ? (
-                <img 
-                  src={listing.photos.gallery[0]} 
-                  alt={listing.title}
-                  loading="lazy"
-                />
-              ) : (
-                <div className="listing-image-placeholder">
-                  <FaImage />
-                </div>
-              )}
-            </div>
-            <div className="listing-content">
-              <div className="listing-header">
-                <h3 className="listing-title">{listing.title}</h3>
-                <span className="listing-type">{listing.type}</span>
-              </div>
-              <div className="listing-meta">
-                <span>
-                  <FaUser />
-                  {listing.author.name}
-                </span>
-                {listing.author.location && (
-                  <span>
-                    <FaMapMarkerAlt />
-                    {listing.author.location}
-                  </span>
+      <h3 className="listings-title">Current Listings</h3>
+      {listings.length > 0 ? (
+        <div className="listings-grid">
+          {listings.map((listing) => (
+            <div key={listing.id} className="listing-card">
+              <div className="listing-image">
+                {listing.photos.gallery[0] ? (
+                  <img 
+                    src={listing.photos.gallery[0]} 
+                    alt={listing.title}
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="listing-image-placeholder">
+                    <FaImage />
+                  </div>
                 )}
               </div>
-              <p className="listing-description">{listing.description}</p>
-              <div className="listing-footer">
-                <span className="listing-date">
-                  {new Date(listing.metadata.createdAt).toLocaleDateString()}
-                </span>
-                <button className="listing-view-btn">View Details</button>
+              <div className="listing-content">
+                <div className="listing-header">
+                  <h3 className="listing-title">{listing.title}</h3>
+                  <span className="listing-type">{listing.type}</span>
+                </div>
+                <div className="listing-meta">
+                  <span>
+                    <FaUser />
+                    {listing.author.name}
+                  </span>
+                  {listing.author.location && (
+                    <span>
+                      <FaMapMarkerAlt />
+                      {listing.author.location}
+                    </span>
+                  )}
+                </div>
+                <p className="listing-description">{listing.description}</p>
+                <div className="listing-footer">
+                  <span className="listing-date">
+                    {new Date(listing.metadata.createdAt).toLocaleDateString()}
+                  </span>
+                  <button className="listing-view-btn">View Details</button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="listings-empty">
+          <h3>No Active Listings</h3>
+          <p>This community doesn't have any active listings at the moment.</p>
+        </div>
+      )}
     </div>
   );
 };
 
+interface Listing {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  photos: {
+    gallery: string[];
+  };
+  author: {
+    name: string;
+    location?: string;
+  };
+  metadata: {
+    createdAt: string;
+  };
+}
+
+interface VibeData {
+  id: string;
+  state: any; // Replace with proper vibe state type
+}
+
 interface LoobricateProfileProps {
-  loobricate: LoobricateData;
+  loobricate: Loobricate | LoobricateData;
   onClose: () => void;
   isAdmin?: boolean;
   onUpdate?: (updatedLoobricate: LoobricateData) => void;
@@ -271,13 +296,34 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   isAdmin = false,
   onUpdate
 }) => {
+  const [activeModal, setActiveModal] = useState<'login' | 'admin' | null>(null);
   const [showLoginForm, setShowLoginForm] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [currentLoobricate, setCurrentLoobricate] = useState(loobricate);
+  const currentLoobricateData: LoobricateData = 'id' in loobricate ? {
+    id: loobricate.id,
+    name: loobricate.name,
+    description: loobricate.description || '',
+    addressLine1: loobricate.address?.split(',')[0] || '',
+    city: loobricate.address?.split(',')[1]?.trim() || 'Berlin',
+    adminUsername: loobricate.adminUsername || '',
+    tags: loobricate.tags || [],
+    admins: loobricate.admins || [],
+    members: loobricate.members || [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    type: loobricate.type || 'community',
+    status: 'active',
+    profilePhoto: loobricate.profilePhoto,
+    profilePhotoPath: loobricate.profilePhotoPath,
+    coverPhoto: loobricate.coverPhoto,
+    coverPhotoPath: loobricate.coverPhotoPath
+  } : loobricate;
+
+  const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(currentLoobricateData);
   const [isUpdating, setIsUpdating] = useState(false);
   const [showVibeComparison, setShowVibeComparison] = useState(false);
   const { userId } = useGlobalState();
@@ -285,7 +331,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [error, setError] = React.useState('');
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [isLoadingListings, setIsLoadingListings] = useState(false);
   const [listingsError, setListingsError] = useState<string | null>(null);
 
@@ -309,8 +355,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       const data = await response.json();
 
       if (response.ok) {
-        setShowLoginForm(false);
-        setShowAdminPanel(true);
+        setActiveModal('admin');
         setUsername('');
         setPassword('');
         // Update current loobricate with latest data
@@ -329,7 +374,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const handleUpdate = async (updatedLoobricate: LoobricateData) => {
     setIsUpdating(true);
     try {
-      const response = await fetch(`/api/loobricates/${updatedLoobricate._id}`, {
+      const response = await fetch(`/api/loobricates/${updatedLoobricate.id}`, {
         method: 'GET'
       });
       
@@ -392,7 +437,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
         coverPhotoPath: path
       };
 
-      const response = await fetch(`/api/loobricates/${loobricate._id}`, {
+      const response = await fetch(`/api/loobricates/${loobricate.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -429,135 +474,188 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
     }
   };
 
-  useEffect(() => {
-    async function fetchListings() {
-      setIsLoadingListings(true);
-      setListingsError(null);
-      try {
-        const response = await fetch(`/api/loobricates/${currentLoobricate._id}/listings`);
-        if (!response.ok) {
-          throw new Error('Failed to fetch listings');
-        }
-        const data = await response.json();
-        setListings(data.listings || []);
-      } catch (error) {
-        console.error('Error fetching listings:', error);
-        setListingsError('Failed to load listings');
-      } finally {
-        setIsLoadingListings(false);
+  const fetchListings = useCallback(async () => {
+    setIsLoadingListings(true);
+    setListingsError(null);
+    try {
+      const response = await fetch(
+        `/api/listings?loobricateId=${currentLoobricate.id}`
+      );
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch listings');
       }
+      
+      const data = await response.json();
+      setListings(data.listings || []);
+    } catch (error) {
+      console.error('Error fetching listings:', error);
+      setListingsError('Failed to load listings');
+    } finally {
+      setIsLoadingListings(false);
     }
+  }, [currentLoobricate.id]);
 
+  useEffect(() => {
     fetchListings();
-  }, [currentLoobricate._id]);
+  }, [fetchListings]);
 
   return (
-    <div className="add-entry-container">
-      {showAdminPanel ? (
-        <LoobricateAdminPanel
-          loobricateId={currentLoobricate._id}
-          onClose={handleAdminPanelClose}
-          onUpdate={handleUpdate}
-          onViewProfile={() => setShowAdminPanel(false)}
-        />
-      ) : showLoginForm ? (
-        <div className="login-form-container">
-          <div className="form-header">
-            <h2>Admin Login</h2>
-            <button 
-              className="close-button" 
-              onClick={() => {
-                setShowLoginForm(false);
-                setLoginError('');
-                setUsername('');
-                setPassword('');
-              }}
-            >
-              ×
-            </button>
-          </div>
-          <div className="login-form-subtitle">
-            {currentLoobricate.name}
-          </div>
-          <form onSubmit={handleLogin} className="login-form">
-            <div className="input-group">
-              <FaUserCircle className="input-icon" />
-              <input
-                type="text"
-                placeholder="Admin Username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="form-input with-icon"
-                required
-              />
-            </div>
-            <div className="input-group">
-              <FaLock className="input-icon" />
-              <input
-                type="password"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="form-input with-icon"
-                required
-              />
-            </div>
-            {loginError && (
-              <div className="error-container">
-                <p className="error-message">{loginError}</p>
-              </div>
-            )}
-            <button 
-              type="submit" 
-              className="submit-button"
-              disabled={isLoggingIn}
-            >
-              {isLoggingIn ? 'Logging in...' : 'Login'}
-            </button>
-          </form>
-        </div>
-      ) : (
-        <div className="loobricate-profile-container">
-          <button className="close-button" onClick={onClose}>
-            <FaTimes />
-          </button>
+    <div className="loobricate-profile-container">
+      <button 
+        className="close-button" 
+        onClick={onClose} 
+        aria-label="Close profile"
+      >
+        <FaTimes />
+      </button>
 
-          <ProfileHeader
-            currentLoobricate={currentLoobricate}
-            isAdmin={isAdmin}
-            onPhotoUpload={handlePhotoUpload}
-            isUploading={isUploading}
-          />
-
-          <div className="main-content">
-            <div className="loobricate-header">
-              <h2>{currentLoobricate.name}</h2>
-              <p className="description">{currentLoobricate.description}</p>
-            </div>
-
-            {error && <div className="error-message">{error}</div>}
-
-            <VibeSection
-              currentLoobricate={currentLoobricate}
-              showVibeComparison={showVibeComparison}
-              onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
+      <div className="profile-header">
+        <div className="cover-photo-section">
+          {currentLoobricate.coverPhoto ? (
+            <img
+              src={currentLoobricate.coverPhoto}
+              alt={`${currentLoobricate.name} cover`}
+              className="cover-photo"
             />
-
-            <InfoSection currentLoobricate={currentLoobricate} />
-
-            <ListingsSection currentLoobricate={currentLoobricate} />
-
-            <div className="admin-login-section">
-              <button
-                className="admin-login-button"
-                onClick={() => setShowLoginForm(true)}
-                disabled={isUpdating}
-              >
-                {isUpdating ? 'Updating...' : 'Admin Login'}
+          ) : (
+            <div className="cover-photo-placeholder">
+              <FaImage />
+            </div>
+          )}
+          {isAdmin && (
+            <div className="cover-photo-overlay" onClick={handleCoverPhotoClick}>
+              <button className="edit-photo-button">
+                <FaCamera />
+                Edit Cover Photo
               </button>
             </div>
+          )}
+        </div>
+
+        <div className="profile-photo-wrapper">
+          <div className="profile-photo">
+            {currentLoobricate.profilePhoto ? (
+              <img
+                src={currentLoobricate.profilePhoto}
+                alt={`${currentLoobricate.name} profile`}
+                className="profile-photo-img"
+              />
+            ) : (
+              <div className="profile-photo-placeholder">
+                <FaUserCircle />
+              </div>
+            )}
+            {isAdmin && (
+              <div className="profile-photo-overlay" onClick={handleProfilePhotoClick}>
+                <button className="edit-photo-button">
+                  <FaCamera />
+                  Edit Photo
+                </button>
+              </div>
+            )}
           </div>
         </div>
+      </div>
+
+      <div className="main-content">
+        <div className="loobricate-header">
+          <h2>{currentLoobricate.name}</h2>
+          <p className="description">{currentLoobricate.description}</p>
+        </div>
+
+        {error && <div className="error-message">{error}</div>}
+
+        <div className="responsive-sections">
+          <InfoSection currentLoobricate={currentLoobricate} />
+          <VibeSection 
+            currentLoobricate={currentLoobricate}
+            showVibeComparison={showVibeComparison}
+            onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
+          />
+          <ListingsSection currentLoobricate={currentLoobricate} />
+        </div>
+
+        {!isAdmin && (
+          <div className="admin-login-section">
+            <button
+              className="admin-login-button"
+              onClick={() => setActiveModal('login')}
+              disabled={isUpdating}
+            >
+              <FaLock style={{ marginRight: '0.5rem' }} />
+              {isUpdating ? 'Updating...' : 'Admin Login'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {activeModal === 'login' && (
+        <div className="modal-overlay">
+          <div className="login-form">
+            <div className="form-header">
+              <h2>Admin Login</h2>
+              <button 
+                className="close-button" 
+                onClick={() => {
+                  setActiveModal(null);
+                  setLoginError('');
+                  setUsername('');
+                  setPassword('');
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div className="login-form-subtitle">
+              {currentLoobricate.name}
+            </div>
+            <form onSubmit={handleLogin} className="login-form-content">
+              <div className="input-group">
+                <FaUserCircle className="input-icon" />
+                <input
+                  type="text"
+                  placeholder="Admin Username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="form-input with-icon"
+                  required
+                />
+              </div>
+              <div className="input-group">
+                <FaLock className="input-icon" />
+                <input
+                  type="password"
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="form-input with-icon"
+                  required
+                />
+              </div>
+              {loginError && (
+                <div className="error-container">
+                  <p className="error-message">{loginError}</p>
+                </div>
+              )}
+              <button 
+                type="submit" 
+                className="submit-button"
+                disabled={isLoggingIn}
+              >
+                {isLoggingIn ? 'Logging in...' : 'Login'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {activeModal === 'admin' && (
+        <LoobricateAdminPanel
+          loobricateId={currentLoobricate.id}
+          onClose={() => setActiveModal(null)}
+          onUpdate={handleUpdate}
+        />
       )}
     </div>
   );

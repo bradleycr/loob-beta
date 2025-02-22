@@ -719,12 +719,12 @@ const AddEntry: React.FC = () => {
             profilePhoto: profilePhotoData?.url || null,
           }
         : {
-            ...baseData,
             dataType: 'userEntry',
+            loobricateId: formData.loobricateId,
+            loobricates: [formData.loobricateId],
+            ...baseData,
             offeringType: selectedType.toLowerCase(),
             title: formData.title,
-            loobricateId: formData.loobricateId || '',
-            loobricates: [formData.loobricateId],
             pseudonym,
             email,
             phone

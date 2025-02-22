@@ -57,7 +57,7 @@ export interface Node {
 
 interface MapNode extends Node {
   isLoobricate?: boolean;
-  // Add any additional properties specific to map nodes
+  dataType?: 'loobricate' | 'userEntry';
 }
 
 // Add these new interfaces after the existing Node interface
@@ -372,31 +372,35 @@ const Map: React.FC = () => {
               photoUrls: entry.photoUrls || [],
             };
           }),
-          ...state.connectedLoobricates.map((loobricate: Loobricate) => {
-            const [lon, lat] = getRandomCoordsNearBerlin();
-            return {
-              id: loobricate.id,
-              lat,
-              lon,
-              label: loobricate.name,
-              type: "Loobricate",
-              details: loobricate.description || "No description provided.",
-              contact: loobricate.email ? `mailto:${loobricate.email}` : "No contact info",
-              visualType: "Today",
-              isLoobricate: true,
-              location: loobricate.address,
-              members: loobricate.members || [],
-              admins: loobricate.admins || [],
-              tags: loobricate.tags || [],
-              dataType: "Loobricate",
-              title: loobricate.name,
-              profilePhoto: loobricate.profilePhoto,
-              profilePhotoPath: loobricate.profilePhotoPath,
-              coverPhoto: loobricate.coverPhoto,
-              coverPhotoPath: loobricate.coverPhotoPath,
-              photoUrls: loobricate.photoUrls,
-            };
-          })
+          ...state.connectedLoobricates
+            .filter(loobricate => loobricate.name?.trim())
+            .map((loobricate: Loobricate) => {
+              if (!loobricate.name?.trim()) return null;
+              const [lon, lat] = getRandomCoordsNearBerlin();
+              return {
+                id: loobricate.id,
+                lat,
+                lon,
+                label: loobricate.name,
+                type: "Loobricate",
+                details: loobricate.description || "No description provided.",
+                contact: loobricate.email ? `mailto:${loobricate.email}` : "No contact info",
+                visualType: "Today",
+                isLoobricate: true,
+                location: loobricate.address,
+                members: loobricate.members || [],
+                admins: loobricate.admins || [],
+                tags: loobricate.tags || [],
+                dataType: "Loobricate",
+                title: loobricate.name,
+                profilePhoto: loobricate.profilePhoto,
+                profilePhotoPath: loobricate.profilePhotoPath,
+                coverPhoto: loobricate.coverPhoto,
+                coverPhotoPath: loobricate.coverPhotoPath,
+                photoUrls: loobricate.photoUrls,
+              };
+            })
+            .filter(Boolean)
         ];
 
         setNodes(allNodes);
@@ -702,7 +706,7 @@ const Map: React.FC = () => {
       phone: "123-456-7890",
       tags: ["User-created tag"],
       loobricates: ["User-created loobricate"],
-      dataType: "User-created",
+      dataType: "userEntry",
       title: venueName,
       profilePhoto: undefined,
       photoUrls: [],
@@ -733,28 +737,14 @@ const Map: React.FC = () => {
           }
           const freshData = await response.json();
           
-          // Update the selected Loobricate with fresh data
-          setActiveLoobricate({
-            _id: freshData._id,
-            name: freshData.name,
-            description: freshData.description || "",
-            members: freshData.members || [],
-            admins: freshData.admins || [],
-            tags: freshData.tags || [],
-            addressLine1: freshData.addressLine1 || "",
-            city: freshData.city || "Berlin",
-            profilePhoto: freshData.profilePhoto,
-            profilePhotoPath: freshData.profilePhotoPath,
-            coverPhoto: freshData.coverPhoto,
-            coverPhotoPath: freshData.coverPhotoPath,
-            photoUrls: freshData.photoUrls,
-          });
-          setShowLoobricateProfile(true);
+          // Update the global state with the fresh loobricate data
+          state.setActiveLoobricate(freshData);
+          state.setView("LoobricateProfile");
         } catch (error) {
           console.error('Error fetching Loobricate details:', error);
           // Fallback to existing data if fetch fails
-          setActiveLoobricate({
-            _id: loobricate.id,
+          const fallbackData = {
+            id: loobricate.id, // Changed _id to id to match Loobricate interface
             name: loobricate.name,
             description: loobricate.description || "",
             members: loobricate.members || [],
@@ -767,8 +757,9 @@ const Map: React.FC = () => {
             coverPhoto: node.coverPhoto || loobricate.coverPhoto,
             coverPhotoPath: node.coverPhotoPath || loobricate.coverPhotoPath,
             photoUrls: node.photoUrls || [],
-          });
-          setShowLoobricateProfile(true);
+          };
+          state.setActiveLoobricate(fallbackData);
+          state.setView("LoobricateProfile");
         }
       }
     } else {
@@ -780,7 +771,19 @@ const Map: React.FC = () => {
   /**
    * 10) Sidebar toggle
    */
-  const toggleSidebar = () => setSidebarActive((prev) => !prev);
+  const toggleSidebar = useCallback((active?: boolean) => {
+    setSidebarActive(prev => {
+      const newActive = active !== undefined ? active : !prev;
+      if (newActive) {
+        // Close all modals when opening sidebar
+        setShowPreviewPopup(false);
+        setShowOfferingProfile(false);
+        setShowLoobricateProfile(false);
+        setShowSurveyModal(false);
+      }
+      return newActive;
+    });
+  }, []);
 
   // Update the recenter button click handler
   const handleRecenter = () => {
@@ -905,7 +908,7 @@ const Map: React.FC = () => {
 
       <button
         className={`toggle-sidebar ${sidebarActive ? "attached" : "tab"}`}
-        onClick={toggleSidebar}
+        onClick={() => toggleSidebar(false)}
         style={{
           position: "absolute",
           bottom: "80px",
@@ -943,29 +946,40 @@ const Map: React.FC = () => {
               {renderSphereForNode(previewNode)}
               <div className="popup-profile-photo">
                 {(() => {
-                  const hasProfilePhoto = previewNode.profilePhoto || (previewNode.photoUrls && previewNode.photoUrls.length > 0);
-                  let photoSrc = previewNode.profilePhoto;
-                  
-                  // If no profile photo, try photoUrls
-                  if (!photoSrc && previewNode.photoUrls && previewNode.photoUrls.length > 0) {
-                    photoSrc = previewNode.photoUrls[0];
-                  }
-                  
-                  // If we have a photo path but not a full URL, construct it
-                  if (photoSrc && !photoSrc.startsWith('http')) {
-                    photoSrc = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${photoSrc}`;
-                  }
-                  
-                  return hasProfilePhoto && photoSrc ? (
+                  // Debug log to show available image data
+                  console.log('Preview node image data:', {
+                    profilePhoto: previewNode.profilePhoto,
+                    profilePhotoPath: previewNode.profilePhotoPath,
+                    coverPhotoPath: previewNode.coverPhotoPath,
+                    photoUrls: previewNode.photoUrls
+                  });
+
+                  // Check all possible image sources in priority order
+                  const photoSrc = [
+                    previewNode.profilePhoto, // Full URL if available
+                    previewNode.profilePhotoPath 
+                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.profilePhotoPath}`
+                      : null,
+                    previewNode.coverPhotoPath 
+                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.coverPhotoPath}`
+                      : null,
+                    ...(previewNode.photoUrls || [])
+                  ].find(url => url?.startsWith('http'));
+
+                  console.log('Resolved photo URL:', photoSrc);
+
+                  return photoSrc ? (
                     <img 
                       src={photoSrc} 
                       alt={`${previewNode.label} profile`}
                       loading="lazy"
+                      className="profile-photo-img"
                       onError={(e) => {
-                        console.error("Error loading image:", e);
-                        e.currentTarget.src = ""; // Clear the src to show placeholder
+                        console.error("Image load error:", e);
+                        e.currentTarget.style.display = 'none';
                         e.currentTarget.parentElement?.classList.add("error");
                       }}
+                      onLoad={() => console.log('Image loaded successfully')}
                     />
                   ) : (
                     <div className="popup-profile-photo-placeholder">
@@ -1027,18 +1041,6 @@ const Map: React.FC = () => {
           console.log(`Found ${amount} LOOB!`);
         }}
       />
-
-      {showLoobricateProfile && activeLoobricate && (
-        <div className="modal-overlay visible">
-          <LoobricateProfile
-            loobricate={activeLoobricate}
-            onClose={() => setShowLoobricateProfile(false)}
-            onUpdate={(updatedLoobricate) => {
-              setActiveLoobricate(updatedLoobricate);
-            }}
-          />
-        </div>
-      )}
 
       <SurveyModal
         isOpen={showSurveyModal}

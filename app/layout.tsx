@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { GlobalStateProvider, useGlobalState } from "../components/GlobalStateContext";
 import { createBrowserClient } from '@supabase/ssr';
+import { usePathname } from 'next/navigation';
 import SplashScreen from "../components/SplashScreen";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -23,7 +24,11 @@ const spaceGrotesk = Space_Grotesk({
   variable: '--font-primary'
 });
 
-const RootLayout: React.FC = () => {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const [supabase] = useState(() => createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -31,10 +36,13 @@ const RootLayout: React.FC = () => {
   const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry">("Chat");
   const [configureOpen, setConfigureOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const pathname = usePathname();
 
   const handleSplashComplete = () => {
     setShowSplash(false);
   };
+
+  const isAdminRoute = pathname?.startsWith('/admin');
 
   const handleToggleView = (
     newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry"
@@ -66,6 +74,33 @@ const RootLayout: React.FC = () => {
     }
   };
 
+  const renderMainContent = () => {
+    if (isAdminRoute) {
+      return children;
+    }
+
+    if (showSplash) {
+      return <SplashScreen onClose={handleSplashComplete} />;
+    }
+
+    return (
+      <div className="app-layout">
+        <Header 
+          toggleView={handleToggleView}
+          onConfigureClick={handleConfigureClick}
+          activeView={view}
+        />
+        <div className="app-content">
+          <div className="content-container">
+            {renderAppContent()}
+            {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+          </div>
+        </div>
+        <Footer />
+      </div>
+    );
+  };
+
   return (
     <html lang="en">
       <Head>
@@ -74,28 +109,28 @@ const RootLayout: React.FC = () => {
       </Head>
       <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary`}>
         <GlobalStateProvider>
-          {showSplash ? (
-            <SplashScreen onClose={handleSplashComplete} />
-          ) : (
-            <div className="app-layout">
-              <Header
-                toggleView={handleToggleView}
-                onConfigureClick={handleConfigureClick}
-                activeView={view}
-              />
-              <div className="app-content">
-                <div className="content-container">
-                  {renderAppContent()}
-                  {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+          {isAdminRoute ? children : (
+            showSplash ? (
+              <SplashScreen onClose={handleSplashComplete} />
+            ) : (
+              <div className="app-layout">
+                <Header 
+                  toggleView={handleToggleView}
+                  onConfigureClick={handleConfigureClick}
+                  activeView={view}
+                />
+                <div className="app-content">
+                  <div className="content-container">
+                    {renderAppContent()}
+                    {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+                  </div>
                 </div>
+                <Footer />
               </div>
-              <Footer />
-            </div>
+            )
           )}
         </GlobalStateProvider>
       </body>
     </html>
   );
-};
-
-export default RootLayout;
+}

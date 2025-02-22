@@ -42,6 +42,18 @@ export async function GET(request: Request) {
   try {
     const libraryCollection = await getLibraryCollection();
     const url = new URL(request.url);
+    
+    // Handle loobricate-specific request
+    if (url.searchParams.get('type') === 'loobricate') {
+      const loobricates = await libraryCollection.find({ 
+        $or: [
+          { type: 'Loobricate' },
+          { isLoobricate: true }
+        ]
+      }).toArray();
+      return NextResponse.json(loobricates, { status: 200 });
+    }
+
     const loobricateParam = url.searchParams.get('loobricate');
 
     let query: MapDataQuery = {};

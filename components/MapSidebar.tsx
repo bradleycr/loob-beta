@@ -37,7 +37,7 @@ interface MapSidebarProps {
   onNodeSelect: (node: Node) => void;
   onMoreInfo: (node: Node) => void;
   sidebarActive: boolean;
-  toggleSidebar: () => void;
+  toggleSidebar: (active?: boolean) => void;
   selectedType?: string | null;
   selectedLoobricate?: string | null;
 }
@@ -92,9 +92,8 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
 
   const handleNodeSelect = useCallback((node: Node) => {
     onNodeSelect(node);
-    if (window.innerWidth <= 768) {
-      toggleSidebar();
-    }
+    // Always close sidebar on selection regardless of screen size
+    toggleSidebar(false);
   }, [onNodeSelect, toggleSidebar]);
 
   const handleLoobricateChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -107,9 +106,11 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
       );
       if (loobricateNode) {
         onNodeSelect(loobricateNode);
+        // Close sidebar when selecting a loobricate from dropdown
+        toggleSidebar(false);
       }
     }
-  }, [nodes, onNodeSelect]);
+  }, [nodes, onNodeSelect, toggleSidebar]);
 
   // Memoize the type selection icons to prevent unnecessary re-renders
   const typeSelectionIcons = useMemo(() => (
@@ -179,14 +180,14 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
     <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
       <button
         className="toggle-sidebar"
-        onClick={toggleSidebar}
+        onClick={() => toggleSidebar(true)}
         aria-label="Open sidebar"
       />
       <div className={`sidebar-content`}>
         <div className="sidebar-header">
           <button
             className="sidebar-close"
-            onClick={toggleSidebar}
+            onClick={() => toggleSidebar(false)}
             aria-label="Close sidebar"
           >
             ×
@@ -201,11 +202,13 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
             >
               <option key="select-default" value="">Select Loobricate</option>
               <option key="select-all" value="All">All My Loobricates</option>
-              {connectedLoobricates.map((loobricate, index) => (
-                <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
-                  {loobricate.name}
-                </option>
-              ))}
+              {connectedLoobricates
+                .filter(loobricate => loobricate.name?.trim())
+                .map((loobricate, index) => (
+                  <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
+                    {loobricate.name || 'Unnamed Loobricate'}
+                  </option>
+                ))}
             </select>
             {typeSelectionIcons}
           </div>
