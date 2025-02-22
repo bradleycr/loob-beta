@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useGlobalState } from '../../components/GlobalStateContext';
 import { useRouter } from 'next/navigation';
+import SplashScreen from '../../components/SplashScreen';
 
 declare global {
   interface Window {
@@ -15,6 +16,8 @@ export default function TelegramLoginPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showSplash, setShowSplash] = useState(false);
+  const [telegramData, setTelegramData] = useState<any>(null);
 
   useEffect(() => {
     // Create global callback for Telegram widget
@@ -23,43 +26,13 @@ export default function TelegramLoginPage() {
         setLoading(true);
         setError(null);
         
-        // Send the Telegram auth data to our API
-        const response = await fetch('/api/telegram/auth', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(user),
-        });
+        // Store Telegram data and show splash screen
+        setTelegramData(user);
+        setShowSplash(true);
 
-        const data = await response.json();
-
-        if (response.ok) {
-          // Update global state with user data
-          setUserState({
-            userId: data.user.id,
-            pseudonym: data.user.pseudonym,
-            email: data.user.email,
-            phone: data.user.phone,
-            isAnonymous: false,
-            connectedLoobricates: data.user.connectedLoobricates || [],
-            activeCompanion: data.user.activeCompanion || null,
-            hasChosenCompanion: data.user.hasChosenCompanion || false,
-            discoveredCompanions: data.user.discoveredCompanions || []
-          });
-
-          // Store in localStorage for persistence
-          localStorage.setItem('userState', JSON.stringify(data.user));
-          localStorage.setItem('isLoggedIn', 'true');
-
-          // Redirect back to Telegram
-          window.location.href = 'https://t.me/LoobAppBot?start=auth_success';
-        } else {
-          setError(data.error || 'Failed to link your Telegram account');
-        }
       } catch (error) {
-        console.error('Error linking Telegram account:', error);
-        setError('An error occurred while linking your account');
+        console.error('Error in Telegram auth:', error);
+        setError('An error occurred during authentication');
       } finally {
         setLoading(false);
       }
@@ -79,7 +52,48 @@ export default function TelegramLoginPage() {
       document.body.removeChild(script);
       delete window.dataOnauth;
     };
-  }, [setUserState, router]);
+  }, []);
+
+  const handleSplashClose = async () => {
+    try {
+      setLoading(true);
+      
+      // Get the user state from localStorage (set by SplashScreen after auth)
+      const userState = JSON.parse(localStorage.getItem('userState') || '{}');
+      
+      if (!userState.userId || !telegramData) {
+        throw new Error('Missing user data');
+      }
+
+      // Link Telegram data with the authenticated user
+      const response = await fetch('/api/auth/link-telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: userState.userId,
+          telegramData
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to link Telegram account');
+      }
+
+      // Redirect back to Telegram with success
+      window.location.href = 'https://t.me/LoobAppBot?start=auth_success';
+      
+    } catch (error) {
+      console.error('Error linking accounts:', error);
+      setError('Failed to link accounts. Please try again.');
+      setShowSplash(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (showSplash) {
+    return <SplashScreen onClose={handleSplashClose} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-black text-white">
@@ -93,7 +107,7 @@ export default function TelegramLoginPage() {
 
         {loading && (
           <div className="text-gray-400">
-            Linking your account...
+            Setting up your connection...
           </div>
         )}
 
