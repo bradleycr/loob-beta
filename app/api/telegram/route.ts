@@ -68,18 +68,17 @@ try {
       // Check if this is an auth success callback
       const args = ctx.message.text.split(' ');
       if (args[1] === 'auth_success') {
+        const companion = user.activeCompanion || baseLoobCompanion;
         await ctx.reply(
-          "🎉 Your account has been successfully linked!\n\n" +
-          "You now have access to:\n" +
-          "• Your personalized companions\n" +
-          "• Synchronized chat history\n" +
-          "• All your preferences and settings\n\n" +
-          "What would you like to do next?",
+          `✨ Yo! ${companion.name} here!\n\n` +
+          "Sweet, your account is all linked up. Now we can really vibe together.\n\n" +
+          "I'm your personal companion in this space - think of me as your guide to all things Loob.\n\n" +
+          "What's on your mind?",
           {
             reply_markup: {
               inline_keyboard: [
-                [{ text: '💬 Start Chatting', callback_data: 'chat' }],
-                [{ text: '🌐 Visit Web App', url: `${appUrl}` }]
+                [{ text: '💭 Let\'s Chat', callback_data: 'chat' }],
+                [{ text: '🌐 Visit Loob', url: `${appUrl}` }]
               ]
             }
           }
@@ -88,36 +87,38 @@ try {
       }
       
       // Regular start command
-      const welcomeMessage = user.isAnonymous ?
-        "Hey! I'm Loob 👋\n\n" +
-        "I can help you discover resources and learn about the Loob platform.\n\n" +
-        "• Chat with me about resources and communities\n" +
-        "• Link your account to access personalized features\n" +
-        "• Visit our web app to add and manage resources\n\n" +
-        "What would you like to do?" :
-        `Welcome back ${user.telegramUsername || 'friend'}! 👋\n\n` +
-        "I'm here to help you with:\n" +
-        "• Finding and managing resources\n" +
-        "• Exploring communities\n" +
-        "• Accessing your personalized features\n\n" +
-        "What would you like to do?";
-
-      const keyboard = user.isAnonymous ?
-        {
-          inline_keyboard: [
-            [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
-            [{ text: '💬 Chat with Loob', callback_data: 'chat' }],
-            [{ text: '🌐 Visit Web App', url: appUrl }]
-          ]
-        } :
-        {
-          inline_keyboard: [
-            [{ text: '💬 Start Chatting', callback_data: 'chat' }],
-            [{ text: '🌐 Visit Web App', url: appUrl }]
-          ]
-        };
-
-      await ctx.reply(welcomeMessage, { reply_markup: keyboard });
+      if (user.isAnonymous) {
+        await ctx.reply(
+          "👋 Yo! I'm Loob\n\n" +
+          "To really unlock what I can do, you'll need to link your account.\n" +
+          "Once you do, we can properly vibe together and I can help you discover some cool stuff.\n\n" +
+          "What's the move?",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
+                [{ text: '🌐 Visit Loob', url: appUrl }]
+              ]
+            }
+          }
+        );
+      } else {
+        const companion = user.activeCompanion || baseLoobCompanion;
+        await ctx.reply(
+          `Hey ${user.telegramUsername || 'friend'}! ${companion.name} here 👋\n\n` +
+          "Good to see you in the Telegram space!\n" +
+          "I'm here to help you explore and discover cool stuff.\n\n" +
+          "What's on your mind?",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '💭 Let\'s Chat', callback_data: 'chat' }],
+                [{ text: '🌐 Visit Loob', url: appUrl }]
+              ]
+            }
+          }
+        );
+      }
       console.log('Successfully sent reply to /start command');
     } catch (error) {
       console.error('Error in /start command:', error);
@@ -131,22 +132,37 @@ try {
       const user = await getUserSession(ctx.from!.id);
       const companion = user.activeCompanion || baseLoobCompanion;
 
-      await ctx.reply(
-        `I'm ${companion.name}! What would you like to know?\n\n` +
-        "I can tell you about:\n" +
-        "• How Loob connects people with resources\n" +
-        "• Our different communities and their focus\n" +
-        "• How to find and share resources\n" +
-        "• Tips for getting the most out of Loob",
-        {
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
-              [{ text: '🌐 Visit Web App', url: appUrl }]
-            ]
+      if (user.isAnonymous) {
+        await ctx.reply(
+          "To get the full experience and chat with your personal companion, you'll need to link your account first.\n\n" +
+          "But no pressure - what do you want to do?",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
+                [{ text: '🌐 Visit Loob', url: appUrl }]
+              ]
+            }
           }
-        }
-      );
+        );
+      } else {
+        await ctx.reply(
+          `${companion.name} here! Let's dive in...\n\n` +
+          "I can help you:\n" +
+          "• Find resources that match your vibe\n" +
+          "• Connect with like-minded people\n" +
+          "• Discover new opportunities\n" +
+          "• Navigate the Loob ecosystem\n\n" +
+          "What interests you?",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '🌐 Visit Loob', url: appUrl }]
+              ]
+            }
+          }
+        );
+      }
       await ctx.answerCbQuery();
     } catch (error) {
       console.error('Error in chat button handler:', error);
