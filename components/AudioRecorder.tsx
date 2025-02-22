@@ -343,7 +343,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // Reset state and cleanup before starting new recording
       cleanupRecording();
       setError(null);
-      setStatusMessage('Initializing recording...');
+      setStatusMessage('Initializing audio system...');
 
       const deviceInfo = getDeviceInfo();
       console.log('Starting recording on device:', deviceInfo);
@@ -356,7 +356,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
       // Request permission if not granted
       if (permissionState !== 'granted') {
-        setStatusMessage('Requesting microphone permission...');
+        setStatusMessage('Requesting microphone access...');
         const granted = await requestMicrophonePermission();
         if (!granted) {
           throw new Error(getPermissionInstructions('microphone'));
@@ -416,7 +416,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
         }
       });
       
-      setStatusMessage('Microphone connected successfully');
+      setStatusMessage('Microphone connected - starting recording...');
       
       streamRef.current = stream;
       recordingStartTimeRef.current = Date.now();
@@ -467,7 +467,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
         
         if (e.data.size > 0) {
           chunksRef.current.push(e.data);
-          setStatusMessage(`Recording... (${formatDuration(recordingDuration)})`);
+          setStatusMessage(`Capturing audio (${formatDuration(recordingDuration)})`);
         } else {
           console.warn('Empty chunk received');
           setStatusMessage('Warning: No audio data received');
@@ -488,6 +488,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
           setStatusMessage('Recording failed - no audio data');
           return;
         }
+        setStatusMessage('Recording session ended');
       };
 
       mediaRecorderRef.current = mediaRecorder;
@@ -537,7 +538,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
     const deviceInfo = getDeviceInfo();
     console.log('Device Info:', deviceInfo);
     
-    setStatusMessage('Finalizing recording...');
+    setStatusMessage('Finalizing recording session...');
     const audioBlob = new Blob(chunksRef.current, { 
       type: mediaRecorderRef.current.mimeType || 'audio/webm' 
     });
@@ -566,7 +567,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
       return;
     }
     
-    setStatusMessage('Recording complete - sending for transcription');
+    setStatusMessage('Recording complete - processing audio data');
     stopRecordingProp();
     onRecordingComplete(audioBlob);
     cleanupRecording();
@@ -584,7 +585,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
       
       // Reset state
       setIsRecording(false);
-      setStatusMessage('');
+      setStatusMessage('Stopping recording...');
       setError(null);
     } catch (error) {
       console.error("Error stopping recording:", error);

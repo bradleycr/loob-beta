@@ -18,19 +18,38 @@ export default function TelegramLoginPage() {
   const [loading, setLoading] = useState(false);
   const [showSplash, setShowSplash] = useState(false);
   const [telegramData, setTelegramData] = useState<any>(null);
+  const [debugLogs, setDebugLogs] = useState<string[]>([]);
+
+  const addDebugLog = (message: string) => {
+    console.log(`[Telegram Auth Debug] ${message}`);
+    setDebugLogs(prev => [...prev, `${new Date().toISOString()}: ${message}`]);
+  };
 
   useEffect(() => {
+    addDebugLog('Initializing Telegram login page');
+    
     // Create global callback for Telegram widget
     window.dataOnauth = async (user) => {
+      addDebugLog('Received auth callback from Telegram widget');
+      addDebugLog(`Auth data: ${JSON.stringify(user, null, 2)}`);
+      
       try {
         setLoading(true);
         setError(null);
         
+        // Validate Telegram data
+        if (!user || !user.id) {
+          throw new Error('Invalid Telegram user data received');
+        }
+
+        addDebugLog('Storing Telegram data and showing splash screen');
         // Store Telegram data and show splash screen
         setTelegramData(user);
         setShowSplash(true);
 
       } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        addDebugLog(`Error in Telegram auth: ${errorMessage}`);
         console.error('Error in Telegram auth:', error);
         setError('An error occurred during authentication');
       } finally {
@@ -39,32 +58,55 @@ export default function TelegramLoginPage() {
     };
 
     // Add Telegram login widget script
-    const script = document.createElement('script');
-    script.src = 'https://telegram.org/js/telegram-widget.js?22';
-    script.setAttribute('data-telegram-login', 'LoobAppBot');
-    script.setAttribute('data-size', 'large');
-    script.setAttribute('data-onauth', 'dataOnauth(user)');
-    script.setAttribute('data-request-access', 'write');
-    document.body.appendChild(script);
+    try {
+      addDebugLog('Adding Telegram login widget script');
+      const script = document.createElement('script');
+      script.src = 'https://telegram.org/js/telegram-widget.js?22';
+      script.setAttribute('data-telegram-login', 'LoobAppBot');
+      script.setAttribute('data-size', 'large');
+      script.setAttribute('data-onauth', 'dataOnauth(user)');
+      script.setAttribute('data-request-access', 'write');
+      script.setAttribute('data-radius', '8');
+      // Add origin for additional security
+      script.setAttribute('data-auth-url', window.location.origin + '/telegram-login');
+      document.body.appendChild(script);
+      addDebugLog('Telegram widget script added successfully');
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      addDebugLog(`Error adding Telegram widget: ${errorMessage}`);
+      console.error('Error adding Telegram widget:', error);
+      setError('Failed to initialize Telegram login');
+    }
 
     // Cleanup
     return () => {
-      document.body.removeChild(script);
+      addDebugLog('Cleaning up Telegram login page');
+      const script = document.querySelector('script[data-telegram-login="LoobAppBot"]');
+      if (script) {
+        document.body.removeChild(script);
+      }
       delete window.dataOnauth;
     };
   }, []);
 
   const handleSplashClose = async () => {
+    addDebugLog('Handling splash screen close');
     try {
       setLoading(true);
       
-      // Get the user state from localStorage (set by SplashScreen after auth)
-      const userState = JSON.parse(localStorage.getItem('userState') || '{}');
+      // Get the user state from localStorage
+      const userStateStr = localStorage.getItem('userState');
+      addDebugLog(`Retrieved user state from localStorage: ${userStateStr}`);
+      
+      const userState = JSON.parse(userStateStr || '{}');
       
       if (!userState.userId || !telegramData) {
+        const error = `Missing data - userId: ${!!userState.userId}, telegramData: ${!!telegramData}`;
+        addDebugLog(`Validation error: ${error}`);
         throw new Error('Missing user data');
       }
 
+      addDebugLog('Linking Telegram account with user');
       // Link Telegram data with the authenticated user
       const response = await fetch('/api/auth/link-telegram', {
         method: 'POST',
@@ -76,13 +118,18 @@ export default function TelegramLoginPage() {
       });
 
       if (!response.ok) {
+        const responseText = await response.text();
+        addDebugLog(`API error: ${response.status} - ${responseText}`);
         throw new Error('Failed to link Telegram account');
       }
 
+      addDebugLog('Successfully linked Telegram account');
       // Redirect back to Telegram with success
       window.location.href = 'https://t.me/LoobAppBot?start=auth_success';
       
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      addDebugLog(`Error linking accounts: ${errorMessage}`);
       console.error('Error linking accounts:', error);
       setError('Failed to link accounts. Please try again.');
       setShowSplash(false);
@@ -118,6 +165,15 @@ export default function TelegramLoginPage() {
         )}
 
         <div id="telegram-login-LoobAppBot" className="flex justify-center"></div>
+
+        {process.env.NODE_ENV === 'development' && debugLogs.length > 0 && (
+          <div className="mt-8 text-left text-xs text-gray-500 border border-gray-800 p-4 rounded">
+            <h3 className="font-bold mb-2">Debug Logs:</h3>
+            {debugLogs.map((log, i) => (
+              <div key={i} className="mb-1">{log}</div>
+            ))}
+          </div>
+        )}
 
         <div className="mt-8 text-sm text-gray-400">
           By linking your account, you'll be able to:

@@ -18,13 +18,18 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [selectedCompanion, setSelectedCompanion] = useState(null);
 
   useEffect(() => {
+    console.log('[SplashScreen] Initializing with phase:', phase);
     if (phase === "introPhase") {
-      const timer = setTimeout(() => setPhase("loginPhase"), 2000);
+      const timer = setTimeout(() => {
+        console.log('[SplashScreen] Moving from intro to login phase');
+        setPhase("loginPhase");
+      }, 2000);
       return () => clearTimeout(timer);
     }
   }, [phase]);
 
   const handleLogin = async () => {
+    console.log('[SplashScreen] Attempting login');
     setLoginError("");
     setLoading(true);
 
@@ -36,6 +41,7 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       });
 
       const data = await response.json();
+      console.log('[SplashScreen] Login response:', data);
 
       if (!response.ok) {
         throw new Error(data.error || "Login failed");
@@ -43,6 +49,7 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       // Check if user has a previously chosen companion
       const hasExistingCompanion = data.user.activeCompanion || data.user.hasChosenCompanion;
+      console.log('[SplashScreen] User has existing companion:', hasExistingCompanion);
 
       const userData = {
         userId: data.user._id,
@@ -56,30 +63,36 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         connectedLoobricates: data.user.connectedLoobricates || []
       };
 
+      console.log('[SplashScreen] Setting user state:', userData);
       setUserState(userData);
       
       const newSessionId = generateSessionId();
       setSessionId(newSessionId);
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userState', JSON.stringify(userData));
+      console.log('[SplashScreen] User state saved to localStorage');
 
       if (!hasExistingCompanion) {
+        console.log('[SplashScreen] Moving to companion selection phase');
         // Transition to companion selection if no existing companion
         setPhase("companionPhase");
       } else {
+        console.log('[SplashScreen] Moving to closing phase');
         setPhase("closing");
         setTimeout(() => onClose(), 1000);
       }
 
     } catch (error) {
-      console.error("Login error:", error);
-      setLoginError(error instanceof Error ? error.message : "An unexpected error occurred");
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[SplashScreen] Login error:', errorMessage);
+      setLoginError(errorMessage);
     } finally {
       setLoading(false);
     }
   };
 
   const handleStayAnonymous = () => {
+    console.log('[SplashScreen] Setting up anonymous user');
     const anonId = `anon-${Math.random().toString(36).substr(2, 9)}`;
     const userData = {
       userId: anonId,
@@ -96,33 +109,49 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     setUserState(userData);
     setSessionId(generateSessionId());
     localStorage.setItem('userState', JSON.stringify(userData));
+    console.log('[SplashScreen] Anonymous user state saved');
     
     setPhase("closing");
     setTimeout(() => onClose(), 1000);
   };
 
   const handleSignUpComplete = () => {
+    console.log('[SplashScreen] Sign up completed, moving to companion selection');
     // After signup, move to companion selection
     setPhase("companionPhase");
   };
 
   const handleCompanionSelected = (companion) => {
+    console.log('[SplashScreen] Companion selected:', companion);
     setSelectedCompanion(companion);
-    const userState = JSON.parse(localStorage.getItem('userState') || '{}');
-    const updatedState = {
-      ...userState,
-      hasChosenCompanion: true,
-      activeCompanion: companion
-    };
     
-    setUserState(updatedState);
-    localStorage.setItem('userState', JSON.stringify(updatedState));
-    
-    setPhase("closing");
-    setTimeout(() => onClose(), 1000);
+    try {
+      const userStateStr = localStorage.getItem('userState');
+      console.log('[SplashScreen] Current user state from storage:', userStateStr);
+      
+      const userState = JSON.parse(userStateStr || '{}');
+      const updatedState = {
+        ...userState,
+        hasChosenCompanion: true,
+        activeCompanion: companion
+      };
+      
+      console.log('[SplashScreen] Updating user state with companion:', updatedState);
+      setUserState(updatedState);
+      localStorage.setItem('userState', JSON.stringify(updatedState));
+      
+      setPhase("closing");
+      setTimeout(() => onClose(), 1000);
+    } catch (error) {
+      console.error('[SplashScreen] Error updating companion:', error);
+    }
   };
 
-  const generateSessionId = () => `session-${Math.random().toString(36).substr(2, 12)}`;
+  const generateSessionId = () => {
+    const sessionId = `session-${Math.random().toString(36).substr(2, 12)}`;
+    console.log('[SplashScreen] Generated new session ID:', sessionId);
+    return sessionId;
+  };
 
   return (
     <motion.div 
@@ -233,6 +262,7 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <CompanionSelection
               isOpen={true}
               onClose={() => {
+                console.log('[SplashScreen] Companion selection closed');
                 setPhase("closing");
                 setTimeout(() => onClose(), 1000);
               }}
