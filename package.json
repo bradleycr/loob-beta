@@ -26,6 +26,7 @@
     "@emotion/styled": "^11.14.0",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@geist-ui/core": "^2.3.8",
+    "@headlessui/react": "^2.2.0",
     "@heroicons/react": "^2.2.0",
     "@humeai/voice": "^0.1.10",
     "@humeai/voice-react": "^0.1.19",

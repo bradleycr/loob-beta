@@ -252,36 +252,40 @@ async function* togetherStreamParser(response: Response) {
   const decoder = new TextDecoder();
   let buffer = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
 
-    for (const line of lines) {
-      if (line.trim() === '') continue;
-      if (line.startsWith('data: ')) {
-        const data = line.slice(6);
-        if (data === '[DONE]') return;
-        try {
-          const json = JSON.parse(data);
-          if (json.choices?.[0]?.delta?.content) {
-            yield {
-              id: json.id,
-              choices: [{
-                delta: {
-                  content: json.choices[0].delta.content
-                }
-              }]
-            };
+      for (const line of lines) {
+        if (line.trim() === '') continue;
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6);
+          if (data === '[DONE]') return;
+          try {
+            const json = JSON.parse(data);
+            if (json.choices?.[0]?.delta?.content) {
+              yield {
+                id: json.id || crypto.randomUUID(),
+                choices: [{
+                  delta: {
+                    content: json.choices[0].delta.content
+                  }
+                }]
+              };
+            }
+          } catch (e) {
+            console.error('Error parsing Together.ai stream:', e);
           }
-        } catch (e) {
-          console.error('Error parsing Together.ai stream:', e);
         }
       }
     }
+  } finally {
+    reader.releaseLock();
   }
 }
 
@@ -289,13 +293,20 @@ async function* togetherStreamParser(response: Response) {
 function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
   return new ReadableStream({
     async pull(controller) {
-      const { value, done } = await generator.next();
-      if (done) {
-        controller.close();
-      } else {
-        controller.enqueue(value);
+      try {
+        const { value, done } = await generator.next();
+        if (done) {
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        controller.error(error);
       }
     },
+    cancel() {
+      generator.return?.(undefined);
+    }
   });
 }
 
@@ -358,25 +369,29 @@ export async function POST(req: Request) {
     console.log(`Using model: ${model}`);
 
     // Create and return the streaming response
-    const stream = type === 'openai' 
-      ? OpenAIStream(response as any, {
-          async onCompletion(completion) {
+    let stream;
+    if (type === 'openai') {
+      stream = OpenAIStream(response as any, {
+        async onCompletion(completion) {
+          try {
             const analysis = parseAnalysis(completion);
             if (analysis) {
-              try {
-                await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
-                // Trigger Pusher event for visualization
-                const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
-                await pusher.trigger("loob-channel", randomAction, {
-                  message: "New message saved",
-                });
-              } catch (error) {
-                console.error("Error in completion handler:", error);
-              }
+              await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
+              // Trigger Pusher event for visualization
+              const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
+              await pusher.trigger("loob-channel", randomAction, {
+                message: "New message saved",
+              });
             }
-          },
-        })
-      : generatorToStream(togetherStreamParser(response as Response));
+          } catch (error) {
+            console.error("Error in completion handler:", error);
+          }
+        },
+      });
+    } else {
+      const togetherStream = togetherStreamParser(response as Response);
+      stream = generatorToStream(togetherStream);
+    }
 
     return new StreamingTextResponse(stream);
   } catch (error) {

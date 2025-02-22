@@ -45,7 +45,7 @@ const getUserSession = async (telegramId: number) => {
     };
     await collection.insertOne(user);
   }
-
+  
   return user;
 };
 
@@ -71,7 +71,7 @@ try {
   console.log('Telegram bot initialized');
 
   // Simple /start command
-  bot.command('start', async (ctx) => {
+bot.command('start', async (ctx) => {
     console.log('Received /start command from:', ctx.from);
     try {
       const user = await getUserSession(ctx.from.id);
@@ -99,37 +99,37 @@ try {
       
       // Regular start command
       if (user.isAnonymous) {
-        await ctx.reply(
+    await ctx.reply(
           "👋 Yo! I'm Loob\n\n" +
           "To really unlock what I can do, you'll need to link your account.\n" +
           "Once you do, we can properly vibe together and I can help you discover some cool stuff.\n\n" +
           "What's the move?",
-          {
-            reply_markup: {
-              inline_keyboard: [
+      {
+        reply_markup: {
+          inline_keyboard: [
                 [{ text: '🔗 Link Account', url: `${appUrl}/telegram-login` }],
                 [{ text: '🌐 Visit Loob', url: appUrl }]
-              ]
-            }
-          }
-        );
-      } else {
+          ]
+        }
+      }
+    );
+  } else {
         const companion = user.activeCompanion || baseLoobCompanion;
-        await ctx.reply(
+    await ctx.reply(
           `Hey ${user.telegramUsername || 'friend'}! ${companion.name} here 👋\n\n` +
           "Good to see you in the Telegram space!\n" +
           "I'm here to help you explore and discover cool stuff.\n\n" +
           "What's on your mind?",
-          {
-            reply_markup: {
-              inline_keyboard: [
+      {
+        reply_markup: {
+          inline_keyboard: [
                 [{ text: '💭 Let\'s Chat', callback_data: 'chat' }],
                 [{ text: '🌐 Visit Loob', url: appUrl }]
-              ]
-            }
-          }
-        );
+          ]
+        }
       }
+    );
+  }
       console.log('Successfully sent reply to /start command');
     } catch (error) {
       console.error('Error in /start command:', error);
@@ -157,7 +157,7 @@ try {
           }
         );
       } else {
-        await ctx.reply(
+  await ctx.reply(
           `${companion.name} here! Let's dive in...\n\n` +
           "I can help you:\n" +
           "• Find resources that match your vibe\n" +
@@ -165,24 +165,24 @@ try {
           "• Discover new opportunities\n" +
           "• Navigate the Loob ecosystem\n\n" +
           "What interests you?",
-          {
-            reply_markup: {
-              inline_keyboard: [
+    {
+      reply_markup: {
+        inline_keyboard: [
                 [{ text: '🌐 Visit Loob', url: appUrl }]
-              ]
-            }
-          }
-        );
+        ]
       }
-      await ctx.answerCbQuery();
+    }
+  );
+      }
+  await ctx.answerCbQuery();
     } catch (error) {
       console.error('Error in chat button handler:', error);
       throw error;
     }
-  });
+});
 
   // Handle text messages
-  bot.on(message('text'), async (ctx) => {
+bot.on(message('text'), async (ctx) => {
     try {
       // Show typing indicator
       await ctx.sendChatAction('typing');
@@ -360,7 +360,7 @@ try {
     }
   });
 
-} catch (error) {
+  } catch (error) {
   console.error('Failed to initialize Telegram bot:', error);
   throw error;
 }
