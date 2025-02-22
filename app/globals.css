@@ -57,6 +57,11 @@
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
   --transition-slow: 350ms ease;
+  
+  --header-height: 4rem;
+  --footer-height: 3rem;
+  --max-content-width: 1200px;
+  --side-padding: 1rem;
 }
 
 /* ============= Tailwind CSS Directives ============= */
@@ -482,4 +487,107 @@ a, button, input, select, textarea {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+/* Ensure the app takes full height */
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Main layout container */
+.app-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Main content area */
+.main-content {
+  flex: 1;
+  width: 100%;
+  max-width: var(--max-content-width);
+  margin: 0 auto;
+  padding: var(--header-height) var(--side-padding) var(--footer-height);
+  position: relative;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --side-padding: 0.75rem;
+  }
+  
+  .main-content {
+    padding: calc(var(--header-height) + 0.5rem) var(--side-padding) var(--footer-height);
+  }
+}
+
+/* Add these layout styles near the top after your variables */
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: calc(100vh - var(--header-height) - var(--footer-height));
+  margin-top: var(--header-height);
+  margin-bottom: var(--footer-height);
+  overflow-y: auto;
+  position: relative;
+}
+
+.content-container {
+  width: 100%;
+  max-width: var(--max-content-width);
+  margin: 0 auto;
+  padding: 1rem var(--side-padding);
+  height: 100%;
+  position: relative;
+}
+
+/* Full-screen component handling */
+.full-screen-component {
+  position: fixed;
+  top: var(--header-height);
+  left: 0;
+  right: 0;
+  bottom: var(--footer-height);
+  z-index: 20;
+  background: var(--background-primary);
+  overflow-y: auto;
+}
+
+/* Modal component handling */
+.modal-component {
+  position: fixed;
+  top: var(--header-height);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--max-content-width);
+  height: calc(100vh - var(--header-height) - var(--footer-height));
+  z-index: 30;
+  background: var(--background-primary);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .modal-component {
+    top: var(--header-height);
+    left: 0;
+    transform: none;
+    border-radius: 0;
+    max-width: none;
+  }
 }

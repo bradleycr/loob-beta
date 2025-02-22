@@ -3,12 +3,21 @@ import React from "react";
 const Footer = ({ className = "" }) => {
   return (
     <footer
-      className={`footer-container bg-gray-800 text-gray-400 flex flex-wrap justify-between items-center px-4 py-2 text-sm w-full ${className}`}
+      className={`footer-container ${className}`}
       style={{
-        position: "sticky",
+        position: "fixed",
         bottom: 0,
-        zIndex: 10,
-        boxShadow: "0 -2px 5px rgba(0, 0, 0, 0.2)", // Shadow for separation
+        left: 0,
+        right: 0,
+        height: "var(--footer-height)",
+        background: "var(--background-primary)",
+        borderTop: "1px solid rgba(255, 255, 255, 0.1)",
+        backdropFilter: "blur(8px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "0 var(--side-padding)",
+        zIndex: 100,
       }}
     >
       {/* Left Section: Link to Labs */}

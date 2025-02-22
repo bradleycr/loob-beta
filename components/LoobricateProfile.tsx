@@ -10,6 +10,254 @@ import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import type { Node } from './Map';
 
+// Sub-components for better organization
+const ProfileHeader = ({ 
+  currentLoobricate, 
+  isAdmin, 
+  onPhotoUpload, 
+  isUploading 
+}: { 
+  currentLoobricate: LoobricateData;
+  isAdmin: boolean;
+  onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'cover') => void;
+  isUploading: boolean;
+}) => {
+  const profileInputRef = React.useRef<HTMLInputElement>(null);
+  const coverInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleProfilePhotoClick = () => profileInputRef.current?.click();
+  const handleCoverPhotoClick = () => coverInputRef.current?.click();
+
+  return (
+    <div className="profile-header">
+      <div className="cover-photo-section">
+        {currentLoobricate.coverPhoto ? (
+          <img 
+            src={currentLoobricate.coverPhoto} 
+            alt={`${currentLoobricate.name} cover`}
+            className="cover-photo"
+          />
+        ) : (
+          <div className="cover-photo-placeholder">
+            <FaImage />
+          </div>
+        )}
+        {isAdmin && (
+          <>
+            <div className="cover-photo-overlay" onClick={handleCoverPhotoClick}>
+              <button className="edit-photo-button">
+                <FaCamera />
+                {isUploading ? 'Uploading...' : 'Edit'}
+              </button>
+            </div>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => onPhotoUpload(e, 'cover')}
+              style={{ display: 'none' }}
+            />
+          </>
+        )}
+        
+        <div className="profile-photo-wrapper">
+          <div className="profile-photo">
+            {currentLoobricate.profilePhoto ? (
+              <img 
+                src={currentLoobricate.profilePhoto} 
+                alt={`${currentLoobricate.name} profile`}
+                className="profile-photo-img"
+                loading="lazy"
+              />
+            ) : (
+              <div className="profile-photo-placeholder">
+                <FaUserCircle />
+              </div>
+            )}
+            {isAdmin && (
+              <>
+                <div className="profile-photo-overlay" onClick={handleProfilePhotoClick}>
+                  <button className="edit-photo-button">
+                    <FaCamera />
+                    {isUploading ? 'Uploading...' : 'Edit'}
+                  </button>
+                </div>
+                <input
+                  ref={profileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => onPhotoUpload(e, 'profile')}
+                  style={{ display: 'none' }}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const VibeSection = ({
+  currentLoobricate,
+  showVibeComparison,
+  onToggleComparison
+}: {
+  currentLoobricate: LoobricateData;
+  showVibeComparison: boolean;
+  onToggleComparison: () => void;
+}) => (
+  <div className="vibe-section">
+    <div className="visualization-section">
+      {showVibeComparison ? (
+        <div className="comparison-mode">
+          <div className="vibe-display">
+            <span className="vibe-label">Loobricate Vibe</span>
+            <div className="vibe-entity-wrapper">
+              <VibeEntity 
+                entityId={currentLoobricate._id}
+                className="loobricate-vibe-entity"
+                onStateUpdate={async (state) => {
+                  try {
+                    await fetch('/api/vibe_entities', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ id: currentLoobricate._id, state })
+                    });
+                  } catch (error) {
+                    console.error('Failed to update vibe state:', error);
+                  }
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <button 
+        className="compare-button"
+        onClick={onToggleComparison}
+      >
+        {showVibeComparison ? 'Hide Comparison' : 'Compare Your Vibe'}
+      </button>
+    </div>
+  </div>
+);
+
+const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => (
+  <div className="info-section">
+    <div className="info-grid">
+      <div className="info-item">
+        <span className="info-label">Members</span>
+        <span className="info-value">{currentLoobricate.members.length}</span>
+      </div>
+
+      {currentLoobricate.tags && currentLoobricate.tags.length > 0 && (
+        <div className="info-item">
+          <span className="info-label">Tags</span>
+          <div className="tags-display">
+            {currentLoobricate.tags.map((tag, index) => (
+              <span key={`${tag}-${index}`} className="tag">{tag}</span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {currentLoobricate.addressLine1 && (
+        <div className="info-item">
+          <span className="info-label">Location</span>
+          <p className="location">
+            {currentLoobricate.addressLine1}
+            {currentLoobricate.city && <>, {currentLoobricate.city}</>}
+          </p>
+        </div>
+      )}
+    </div>
+  </div>
+);
+
+const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => {
+  const [listings, setListings] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [metadata, setMetadata] = useState<{ total: number } | null>(null);
+
+  useEffect(() => {
+    const fetchListings = async () => {
+      setIsLoading(true);
+      try {
+        const response = await fetch(`/api/listings?loobricateId=${currentLoobricate._id}`);
+        const data = await response.json();
+        setListings(data.listings);
+        setMetadata(data.metadata);
+      } catch (err) {
+        setError('Failed to load listings');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchListings();
+  }, [currentLoobricate._id]);
+
+  if (isLoading) return <div className="listings-loading">Loading listings...</div>;
+  if (error) return <div className="listings-error">{error}</div>;
+
+  return (
+    <div className="listings-section">
+      <div className="listings-header">
+        <h2 className="listings-title">Community Listings</h2>
+        {metadata?.total > 0 && (
+          <span className="listings-count">({metadata.total} listings)</span>
+        )}
+      </div>
+      <div className="listings-grid">
+        {listings.map((listing) => (
+          <div key={listing.id} className="listing-card">
+            <div className="listing-image">
+              {listing.photos.gallery[0] ? (
+                <img 
+                  src={listing.photos.gallery[0]} 
+                  alt={listing.title}
+                  loading="lazy"
+                />
+              ) : (
+                <div className="listing-image-placeholder">
+                  <FaImage />
+                </div>
+              )}
+            </div>
+            <div className="listing-content">
+              <div className="listing-header">
+                <h3 className="listing-title">{listing.title}</h3>
+                <span className="listing-type">{listing.type}</span>
+              </div>
+              <div className="listing-meta">
+                <span>
+                  <FaUser />
+                  {listing.author.name}
+                </span>
+                {listing.author.location && (
+                  <span>
+                    <FaMapMarkerAlt />
+                    {listing.author.location}
+                  </span>
+                )}
+              </div>
+              <p className="listing-description">{listing.description}</p>
+              <div className="listing-footer">
+                <span className="listing-date">
+                  {new Date(listing.metadata.createdAt).toLocaleDateString()}
+                </span>
+                <button className="listing-view-btn">View Details</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 interface LoobricateProfileProps {
   loobricate: LoobricateData;
   onClose: () => void;
@@ -203,140 +451,6 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
     fetchListings();
   }, [currentLoobricate._id]);
 
-  const ListingsSection = ({ currentLoobricate }: { currentLoobricate: any }) => {
-    const [listings, setListings] = useState<any[]>([]);
-    const [metadata, setMetadata] = useState<any>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-      const fetchListings = async () => {
-        try {
-          setIsLoading(true);
-          setError(null);
-          const response = await fetch(`/api/loobricates/${currentLoobricate._id}/listings`);
-          if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || 'Failed to fetch listings');
-          }
-          const data = await response.json();
-          setListings(data.listings || []);
-          setMetadata(data.metadata || null);
-        } catch (error) {
-          console.error('Error fetching listings:', error);
-          setError(error instanceof Error ? error.message : 'Failed to fetch listings');
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      if (currentLoobricate?._id) {
-        fetchListings();
-      }
-    }, [currentLoobricate?._id]);
-
-    if (isLoading) {
-      return (
-        <div className="listings-section">
-          <h2 className="listings-title">Community Listings</h2>
-          <div className="listings-loading">
-            <div className="loading-spinner" />
-            <p>Loading listings...</p>
-          </div>
-        </div>
-      );
-    }
-
-    if (error) {
-      return (
-        <div className="listings-section">
-          <h2 className="listings-title">Community Listings</h2>
-          <div className="listings-error">
-            <p>Error: {error}</p>
-            <button onClick={() => window.location.reload()} className="retry-button">
-              Retry
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    if (!listings.length) {
-      return (
-        <div className="listings-section">
-          <h2 className="listings-title">Community Listings</h2>
-          <div className="listings-empty">
-            <h3>No Listings Yet</h3>
-            <p>This loobricate doesn't have any listings yet. Be the first to add one!</p>
-            <div className="empty-state-actions">
-              <button className="add-listing-btn">
-                Add New Listing
-              </button>
-              {metadata?.message && (
-                <p className="empty-state-message">{metadata.message}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="listings-section">
-        <div className="listings-header">
-          <h2 className="listings-title">Community Listings</h2>
-          {metadata?.total > 0 && (
-            <span className="listings-count">({metadata.total} listings)</span>
-          )}
-        </div>
-        <div className="listings-grid">
-          {listings.map((listing) => (
-            <div key={listing.id} className="listing-card">
-              <div className="listing-image">
-                {listing.photos.gallery[0] ? (
-                  <img 
-                    src={listing.photos.gallery[0]} 
-                    alt={listing.title}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="listing-image-placeholder">
-                    <FaImage />
-                  </div>
-                )}
-              </div>
-              <div className="listing-content">
-                <div className="listing-header">
-                  <h3 className="listing-title">{listing.title}</h3>
-                  <span className="listing-type">{listing.type}</span>
-                </div>
-                <div className="listing-meta">
-                  <span>
-                    <FaUser />
-                    {listing.author.name}
-                  </span>
-                  {listing.author.location && (
-                    <span>
-                      <FaMapMarkerAlt />
-                      {listing.author.location}
-                    </span>
-                  )}
-                </div>
-                <p className="listing-description">{listing.description}</p>
-                <div className="listing-footer">
-                  <span className="listing-date">
-                    {new Date(listing.metadata.createdAt).toLocaleDateString()}
-                  </span>
-                  <button className="listing-view-btn">View Details</button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="add-entry-container">
       {showAdminPanel ? (
@@ -408,70 +522,12 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
             <FaTimes />
           </button>
 
-          <div className="cover-photo-section">
-            {currentLoobricate.coverPhoto ? (
-              <img 
-                src={currentLoobricate.coverPhoto} 
-                alt={`${currentLoobricate.name} cover`}
-                className="cover-photo"
-              />
-            ) : (
-              <div className="cover-photo-placeholder">
-                <FaImage />
-              </div>
-            )}
-            {isAdmin && (
-              <>
-                <div className="cover-photo-overlay" onClick={handleCoverPhotoClick}>
-                  <button className="edit-photo-button">
-                    <FaCamera />
-                    {isUploading ? 'Uploading...' : 'Edit'}
-                  </button>
-                </div>
-                <input
-                  ref={coverInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handlePhotoUpload(e, 'cover')}
-                  style={{ display: 'none' }}
-                />
-              </>
-            )}
-            
-            <div className="profile-photo-wrapper">
-              <div className="profile-photo">
-                {currentLoobricate.profilePhoto ? (
-                  <img 
-                    src={currentLoobricate.profilePhoto} 
-                    alt={`${currentLoobricate.name} profile`}
-                    className="profile-photo-img"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="profile-photo-placeholder">
-                    <FaUserCircle />
-                  </div>
-                )}
-                {isAdmin && (
-                  <>
-                    <div className="profile-photo-overlay" onClick={handleProfilePhotoClick}>
-                      <button className="edit-photo-button">
-                        <FaCamera />
-                        {isUploading ? 'Uploading...' : 'Edit'}
-                      </button>
-                    </div>
-                    <input
-                      ref={profileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handlePhotoUpload(e, 'profile')}
-                      style={{ display: 'none' }}
-                    />
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+          <ProfileHeader
+            currentLoobricate={currentLoobricate}
+            isAdmin={isAdmin}
+            onPhotoUpload={handlePhotoUpload}
+            isUploading={isUploading}
+          />
 
           <div className="main-content">
             <div className="loobricate-header">
@@ -481,105 +537,13 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
 
             {error && <div className="error-message">{error}</div>}
 
-            <div className="visualization-section">
-              {showVibeComparison ? (
-                <div className="comparison-mode">
-                  <div className="vibe-display">
-                    <span className="vibe-label">Loobricate Vibe</span>
-                    <div className="vibe-entity-wrapper">
-                      <VibeEntity 
-                        entityId={currentLoobricate._id}
-                        className="loobricate-vibe-entity"
-                        onStateUpdate={async (state) => {
-                          try {
-                            await fetch('/api/vibe_entities', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ id: currentLoobricate._id, state })
-                            });
-                          } catch (error) {
-                            console.error('Failed to update vibe state:', error);
-                          }
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className="vibe-display">
-                    <span className="vibe-label">Your Vibe</span>
-                    <div className="vibe-entity-wrapper">
-                      <VibeEntity 
-                        entityId={userId || 'default'}
-                        className="user-vibe-entity"
-                        onStateUpdate={async (state) => {
-                          try {
-                            await fetch('/api/vibe_entities', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ id: userId, state })
-                            });
-                          } catch (error) {
-                            console.error('Failed to update vibe state:', error);
-                          }
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="vibe-display">
-                  <span className="vibe-label">Loobricate Vibe</span>
-                  <div className="vibe-entity-wrapper">
-                    <VibeEntity 
-                      entityId={currentLoobricate._id}
-                      className="loobricate-vibe-entity"
-                      onStateUpdate={async (state) => {
-                        try {
-                          await fetch('/api/vibe_entities', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id: currentLoobricate._id, state })
-                          });
-                        } catch (error) {
-                          console.error('Failed to update vibe state:', error);
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-              <button 
-                className="compare-button"
-                onClick={() => setShowVibeComparison(!showVibeComparison)}
-              >
-                {showVibeComparison ? 'Hide Comparison' : 'Compare Your Vibe'}
-              </button>
-            </div>
+            <VibeSection
+              currentLoobricate={currentLoobricate}
+              showVibeComparison={showVibeComparison}
+              onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
+            />
 
-            <div className="loobricate-info">
-              <div className="info-section">
-                <span className="label">Members</span>
-                <span className="value">{currentLoobricate.members.length}</span>
-              </div>
-
-              {currentLoobricate.tags && currentLoobricate.tags.length > 0 && (
-                <div className="info-section">
-                  <div className="tags-display">
-                    {currentLoobricate.tags.map((tag, index) => (
-                      <span key={`${tag}-${index}`} className="tag">{tag}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {currentLoobricate.addressLine1 && (
-                <div className="info-section">
-                  <p className="location">
-                    {currentLoobricate.addressLine1}
-                    {currentLoobricate.city && <>, {currentLoobricate.city}</>}
-                  </p>
-                </div>
-              )}
-            </div>
+            <InfoSection currentLoobricate={currentLoobricate} />
 
             <ListingsSection currentLoobricate={currentLoobricate} />
 

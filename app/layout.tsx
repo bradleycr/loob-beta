@@ -72,23 +72,25 @@ const RootLayout: React.FC = () => {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </Head>
-      <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary text-text-primary flex flex-col min-h-screen max-w-[100vw] overflow-x-hidden`}>
+      <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary`}>
         <GlobalStateProvider>
           {showSplash ? (
             <SplashScreen onClose={handleSplashComplete} />
           ) : (
-            <>
+            <div className="app-layout">
               <Header
                 toggleView={handleToggleView}
                 onConfigureClick={handleConfigureClick}
                 activeView={view}
               />
-              <main className="flex flex-1 flex-col items-center justify-between w-full pt-[4rem] px-4 md:px-6 overflow-y-auto">
-                {renderAppContent()}
-                {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
-              </main>
+              <div className="app-content">
+                <div className="content-container">
+                  {renderAppContent()}
+                  {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+                </div>
+              </div>
               <Footer />
-            </>
+            </div>
           )}
         </GlobalStateProvider>
       </body>
