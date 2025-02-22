@@ -10,11 +10,10 @@
 .loobricate-profile-container {
   position: relative;
   width: 100%;
-  min-height: 100vh;
-  padding: 1rem;
+  height: 100vh;
+  overflow-y: auto;
   background-color: var(--background-color);
-  display: flex;
-  flex-direction: column;
+  color: var(--text-primary);
 }
 
 /* Profile Header */
@@ -25,27 +24,17 @@
 }
 
 .cover-photo-section {
-  height: 30vh;
-  min-height: 200px;
-  max-height: 400px;
-  border-radius: 1rem;
-  overflow: hidden;
-  margin-bottom: 4rem;
-}
-
-.cover-photo {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: 300px;
+  position: relative;
+  margin-bottom: 0;
 }
 
+.cover-photo,
 .cover-photo-placeholder {
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, rgba(255, 180, 143, 0.05) 0%, rgba(255, 126, 121, 0.05) 100%);
+  object-fit: cover;
 }
 
 .cover-photo-placeholder svg {
@@ -57,18 +46,20 @@
 
 .profile-photo-wrapper {
   position: absolute;
-  left: 50%;
+  left: 2rem;
   bottom: -60px;
-  transform: translateX(-50%);
+  transform: none;
   z-index: 2;
 }
 
 .profile-photo {
   width: 120px;
   height: 120px;
-  border-radius: 1rem;
-  border: 3px solid var(--background-primary);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  border: 4px solid var(--background-color);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: var(--background-color);
+  overflow: hidden;
 }
 
 .profile-photo img,
@@ -97,24 +88,21 @@
 
 /* Main Content */
 .main-content {
-  flex: 1;
-  padding: 0 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+  padding-top: 4rem;
 }
 
 .loobricate-header {
-  text-align: center;
-  margin: 1rem 0 2rem;
+  margin-bottom: 3rem;
 }
 
 .loobricate-header h2 {
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
-  font-weight: 600;
+  font-size: 2.5rem;
+  font-weight: 700;
   margin-bottom: 1rem;
   color: var(--text-primary);
-  letter-spacing: -0.02em;
 }
 
 .description {
@@ -468,18 +456,22 @@
   }
 
   .main-content {
-    padding: 0 0.5rem;
-    gap: 1.5rem;
+    padding: 1rem;
+    padding-top: 3rem;
   }
 
   .cover-photo-section {
-    height: 25vh;
-    margin-bottom: 3rem;
+    height: 200px;
+  }
+
+  .profile-photo-wrapper {
+    left: 1rem;
+    bottom: -40px;
   }
 
   .profile-photo {
-    width: 100px;
-    height: 100px;
+    width: 80px;
+    height: 80px;
   }
 
   .comparison-mode {
@@ -503,6 +495,10 @@
 
   .admin-login-section {
     margin-bottom: 1rem;
+  }
+
+  .loobricate-header h2 {
+    font-size: 1.75rem;
   }
 }
 

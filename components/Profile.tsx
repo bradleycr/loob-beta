@@ -12,6 +12,7 @@ import DailyQuest from './DailyQuest';
 import VibeEntity from './VibeEntity';
 import { FaImage, FaMapMarkerAlt } from 'react-icons/fa';
 import { uploadImage } from '../lib/supabase/client';
+import { EditEntryModal } from './EditEntryModal';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -116,12 +117,14 @@ const Profile: React.FC<{
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isEntriesLoading, setIsEntriesLoading] = useState(false);
 
   // Add function to refresh entries
   const refreshEntries = useCallback(async () => {
     if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
     
     try {
+      setIsEntriesLoading(true);
       const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(pseudonym)}`);
       if (!response.ok) throw new Error('Failed to fetch user entries');
       
@@ -132,6 +135,8 @@ const Profile: React.FC<{
     } catch (error) {
       console.error('Error refreshing entries:', error);
       setErrorMessage(error instanceof Error ? error.message : 'Failed to refresh entries');
+    } finally {
+      setIsEntriesLoading(false);
     }
   }, [userId, isAnonymous, pseudonym]);
 
@@ -430,139 +435,6 @@ const Profile: React.FC<{
     }
   };
 
-  // Add this component for the edit modal
-  const EditEntryModal = ({ entry, onClose, onSubmit }: { 
-    entry: Entry; 
-    onClose: () => void;
-    onSubmit: (updatedEntry: Entry) => void;
-  }) => {
-    const [formData, setFormData] = useState(entry);
-    const [isUploading, setIsUploading] = useState(false);
-
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const { name, value } = e.target;
-      setFormData(prev => ({ ...prev, [name]: value }));
-    };
-
-    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (!files) return;
-
-      try {
-        setIsUploading(true);
-        const newPhotos = Array.from(files).filter(file => file.type.startsWith('image/'));
-        
-        if (newPhotos.length + formData.photos.length > 5) {
-          throw new Error('Maximum 5 photos allowed');
-        }
-
-        const uploadedPhotos = await Promise.all(
-          newPhotos.map(async (file) => {
-            const { url, path } = await uploadImage(
-              file,
-              'entry-photos',
-              formData.offeringType.toLowerCase(),
-              userId
-            );
-            return url;
-          })
-        );
-
-        setFormData(prev => ({
-          ...prev,
-          photos: [...prev.photos, ...uploadedPhotos]
-        }));
-      } catch (error) {
-        console.error('Error uploading photos:', error);
-      } finally {
-        setIsUploading(false);
-      }
-    };
-
-    const removePhoto = (index: number) => {
-      setFormData(prev => ({
-        ...prev,
-        photos: prev.photos.filter((_, i) => i !== index)
-      }));
-    };
-
-    return (
-      <div className="modal-overlay">
-        <div className="edit-modal">
-          <div className="modal-header">
-            <h2>Edit Entry</h2>
-            <button onClick={onClose} className="close-button">×</button>
-          </div>
-          <div className="modal-content">
-            <div className="form-group">
-              <label>Title</label>
-              <input
-                type="text"
-                name="title"
-                value={formData.title}
-                onChange={handleInputChange}
-                className="form-input"
-              />
-            </div>
-            <div className="form-group">
-              <label>Description</label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleInputChange}
-                className="form-input"
-                rows={4}
-              />
-            </div>
-            <div className="form-group">
-              <label>Photos</label>
-              <div className="photos-grid">
-                {formData.photos.map((photo, index) => (
-                  <div key={index} className="photo-item">
-                    <img src={photo} alt={`Entry photo ${index + 1}`} />
-                    <button 
-                      onClick={() => removePhoto(index)}
-                      className="remove-photo"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                {formData.photos.length < 5 && (
-                  <div className="add-photo">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handlePhotoUpload}
-                      disabled={isUploading}
-                    />
-                    {isUploading ? 'Uploading...' : 'Add Photo'}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button 
-                onClick={() => onSubmit(formData)}
-                className="submit-button"
-                disabled={isUpdating}
-              >
-                {isUpdating ? 'Updating...' : 'Save Changes'}
-              </button>
-              <button 
-                onClick={onClose}
-                className="cancel-button"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="profile-container">
       <div className="profile-box">
@@ -761,67 +633,75 @@ const Profile: React.FC<{
                 </div>
               </div>
 
-              <div className="entries-grid">
-                {getFilteredAndSortedEntries().map((entry) => (
-                  <div key={entry.id} className="entry-card">
-                    <div className="entry-image">
-                      {entry.photos && entry.photos.length > 0 ? (
-                        <img 
-                          src={entry.photos[0]} 
-                          alt={entry.title}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="entry-image-placeholder">
-                          <FaImage />
-                        </div>
-                      )}
-                    </div>
-                    <div className="entry-content">
-                      <div className="entry-header">
-                        <h3 className="entry-title">{entry.title}</h3>
-                        <span className="entry-type">{entry.offeringType}</span>
+              {isEntriesLoading ? (
+                <div className="loading-container">
+                  <div className="loading-spinner"></div>
+                  <p className="loading-text">Loading entries...</p>
+                </div>
+              ) : (
+                <div className="entries-grid">
+                  {getFilteredAndSortedEntries().map((entry) => (
+                    <div key={entry.id} className="entry-card">
+                      <div className="entry-image">
+                        {entry.photos && entry.photos.length > 0 ? (
+                          <img 
+                            src={entry.photos[0]} 
+                            alt={entry.title}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="entry-image-placeholder">
+                            <FaImage />
+                          </div>
+                        )}
                       </div>
-                      <p className="entry-description">{entry.description}</p>
-                      {entry.location && typeof entry.location === 'string' ? (
-                        <div className="entry-location">
-                          <FaMapMarkerAlt />
-                          <span>{entry.location}</span>
+                      <div className="entry-content">
+                        <div className="entry-header">
+                          <h3 className="entry-title">{entry.title}</h3>
+                          <span className="entry-type">{entry.offeringType}</span>
                         </div>
-                      ) : entry.location && typeof entry.location === 'object' ? (
-                        <div className="entry-location">
-                          <FaMapMarkerAlt />
-                          <span>
-                            {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
+                        <p className="entry-description">{entry.description}</p>
+                        {entry.location && typeof entry.location === 'string' ? (
+                          <div className="entry-location">
+                            <FaMapMarkerAlt />
+                            <span>{entry.location}</span>
+                          </div>
+                        ) : entry.location && typeof entry.location === 'object' ? (
+                          <div className="entry-location">
+                            <FaMapMarkerAlt />
+                            <span>
+                              {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
+                            </span>
+                          </div>
+                        ) : null}
+                        <div className="entry-footer">
+                          <span className="entry-date">
+                            {new Date(entry.createdAt).toLocaleDateString()}
                           </span>
-                        </div>
-                      ) : null}
-                      <div className="entry-footer">
-                        <span className="entry-date">
-                          {new Date(entry.createdAt).toLocaleDateString()}
-                        </span>
-                        <div className="entry-actions">
-                          <button 
-                            onClick={() => {
-                              setEditingEntry(entry);
-                              setIsEditModalOpen(true);
-                            }}
-                            className="edit-button"
-                          >
-                            Edit
-                          </button>
-                          <button 
-                            onClick={() => toggleView && toggleView("Map")}
-                            className="view-map-button"
-                          >
-                            View on Map
-                          </button>
+                          <div className="entry-actions">
+                            <button 
+                              onClick={() => {
+                                console.log('Opening edit modal for entry:', entry);
+                                setEditingEntry(entry);
+                                setIsEditModalOpen(true);
+                              }}
+                              className="edit-button"
+                            >
+                              Edit
+                            </button>
+                            <button 
+                              onClick={() => toggleView && toggleView("Map")}
+                              className="view-map-button"
+                            >
+                              View on Map
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -893,12 +773,18 @@ const Profile: React.FC<{
       {/* Edit Modal */}
       {isEditModalOpen && editingEntry && (
         <EditEntryModal
+          key={editingEntry.id}
           entry={editingEntry}
           onClose={() => {
+            console.log('Closing edit modal');
             setIsEditModalOpen(false);
             setEditingEntry(null);
           }}
-          onSubmit={handleEditSubmit}
+          onSubmit={(updatedEntry) => {
+            console.log('Submitting updated entry:', updatedEntry);
+            handleEditSubmit(updatedEntry);
+          }}
+          isUpdating={isUpdating}
         />
       )}
     </div>

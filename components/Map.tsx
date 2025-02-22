@@ -739,32 +739,20 @@ const Map: React.FC = () => {
           
           // Update the global state with the fresh loobricate data
           state.setActiveLoobricate(freshData);
-          state.setView("LoobricateProfile");
+          setShowLoobricateProfile(true);
+          setShowPreviewPopup(false);
         } catch (error) {
           console.error('Error fetching Loobricate details:', error);
           // Fallback to existing data if fetch fails
-          const fallbackData = {
-            id: loobricate.id, // Changed _id to id to match Loobricate interface
-            name: loobricate.name,
-            description: loobricate.description || "",
-            members: loobricate.members || [],
-            admins: loobricate.admins || [],
-            tags: loobricate.tags || [],
-            addressLine1: loobricate.address || "",
-            city: "Berlin",
-            profilePhoto: node.profilePhoto || loobricate.profilePhoto,
-            profilePhotoPath: node.profilePhotoPath || loobricate.profilePhotoPath,
-            coverPhoto: node.coverPhoto || loobricate.coverPhoto,
-            coverPhotoPath: node.coverPhotoPath || loobricate.coverPhotoPath,
-            photoUrls: node.photoUrls || [],
-          };
-          state.setActiveLoobricate(fallbackData);
-          state.setView("LoobricateProfile");
+          state.setActiveLoobricate(loobricate);
+          setShowLoobricateProfile(true);
+          setShowPreviewPopup(false);
         }
       }
     } else {
       setActiveNode(node);
       setShowOfferingProfile(true);
+      setShowPreviewPopup(false);
     }
   };
 
@@ -1014,15 +1002,31 @@ const Map: React.FC = () => {
             description: activeNode.details,
             offeringType: (activeNode.type.toLowerCase() as 'venue' | 'gear' | 'talent'),
             createdAt: activeNode.createdAt || new Date().toISOString(),
-            location: activeNode.location,
+            location: activeNode.location ? {
+              address: activeNode.location,
+              coordinates: [activeNode.lon, activeNode.lat]
+            } : undefined,
             pseudonym: activeNode.pseudonym,
             email: activeNode.email,
             phone: activeNode.phone,
             tags: activeNode.tags,
-            loobricates: activeNode.loobricates,
-            dataType: activeNode.dataType
+            images: activeNode.photoUrls || [],
+            contact: {
+              whatsapp: undefined,
+              telegram: undefined
+            }
           }}
           onClose={() => setShowOfferingProfile(false)}
+        />
+      )}
+
+      {showLoobricateProfile && state.activeLoobricate && (
+        <LoobricateProfile
+          loobricate={state.activeLoobricate}
+          onClose={() => {
+            setShowLoobricateProfile(false);
+            state.setActiveLoobricate(null);
+          }}
         />
       )}
 

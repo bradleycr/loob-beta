@@ -10,6 +10,56 @@ import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUse
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import type { Node } from './Map';
+import OfferingProfile from './OfferingProfile';
+
+// Define the Offering interface here since it's not exported from OfferingProfile
+interface Offering {
+  _id: string;
+  title: string;
+  description: string;
+  offeringType: 'venue' | 'gear' | 'talent';
+  location?: {
+    address: string;
+    coordinates: [number, number];
+  };
+  pseudonym?: string;
+  email?: string;
+  phone?: string;
+  tags?: string[];
+  loobricates?: string[];
+  dataType?: string;
+  createdAt: string;
+  status?: 'available' | 'checked_out' | 'maintenance' | 'reserved';
+  lastCheckedOut?: string;
+  lastCheckedIn?: string;
+  currentHolder?: string;
+  photos?: string[];
+  photoUrls?: string[];
+  images: string[];
+  contact?: {
+    whatsapp?: string;
+    telegram?: string;
+  };
+  [key: string]: any;
+}
+
+interface Listing {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  photos: {
+    gallery: string[];
+  };
+  author: {
+    name: string;
+    location?: string;
+  };
+  metadata: {
+    createdAt: string;
+  };
+  tags?: string[];
+}
 
 // Sub-components for better organization
 const ProfileHeader = ({ 
@@ -168,6 +218,7 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
   const [listings, setListings] = useState<Listing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
 
   useEffect(() => {
     const fetchListings = async () => {
@@ -185,6 +236,35 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
 
     fetchListings();
   }, [currentLoobricate.id]);
+
+  const handleViewDetails = (listing: Listing) => {
+    // Convert listing to Offering type with proper type safety
+    const offering: Offering = {
+      _id: listing.id,
+      title: listing.title || 'Untitled',
+      description: listing.description || '',
+      offeringType: (listing.type?.toLowerCase() === 'venue' || 
+                    listing.type?.toLowerCase() === 'gear' || 
+                    listing.type?.toLowerCase() === 'talent') 
+                    ? listing.type.toLowerCase() as 'venue' | 'gear' | 'talent'
+                    : 'gear', // Default to 'gear' if type is invalid
+      photos: listing.photos?.gallery || [],
+      photoUrls: listing.photos?.gallery || [],
+      images: listing.photos?.gallery || [], // Required field
+      createdAt: listing.metadata?.createdAt || new Date().toISOString(),
+      location: listing.author?.location ? {
+        address: listing.author.location,
+        coordinates: [0, 0] // Default coordinates if not available
+      } : undefined,
+      pseudonym: listing.author?.name || 'Anonymous',
+      tags: listing.tags || [],
+      status: 'available',
+      loobricates: [],
+      dataType: 'offering',
+      contact: {} // Add empty contact object as it's optional
+    };
+    setSelectedOffering(offering);
+  };
 
   if (isLoading) {
     return (
@@ -204,79 +284,76 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
   }
 
   return (
-    <div className="listings-section">
-      <h3 className="listings-title">Current Listings</h3>
-      {listings.length > 0 ? (
-        <div className="listings-grid">
-          {listings.map((listing) => (
-            <div key={listing.id} className="listing-card">
-              <div className="listing-image">
-                {listing.photos.gallery[0] ? (
-                  <img 
-                    src={listing.photos.gallery[0]} 
-                    alt={listing.title}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="listing-image-placeholder">
-                    <FaImage />
-                  </div>
-                )}
-              </div>
-              <div className="listing-content">
-                <div className="listing-header">
-                  <h3 className="listing-title">{listing.title}</h3>
-                  <span className="listing-type">{listing.type}</span>
-                </div>
-                <div className="listing-meta">
-                  <span>
-                    <FaUser />
-                    {listing.author.name}
-                  </span>
-                  {listing.author.location && (
-                    <span>
-                      <FaMapMarkerAlt />
-                      {listing.author.location}
-                    </span>
+    <>
+      <div className="listings-section">
+        <h3 className="listings-title">Current Listings</h3>
+        {listings.length > 0 ? (
+          <div className="listings-grid">
+            {listings.map((listing) => (
+              <div key={listing.id} className="listing-card">
+                <div className="listing-image">
+                  {listing.photos.gallery[0] ? (
+                    <img 
+                      src={listing.photos.gallery[0]} 
+                      alt={listing.title}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="listing-image-placeholder">
+                      <FaImage />
+                    </div>
                   )}
                 </div>
-                <p className="listing-description">{listing.description}</p>
-                <div className="listing-footer">
-                  <span className="listing-date">
-                    {new Date(listing.metadata.createdAt).toLocaleDateString()}
-                  </span>
-                  <button className="listing-view-btn">View Details</button>
+                <div className="listing-content">
+                  <div className="listing-header">
+                    <h3 className="listing-title">{listing.title}</h3>
+                    <span className="listing-type">{listing.type}</span>
+                  </div>
+                  <div className="listing-meta">
+                    <span>
+                      <FaUser />
+                      {listing.author.name}
+                    </span>
+                    {listing.author.location && (
+                      <span>
+                        <FaMapMarkerAlt />
+                        {listing.author.location}
+                      </span>
+                    )}
+                  </div>
+                  <p className="listing-description">{listing.description}</p>
+                  <div className="listing-footer">
+                    <span className="listing-date">
+                      {new Date(listing.metadata.createdAt).toLocaleDateString()}
+                    </span>
+                    <button 
+                      className="listing-view-btn"
+                      onClick={() => handleViewDetails(listing)}
+                    >
+                      View Details
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="listings-empty">
-          <h3>No Active Listings</h3>
-          <p>This community doesn't have any active listings at the moment.</p>
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="listings-empty">
+            <h3>No Active Listings</h3>
+            <p>This community doesn't have any active listings at the moment.</p>
+          </div>
+        )}
+      </div>
+
+      {selectedOffering && (
+        <OfferingProfile 
+          offering={selectedOffering} 
+          onClose={() => setSelectedOffering(null)} 
+        />
       )}
-    </div>
+    </>
   );
 };
-
-interface Listing {
-  id: string;
-  title: string;
-  description: string;
-  type: string;
-  photos: {
-    gallery: string[];
-  };
-  author: {
-    name: string;
-    location?: string;
-  };
-  metadata: {
-    createdAt: string;
-  };
-}
 
 interface VibeData {
   id: string;
