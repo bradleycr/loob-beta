@@ -331,6 +331,18 @@ export async function POST(req: Request) {
       contextPath: companionConfig.contextPath
     });
 
+    // Check if this is a resource-related prompt and not base-loob
+    const isResourcePrompt = lastMessage.content.toLowerCase().includes('resource') || 
+                           lastMessage.content.toLowerCase().includes('loobrary');
+    const isBaseLoob = companion?.id === 'base-loob' || !companion;
+    
+    if (isResourcePrompt && !isBaseLoob) {
+      // Redirect resource-related queries to base-loob
+      return new Response(JSON.stringify({
+        content: "I notice you're asking about resources! For resource management and Loobrary features, please switch to Loob (the base companion) who specializes in these tasks. Would you like to know more about my specific capabilities instead?"
+      }), { status: 200 });
+    }
+
     // Generate document context using companion's context path
     const docContext = await generateDocContext(
       lastMessage.content, 

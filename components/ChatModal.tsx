@@ -9,10 +9,33 @@ import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
 import useConfiguration from '../app/hooks/useConfiguration';
+import ResourceUploadTooltip from './ResourceUploadTooltip';
+import ResourceUploadModal from './ResourceUploadModal';
+import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
 
 interface ChatModalProps {
   onConfigureOpen?: () => void;
   showModal?: () => void;
+}
+
+interface ResourceData {
+  title: string;
+  description: string;
+  offeringType: 'venue' | 'gear' | 'talent';
+  tags: string[];
+  loobricateId?: string;
+}
+
+interface ResourceUploadState {
+  isInProgress: boolean;
+  currentStep: 'type' | 'title' | 'description' | 'tags' | 'loobricates' | 'confirm';
+  collectedData: {
+    offeringType?: 'venue' | 'gear' | 'talent';
+    title?: string;
+    description?: string;
+    tags?: string[];
+    loobricateId?: string;
+  };
 }
 
 const TypingIndicator = () => (
@@ -27,11 +50,18 @@ const TypingIndicator = () => (
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean) => {
   if (activeCompanion?.isBaseCompanion) {
-    return "Hi there! I'm Loob, your base companion. I can help you navigate the app, understand its features, and discover resources.";
+    return "Hey there! Welcome to LOOB! I'm here to guide you through using the app. Here's a quick rundown to get you started:\n\n" +
+           "1. **Add to LOOBRARY**: Explore and add communities, gear, talent, and venues to our central database where users can connect and share resources.\n" +
+           "2. **NFC Scanner**: Scan NFC chips at events and venues to unlock new AI companions, join Loobricates (communities), access special features, and verify attendance at events.\n" +
+           "3. **Loob Chat**: Engage in conversations with AI companions like me to get information, advice, and support.\n" +
+           "4. **Map/Explore**: Discover and explore community resources and connect with like-minded individuals and organizations.\n" +
+           "5. **Profile**: Manage your personal information, Loobricate memberships, and daily dumps (your shared experiences and reflections).\n" +
+           "6. **Settings**: Customize your user experience, explore different tools and toys, and configure app settings to suit your preferences.\n\n" +
+           "Feel free to ask if you have any specific questions or need more detailed guidance! 🚀";
   }
 
   if (isAnonymous) {
-    return "Hi there! I'm Loob. I can help you navigate the app and discover resources.";
+    return "Hi there! I'm Loob. I can help you explore the **LOOBRARY** and learn about our features. Sign in to unlock full resource management capabilities!";
   }
 
   if (!activeCompanion) {
@@ -42,9 +72,13 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
 };
 
 export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps) {
-  const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous } = useGlobalState();
+  const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous, pseudonym, email, phone, loobricates } = useGlobalState();
   const { llm } = useConfiguration();
   const [showServitorManager, setShowServitorManager] = useState(false);
+  const [showResourceTooltip, setShowResourceTooltip] = useState(false);
+  const [showResourceModal, setShowResourceModal] = useState(false);
+  const [resourceData, setResourceData] = useState<ResourceData | null>(null);
+  const audioButtonRef = useRef<HTMLDivElement>(null);
   
   const { append, messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat({
     body: {
@@ -63,6 +97,11 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const [resourceUpload, setResourceUpload] = useState<ResourceUploadState>({
+    isInProgress: false,
+    currentStep: 'type',
+    collectedData: {}
+  });
 
   // Clear messages when companion changes
   useEffect(() => {
@@ -72,38 +111,40 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
-    if (!activeLoobricate || messages.length === 0) return;
-    
-    const lastMessage = messages[messages.length - 1];
-    if (lastMessage.role === 'assistant') {
-      // We only want to update on assistant responses
-      updateVibeEntity(activeLoobricate.id, lastMessage.content);
-    }
+    // Temporarily disabled vibe entity updates
+    // if (!activeLoobricate || messages.length === 0) return;
+    // 
+    // const lastMessage = messages[messages.length - 1];
+    // if (lastMessage.role === 'assistant') {
+    //   updateVibeEntity(activeLoobricate.id, lastMessage.content);
+    // }
   }, [messages, activeLoobricate]);
 
   const updateVibeEntity = async (loobricate_id: string, message: string) => {
-    try {
-      const response = await fetch('/api/vibe_entities', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          id: loobricate_id,
-          state: {
-            message,
-            timestamp: new Date().toISOString(),
-            mood: 'neutral',
-            sentiment: 0,
-            intensity: 0.5
-          }
-        }),
-      });
-      
-      if (!response.ok) throw new Error('Failed to update vibe entity');
-    } catch (error) {
-      console.error('Error updating vibe entity:', error);
-    }
+    // Temporarily disabled
+    return;
+    // try {
+    //   const response = await fetch('/api/vibe_entities', {
+    //     method: 'POST',
+    //     headers: {
+    //       'Content-Type': 'application/json',
+    //     },
+    //     body: JSON.stringify({
+    //       id: loobricate_id,
+    //       state: {
+    //         message,
+    //         timestamp: new Date().toISOString(),
+    //         mood: 'neutral',
+    //         sentiment: 0,
+    //         intensity: 0.5
+    //       }
+    //     }),
+    //   });
+    //   
+    //   if (!response.ok) throw new Error('Failed to update vibe entity');
+    // } catch (error) {
+    //   console.error('Error updating vibe entity:', error);
+    // }
   };
 
   const scrollToBottom = () => {
@@ -153,6 +194,23 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
     }
   }, []);
 
+  // Monitor chat messages for resource upload trigger
+  useEffect(() => {
+    if (messages.length > 0) {
+      const lastMessage = messages[messages.length - 1];
+      const isBaseLoob = !activeCompanion || activeCompanion.isBaseCompanion;
+      if (
+        isBaseLoob &&
+        lastMessage.role === 'user' &&
+        (lastMessage.content.toLowerCase().includes('upload resource') ||
+         lastMessage.content.toLowerCase().includes('add resource') ||
+         lastMessage.content.toLowerCase().includes('share resource'))
+      ) {
+        setShowResourceTooltip(true);
+      }
+    }
+  }, [messages, activeCompanion]);
+
   const inputDisabled = isProcessing || isRecording;
 
   const handleSend = (e: React.FormEvent<HTMLFormElement>) => {
@@ -167,12 +225,244 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
 
   const handlePrompt = async (text: string) => {
     setShowIntroMessage(false);
+    
+    // Send the message to chat first
     await append({
       id: crypto.randomUUID(),
       content: text,
       role: "user"
     });
-    setTimeout(scrollToBottom, 100);
+
+    // Check for exact trigger phrase for resource upload
+    if (
+      text === "Add to LOOBRARY" && 
+      !isAnonymous && 
+      (!activeCompanion || activeCompanion.isBaseCompanion)
+    ) {
+      setShowResourceTooltip(true);
+      // Let the base context handle the response
+      return;
+    }
+    
+    // For all other messages, try to handle resource flow if appropriate
+    const wasHandled = await handleResourceUploadFlow(text);
+    if (!wasHandled) {
+      setTimeout(scrollToBottom, 100);
+    }
+  };
+
+  const handleResourceUploadFlow = async (message: string) => {
+    // Only allow resource upload flow for base Loob and logged-in users
+    const isBaseLoob = !activeCompanion || activeCompanion.isBaseCompanion;
+    if (!isBaseLoob || isAnonymous) {
+      return false;
+    }
+
+    if (!resourceUpload.isInProgress) {
+      // Only start flow if we're already in a resource context
+      if (message.toLowerCase().includes('venue') || 
+          message.toLowerCase().includes('gear') || 
+          message.toLowerCase().includes('talent')) {
+        setResourceUpload({
+          isInProgress: true,
+          currentStep: 'type',
+          collectedData: {}
+        });
+        append({
+          role: 'assistant',
+          content: "I'll help you add a resource to LOOBRARY. What type of resource is it?\n\n" +
+                  "**A venue or space**\n" +
+                  "**Some gear or equipment**\n" +
+                  "**A talent or service**"
+        });
+        return true;
+      }
+      return false;
+    }
+
+    // Handle each step of the flow
+    switch (resourceUpload.currentStep) {
+      case 'type': {
+        let offeringType: 'venue' | 'gear' | 'talent' | undefined;
+        const lowerMessage = message.toLowerCase();
+        
+        if (lowerMessage.includes('venue') || lowerMessage.includes('space')) {
+          offeringType = 'venue';
+        } else if (lowerMessage.includes('gear') || lowerMessage.includes('equipment')) {
+          offeringType = 'gear';
+        } else if (lowerMessage.includes('talent') || lowerMessage.includes('service')) {
+          offeringType = 'talent';
+        }
+
+        if (offeringType) {
+          setResourceUpload(prev => ({
+            ...prev,
+            currentStep: 'title',
+            collectedData: { ...prev.collectedData, offeringType }
+          }));
+          append({
+            role: 'assistant',
+            content: `Great! What would you like to title this ${offeringType}?`
+          });
+        } else {
+          append({
+            role: 'assistant',
+            content: "Please choose one of the following:\n\n" +
+                    "**A venue or space**\n" +
+                    "**Some gear or equipment**\n" +
+                    "**A talent or service**"
+          });
+        }
+        return true;
+      }
+
+      case 'title': {
+        setResourceUpload(prev => ({
+          ...prev,
+          currentStep: 'description',
+          collectedData: { ...prev.collectedData, title: message }
+        }));
+        append({
+          role: 'assistant',
+          content: "Great title! Now, please provide a description of your resource. Include any relevant details like capacity, specifications, or special features."
+        });
+        return true;
+      }
+
+      case 'description': {
+        // Once we have title and description, show the modal
+        const updatedData = {
+          ...resourceUpload.collectedData,
+          description: message,
+          loobricateId: activeLoobricate?.id
+        };
+        
+        // Set the resource data and show modal
+        setResourceData({
+          title: updatedData.title || '',
+          description: updatedData.description || '',
+          offeringType: updatedData.offeringType || 'venue',
+          tags: [],
+          loobricateId: updatedData.loobricateId
+        });
+        
+        setShowResourceModal(true);
+        setResourceUpload({
+          isInProgress: false,
+          currentStep: 'type',
+          collectedData: {}
+        });
+        
+        append({
+          role: 'assistant',
+          content: "Perfect! I've opened the resource form with the information you provided. You can review and edit the details there, add tags, and submit when ready!"
+        });
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const handleResourceSubmit = async (data: ResourceUploadState['collectedData']) => {
+    if (!data.loobricateId || !data.title || !data.description || !data.offeringType) {
+      throw new Error('Missing required fields');
+    }
+
+    const submissionData = {
+      dataType: 'userEntry',
+      loobricateId: data.loobricateId,
+      loobricates: [data.loobricateId],
+      title: data.title,
+      description: data.description,
+      offeringType: data.offeringType,
+      tags: data.tags || [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'active',
+      photos: [],
+      photoUrls: [],
+      createdBy: userId,
+      creatorPseudonym: pseudonym,
+      pseudonym,
+      email,
+      phone,
+      ...(activeLoobricate?.location && {
+        location: activeLoobricate.location,
+        latitude: activeLoobricate.location.lat,
+        longitude: activeLoobricate.location.lng,
+      })
+    };
+
+    const response = await fetch('/api/loobrary-signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(submissionData),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to submit resource');
+    }
+
+    setShowResourceModal(false);
+    setResourceData(null);
+    setResourceUpload({
+      isInProgress: false,
+      currentStep: 'type',
+      collectedData: {}
+    });
+
+    // Add success message
+    append({
+      role: 'assistant',
+      content: "✅ Resource successfully added to LOOBRARY! You can view and manage your resources in the **Map** view."
+    });
+  };
+
+  // Handle audio upload for resource
+  const handleResourceAudioUpload = async (audioBlob: Blob) => {
+    setIsProcessing(true);
+    const formData = new FormData();
+    formData.append("audio", audioBlob);
+
+    try {
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
+
+      const { transcription } = await response.json();
+      const parsedResource = await parseResourceDescription(transcription);
+      
+      if (!parsedResource.offeringType) {
+        parsedResource.offeringType = inferOfferingType(transcription);
+      }
+
+      // Always show modal with parsed data
+      setResourceData({
+        ...parsedResource,
+        loobricateId: activeLoobricate?.id
+      });
+      setShowResourceModal(true);
+      setShowResourceTooltip(false);
+
+      // Add transcription to chat
+      append({
+        role: 'user',
+        content: transcription
+      });
+    } catch (error) {
+      console.error("Error processing resource audio:", error);
+      append({
+        role: "assistant",
+        content: "I had trouble processing your resource description. Please try again or type the details manually."
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleAudioUpload = async (audioBlob: Blob) => {
@@ -346,28 +636,53 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
       </div>
 
       {/* Prompt Suggestions */}
-      {!messages.length && <PromptSuggestionRow onPromptClick={handlePrompt} />}
+      <PromptSuggestionRow 
+        onPromptClick={handlePrompt} 
+        hasMessages={messages.length > 0}
+      />
 
-      {/* Audio Recorder - Centered */}
+      {/* Resource Upload Components */}
+      <ResourceUploadTooltip
+        isVisible={showResourceTooltip}
+        onClose={() => setShowResourceTooltip(false)}
+        audioButtonRef={audioButtonRef}
+      />
+
+      <ResourceUploadModal
+        isOpen={showResourceModal}
+        onClose={() => setShowResourceModal(false)}
+        initialData={resourceData || {
+          title: '',
+          description: '',
+          offeringType: 'venue',
+          tags: []
+        }}
+        onSubmit={handleResourceSubmit}
+      />
+
+      {/* Audio Recorder - Updated with ref and resource handling */}
       <div className="flex justify-center mb-2 audio-recorder-wrapper">
-        <AudioRecorder
-          onRecordingComplete={handleAudioUpload}
-          startRecording={() => {
-            setShowIntroMessage(false);
-            setIsRecording(true);
-            scrollToBottom();
-          }}
-          stopRecording={() => {
-            setIsRecording(false);
-            setIsProcessing(true);
-          }}
-          onCancel={() => {
-            setIsRecording(false);
-            setIsProcessing(false);
-          }}
-          className="audio-recorder-mobile"
-          autoStart={false}
-        />
+        <div ref={audioButtonRef}>
+          <AudioRecorder
+            onRecordingComplete={showResourceTooltip ? handleResourceAudioUpload : handleAudioUpload}
+            startRecording={() => {
+              setShowIntroMessage(false);
+              setIsRecording(true);
+              scrollToBottom();
+            }}
+            stopRecording={() => {
+              setIsRecording(false);
+              setIsProcessing(true);
+            }}
+            onCancel={() => {
+              setIsRecording(false);
+              setIsProcessing(false);
+              setShowResourceTooltip(false);
+            }}
+            className="audio-recorder-mobile"
+            autoStart={false}
+          />
+        </div>
       </div>
 
       {/* ServitorManager Modal */}

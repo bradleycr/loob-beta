@@ -8,7 +8,7 @@ import SplashScreen from "../components/SplashScreen";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Profile from "../components/Profile";
-import Map from "../components/Map";
+import { Map } from "../components/Map";
 import ConfigureModal from "../components/ConfigureModal";
 import ChatSection from "../components/ChatModal";
 import NFCReader from "../components/NFCReader";

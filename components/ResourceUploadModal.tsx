@@ -1,0 +1,193 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useGlobalState } from './GlobalStateContext';
+
+interface ResourceData {
+  title: string;
+  description: string;
+  offeringType: 'venue' | 'gear' | 'talent';
+  tags: string[];
+  loobricateId?: string;
+}
+
+interface ResourceUploadModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  initialData: ResourceData;
+  onSubmit: (data: ResourceData) => Promise<void>;
+}
+
+export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
+  isOpen,
+  onClose,
+  initialData,
+  onSubmit
+}) => {
+  const [formData, setFormData] = useState<ResourceData>(initialData);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { connectedLoobricates, activeLoobricate } = useGlobalState();
+
+  useEffect(() => {
+    // Set active loobricate as default if available
+    setFormData(prev => ({
+      ...initialData,
+      loobricateId: activeLoobricate?.id || prev.loobricateId
+    }));
+  }, [initialData, activeLoobricate]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleTagChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const tags = e.target.value.split(',').map(tag => tag.trim());
+    setFormData(prev => ({ ...prev, tags }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.loobricateId) {
+      setError('Please select a Loob');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      await onSubmit(formData);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit resource');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+        >
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            className="bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden shadow-xl"
+          >
+            <div className="p-6">
+              <h2 className="text-2xl font-semibold text-white mb-4">
+                Add Resource to LOOBRARY
+              </h2>
+              
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-gray-300 mb-2">Loob</label>
+                  <select
+                    name="loobricateId"
+                    value={formData.loobricateId || ''}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
+                  >
+                    <option value="">Select a Loob</option>
+                    {connectedLoobricates
+                      .filter(loobricate => loobricate.name?.trim() && loobricate.dataType === 'loobricate')
+                      .map((loobricate, index) => (
+                        <option 
+                          key={`loobricate-${loobricate.id || index}`} 
+                          value={loobricate.id}
+                          selected={loobricate.id === activeLoobricate?.id}
+                        >
+                          {loobricate.name || 'Unnamed Loobricate'}
+                        </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Resource Type</label>
+                  <select
+                    name="offeringType"
+                    value={formData.offeringType}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
+                  >
+                    <option value="venue">Venue</option>
+                    <option value="gear">Gear</option>
+                    <option value="talent">Talent</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Title</label>
+                  <input
+                    type="text"
+                    name="title"
+                    value={formData.title}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
+                    placeholder="Enter resource title"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Description</label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600 min-h-[100px]"
+                    placeholder="Enter resource description"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Tags (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={formData.tags.join(', ')}
+                    onChange={handleTagChange}
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
+                    placeholder="Enter tags, separated by commas"
+                  />
+                </div>
+
+                {error && (
+                  <div className="text-red-400 bg-red-400/10 p-3 rounded-lg">
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 text-gray-300 hover:text-white transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-4 py-2 bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494] rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {isSubmitting ? 'Submitting...' : 'Submit Resource'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+export default ResourceUploadModal; 

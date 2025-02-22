@@ -157,20 +157,20 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
       const analyser = audioContext.createAnalyser();
       const microphone = audioContext.createMediaStreamSource(stream);
       
-      // More responsive settings for the analyser
+      // Enhanced settings for more responsive visualization
       analyser.fftSize = 256;
-      analyser.minDecibels = -95; // Lower minimum for more sensitivity
-      analyser.maxDecibels = -0; // Increased from -5 for even more sensitivity
-      analyser.smoothingTimeConstant = 0.4; // Reduced for faster response
+      analyser.minDecibels = -90;
+      analyser.maxDecibels = -10;
+      analyser.smoothingTimeConstant = 0.65; // Adjusted for better responsiveness
 
       microphone.connect(analyser);
+      analyserRef.current = analyser;
 
       const updateWaveform = () => {
-        const analyser = analyserRef.current;
-        if (!analyser) return;
+        if (!analyserRef.current) return;
 
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(dataArray);
+        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteFrequencyData(dataArray);
 
         const bars: number[] = [];
         const barCount = Math.min(64, Math.max(32, Math.floor(window.innerWidth / 12)));
@@ -184,31 +184,24 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
           const endIdx = Math.min(startIdx + segmentLength, dataArray.length);
           
           for (let j = startIdx; j < endIdx; j++) {
-            // Enhanced frequency weighting
-            const weight = j < dataArray.length / 4 ? 1.8 : // Increased boost for low frequencies
-                         j < dataArray.length / 2 ? 1.4 : 
-                         0.8;
+            // Enhanced frequency weighting for better visualization
+            const weight = j < dataArray.length / 4 ? 2.0 : // Bass boost
+                         j < dataArray.length / 2 ? 1.5 : // Mid boost
+                         0.8; // High frequencies
             sum += dataArray[j] * weight;
             count++;
           }
 
-          // Enhanced normalization and scaling
-          const normalizedValue = (sum / count) / 180; // Further reduced denominator
-          
-          // Adjusted non-linear scaling
-          const scaledValue = Math.pow(normalizedValue, 0.5) * 100; // Reduced power for more movement
-          
-          // Increased minimum height and amplification
-          const finalValue = Math.max(15, Math.min(98, scaledValue * 1.8));
-          
-          bars.push(finalValue);
+          // Improved normalization and scaling
+          const normalizedValue = Math.pow((sum / count) / 255, 0.8) * 100;
+          const smoothedValue = Math.max(15, Math.min(98, normalizedValue * 1.2));
+          bars.push(smoothedValue);
         }
 
         setWaveformBars(bars);
         animationFrameRef.current = requestAnimationFrame(updateWaveform);
       };
 
-      analyserRef.current = analyser;
       updateWaveform();
 
       return () => {

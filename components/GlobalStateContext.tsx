@@ -33,6 +33,7 @@ interface UserState {
   phone: string | null;
   isAnonymous: boolean;
   connectedLoobricates: Loobricate[];
+  loobricates: Loobricate[];
   activeLoobricate: Loobricate | null;
   activeCompanion: Companion | null;
   hasChosenCompanion: boolean;
@@ -86,6 +87,7 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     phone: null,
     isAnonymous: true,
     connectedLoobricates: [],
+    loobricates: [],
     activeLoobricate: null,
     activeCompanion: null,
     hasChosenCompanion: false,
@@ -233,6 +235,7 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
       phone: null,
       isAnonymous: true,
       connectedLoobricates: [],
+      loobricates: [],
       activeLoobricate: null,
       activeCompanion: null,
       hasChosenCompanion: false,

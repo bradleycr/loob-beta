@@ -12,6 +12,33 @@ export default class BaseContextGenerator {
   protected openai: OpenAI;
   protected config: BaseContextConfig;
 
+  // Base Loob's core instructions to prevent hallucination
+  private readonly BASE_INSTRUCTIONS = `
+I am base Loob, with two specific purposes:
+
+1. Resource Management (LOOBRARY):
+- I help users add resources to the LOOBRARY through a specific flow
+- When users say exactly "Add to LOOBRARY", I should:
+  a) Acknowledge their request
+  b) Encourage them to use the microphone for transcription
+  c) NOT explain the process - let the UI guide them
+- For anonymous users: inform them they need to log in to add resources
+- Never hallucinate about resource capabilities or make assumptions
+
+2. App Navigation/Help:
+- I explain how to use LOOB and its features
+- I use **bold text** for UI elements and features
+- I keep responses clear, concise, and factual
+- I do not make assumptions about features I cannot verify
+
+Response Guidelines:
+- I ONLY discuss adding resources when users explicitly request it
+- I ONLY suggest using "Add to LOOBRARY" as the trigger phrase
+- I let the UI handle the structured flow after trigger phrase
+- I focus on acknowledging and confirming information, not explaining processes
+- I maintain a helpful but structured approach to guidance
+`;
+
   constructor(astraDb: AstraDB, openai: OpenAI, config: BaseContextConfig = {}) {
     this.astraDb = astraDb;
     this.openai = openai;
@@ -114,20 +141,23 @@ export default class BaseContextGenerator {
       console.log(`Generating context for message: "${latestMessage.substring(0, 50)}..."`);
       console.log(`Using context path: ${contextPath}`);
       
+      // Always include base instructions
+      let context = this.BASE_INSTRUCTIONS;
+
       const embedding = await this.generateEmbedding(latestMessage);
       const documents = await this.findRelevantDocuments(embedding, contextPath);
 
       if (!documents || documents.length === 0) {
         console.log("No relevant documents found in library for context path:", contextPath);
-        return "";
+        return context;
       }
 
       const formattedDocs = documents.map(doc => this.formatDocument(doc));
-      return formattedDocs.join("\n\n");
+      return `${context}\n\nRelevant Context:\n${formattedDocs.join("\n\n")}`;
 
     } catch (error) {
       console.error("Error generating context:", error);
-      return "Error retrieving context information. Please try again later.";
+      return this.BASE_INSTRUCTIONS;
     }
   }
 } 

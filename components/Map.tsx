@@ -730,6 +730,7 @@ const Map: React.FC = () => {
       const loobricate = state.connectedLoobricates.find(l => l.id === node.id);
       if (loobricate) {
         try {
+          setShowPreviewPopup(false);
           // Fetch fresh data from the server
           const response = await fetch(`/api/loobricates/${loobricate.id}`);
           if (!response.ok) {
@@ -737,16 +738,33 @@ const Map: React.FC = () => {
           }
           const freshData = await response.json();
           
+          // Convert the fresh data to Loobricate type
+          const loobricateData = {
+            id: freshData.id,
+            name: freshData.name,
+            description: freshData.description || '',
+            address: freshData.addressLine1 ? `${freshData.addressLine1}, ${freshData.city || 'Berlin'}` : '',
+            adminUsername: freshData.adminUsername || '',
+            tags: freshData.tags || [],
+            type: freshData.type || 'community',
+            members: freshData.members || [],
+            admins: freshData.admins || [],
+            email: freshData.email,
+            location: freshData.location,
+            profilePhoto: freshData.profilePhoto,
+            profilePhotoPath: freshData.profilePhotoPath,
+            coverPhoto: freshData.coverPhoto,
+            coverPhotoPath: freshData.coverPhotoPath
+          };
+          
           // Update the global state with the fresh loobricate data
-          state.setActiveLoobricate(freshData);
+          state.setActiveLoobricate(loobricateData);
           setShowLoobricateProfile(true);
-          setShowPreviewPopup(false);
         } catch (error) {
           console.error('Error fetching Loobricate details:', error);
           // Fallback to existing data if fetch fails
           state.setActiveLoobricate(loobricate);
           setShowLoobricateProfile(true);
-          setShowPreviewPopup(false);
         }
       }
     } else {
@@ -1021,13 +1039,15 @@ const Map: React.FC = () => {
       )}
 
       {showLoobricateProfile && state.activeLoobricate && (
-        <LoobricateProfile
-          loobricate={state.activeLoobricate}
-          onClose={() => {
-            setShowLoobricateProfile(false);
-            state.setActiveLoobricate(null);
-          }}
-        />
+        <div className="modal-overlay visible">
+          <LoobricateProfile
+            loobricate={state.activeLoobricate}
+            onClose={() => {
+              setShowLoobricateProfile(false);
+              state.setActiveLoobricate(null);
+            }}
+          />
+        </div>
       )}
 
       {showAddVenueModal && (
@@ -1059,4 +1079,4 @@ const Map: React.FC = () => {
   );
 };
 
-export default Map;
+export { Map };

@@ -1,5 +1,6 @@
 import PromptSuggestionButton from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
+import { motion, AnimatePresence } from "framer-motion";
 
 const companionPrompts = {
   'logis': [
@@ -9,49 +10,59 @@ const companionPrompts = {
     "Optimize event schedule"
   ],
   'harmoni': [
-    "I want to contribute to science",
-    "Suggest music for the vibe",
+    "Guide me through a vibe check",
+    "Suggest music for the mood",
     "Safety guidelines for the space",
     "Integration practices"
   ],
   'nexus': [
     "Find collaboration opportunities",
-    "Share resources with others",
+    "Connect with similar projects",
     "Map community connections",
     "Build decentralized networks"
   ],
   'base-loob': [
-    "Show me around the app",
-    "Discover new companions",
-    "Learn about features",
-    "Connect with community"
+    "How do I use LOOB?",
+    "Tell me about LOOBRARY",
+    "Add to LOOBRARY"
   ]
 };
 
-// Default prompts for anonymous users
+// Default prompts for anonymous users (same as base-loob but without resource management)
 const defaultPrompts = [
-  "Show me around the app",
-  "Find local events",
-  "Learn about features",
-  "Connect with community"
+  "How do I use LOOB?",
+  "Tell me about LOOBRARY",
+  "What can LOOB do?"
 ];
 
-const PromptSuggestionRow = ({ onPromptClick }) => {
+const PromptSuggestionRow = ({ onPromptClick, hasMessages = false }) => {
   const { activeCompanion, isAnonymous } = useGlobalState();
   
   const prompts = (!isAnonymous && activeCompanion?.id) 
     ? companionPrompts[activeCompanion.id] || defaultPrompts
     : defaultPrompts;
-  
+
   return (
-    <div className="flex flex-row flex-wrap items-center justify-center gap-3 py-6 px-2 opacity-90">
-      {prompts.map((prompt, index) => (
-        <PromptSuggestionButton
-          key={`suggestion-${index}`}
-          text={prompt}
-          onClick={() => onPromptClick(prompt)}
-        />
-      ))}
+    <div className="flex flex-col gap-4">
+      {/* Regular prompt suggestions - only show when no messages */}
+      <AnimatePresence>
+        {!hasMessages && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="flex flex-row flex-wrap items-center justify-center gap-3 py-6 px-2 opacity-90"
+          >
+            {prompts.map((prompt, index) => (
+              <PromptSuggestionButton
+                key={`suggestion-${index}`}
+                text={prompt}
+                onClick={() => onPromptClick(prompt)}
+              />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

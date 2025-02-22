@@ -72,10 +72,10 @@ export const defaultCompanions: Companion[] = [
 export const baseLoobCompanion: Companion = {
   id: 'base-loob',
   name: 'Loob',
-  description: 'Your guide to navigating the app and discovering resources',
-  systemPrompt: "Hi there! I'm Loob. I can help you navigate the app, understand its features, and discover resources.",
+  description: 'Your essential companion for two key purposes: helping you navigate and understand LOOB, and managing your contributions to the LOOBRARY',
+  systemPrompt: "Hi! I'm Loob, and I have two main roles:\n\n1. I'm your guide to understanding and using LOOB effectively. I can explain any feature or help you get started.\n\n2. I'm your dedicated assistant for adding resources to the LOOBRARY. I can help you contribute venues, gear, or talents through our streamlined upload process.\n\nWhat would you like help with?",
   icon: '/favicon.ico',
-  traits: ['Helpful', 'Knowledgeable', 'Friendly'],
+  traits: ['LOOB Guide', 'LOOBRARY Expert', 'Resource Manager'],
   level: 1,
   isBaseCompanion: true
 };

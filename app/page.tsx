@@ -5,7 +5,7 @@ import ChatModal from "../components/ChatModal";
 import ModalOverlay from "../components/ModalOverlay";
 import ConfigureModal from "../components/ConfigureModal";
 import Profile from "../components/Profile";
-import Map from "../components/Map";
+import { Map } from "../components/Map";
 import NFCReader from "../components/NFCReader";
 import AddEntry from "../components/AddEntry";
 import LoobricateProfile from "../components/LoobricateProfile";

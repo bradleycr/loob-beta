@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       }, { status: 401 });
     }
 
+    // Return all necessary loobricate data
     return NextResponse.json({
       loobricate: {
         _id: loobricate._id,
@@ -53,7 +54,14 @@ export async function POST(req: NextRequest) {
         tags: loobricate.tags || [],
         admins: loobricate.admins || [],
         members: loobricate.members || [],
-        createdAt: loobricate.createdAt
+        createdAt: loobricate.createdAt,
+        updatedAt: loobricate.updatedAt || new Date().toISOString(),
+        type: loobricate.type || 'community',
+        status: loobricate.status || 'active',
+        profilePhoto: loobricate.profilePhoto,
+        profilePhotoPath: loobricate.profilePhotoPath,
+        coverPhoto: loobricate.coverPhoto,
+        coverPhotoPath: loobricate.coverPhotoPath
       }
     });
 

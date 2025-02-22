@@ -219,6 +219,8 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
+  const [displayCount, setDisplayCount] = useState(5); // Number of items to show initially
+  const [hasMore, setHasMore] = useState(true);
 
   useEffect(() => {
     const fetchListings = async () => {
@@ -227,6 +229,7 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
         if (!response.ok) throw new Error('Failed to fetch listings');
         const data = await response.json();
         setListings(data.listings);
+        setHasMore(data.listings.length > displayCount);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load listings');
       } finally {
@@ -235,52 +238,42 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
     };
 
     fetchListings();
-  }, [currentLoobricate.id]);
+  }, [currentLoobricate.id, displayCount]);
 
-  const handleViewDetails = (listing: Listing) => {
-    // Convert listing to Offering type with proper type safety
+  const handleLoadMore = () => {
+    setDisplayCount(prev => {
+      const newCount = prev + 5;
+      setHasMore(listings.length > newCount);
+      return newCount;
+    });
+  };
+
+  const handleViewDetails = (listing: any) => {
     const offering: Offering = {
       _id: listing.id,
-      title: listing.title || 'Untitled',
-      description: listing.description || '',
-      offeringType: (listing.type?.toLowerCase() === 'venue' || 
-                    listing.type?.toLowerCase() === 'gear' || 
-                    listing.type?.toLowerCase() === 'talent') 
-                    ? listing.type.toLowerCase() as 'venue' | 'gear' | 'talent'
-                    : 'gear', // Default to 'gear' if type is invalid
-      photos: listing.photos?.gallery || [],
-      photoUrls: listing.photos?.gallery || [],
-      images: listing.photos?.gallery || [], // Required field
-      createdAt: listing.metadata?.createdAt || new Date().toISOString(),
-      location: listing.author?.location ? {
-        address: listing.author.location,
-        coordinates: [0, 0] // Default coordinates if not available
+      title: listing.title,
+      description: listing.description,
+      offeringType: listing.type.toLowerCase() as 'venue' | 'gear' | 'talent',
+      createdAt: listing.metadata.createdAt,
+      location: listing.location ? {
+        address: listing.location.address || '',
+        coordinates: [listing.location.lon, listing.location.lat]
       } : undefined,
-      pseudonym: listing.author?.name || 'Anonymous',
-      tags: listing.tags || [],
-      status: 'available',
-      loobricates: [],
-      dataType: 'offering',
-      contact: {} // Add empty contact object as it's optional
+      images: listing.photos.gallery || [],
+      contact: {
+        whatsapp: undefined,
+        telegram: undefined
+      }
     };
     setSelectedOffering(offering);
   };
 
   if (isLoading) {
-    return (
-      <div className="listings-loading">
-        <div className="loading-spinner" />
-        Loading listings...
-      </div>
-    );
+    return <div className="listings-loading">Loading listings...</div>;
   }
 
   if (error) {
-    return (
-      <div className="listings-error">
-        {error}
-      </div>
-    );
+    return <div className="listings-error">Error: {error}</div>;
   }
 
   return (
@@ -288,55 +281,67 @@ const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateD
       <div className="listings-section">
         <h3 className="listings-title">Current Listings</h3>
         {listings.length > 0 ? (
-          <div className="listings-grid">
-            {listings.map((listing) => (
-              <div key={listing.id} className="listing-card">
-                <div className="listing-image">
-                  {listing.photos.gallery[0] ? (
-                    <img 
-                      src={listing.photos.gallery[0]} 
-                      alt={listing.title}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="listing-image-placeholder">
-                      <FaImage />
-                    </div>
-                  )}
-                </div>
-                <div className="listing-content">
-                  <div className="listing-header">
-                    <h3 className="listing-title">{listing.title}</h3>
-                    <span className="listing-type">{listing.type}</span>
-                  </div>
-                  <div className="listing-meta">
-                    <span>
-                      <FaUser />
-                      {listing.author.name}
-                    </span>
-                    {listing.author.location && (
-                      <span>
-                        <FaMapMarkerAlt />
-                        {listing.author.location}
-                      </span>
+          <>
+            <div className="listings-grid">
+              {listings.slice(0, displayCount).map((listing) => (
+                <div key={listing.id} className="listing-card">
+                  <div className="listing-image">
+                    {listing.photos.gallery[0] ? (
+                      <img 
+                        src={listing.photos.gallery[0]} 
+                        alt={listing.title}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="listing-image-placeholder">
+                        <FaImage />
+                      </div>
                     )}
                   </div>
-                  <p className="listing-description">{listing.description}</p>
-                  <div className="listing-footer">
-                    <span className="listing-date">
-                      {new Date(listing.metadata.createdAt).toLocaleDateString()}
-                    </span>
-                    <button 
-                      className="listing-view-btn"
-                      onClick={() => handleViewDetails(listing)}
-                    >
-                      View Details
-                    </button>
+                  <div className="listing-content">
+                    <div className="listing-header">
+                      <h3 className="listing-title">{listing.title}</h3>
+                      <span className="listing-type">{listing.type}</span>
+                    </div>
+                    <div className="listing-meta">
+                      <span>
+                        <FaUser />
+                        {listing.author.name}
+                      </span>
+                      {listing.author.location && (
+                        <span>
+                          <FaMapMarkerAlt />
+                          {listing.author.location}
+                        </span>
+                      )}
+                    </div>
+                    <p className="listing-description">{listing.description}</p>
+                    <div className="listing-footer">
+                      <span className="listing-date">
+                        {new Date(listing.metadata.createdAt).toLocaleDateString()}
+                      </span>
+                      <button 
+                        className="listing-view-btn"
+                        onClick={() => handleViewDetails(listing)}
+                      >
+                        View Details
+                      </button>
+                    </div>
                   </div>
                 </div>
+              ))}
+            </div>
+            {hasMore && (
+              <div className="load-more-container">
+                <button 
+                  className="load-more-btn"
+                  onClick={handleLoadMore}
+                >
+                  Load More
+                </button>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         ) : (
           <div className="listings-empty">
             <h3>No Active Listings</h3>
@@ -432,11 +437,31 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       const data = await response.json();
 
       if (response.ok) {
+        // Convert the loobricate data to the correct format
+        const loobricateData: LoobricateData = {
+          id: data.loobricate._id,
+          name: data.loobricate.name,
+          description: data.loobricate.description || '',
+          addressLine1: data.loobricate.addressLine1 || '',
+          city: data.loobricate.city || '',
+          adminUsername: data.loobricate.adminUsername || '',
+          tags: data.loobricate.tags || [],
+          admins: data.loobricate.admins || [],
+          members: data.loobricate.members || [],
+          createdAt: data.loobricate.createdAt,
+          updatedAt: new Date().toISOString(),
+          type: data.loobricate.type || 'community',
+          status: 'active',
+          profilePhoto: data.loobricate.profilePhoto,
+          profilePhotoPath: data.loobricate.profilePhotoPath,
+          coverPhoto: data.loobricate.coverPhoto,
+          coverPhotoPath: data.loobricate.coverPhotoPath
+        };
+
+        setCurrentLoobricate(loobricateData);
         setActiveModal('admin');
         setUsername('');
         setPassword('');
-        // Update current loobricate with latest data
-        setCurrentLoobricate(data.loobricate);
       } else {
         setLoginError(data.details || data.error || 'Invalid credentials');
       }
@@ -456,18 +481,41 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       });
       
       if (!response.ok) {
-        throw new Error('Failed to verify loobricate update');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to verify loobricate update');
       }
       
-      const verifiedData = await response.json();
+      const data = await response.json();
+      
+      // Transform the API response into LoobricateData format
+      const verifiedData: LoobricateData = {
+        id: data._id,
+        name: data.name,
+        description: data.description || '',
+        addressLine1: data.addressLine1 || '',
+        city: data.city || '',
+        adminUsername: data.adminUsername || '',
+        tags: data.tags || [],
+        admins: data.admins || [],
+        members: data.members || [],
+        createdAt: data.createdAt,
+        updatedAt: data.updatedAt || new Date().toISOString(),
+        type: data.type || 'community',
+        status: data.status || 'active',
+        profilePhoto: data.profilePhoto,
+        profilePhotoPath: data.profilePhotoPath,
+        coverPhoto: data.coverPhoto,
+        coverPhotoPath: data.coverPhotoPath
+      };
+
       setCurrentLoobricate(verifiedData);
       if (onUpdate) {
         onUpdate(verifiedData);
       }
-      setShowAdminPanel(false);
+      setActiveModal(null);
     } catch (error) {
       console.error('Error verifying loobricate update:', error);
-      setLoginError('Failed to verify changes. Please try again.');
+      setLoginError(error instanceof Error ? error.message : 'Failed to verify changes. Please try again.');
     } finally {
       setIsUpdating(false);
     }
@@ -668,7 +716,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       </div>
 
       {activeModal === 'login' && (
-        <div className="modal-overlay">
+        <div className="modal-overlay visible">
           <div className="login-form">
             <div className="form-header">
               <h2>Admin Login</h2>
@@ -681,7 +729,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   setPassword('');
                 }}
               >
-                ×
+                <FaTimes />
               </button>
             </div>
             <div className="login-form-subtitle">
