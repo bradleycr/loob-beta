@@ -25,6 +25,40 @@ try {
   }
   bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
   console.log('Telegram bot initialized');
+
+  // Simple /start command
+  bot.command('start', async (ctx) => {
+    console.log('Received /start command from:', ctx.from);
+    try {
+      await ctx.reply(
+        "Hello! This is a test message. If you see this, the bot is working correctly! 👋",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: 'Test Button', callback_data: 'test' }]
+            ]
+          }
+        }
+      );
+      console.log('Successfully sent reply to /start command');
+    } catch (error) {
+      console.error('Error in /start command:', error);
+      throw error;
+    }
+  });
+
+  // Test button handler
+  bot.action('test', async (ctx) => {
+    console.log('Test button clicked by:', ctx.from);
+    try {
+      await ctx.reply('Button click received! 🎉');
+      console.log('Successfully sent reply to button click');
+    } catch (error) {
+      console.error('Error in button handler:', error);
+      throw error;
+    }
+  });
+
 } catch (error) {
   console.error('Failed to initialize Telegram bot:', error);
   throw error;
@@ -667,27 +701,19 @@ export async function POST(req: Request) {
       throw new Error('Telegram bot not initialized');
     }
 
-    // Log bot status
-    console.log('Bot info:', await bot.telegram.getMe());
-    console.log('Webhook info:', await bot.telegram.getWebhookInfo());
-
     // Handle the update
     console.log('Processing update...');
     try {
       await bot.handleUpdate(body);
+      console.log('Update processed successfully');
     } catch (error) {
-      if (error instanceof TelegramError) {
-        // Handle Telegram-specific errors
-      } else {
-        // Handle other errors
-      }
+      console.error('Error handling update:', error);
+      throw error;
     }
-    console.log('Update processed successfully');
     
     return NextResponse.json({ 
       ok: true,
-      timestamp: new Date().toISOString(),
-      bot_username: (await bot.telegram.getMe()).username
+      timestamp: new Date().toISOString()
     });
   } catch (error) {
     console.error('Telegram webhook error:', error);
