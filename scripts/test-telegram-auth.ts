@@ -1,31 +1,13 @@
 import { Telegram } from 'telegraf';
 import dotenv from 'dotenv';
-import { execSync } from 'child_process';
 
 dotenv.config();
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const telegram = new Telegram(TELEGRAM_BOT_TOKEN);
 
-async function getPublicUrl(): Promise<string> {
-  // Check if we're in Vercel
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`;
-  }
-
-  // For local development, use ngrok
-  try {
-    // Get ngrok public URL
-    const ngrokUrl = execSync('curl -s http://localhost:4040/api/tunnels | jq -r .tunnels[0].public_url').toString().trim();
-    if (ngrokUrl) {
-      return ngrokUrl;
-    }
-  } catch (error) {
-    console.log('Could not get ngrok URL. Make sure ngrok is running: npx ngrok http 3000');
-  }
-
-  throw new Error('No public URL available. Please set VERCEL_URL or run ngrok.');
-}
+// Your Vercel deployment URL
+const VERCEL_URL = 'loob-beta-g4kdo7py4-new-seks-team.vercel.app';
 
 async function testTelegramAuth() {
   try {
@@ -33,9 +15,8 @@ async function testTelegramAuth() {
       throw new Error('TELEGRAM_BOT_TOKEN not set in environment variables');
     }
 
-    // Get public URL
-    const baseUrl = await getPublicUrl();
-    const webhookUrl = `${baseUrl}/api/telegram/webhook`;
+    // Set webhook URL
+    const webhookUrl = `https://${VERCEL_URL}/api/telegram/webhook`;
     console.log('Setting webhook to:', webhookUrl);
     
     // Remove any existing webhook

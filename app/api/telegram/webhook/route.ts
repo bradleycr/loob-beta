@@ -9,17 +9,9 @@ export const runtime = 'edge';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 
-// Store user states in memory (consider using Redis for production)
-const userStates = new Map<number, {
-  step: 'start' | 'awaiting_pseudonym' | 'awaiting_password' | 'complete';
-  attempts: number;
-  tempData?: {
-    pseudonym?: string;
-  };
-}>();
-
 // Edge-compatible Telegram API wrapper
 async function sendTelegramMessage(chatId: number, text: string) {
+  console.log(`Sending message to chat ${chatId}: ${text}`);
   const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: {
@@ -40,22 +32,47 @@ async function sendTelegramMessage(chatId: number, text: string) {
   return response.json();
 }
 
+// Store user state in database instead of memory
+async function getUserState(chatId: number) {
+  const collection = await telegramEdgeCollection('usersandloobricates');
+  const state = await collection.findOne({
+    dataType: 'telegramState',
+    chatId: chatId
+  });
+  return state;
+}
+
+async function setUserState(chatId: number, state: any) {
+  const collection = await telegramEdgeCollection('usersandloobricates');
+  await collection.updateOne(
+    { dataType: 'telegramState', chatId: chatId },
+    { $set: { ...state, updatedAt: new Date().toISOString() } },
+    { upsert: true }
+  );
+}
+
+async function deleteUserState(chatId: number) {
+  const collection = await telegramEdgeCollection('usersandloobricates');
+  await collection.deleteOne({
+    dataType: 'telegramState',
+    chatId: chatId
+  });
+}
+
 export async function POST(req: Request) {
   try {
+    console.log('Received Telegram webhook request');
     const update = (await req.json()) as TelegramUpdate;
+    console.log('Webhook update:', JSON.stringify(update, null, 2));
     
-    // Verify webhook authenticity
-    if (!verifyTelegramWebhook(update)) {
-      console.error('Invalid webhook data received');
-      return NextResponse.json({ error: 'Invalid webhook data' }, { status: 401 });
-    }
-
     const { message } = update;
     if (!message) {
+      console.log('No message in update');
       return NextResponse.json({ ok: true });
     }
 
     const chatId = message.chat.id;
+    console.log(`Processing message from chat ${chatId}`);
 
     // Check rate limit
     if (isRateLimited(chatId)) {
@@ -64,6 +81,7 @@ export async function POST(req: Request) {
     }
 
     const text = message.text;
+    console.log(`Message text: ${text}`);
 
     // Handle commands
     if (text?.startsWith('/')) {
@@ -82,6 +100,7 @@ export async function POST(req: Request) {
 }
 
 async function handleCommand(chatId: number, command: string) {
+  console.log(`Handling command: ${command} for chat ${chatId}`);
   switch (command) {
     case '/start':
       await startAuthFlow(chatId);
@@ -95,7 +114,12 @@ async function handleCommand(chatId: number, command: string) {
 }
 
 async function startAuthFlow(chatId: number) {
-  userStates.set(chatId, { step: 'awaiting_pseudonym', attempts: 0 });
+  console.log(`Starting auth flow for chat ${chatId}`);
+  await setUserState(chatId, { 
+    step: 'awaiting_pseudonym', 
+    attempts: 0,
+    dataType: 'telegramState'
+  });
   await sendTelegramMessage(
     chatId,
     'Welcome to Loob! Please enter your pseudonym to authenticate:'
@@ -103,7 +127,8 @@ async function startAuthFlow(chatId: number) {
 }
 
 async function cancelAuthFlow(chatId: number) {
-  userStates.delete(chatId);
+  console.log(`Canceling auth flow for chat ${chatId}`);
+  await deleteUserState(chatId);
   await sendTelegramMessage(
     chatId,
     'Authentication cancelled. Use /start to begin again.'
@@ -111,7 +136,8 @@ async function cancelAuthFlow(chatId: number) {
 }
 
 async function handleAuthFlow(chatId: number, text: string, from: any) {
-  const state = userStates.get(chatId);
+  console.log(`Handling auth flow for chat ${chatId} with text: ${text}`);
+  const state = await getUserState(chatId);
   if (!state) {
     await sendTelegramMessage(
       chatId,
@@ -139,6 +165,7 @@ async function handleAuthFlow(chatId: number, text: string, from: any) {
 }
 
 async function handlePseudonymStep(chatId: number, pseudonym: string, state: any) {
+  console.log(`Handling pseudonym step for chat ${chatId} with pseudonym: ${pseudonym}`);
   const collection = await telegramEdgeCollection('usersandloobricates');
   const user = await collection.findOne({
     pseudonym: pseudonym.trim(),
@@ -148,13 +175,14 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
   if (!user) {
     state.attempts++;
     if (state.attempts >= 3) {
-      userStates.delete(chatId);
+      await deleteUserState(chatId);
       await sendTelegramMessage(
         chatId,
         'Too many failed attempts. Please use /start to try again.'
       );
       return;
     }
+    await setUserState(chatId, state);
     await sendTelegramMessage(
       chatId,
       'Pseudonym not found. Please try again:'
@@ -164,6 +192,7 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
 
   state.tempData = { pseudonym: pseudonym.trim() };
   state.step = 'awaiting_password';
+  await setUserState(chatId, state);
   await sendTelegramMessage(
     chatId,
     'Please enter your password:'
@@ -171,6 +200,7 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
 }
 
 async function handlePasswordStep(chatId: number, password: string, state: any, from: any) {
+  console.log(`Handling password step for chat ${chatId}`);
   const collection = await telegramEdgeCollection('usersandloobricates');
   const user = await collection.findOne({
     pseudonym: state.tempData?.pseudonym,
@@ -178,7 +208,7 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
   });
 
   if (!user) {
-    userStates.delete(chatId);
+    await deleteUserState(chatId);
     await sendTelegramMessage(
       chatId,
       'Authentication failed. Please use /start to try again.'
@@ -190,13 +220,14 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
   if (!isValidPassword) {
     state.attempts++;
     if (state.attempts >= 3) {
-      userStates.delete(chatId);
+      await deleteUserState(chatId);
       await sendTelegramMessage(
         chatId,
         'Too many failed attempts. Please use /start to try again.'
       );
       return;
     }
+    await setUserState(chatId, state);
     await sendTelegramMessage(
       chatId,
       'Invalid password. Please try again:'
@@ -218,23 +249,9 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
     }
   );
 
-  userStates.delete(chatId);
+  await deleteUserState(chatId);
   await sendTelegramMessage(
     chatId,
     '🎉 Successfully authenticated! Your Telegram account is now linked to your Loob account.\n\nYou can now use the bot to interact with your account and upload resources.'
   );
-}
-
-function verifyTelegramWebhook(update: any): boolean {
-  // Basic verification of update structure
-  if (!update || !update.message || !update.message.chat || !update.message.from) {
-    return false;
-  }
-
-  // Verify the chat ID is a number
-  if (typeof update.message.chat.id !== 'number') {
-    return false;
-  }
-
-  return true;
 } 
