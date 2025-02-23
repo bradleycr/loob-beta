@@ -801,11 +801,11 @@ const Map: React.FC = () => {
     if (mapInstanceRef.current && currentLocation) {
       mapInstanceRef.current.flyTo({
         center: currentLocation,
-        pitch: MAP_PITCH,
+        pitch: 60, // Higher pitch for more dramatic street-level view
         bearing: 0,
-        zoom: INITIAL_ZOOM,
-        duration: 1000,
-        essential: true // This makes the animation smoother
+        zoom: 18, // Much closer zoom for street level
+        duration: 1500, // Longer duration for smoother transition
+        essential: true
       });
     }
   };
@@ -856,52 +856,6 @@ const Map: React.FC = () => {
     <div className="map-container">
       <div ref={mapContainerRef} className="map-layer" />
 
-      {/* Tilt Controller with Arrow Buttons */}
-      <div className="tilt-controller">
-        <button
-          className="tilt-button"
-          onClick={() => {
-            const newPitch = Math.min(mapPitch + 10, 80); // Increase pitch, max 80
-            setMapPitch(newPitch); // Update the pitch state
-            mapInstanceRef.current?.setPitch(newPitch);
-          }}
-          aria-label="Increase tilt"
-        >
-          ↑
-        </button>
-        <button
-          className="tilt-button"
-          onClick={() => {
-            const newPitch = Math.max(mapPitch - 10, 0); // Decrease pitch, min 0
-            setMapPitch(newPitch); // Update the pitch state
-            mapInstanceRef.current?.setPitch(newPitch);
-          }}
-          aria-label="Decrease tilt"
-        >
-          ↓
-        </button>
-          </div>
-
-      {/* Recenter button */}
-        <button
-          className={`recenter-button ${
-          currentLocation && 
-            mapInstanceRef.current?.getCenter().toString() !== currentLocation.toString()
-          ? 'not-centered' 
-          : ''
-          }`}
-          onClick={handleRecenter}
-          aria-label="Center on my location"
-        >
-          <div className="recenter-icon" />
-        </button>
-
-      {isMapLoading && (
-        <div className="map-loading-overlay">
-          <div className="map-spinner" />
-        </div>
-      )}
-
       <MapSidebar
         nodes={nodes}
         sidebarActive={sidebarActive}
@@ -917,23 +871,63 @@ const Map: React.FC = () => {
         selectedLoobricate={selectedLoobricate}
       />
 
-      <button
-        className={`toggle-sidebar ${sidebarActive ? "attached" : "tab"}`}
-        onClick={() => toggleSidebar(false)}
-        style={{
-          position: "absolute",
-          bottom: "80px",
-          right: "20px",
-          zIndex: 1100,
-          width: "70px",
-          height: "70px",
-          fontSize: "1.5rem",
-          borderRadius: "50%",
-        }}
-        aria-label={sidebarActive ? "Close sidebar" : "Open sidebar"}
-      >
-        {sidebarActive ? "←" : "→"}
-      </button>
+      {/* Toggle sidebar tab */}
+      {!sidebarActive && (
+        <button
+          className="toggle-sidebar"
+          onClick={() => toggleSidebar(true)}
+          aria-label="Open sidebar"
+        >
+          →
+        </button>
+      )}
+
+      {/* Map Controls */}
+      <div className="map-controls">
+        <div className="tilt-controller">
+          <button
+            className="tilt-button"
+            onClick={() => {
+              const newPitch = Math.min(mapPitch + 10, 80);
+              setMapPitch(newPitch);
+              mapInstanceRef.current?.setPitch(newPitch);
+            }}
+            aria-label="Increase tilt"
+          >
+            ↑
+          </button>
+          <button
+            className="tilt-button"
+            onClick={() => {
+              const newPitch = Math.max(mapPitch - 10, 0);
+              setMapPitch(newPitch);
+              mapInstanceRef.current?.setPitch(newPitch);
+            }}
+            aria-label="Decrease tilt"
+          >
+            ↓
+          </button>
+        </div>
+
+        <button
+          className={`recenter-button ${
+            currentLocation && 
+            mapInstanceRef.current?.getCenter().toString() !== currentLocation.toString()
+            ? 'not-centered' 
+            : ''
+          }`}
+          onClick={handleRecenter}
+          aria-label="Center on my location"
+        >
+          <div className="recenter-icon" />
+        </button>
+      </div>
+
+      {isMapLoading && (
+        <div className="map-loading-overlay">
+          <div className="map-spinner" />
+        </div>
+      )}
 
       {showPreviewPopup && previewNode && popupPosition && (
         <div

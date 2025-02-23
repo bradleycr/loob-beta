@@ -1239,9 +1239,13 @@
 }
 
 .full-screen-container {
-  position: relative;
-  height: auto;
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--background-primary);
+  overflow-y: auto;
+  height: 100%;
+  min-height: 100%;
 }
 
 .loading-overlay {
@@ -1271,10 +1275,12 @@
 }
 
 .loobricate-profile-content {
-  min-height: 100vh;
-  padding: 2rem;
-  max-width: 1200px;
+  position: relative;
+  width: 100%;
+  max-width: 64rem;
   margin: 0 auto;
+  min-height: 100vh;
+  padding-bottom: 5rem;
 }
 
 /* Loading overlay */
@@ -1315,4 +1321,124 @@
   padding: 2rem;
   overflow: auto;
   z-index: 1001;
+}
+
+/* Modal container - consistent across all entry points */
+.full-screen-container {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--background-primary);
+  overflow-y: auto;
+  height: 100%;
+  min-height: 100%;
+}
+
+/* Main content wrapper */
+.loobricate-profile-content {
+  position: relative;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding-bottom: 5rem;
+}
+
+/* Container for all profile content */
+.loobricate-profile-container {
+  width: 100%;
+  background: var(--background-secondary);
+  border-radius: 0;
+  overflow: visible;
+}
+
+/* Header section with photos */
+.profile-header-section {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.cover-photo-section {
+  width: 100%;
+  height: 12rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.cover-photo-section img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-photo-wrapper {
+  position: absolute;
+  bottom: 0;
+  left: 1rem;
+  transform: translateY(50%);
+}
+
+.profile-photo {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 0.75rem;
+  border: 4px solid var(--background-primary);
+  background: var(--background-primary);
+  overflow: hidden;
+}
+
+/* Main content area */
+.main-content {
+  padding: 1rem;
+  padding-top: 4rem;
+  padding-bottom: 2rem;
+  position: relative;
+}
+
+/* Close button */
+.close-button {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 50;
+  background: rgba(34, 34, 34, 0.8);
+  backdrop-filter: blur(4px);
+  border-radius: 9999px;
+  padding: 0.5rem;
+  transition: all 0.2s ease;
+}
+
+.close-button:hover {
+  background: rgba(34, 34, 34, 0.9);
+}
+
+/* Responsive adjustments */
+@media (min-width: 768px) {
+  .loobricate-profile-container {
+    margin: 2rem 1rem;
+    border-radius: 0.5rem;
+  }
+
+  .cover-photo-section {
+    height: 16rem;
+  }
+
+  .profile-photo {
+    width: 7rem;
+    height: 7rem;
+  }
+
+  .main-content {
+    padding: 1.5rem;
+    padding-top: 4rem;
+  }
+}
+
+/* Ensure proper iOS safe area support */
+@supports (padding: env(safe-area-inset-top)) {
+  .full-screen-container {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 } 

@@ -2,17 +2,20 @@
    FULL SCREEN MAP CONTAINER
 ============================ */
 .map-container {
-  position: relative;
+  position: fixed;
+  top: var(--header-height, 4rem);
+  left: 0;
+  right: 0;
+  bottom: var(--footer-height, 3rem);
   width: 100vw;
-  max-width: 100%;
-  height: 100vh;
-  height: 100dvh; /* Use dynamic viewport height when supported */
+  height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem));
   overflow: hidden;
   background: #1a1b26; /* Dark background to prevent white flash */
   display: flex;
   flex-direction: column;
   touch-action: pan-x pan-y; /* Enable smooth touch scrolling */
   -webkit-overflow-scrolling: touch; /* Smooth iOS scrolling */
+  z-index: 1;
 }
 
 .map-layer {
@@ -21,8 +24,28 @@
   width: 100%;
   height: 100%;
   z-index: 1;
-  touch-action: none; /* Let the map library handle touch events */
-  background: #1a1b26; /* Match container background */
+  touch-action: none;
+  background: #1a1b26;
+}
+
+/* Apply grayscale only to the actual map canvas */
+.map-layer canvas {
+  filter: grayscale(100%);
+}
+
+/* Ensure no other elements have grayscale */
+.map-marker,
+.map-marker.loobricate-cluster,
+.map-marker.orbital-node,
+.user-marker,
+.user-arrow,
+.companion-marker,
+.companion-marker.nearby,
+.companion-marker:not(.nearby),
+.accuracy-circle,
+.recenter-button,
+.tilt-controller {
+  filter: none !important;
 }
 
 /* Force hardware acceleration */
@@ -36,12 +59,19 @@
   -webkit-perspective: 1000;
 }
 
-/* Remove the desktop min-height constraint */
+/* Remove max-width constraint */
 @media screen and (min-width: 1024px) {
   .map-container {
-    width: 100%;
-    height: 100vh;
-    height: 100dvh;
+    width: 100vw;
+    height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem));
+    max-width: none;
+    left: 0;
+  }
+
+  /* Show controls on desktop */
+  .tilt-controller,
+  .recenter-button {
+    display: flex !important;
   }
 }
 
@@ -82,24 +112,47 @@
 
 /* Loobricate cluster styling */
 .map-marker.loobricate-cluster {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   background: rgba(255, 181, 194, 0.9);
   border: 3px solid #ff8fa3;
-  border-radius: 50%;
+  border-radius: 12px; /* Make it square-ish with rounded corners */
   box-shadow: 0 0 20px rgba(255, 139, 163, 0.4);
   z-index: 2;
   touch-action: none;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(45deg); /* Diamond shape */
   position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  filter: none;
 }
 
-/* Size variations for clusters based on number of children */
-.loobricate-cluster.size-1 { transform: scale(0.8); }
-.loobricate-cluster.size-2 { transform: scale(0.9); }
-.loobricate-cluster.size-3 { transform: scale(1.0); }
-.loobricate-cluster.size-4 { transform: scale(1.1); }
-.loobricate-cluster.size-5 { transform: scale(1.2); }
+.map-marker.loobricate-cluster::after {
+  content: '👥'; /* People emoji to indicate community */
+  position: absolute;
+  font-size: 20px;
+  transform: rotate(-45deg); /* Counter-rotate the emoji */
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.3));
+}
+
+/* Size variations for clusters */
+.loobricate-cluster.size-1 { 
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.8);
+}
+.loobricate-cluster.size-2 { 
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.9);
+}
+.loobricate-cluster.size-3 { 
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.0);
+}
+.loobricate-cluster.size-4 { 
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
+}
+.loobricate-cluster.size-5 { 
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.2);
+}
 
 /* Orbital node styling */
 .map-marker.orbital-node {
@@ -113,6 +166,7 @@
   touch-action: none;
   transform: translate(-50%, -50%);
   position: absolute;
+  filter: none;
 }
 
 /* Type-specific colors for orbital nodes */
@@ -138,7 +192,8 @@
     z-index: 10;
   }
 
-  .loobricate-cluster:hover {
+  .map-marker.loobricate-cluster:hover {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
     box-shadow: 0 0 30px rgba(255, 139, 163, 0.6);
   }
 
@@ -155,7 +210,7 @@
     transition: transform 0.1s ease;
   }
 
-  .loobricate-cluster:active {
+  .map-marker.loobricate-cluster:active {
     box-shadow: 0 0 15px rgba(255, 139, 163, 0.3);
   }
 
@@ -167,7 +222,7 @@
 /* Mobile-specific optimizations */
 @media (max-width: 768px) {
   .map-container {
-    height: calc(100vh - env(safe-area-inset-bottom)); /* Account for iOS safe areas */
+    height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem) - env(safe-area-inset-bottom));
   }
 
   .loobricate-cluster {
@@ -195,7 +250,7 @@
 /* iOS-specific fixes */
 @supports (-webkit-touch-callout: none) {
   .map-container {
-    height: -webkit-fill-available;
+    height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem) - env(safe-area-inset-bottom));
   }
   .map-layer {
     height: 100%;
@@ -681,6 +736,7 @@
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   transform-origin: center;
+  filter: none;
 }
 
 /* Smooth rotation transition for desktop */
@@ -752,6 +808,7 @@
   backdrop-filter: blur(8px);
   z-index: 1000;
   transition: all 0.3s ease;
+  filter: none;
 }
 
 .recenter-button:hover {
@@ -819,6 +876,7 @@
   border-radius: 8px;
   padding: 8px;
   gap: 8px; /* Space between buttons */
+  filter: none;
 }
 
 .tilt-slider {
@@ -915,6 +973,7 @@
   animation: accuracyPulse 2s infinite ease-in-out;
   will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
+  filter: none;
 }
 
 @keyframes accuracyPulse {
@@ -1173,6 +1232,7 @@
   position: relative;
   transform-origin: center;
   animation: pulse 2s ease-in-out infinite;
+  filter: none;
 }
 
 .companion-indicator {
@@ -1180,9 +1240,19 @@
   top: -20px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  background-image: url('/favicon.ico');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
   filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5));
   animation: float 3s ease-in-out infinite;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Pulsing Ring */
@@ -1280,6 +1350,7 @@
   transition: all 0.3s ease;
   transform-origin: center bottom;
   position: relative;
+  filter: none;
 }
 
 .companion-marker::before {
@@ -1299,6 +1370,7 @@
   background: rgba(255, 148, 148, 0.2);
   border-color: rgba(255, 148, 148, 0.8);
   animation: markerFloat 3s ease-in-out infinite;
+  filter: none;
 }
 
 .companion-marker.nearby::before {
@@ -1317,12 +1389,12 @@
 }
 
 .companion-marker:not(.nearby) {
-  filter: grayscale(1) opacity(0.5);
+  filter: none;
   animation: markerIdle 4s ease-in-out infinite;
 }
 
 .companion-marker:not(.nearby):hover {
-  filter: grayscale(0.5) opacity(0.7);
+  filter: none;
 }
 
 .companion-marker:not(.nearby):hover::after {
@@ -1416,7 +1488,7 @@
 /* iOS Specific Fixes */
 @supports (-webkit-touch-callout: none) {
   .map-container {
-    height: -webkit-fill-available;
+    height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem) - env(safe-area-inset-bottom));
   }
 }
 
@@ -1446,4 +1518,209 @@
   .modal-overlay {
     padding: 0;
   }
+}
+
+.user-location-marker {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  transform: translateY(-50%);
+  cursor: pointer;
+  z-index: 2;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.user-location-marker::after {
+  content: '👤';
+  line-height: 1;
+}
+
+@media (max-width: 768px) {
+  .user-location-marker {
+    width: 28px;
+    height: 28px;
+    font-size: 20px;
+  }
+}
+
+/* Add a small arrow for reopening sidebar */
+.sidebar-toggle-mini {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  width: 32px;
+  height: 32px;
+  background: rgba(26, 27, 38, 0.95);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.sidebar-toggle-mini:hover {
+  transform: scale(1.1);
+}
+
+@media screen and (min-width: 769px) {
+  .sidebar-toggle-mini {
+    display: flex;
+  }
+  
+  .sidebar-container:not(.active) + .sidebar-toggle-mini {
+    display: flex;
+  }
+  
+  .sidebar-container.active + .sidebar-toggle-mini {
+    display: none;
+  }
+}
+
+/* Map Controls Container */
+.map-controls {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  z-index: 1000;
+}
+
+/* Update tilt controller positioning */
+.tilt-controller {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(26, 27, 38, 0.95);
+  padding: 8px;
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Ensure controls are visible on desktop */
+@media screen and (min-width: 1024px) {
+  .map-controls {
+    display: flex !important;
+  }
+  
+  .tilt-controller {
+    display: flex !important;
+  }
+  
+  .recenter-button {
+    display: flex !important;
+  }
+}
+
+/* Mobile adjustments */
+@media screen and (max-width: 768px) {
+  .map-controls {
+    bottom: 80px; /* Adjust for mobile spacing */
+  }
+}
+
+/* Update existing recenter button styles */
+.recenter-button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: rgba(26, 27, 38, 0.95);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
+}
+
+/* Sidebar Toggle Tab */
+.toggle-sidebar {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 80px;
+  background: rgba(26, 27, 38, 0.95);
+  border: none;
+  border-radius: 0 8px 8px 0;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.3s ease;
+}
+
+.toggle-sidebar:hover {
+  background: rgba(26, 27, 38, 0.98);
+  width: 36px;
+}
+
+/* Companion-specific styles */
+.companion-indicator.logis {
+  filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5)) brightness(1.2) saturate(1.2);
+}
+
+.companion-indicator.harmoni {
+  filter: drop-shadow(0 0 10px rgba(148, 255, 192, 0.5)) brightness(1.2) saturate(1.2);
+}
+
+.companion-indicator.nexus {
+  filter: drop-shadow(0 0 10px rgba(148, 192, 255, 0.5)) brightness(1.2) saturate(1.2);
+}
+
+.companion-indicator.base-loob {
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.5)) brightness(1.2);
+}
+
+/* Update floating animation */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0) translateX(-50%);
+  }
+  50% {
+    transform: translateY(-10px) translateX(-50%);
+  }
+}
+
+.companion-indicator {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  background-image: url('/favicon.ico');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5));
+  animation: float 3s ease-in-out infinite;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
 }

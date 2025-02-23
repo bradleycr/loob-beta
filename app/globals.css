@@ -12,7 +12,7 @@
   --text-primary: #ffffff;
   --text-secondary: #a6aaae;
   --text-tertiary: #6b6f73;
-  --background-primary: #121212;
+  --background-primary: #1a1b26;
   --background-secondary: #232323;
   --background-soft: #1e1e1e;
   --border-primary: #3a3a3a;
@@ -79,14 +79,12 @@
 html, body {
   height: 100%;
   width: 100%;
-  max-width: 100vw;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-family: 'Nunito', 'Varela Round', sans-serif;
-  font-size: var(--font-size-default);
-  background-color: var(--background-primary, #121212);
-  color: var(--text-primary, #ffffff);
+  background-color: #121212;
+  color: #ffffff;
 }
 
 /* ============= Global Styles ============= */
@@ -526,33 +524,23 @@ html, body {
 
 /* Add these layout styles near the top after your variables */
 .app-layout {
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  position: relative;
-  overflow: hidden;
+  min-height: 100vh;
+  background: var(--background-primary);
 }
 
 .app-content {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  height: calc(100vh - var(--header-height) - var(--footer-height));
-  margin-top: var(--header-height);
-  margin-bottom: var(--footer-height);
-  overflow-y: auto;
   position: relative;
+  padding-top: var(--header-height);
+  padding-bottom: var(--footer-height);
 }
 
 .content-container {
-  width: 100%;
-  max-width: var(--max-content-width);
-  margin: 0 auto;
-  padding: 1rem var(--side-padding);
-  height: 100%;
   position: relative;
+  width: 100%;
+  height: 100%;
 }
 
 /* Full-screen component handling */
@@ -590,4 +578,28 @@ html, body {
     border-radius: 0;
     max-width: none;
   }
+}
+
+/* Remove tap highlight on mobile */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Basic form element styling */
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+}
+
+/* Remove focus outlines for mouse users, keep for keyboard */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Keep focus indicators for keyboard users */
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }

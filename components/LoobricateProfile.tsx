@@ -640,73 +640,81 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
         />
       ) : (
         <div className="loobricate-profile-content">
+          <button 
+            className="close-button" 
+            onClick={onClose}
+            aria-label="Close profile"
+          >
+            <FaTimes />
+          </button>
+
           <div className="loobricate-profile-container">
-            <div className="profile-container">
-              <div className="profile-box">
-                <button className="close-button" onClick={onClose}>
-                  <FaTimes />
-                </button>
-
-                {/* Photo Section */}
-                <div className="visualization-container" style={{ position: 'relative' }}>
-                  <div className="cover-photo-section">
-                    {currentLoobricate.coverPhoto ? (
-                      <img src={currentLoobricate.coverPhoto} alt="Cover" />
-                    ) : (
-                      <div className="cover-photo-placeholder"><FaImage /></div>
-                    )}
+            <div className="profile-header-section">
+              <div className="cover-photo-section">
+                {currentLoobricate.coverPhoto ? (
+                  <img 
+                    src={currentLoobricate.coverPhoto} 
+                    alt="Cover" 
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="cover-photo-placeholder">
+                    <FaImage />
                   </div>
-                  <div className="profile-photo-wrapper">
-                    <div className="profile-photo">
-                      {currentLoobricate.profilePhoto ? (
-                        <img src={currentLoobricate.profilePhoto} alt="Profile" />
-                      ) : (
-                        <div className="profile-photo-placeholder"><FaUserCircle /></div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Scrollable Content */}
-                <div className="main-content">
-                  <div className="loobricate-header">
-                    <h2>{currentLoobricate.name}</h2>
-                    <p className="description">{currentLoobricate.description}</p>
-                  </div>
-
-                  {error && <div className="error-message">{error}</div>}
-
-                  {/* Restored Content Sections */}
-                  <div className="profile-section">
-                    <h2 className="section-heading">Details</h2>
-                    <InfoSection currentLoobricate={currentLoobricate} />
-                  </div>
-
-                  <div className="profile-section">
-                    <h2 className="section-heading">Community Vibe</h2>
-                    <VibeSection 
-                      currentLoobricate={currentLoobricate}
-                      showVibeComparison={showVibeComparison}
-                      onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
+                )}
+              </div>
+              
+              <div className="profile-photo-wrapper">
+                <div className="profile-photo">
+                  {currentLoobricate.profilePhoto ? (
+                    <img 
+                      src={currentLoobricate.profilePhoto} 
+                      alt="Profile" 
+                      loading="lazy"
                     />
-                  </div>
-
-                  <div className="profile-section">
-                    <h2 className="section-heading">Listings</h2>
-                    <ListingsSection currentLoobricate={currentLoobricate} />
-                  </div>
-
-                  {!isAdmin && (
-                    <button 
-                      className="admin-login-button"
-                      onClick={() => setActiveModal('admin')}
-                    >
-                      Admin Login
-                    </button>
+                  ) : (
+                    <div className="profile-photo-placeholder">
+                      <FaUserCircle />
+                    </div>
                   )}
                 </div>
               </div>
             </div>
+
+            <main className="main-content">
+              <div className="loobricate-header">
+                <h1 className="text-2xl md:text-3xl font-bold mb-2">
+                  {currentLoobricate.name}
+                </h1>
+                <p className="text-gray-400">
+                  {currentLoobricate.description}
+                </p>
+              </div>
+
+              {/* Rest of the content sections */}
+              <div className="space-y-8 mt-8">
+                <InfoSection currentLoobricate={currentLoobricate} />
+                <VibeSection 
+                  currentLoobricate={currentLoobricate}
+                  showVibeComparison={showVibeComparison}
+                  onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
+                />
+                <ListingsSection currentLoobricate={currentLoobricate} />
+              </div>
+
+              {!isAdmin && (
+                <div className="mt-8 pt-8 border-t border-gray-800">
+                  <button 
+                    className="w-full bg-gradient-to-r from-brand-peach to-brand-rose 
+                             text-dark font-semibold py-3 px-4 rounded-lg
+                             hover:opacity-90 transition-opacity"
+                    onClick={() => setActiveModal('admin')}
+                  >
+                    Admin Login
+                  </button>
+                </div>
+              )}
+            </main>
           </div>
         </div>
       )}
