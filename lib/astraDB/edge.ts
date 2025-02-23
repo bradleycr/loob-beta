@@ -6,84 +6,132 @@ const ASTRA_DB_APPLICATION_TOKEN = process.env.ASTRA_DB_APPLICATION_TOKEN!;
 export async function telegramEdgeCollection(collectionName: string) {
   const headers = {
     'Content-Type': 'application/json',
-    'X-Cassandra-Token': ASTRA_DB_APPLICATION_TOKEN,
+    'Authorization': `Bearer ${ASTRA_DB_APPLICATION_TOKEN}`,
   };
+
+  const baseUrl = `${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}`;
 
   return {
     find: async (query: any) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/find`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ filter: query }),
-      });
+      try {
+        const response = await fetch(`${baseUrl}/find`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ 
+            filter: query,
+            options: {
+              projection: { _id: 1 }
+            }
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error(`AstraDB find failed: ${response.statusText}`);
+        if (!response.ok) {
+          throw new Error(`AstraDB find failed: ${response.status} ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        return data.data || [];
+      } catch (error) {
+        console.error('AstraDB find error:', error);
+        throw error;
       }
-
-      const data = await response.json();
-      return data.data || [];
     },
 
-    // For single document queries, use find and take first result
     findFirst: async (query: any) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/find`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ 
-          filter: query,
-          options: {
-            limit: 1
-          }
-        }),
-      });
+      try {
+        const results = await fetch(`${baseUrl}/find`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ 
+            filter: query,
+            options: {
+              projection: { _id: 1 },
+              limit: 1
+            }
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error(`AstraDB findFirst failed: ${response.statusText}`);
+        if (!results.ok) {
+          throw new Error(`AstraDB find failed: ${results.status} ${results.statusText}`);
+        }
+
+        const data = await results.json();
+        return (data.data || [])[0] || null;
+      } catch (error) {
+        console.error('AstraDB findFirst error:', error);
+        throw error;
       }
-
-      const data = await response.json();
-      return (data.data || [])[0] || null;
     },
 
     updateOne: async (query: any, update: any, options: any = {}) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/update`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          filter: query,
-          update: update,
-          options: {
-            ...options,
-            limit: 1
-          }
-        }),
-      });
+      try {
+        const response = await fetch(`${baseUrl}/update`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            filter: query,
+            update: update,
+            options: {
+              ...options,
+              limit: 1
+            }
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error(`AstraDB updateOne failed: ${response.statusText}`);
+        if (!response.ok) {
+          throw new Error(`AstraDB updateOne failed: ${response.status} ${response.statusText}`);
+        }
+
+        return response.json();
+      } catch (error) {
+        console.error('AstraDB updateOne error:', error);
+        throw error;
       }
-
-      return response.json();
     },
 
     deleteOne: async (query: any) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/delete`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          filter: query,
-          options: {
-            limit: 1
-          }
-        }),
-      });
+      try {
+        const response = await fetch(`${baseUrl}/delete`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            filter: query,
+            options: {
+              limit: 1
+            }
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error(`AstraDB deleteOne failed: ${response.statusText}`);
+        if (!response.ok) {
+          throw new Error(`AstraDB deleteOne failed: ${response.status} ${response.statusText}`);
+        }
+
+        return response.json();
+      } catch (error) {
+        console.error('AstraDB deleteOne error:', error);
+        throw error;
       }
+    },
 
-      return response.json();
+    insertOne: async (document: any) => {
+      try {
+        const response = await fetch(`${baseUrl}/insert`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            document
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`AstraDB insertOne failed: ${response.status} ${response.statusText}`);
+        }
+
+        return response.json();
+      } catch (error) {
+        console.error('AstraDB insertOne error:', error);
+        throw error;
+      }
     }
   };
 } 
