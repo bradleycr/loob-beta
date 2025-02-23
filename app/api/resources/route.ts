@@ -1,7 +1,21 @@
 import { NextResponse } from 'next/server';
-import { telegramEdgeCollection } from '@/lib/astraDB/edge';
+import { AstraDB } from "@datastax/astra-db-ts";
 
-export const runtime = 'edge';
+// Initialize AstraDB
+const astraDb = new AstraDB(
+  process.env.ASTRA_DB_APPLICATION_TOKEN!,
+  process.env.ASTRA_DB_ENDPOINT!,
+  process.env.ASTRA_DB_NAMESPACE!
+);
+
+async function getCollection(name: string) {
+  try {
+    return await astraDb.collection(name);
+  } catch (error) {
+    console.error(`Error accessing ${name} collection:`, error);
+    throw new Error('Database connection failed');
+  }
+}
 
 // Function to transfer image from Telegram to Supabase
 async function transferImageToSupabase(fileId: string, userId: string): Promise<string> {
@@ -81,7 +95,7 @@ export async function POST(req: Request) {
     }
 
     // Get the collection
-    const collection = await telegramEdgeCollection('library');
+    const collection = await getCollection('library');
 
     // Process photos if any
     const photoUrls: string[] = [];

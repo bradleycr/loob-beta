@@ -4,11 +4,12 @@ import { verifyTelegramData } from '@/lib/telegram/auth';
 import { verifyTelegramPassword } from '@/lib/crypto/edge';
 import { TelegramUpdate, TelegramUser } from '@/lib/telegram/types';
 import { isRateLimited } from '@/lib/telegram/rateLimit';
-import { createChatCompletionWithFallback } from '@/app/api/chat/route';
 
 export const runtime = 'edge';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY!;
+const TOGETHER_API_KEY = process.env.TOGETHER_API_KEY!;
 
 // Resource upload state type
 interface ResourceUploadState {
@@ -560,38 +561,45 @@ async function handleChat(chatId: number, message: string, user: any) {
   });
 
   try {
-    // Get chat completion
-    const completion = await createChatCompletionWithFallback(state.messages);
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-3.5-turbo',
+        messages: state.messages,
+        stream: true,
+        temperature: 0.7,
+        max_tokens: 1000
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`OpenAI API error: ${response.status}`);
+    }
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
     let assistantMessage = '';
 
-    if (completion.type === 'openai') {
-      for await (const chunk of completion.response) {
-        if (chunk.choices[0]?.delta?.content) {
-          assistantMessage += chunk.choices[0].delta.content;
-        }
-      }
-    } else {
-      // Handle Together.ai response
-      const reader = completion.response.body!.getReader();
-      const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        
-        const chunk = decoder.decode(value);
-        const lines = chunk.split('\n');
-        
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              if (data.choices[0]?.delta?.content) {
-                assistantMessage += data.choices[0].delta.content;
-              }
-            } catch (e) {
-              // Skip invalid JSON
+      const chunk = decoder.decode(value);
+      const lines = chunk.split('\n');
+      
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.choices[0]?.delta?.content) {
+              assistantMessage += data.choices[0].delta.content;
             }
+          } catch (e) {
+            // Skip invalid JSON
           }
         }
       }
@@ -608,11 +616,12 @@ async function handleChat(chatId: number, message: string, user: any) {
 
     // Send response to user
     await sendTelegramMessage(chatId, assistantMessage);
+
   } catch (error) {
     console.error('Chat error:', error);
     await sendTelegramMessage(
       chatId,
-      'Sorry, I encountered an error while processing your message. Please try again.'
+      '🌧️ I encountered an error while processing your message. Please try again.'
     );
   }
 } 
