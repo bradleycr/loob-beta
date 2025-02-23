@@ -642,13 +642,13 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
         <div className="loobricate-profile-content">
           <div className="loobricate-profile-container">
             <div className="profile-container">
-              <div className="profile-box" style={{ position: 'relative' }}>
+              <div className="profile-box">
                 <button className="close-button" onClick={onClose}>
                   <FaTimes />
                 </button>
 
                 {/* Photo Section */}
-                <div className="visualization-container">
+                <div className="visualization-container" style={{ position: 'relative' }}>
                   <div className="cover-photo-section">
                     {currentLoobricate.coverPhoto ? (
                       <img src={currentLoobricate.coverPhoto} alt="Cover" />
@@ -668,11 +668,7 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                 </div>
 
                 {/* Scrollable Content */}
-                <div className="main-content" style={{ 
-                  maxHeight: 'calc(100vh - 200px)',
-                  overflowY: 'auto',
-                  paddingBottom: '2rem'
-                }}>
+                <div className="main-content">
                   <div className="loobricate-header">
                     <h2>{currentLoobricate.name}</h2>
                     <p className="description">{currentLoobricate.description}</p>

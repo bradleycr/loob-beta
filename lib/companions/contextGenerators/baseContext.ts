@@ -132,7 +132,6 @@ Error Handling:
   }
 
   protected formatDocument(doc: any): string {
-    // Add type-specific emojis and formatting
     const typeEmoji = {
       venue: '🏢',
       gear: '⚙️',
@@ -140,13 +139,14 @@ Error Handling:
       community: '👥'
     }[doc.offeringType] || '📌';
 
+    // Create a special markup that can be parsed by the chat UI
     return `
-    ━━━━━━━━━━━━━━━━━
-    ${typeEmoji} ${doc.title}
-    ↳ Type: ${doc.offeringType}
-    ↳ Location: ${doc.location || 'Unknown'}
-    ↳ Key Detail: ${(doc.description || '').substring(0, 80)}...
-    `.trim();
+    <resource-card id="${doc._id}">
+      ${typeEmoji} ${doc.title}
+      ↳ Type: ${doc.offeringType}
+      ↳ Location: ${doc.location?.address || 'Unknown'}
+      ↳ Key Detail: ${(doc.description || '').substring(0, 80)}...
+    </resource-card>`;
   }
 
   public async generateContext(latestMessage: string, contextPath: string): Promise<string> {
@@ -175,7 +175,7 @@ Error Handling:
         const contextFacts = documents.map(doc => this.formatDocument(doc));
         return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
           `✅ LOOBRARY MATCHES ✅\n${contextFacts.join("\n")}\n\n` +
-          `Need more details on any of these? Just ask!`
+          `Click 'More Details' on any resource to view full information!`
         );
       } else {
         return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]",

@@ -9,6 +9,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { LoobricateData } from '../types/loobricate';
 import type { Survey } from '../types/survey';
+import OfferingProfile from './OfferingProfile';
 
 interface InteractiveElement {
   type: 'survey' | 'loobricate' | 'link' | 'action' | 'choice';
@@ -106,6 +107,8 @@ const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ 
   const [currentState, setCurrentState] = useState<string>('initial');
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [selectedOffering, setSelectedOffering] = useState<string | null>(null);
+  const [offeringData, setOfferingData] = useState<any>(null);
 
   useEffect(() => {
     const fetchModalData = async () => {
@@ -153,12 +156,27 @@ const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ 
     }
   };
 
+  const handleResourceClick = async (resourceId: string) => {
+    try {
+      // Fetch the full resource data
+      const response = await fetch(`/api/offerings/${resourceId}`);
+      const data = await response.json();
+      setOfferingData(data);
+      setSelectedOffering(resourceId);
+    } catch (error) {
+      console.error('Error fetching offering details:', error);
+    }
+  };
+
   const renderContent = () => {
     if (role === 'assistant') {
       try {
         const structuredContent: StructuredContent = JSON.parse(content.content);
         
         if (structuredContent.text) {
+          const parts = structuredContent.text.split(/<resource-card.*?<\/resource-card>/g);
+          const resources = structuredContent.text.match(/<resource-card.*?<\/resource-card>/g) || [];
+          
           return (
             <motion.div
               className={`bubble-content ${structuredContent.visualState?.mood || ''}`}
@@ -172,7 +190,29 @@ const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ 
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.1 }}
               >
-                {structuredContent.text}
+                {parts.map((part, index) => {
+                  const resource = resources[index];
+                  if (!resource) return part;
+
+                  // Extract resource ID and content
+                  const id = resource.match(/id="(.*?)"/)?.[1];
+                  const resourceContent = resource.replace(/<\/?resource-card.*?>/g, '');
+
+                  return (
+                    <>
+                      {part}
+                      <div className="resource-card">
+                        {resourceContent}
+                        <button 
+                          className="more-details-btn"
+                          onClick={() => handleResourceClick(id!)}
+                        >
+                          More Details
+                        </button>
+                      </div>
+                    </>
+                  );
+                })}
               </motion.div>
 
               {feedback && (
@@ -284,6 +324,15 @@ const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ 
       ) :
         null
       }
+      {selectedOffering && offeringData && (
+        <OfferingProfile
+          offering={offeringData}
+          onClose={() => {
+            setSelectedOffering(null);
+            setOfferingData(null);
+          }}
+        />
+      )}
     </div>
   )
 })
