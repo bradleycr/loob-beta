@@ -9,6 +9,17 @@ export const runtime = 'edge';
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 
+// Resource upload state type
+interface ResourceUploadState {
+  step: 'type' | 'title' | 'description' | 'photos' | 'complete';
+  data: {
+    offeringType?: 'venue' | 'gear' | 'talent';
+    title?: string;
+    description?: string;
+    photos?: string[];
+  };
+}
+
 // Edge-compatible Telegram API wrapper
 async function sendTelegramMessage(chatId: number, text: string) {
   console.log(`Sending message to chat ${chatId}: ${text}`);
@@ -58,6 +69,16 @@ async function deleteUserState(chatId: number) {
   });
 }
 
+// Get user by Telegram ID
+async function getUserByTelegramId(telegramId: string) {
+  const collection = await telegramEdgeCollection('usersandloobricates');
+  const users = await collection.find({
+    dataType: 'userAccount',
+    telegramId: telegramId
+  });
+  return users[0];
+}
+
 export async function POST(req: Request) {
   try {
     console.log('Received Telegram webhook request');
@@ -88,8 +109,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    // Handle authentication flow
-    await handleAuthFlow(chatId, text || '', message.from);
+    // Check if user is authenticated
+    const user = await getUserByTelegramId(message.from?.id.toString() || '');
+    if (!user) {
+      // If not authenticated and not in auth flow, prompt to authenticate
+      const state = await getUserState(chatId);
+      if (!state?.step?.startsWith('awaiting_')) {
+        await sendTelegramMessage(
+          chatId,
+          'Please authenticate first using /start'
+        );
+        return NextResponse.json({ ok: true });
+      }
+      // Handle authentication flow
+      await handleAuthFlow(chatId, text || '', message.from);
+    } else {
+      // Handle resource upload flow or other authenticated actions
+      await handleAuthenticatedMessage(chatId, message, user);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -107,8 +144,210 @@ async function handleCommand(chatId: number, command: string) {
     case '/cancel':
       await cancelAuthFlow(chatId);
       break;
+    case '/add':
+      await startResourceUpload(chatId);
+      break;
+    case '/help':
+      await sendTelegramMessage(
+        chatId,
+        'Available commands:\n' +
+        '/start - Authenticate with your Loob account\n' +
+        '/add - Add a new resource to LOOBRARY\n' +
+        '/cancel - Cancel current operation\n' +
+        '/help - Show this help message'
+      );
+      break;
     default:
-      await sendTelegramMessage(chatId, 'Unknown command. Use /start to begin authentication.');
+      await sendTelegramMessage(chatId, 'Unknown command. Use /help to see available commands.');
+  }
+}
+
+async function startResourceUpload(chatId: number) {
+  const user = await getUserByTelegramId(chatId.toString());
+  if (!user) {
+    await sendTelegramMessage(
+      chatId,
+      'Please authenticate first using /start'
+    );
+    return;
+  }
+
+  await setUserState(chatId, {
+    dataType: 'telegramState',
+    chatId: chatId,
+    flow: 'resource',
+    step: 'type',
+    data: {}
+  });
+
+  await sendTelegramMessage(
+    chatId,
+    'What type of resource would you like to add?\n\n' +
+    '1. Venue/Space\n' +
+    '2. Gear/Equipment\n' +
+    '3. Talent/Service\n\n' +
+    'Please reply with the number or type.'
+  );
+}
+
+async function handleAuthenticatedMessage(chatId: number, message: any, user: any) {
+  const state = await getUserState(chatId);
+  if (!state || state.flow !== 'resource') {
+    await sendTelegramMessage(
+      chatId,
+      'Use /add to start adding a resource, or /help to see all commands.'
+    );
+    return;
+  }
+
+  try {
+    switch (state.step) {
+      case 'type': {
+        const type = parseResourceType(message.text);
+        if (!type) {
+          await sendTelegramMessage(
+            chatId,
+            'Please choose a valid type:\n\n' +
+            '1. Venue/Space\n' +
+            '2. Gear/Equipment\n' +
+            '3. Talent/Service'
+          );
+          return;
+        }
+
+        await setUserState(chatId, {
+          ...state,
+          step: 'title',
+          data: { ...state.data, offeringType: type }
+        });
+
+        await sendTelegramMessage(
+          chatId,
+          'Great! What would you like to title this resource?'
+        );
+        break;
+      }
+
+      case 'title': {
+        await setUserState(chatId, {
+          ...state,
+          step: 'description',
+          data: { ...state.data, title: message.text }
+        });
+
+        await sendTelegramMessage(
+          chatId,
+          'Please provide a detailed description of your resource.'
+        );
+        break;
+      }
+
+      case 'description': {
+        await setUserState(chatId, {
+          ...state,
+          step: 'photos',
+          data: { ...state.data, description: message.text }
+        });
+
+        await sendTelegramMessage(
+          chatId,
+          'You can now send photos of your resource (optional).\n' +
+          'Send /done when finished or if you don\'t want to add photos.'
+        );
+        break;
+      }
+
+      case 'photos': {
+        if (message.text === '/done') {
+          await submitResource(chatId, state.data, user);
+        } else if (message.photo) {
+          // Get the largest photo (last in array)
+          const photo = message.photo[message.photo.length - 1];
+          const photos = state.data.photos || [];
+          
+          await setUserState(chatId, {
+            ...state,
+            data: { 
+              ...state.data, 
+              photos: [...photos, photo.file_id]
+            }
+          });
+
+          await sendTelegramMessage(
+            chatId,
+            `Photo added! Send more photos or /done to finish.`
+          );
+        } else {
+          await sendTelegramMessage(
+            chatId,
+            'Please send a photo or use /done to finish.'
+          );
+        }
+        break;
+      }
+    }
+  } catch (error) {
+    console.error('Error in resource upload flow:', error);
+    await sendTelegramMessage(
+      chatId,
+      'An error occurred. Please try again or use /cancel to start over.'
+    );
+  }
+}
+
+function parseResourceType(text: string): 'venue' | 'gear' | 'talent' | null {
+  const normalized = text.toLowerCase().trim();
+  
+  if (['1', 'venue', 'space'].includes(normalized)) return 'venue';
+  if (['2', 'gear', 'equipment'].includes(normalized)) return 'gear';
+  if (['3', 'talent', 'service'].includes(normalized)) return 'talent';
+  
+  return null;
+}
+
+async function submitResource(chatId: number, data: any, user: any) {
+  try {
+    // Prepare resource data
+    const resourceData = {
+      dataType: 'userEntry',
+      title: data.title,
+      description: data.description,
+      offeringType: data.offeringType,
+      photos: data.photos || [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'active',
+      createdBy: user._id,
+      creatorPseudonym: user.pseudonym,
+      pseudonym: user.pseudonym,
+      email: user.email,
+      phone: user.phone
+    };
+
+    // Submit to API
+    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/resources`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(resourceData)
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to submit resource');
+    }
+
+    // Clear state and send success message
+    await deleteUserState(chatId);
+    await sendTelegramMessage(
+      chatId,
+      '🎉 Resource successfully added to LOOBRARY!\n\n' +
+      'Use /add to add another resource.'
+    );
+  } catch (error) {
+    console.error('Error submitting resource:', error);
+    await sendTelegramMessage(
+      chatId,
+      'Failed to submit resource. Please try again or contact support.'
+    );
   }
 }
 

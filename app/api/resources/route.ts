@@ -1,67 +1,69 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '../../../lib/astraDB';
-import { supabase } from '../../../lib/supabase/client';
+import { AstraDB } from "@datastax/astra-db-ts";
 
-// Helper function to download and upload image from Telegram to Supabase
-async function transferImageToSupabase(telegramUrl: string, userId: string): Promise<string> {
+// Initialize AstraDB
+const astraDb = new AstraDB(
+  process.env.ASTRA_DB_APPLICATION_TOKEN!,
+  process.env.ASTRA_DB_ENDPOINT!,
+  process.env.ASTRA_DB_NAMESPACE!
+);
+
+async function getCollection(name: string) {
   try {
-    // Download image from Telegram
-    const response = await fetch(telegramUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to download image from Telegram: ${response.statusText}`);
+    return await astraDb.collection(name);
+  } catch (error) {
+    console.error(`Error accessing ${name} collection:`, error);
+    throw new Error('Database connection failed');
+  }
+}
+
+// Function to transfer image from Telegram to Supabase
+async function transferImageToSupabase(fileId: string, userId: string): Promise<string> {
+  try {
+    // 1. Get file path from Telegram
+    const getFileResponse = await fetch(
+      `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`
+    );
+    
+    if (!getFileResponse.ok) {
+      throw new Error('Failed to get file info from Telegram');
     }
+
+    const fileInfo = await getFileResponse.json();
+    const filePath = fileInfo.result.file_path;
+
+    // 2. Download file from Telegram
+    const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${filePath}`;
+    const fileResponse = await fetch(fileUrl);
     
-    const contentType = response.headers.get('content-type');
-    if (!contentType?.startsWith('image/')) {
-      throw new Error('Invalid content type: File is not an image');
+    if (!fileResponse.ok) {
+      throw new Error('Failed to download file from Telegram');
     }
-    
-    const buffer = await response.arrayBuffer();
-    const size = buffer.byteLength;
-    
-    // Check file size (5MB limit)
-    if (size > 5 * 1024 * 1024) {
-      throw new Error('Image file size exceeds 5MB limit');
-    }
-    
-    // Upload to Supabase with retry logic
-    const fileName = `telegram-${Date.now()}-${Math.random().toString(36).substring(7)}.jpg`;
-    let retries = 3;
-    let lastError;
-    
-    while (retries > 0) {
-      try {
-        const { data, error } = await supabase.storage
-          .from('entry-photos')
-          .upload(`${userId}/${fileName}`, buffer, {
-            contentType: contentType,
-            upsert: false
-          });
 
-        if (error) throw error;
+    const fileBlob = await fileResponse.blob();
 
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('entry-photos')
-          .getPublicUrl(`${userId}/${fileName}`);
-
-        // Verify URL is accessible
-        const verifyResponse = await fetch(urlData.publicUrl, { method: 'HEAD' });
-        if (!verifyResponse.ok) {
-          throw new Error('Failed to verify uploaded image URL');
-        }
-
-        return urlData.publicUrl;
-      } catch (error) {
-        lastError = error;
-        retries--;
-        if (retries > 0) {
-          await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second before retry
-        }
+    // 3. Upload to Supabase
+    const timestamp = Date.now();
+    const fileName = `telegram_${userId}_${timestamp}.${filePath.split('.').pop()}`;
+    const supabaseUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${fileName}`;
+    
+    const uploadResponse = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/entry-photos/${fileName}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${process.env.SUPABASE_SERVICE_KEY}`,
+          'Content-Type': fileBlob.type
+        },
+        body: fileBlob
       }
+    );
+
+    if (!uploadResponse.ok) {
+      throw new Error('Failed to upload to Supabase');
     }
-    
-    throw lastError || new Error('Failed to upload image after multiple attempts');
+
+    return supabaseUrl;
   } catch (error) {
     console.error('Error transferring image:', error);
     throw error;
@@ -73,15 +75,19 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       title,
-      category,
       description,
-      images,
+      offeringType,
+      photos,
       telegramUserId,
-      createdAt
+      createdBy,
+      creatorPseudonym,
+      pseudonym,
+      email,
+      phone
     } = body;
 
     // Validate required fields
-    if (!title || !category || !description || !telegramUserId) {
+    if (!title || !offeringType || !description || !createdBy) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -91,36 +97,41 @@ export async function POST(req: Request) {
     // Get the collection
     const collection = await getCollection('library');
 
-    // Process images if any
+    // Process photos if any
     const photoUrls: string[] = [];
     const failedUploads: string[] = [];
     
-    if (images && images.length > 0) {
-      for (const imageUrl of images) {
+    if (photos && photos.length > 0) {
+      for (const fileId of photos) {
         try {
           const supabaseUrl = await transferImageToSupabase(
-            imageUrl,
-            telegramUserId.toString()
+            fileId,
+            createdBy
           );
           photoUrls.push(supabaseUrl);
         } catch (error) {
-          console.error(`Failed to transfer image ${imageUrl}:`, error);
-          failedUploads.push(imageUrl);
+          console.error(`Failed to transfer image ${fileId}:`, error);
+          failedUploads.push(fileId);
         }
       }
     }
 
     // Prepare the document
     const document = {
+      dataType: 'userEntry',
       title,
-      offeringType: category === 'venue' ? 'venue' : category,
+      offeringType,
       description,
       photos: photoUrls,
-      createdAt,
-      updatedAt: createdAt,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       status: 'active',
-      telegramUserId: telegramUserId.toString(),
-      dataType: 'userEntry'
+      createdBy,
+      creatorPseudonym,
+      pseudonym,
+      email,
+      phone,
+      telegramUserId: telegramUserId?.toString()
     };
 
     // Insert into AstraDB
@@ -140,10 +151,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Error creating resource:', error);
     return NextResponse.json(
-      { 
-        error: 'Failed to create resource',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: 'Failed to create resource' },
       { status: 500 }
     );
   }
