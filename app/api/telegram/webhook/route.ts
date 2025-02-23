@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { telegramEdgeCollection } from '@/lib/astraDB/edge';
-import { verifyTelegramData } from '@/lib/telegram/auth';
-import { verifyTelegramPassword } from '@/lib/crypto/edge';
+import { verifyTelegramData, generateTelegramLoginLink } from '@/lib/telegram/auth';
 import { TelegramUpdate, TelegramUser } from '@/lib/telegram/types';
 import { isRateLimited } from '@/lib/telegram/rateLimit';
 
@@ -10,6 +9,7 @@ export const runtime = 'edge';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY!;
 const TOGETHER_API_KEY = process.env.TOGETHER_API_KEY!;
+const BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME!;
 
 // Resource upload state type
 interface ResourceUploadState {
@@ -110,26 +110,20 @@ export async function POST(req: Request) {
     // Check if user is authenticated
     const user = await getUserByTelegramId(message.from?.id.toString() || '');
     if (!user) {
-      // If not authenticated and not in auth flow, prompt to authenticate
-      const state = await getUserState(chatId);
-      if (!state?.step?.startsWith('awaiting_')) {
-        await sendTelegramMessage(
-          chatId,
-          'Please authenticate first using /start'
-        );
-        return NextResponse.json({ ok: true });
-      }
-      // Handle authentication flow
-      await handleAuthFlow(chatId, text || '', message.from);
+      await sendTelegramMessage(
+        chatId,
+        '✨ Welcome to LOOB! To get started, please authenticate using this link:\n\n' +
+        generateTelegramLoginLink(BOT_USERNAME)
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    // User is authenticated, handle their message
+    const state = await getUserState(chatId);
+    if (state?.flow === 'chat') {
+      await handleChat(chatId, text || '', user);
     } else {
-      // Check if in chat mode
-      const state = await getUserState(chatId);
-      if (state?.flow === 'chat') {
-        await handleChat(chatId, text || '', user);
-      } else {
-        // Handle resource upload flow or other authenticated actions
-        await handleAuthenticatedMessage(chatId, message, user);
-      }
+      await handleAuthenticatedMessage(chatId, message, user);
     }
 
     return NextResponse.json({ ok: true });
@@ -139,33 +133,55 @@ export async function POST(req: Request) {
 }
 
 async function handleCommand(chatId: number, command: string) {
-  console.log(`Handling command: ${command} for chat ${chatId}`);
-  switch (command) {
-    case '/start':
-      await startAuthFlow(chatId);
-      break;
-    case '/cancel':
-      await cancelAuthFlow(chatId);
-      break;
-    case '/add':
-      await startResourceUpload(chatId);
-      break;
-    case '/chat':
-      await startChat(chatId);
-      break;
-    case '/help':
-      await sendTelegramMessage(
-        chatId,
-        'Available commands:\n' +
-        '/start - Authenticate with your Loob account\n' +
-        '/add - Add a new resource to LOOBRARY\n' +
-        '/chat - Chat with Loob about resources\n' +
-        '/cancel - Cancel current operation\n' +
-        '/help - Show this help message'
-      );
-      break;
-    default:
-      await sendTelegramMessage(chatId, 'Unknown command. Use /help to see available commands.');
+  try {
+    switch (command) {
+      case '/start':
+        await sendTelegramMessage(
+          chatId,
+          '✨ Welcome to LOOB!\n\n' +
+          '⚠️ Important: Your Telegram username must match your LOOB pseudonym.\n' +
+          'If you haven\'t set your Telegram username yet, please:\n' +
+          '1. Go to Telegram Settings\n' +
+          '2. Tap on your profile\n' +
+          '3. Set your username to match your LOOB pseudonym\n\n' +
+          'Once your username is set, click this link to authenticate:\n' +
+          generateTelegramLoginLink(BOT_USERNAME)
+        );
+        break;
+      case '/cancel':
+        await deleteUserState(chatId);
+        await sendTelegramMessage(
+          chatId,
+          'Current operation cancelled. What would you like to do?\n\n' +
+          '/add - Add a new resource\n' +
+          '/chat - Chat with me\n' +
+          '/help - See all commands'
+        );
+        break;
+      case '/add':
+        await startResourceUpload(chatId);
+        break;
+      case '/chat':
+        await startChat(chatId);
+        break;
+      case '/help':
+        await sendTelegramMessage(
+          chatId,
+          'Available commands:\n' +
+          '/add - Add a new resource to LOOBRARY\n' +
+          '/chat - Chat with Loob about resources\n' +
+          '/cancel - Cancel current operation\n' +
+          '/help - Show this help message'
+        );
+        break;
+      default:
+        await sendTelegramMessage(chatId, 'Unknown command. Use /help to see available commands.');
+    }
+  } catch (error) {
+    await sendTelegramMessage(
+      chatId,
+      '🌧️ Something went wrong. Please try again.'
+    );
   }
 }
 
@@ -294,10 +310,9 @@ async function handleAuthenticatedMessage(chatId: number, message: any, user: an
       }
     }
   } catch (error) {
-    console.error('Error in resource upload flow:', error);
     await sendTelegramMessage(
       chatId,
-      'An error occurred. Please try again or use /cancel to start over.'
+      '🌧️ An error occurred. Please try again or use /cancel to start over.'
     );
   }
 }
@@ -353,163 +368,11 @@ async function submitResource(chatId: number, data: any, user: any) {
       '3. See all available commands (/help)'
     );
   } catch (error) {
-    console.error('Error submitting resource:', error);
     await sendTelegramMessage(
       chatId,
       '🌧️ Oh no! Something went wrong while adding your resource. Please try again or reach out for support.'
     );
   }
-}
-
-async function startAuthFlow(chatId: number) {
-  console.log(`Starting auth flow for chat ${chatId}`);
-  await setUserState(chatId, { 
-    step: 'awaiting_pseudonym', 
-    attempts: 0,
-    dataType: 'telegramState',
-    chatId: chatId
-  });
-  await sendTelegramMessage(
-    chatId,
-    '✨ Welcome to LOOB! To get started, please enter your pseudonym:'
-  );
-}
-
-async function cancelAuthFlow(chatId: number) {
-  console.log(`Canceling auth flow for chat ${chatId}`);
-  await deleteUserState(chatId);
-  await sendTelegramMessage(
-    chatId,
-    'Authentication cancelled. Use /start to begin again.'
-  );
-}
-
-async function handleAuthFlow(chatId: number, text: string, from: any) {
-  console.log(`Handling auth flow for chat ${chatId} with text: ${text}`);
-  const state = await getUserState(chatId);
-  if (!state) {
-    await sendTelegramMessage(
-      chatId,
-      'Please use /start to begin authentication.'
-    );
-    return;
-  }
-
-  try {
-    switch (state.step) {
-      case 'awaiting_pseudonym':
-        await handlePseudonymStep(chatId, text, state);
-        break;
-      case 'awaiting_password':
-        await handlePasswordStep(chatId, text, state, from);
-        break;
-    }
-  } catch (error) {
-    console.error('Error in auth flow:', error);
-    await sendTelegramMessage(
-      chatId,
-      'An error occurred. Please try again or use /start to restart.'
-    );
-  }
-}
-
-async function handlePseudonymStep(chatId: number, pseudonym: string, state: any) {
-  console.log(`Handling pseudonym step for chat ${chatId} with pseudonym: ${pseudonym}`);
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  const users = await collection.find({
-    pseudonym: pseudonym.trim(),
-    dataType: 'userAccount'
-  });
-  const user = users[0];
-
-  if (!user) {
-    state.attempts++;
-    if (state.attempts >= 3) {
-      await deleteUserState(chatId);
-      await sendTelegramMessage(
-        chatId,
-        '🌧️ Hmm, I couldn\'t find that pseudonym after a few tries. Use /start when you\'re ready to try again!'
-      );
-      return;
-    }
-    await setUserState(chatId, state);
-    await sendTelegramMessage(
-      chatId,
-      '🤔 I couldn\'t find that pseudonym. Please try again:'
-    );
-    return;
-  }
-
-  state.tempData = { pseudonym: pseudonym.trim() };
-  state.step = 'awaiting_password';
-  await setUserState(chatId, state);
-  await sendTelegramMessage(
-    chatId,
-    '✨ Found you! Please enter your password:'
-  );
-}
-
-async function handlePasswordStep(chatId: number, password: string, state: any, from: any) {
-  console.log(`Handling password step for chat ${chatId}`);
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  const users = await collection.find({
-    pseudonym: state.tempData?.pseudonym,
-    dataType: 'userAccount'
-  });
-  const user = users[0];
-
-  if (!user) {
-    await deleteUserState(chatId);
-    await sendTelegramMessage(
-      chatId,
-      '🌧️ Something went wrong. Please use /start to try again.'
-    );
-    return;
-  }
-
-  const isValidPassword = await verifyTelegramPassword(password, user.password);
-  if (!isValidPassword) {
-    state.attempts++;
-    if (state.attempts >= 3) {
-      await deleteUserState(chatId);
-      await sendTelegramMessage(
-        chatId,
-        '🌧️ Too many incorrect attempts. Please use /start to try again.'
-      );
-      return;
-    }
-    await setUserState(chatId, state);
-    await sendTelegramMessage(
-      chatId,
-      '🤔 That password doesn\'t match. Please try again:'
-    );
-    return;
-  }
-
-  // Link Telegram account
-  await collection.updateOne(
-    { _id: user._id },
-    {
-      $set: {
-        telegramId: from.id.toString(),
-        telegramUsername: from.username,
-        telegramFirstName: from.first_name,
-        telegramLastName: from.last_name,
-        updatedAt: new Date().toISOString()
-      }
-    }
-  );
-
-  await deleteUserState(chatId);
-  await sendTelegramMessage(
-    chatId,
-    '✨ Wonderful! You\'re all set up!\n\n' +
-    'You can now:\n' +
-    '🎨 Add resources to the LOOBRARY (/add)\n' +
-    '💭 Chat with me about resources (/chat)\n' +
-    '❓ See all commands (/help)\n\n' +
-    'What would you like to do first?'
-  );
 }
 
 async function startChat(chatId: number) {

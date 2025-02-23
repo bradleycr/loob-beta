@@ -29,14 +29,12 @@ export async function telegramEdgeCollection(collectionName: string) {
         const data = await response.json();
         return data.data || [];
       } catch (error) {
-        console.error('AstraDB find error:', error);
-        throw error;
+        throw new Error(`AstraDB find error: ${error}`);
       }
     },
 
     findFirst: async (query: any) => {
       try {
-        // For user queries, we know there should only be one match
         const response = await fetch(`${baseUrl}/find`, {
           method: 'POST',
           headers,
@@ -55,12 +53,11 @@ export async function telegramEdgeCollection(collectionName: string) {
         const data = await response.json();
         return (data.data || [])[0] || null;
       } catch (error) {
-        console.error('AstraDB findFirst error:', error);
-        throw error;
+        throw new Error(`AstraDB findFirst error: ${error}`);
       }
     },
 
-    updateOne: async (query: any, update: any) => {
+    updateOne: async (query: any, update: any, options: any = {}) => {
       try {
         const response = await fetch(`${baseUrl}/update`, {
           method: 'POST',
@@ -69,7 +66,8 @@ export async function telegramEdgeCollection(collectionName: string) {
             filter: query,
             update: update,
             options: {
-              limit: 1
+              limit: 1,
+              ...options
             }
           }),
         });
@@ -80,8 +78,7 @@ export async function telegramEdgeCollection(collectionName: string) {
 
         return response.json();
       } catch (error) {
-        console.error('AstraDB updateOne error:', error);
-        throw error;
+        throw new Error(`AstraDB updateOne error: ${error}`);
       }
     },
 
@@ -104,8 +101,7 @@ export async function telegramEdgeCollection(collectionName: string) {
 
         return response.json();
       } catch (error) {
-        console.error('AstraDB deleteOne error:', error);
-        throw error;
+        throw new Error(`AstraDB deleteOne error: ${error}`);
       }
     },
 
@@ -129,8 +125,7 @@ export async function telegramEdgeCollection(collectionName: string) {
 
         return response.json();
       } catch (error) {
-        console.error('AstraDB insertOne error:', error);
-        throw error;
+        throw new Error(`AstraDB insertOne error: ${error}`);
       }
     }
   };
