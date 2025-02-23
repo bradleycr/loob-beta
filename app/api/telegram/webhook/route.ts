@@ -4,6 +4,7 @@ import { verifyTelegramData } from '@/lib/telegram/auth';
 import { verifyTelegramPassword } from '@/lib/crypto/edge';
 import { TelegramUpdate, TelegramUser } from '@/lib/telegram/types';
 import { isRateLimited } from '@/lib/telegram/rateLimit';
+import { createChatCompletionWithFallback } from '@/app/api/chat/route';
 
 export const runtime = 'edge';
 
@@ -124,8 +125,14 @@ export async function POST(req: Request) {
       // Handle authentication flow
       await handleAuthFlow(chatId, text || '', message.from);
     } else {
-      // Handle resource upload flow or other authenticated actions
-      await handleAuthenticatedMessage(chatId, message, user);
+      // Check if in chat mode
+      const state = await getUserState(chatId);
+      if (state?.flow === 'chat') {
+        await handleChat(chatId, text || '', user);
+      } else {
+        // Handle resource upload flow or other authenticated actions
+        await handleAuthenticatedMessage(chatId, message, user);
+      }
     }
 
     return NextResponse.json({ ok: true });
@@ -147,12 +154,16 @@ async function handleCommand(chatId: number, command: string) {
     case '/add':
       await startResourceUpload(chatId);
       break;
+    case '/chat':
+      await startChat(chatId);
+      break;
     case '/help':
       await sendTelegramMessage(
         chatId,
         'Available commands:\n' +
         '/start - Authenticate with your Loob account\n' +
         '/add - Add a new resource to LOOBRARY\n' +
+        '/chat - Chat with Loob about resources\n' +
         '/cancel - Cancel current operation\n' +
         '/help - Show this help message'
       );
@@ -495,4 +506,100 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
     chatId,
     '🎉 Successfully authenticated! Your Telegram account is now linked to your Loob account.\n\nYou can now use the bot to interact with your account and upload resources.'
   );
+}
+
+async function startChat(chatId: number) {
+  const user = await getUserByTelegramId(chatId.toString());
+  if (!user) {
+    await sendTelegramMessage(
+      chatId,
+      'Please authenticate first using /start'
+    );
+    return;
+  }
+
+  await setUserState(chatId, {
+    dataType: 'telegramState',
+    chatId: chatId,
+    flow: 'chat',
+    messages: [{
+      role: 'system',
+      content: "You are Loob, a helpful assistant that specializes in managing and discussing resources in the LOOBRARY. You can help users learn about available resources, suggest relevant ones based on their needs, and guide them through adding new resources."
+    }]
+  });
+
+  await sendTelegramMessage(
+    chatId,
+    "I'm Loob! I can help you discover resources in the LOOBRARY or guide you through adding your own. What would you like to know?"
+  );
+}
+
+async function handleChat(chatId: number, message: string, user: any) {
+  const state = await getUserState(chatId);
+  if (!state?.messages) {
+    state.messages = [];
+  }
+
+  // Add user message to history
+  state.messages.push({
+    role: 'user',
+    content: message
+  });
+
+  try {
+    // Get chat completion
+    const completion = await createChatCompletionWithFallback(state.messages);
+    let assistantMessage = '';
+
+    if (completion.type === 'openai') {
+      for await (const chunk of completion.response) {
+        if (chunk.choices[0]?.delta?.content) {
+          assistantMessage += chunk.choices[0].delta.content;
+        }
+      }
+    } else {
+      // Handle Together.ai response
+      const reader = completion.response.body!.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.choices[0]?.delta?.content) {
+                assistantMessage += data.choices[0].delta.content;
+              }
+            } catch (e) {
+              // Skip invalid JSON
+            }
+          }
+        }
+      }
+    }
+
+    // Add assistant response to history
+    state.messages.push({
+      role: 'assistant',
+      content: assistantMessage
+    });
+
+    // Update state with new messages
+    await setUserState(chatId, state);
+
+    // Send response to user
+    await sendTelegramMessage(chatId, assistantMessage);
+  } catch (error) {
+    console.error('Chat error:', error);
+    await sendTelegramMessage(
+      chatId,
+      'Sorry, I encountered an error while processing your message. Please try again.'
+    );
+  }
 } 
