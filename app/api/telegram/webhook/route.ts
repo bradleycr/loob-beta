@@ -24,25 +24,27 @@ interface ResourceUploadState {
 
 // Edge-compatible Telegram API wrapper
 async function sendTelegramMessage(chatId: number, text: string) {
-  console.log(`Sending message to chat ${chatId}: ${text}`);
-  const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: text,
-      parse_mode: 'HTML',
-    }),
-  });
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: text,
+        parse_mode: 'HTML',
+      }),
+    });
 
-  if (!response.ok) {
-    console.error(`Failed to send Telegram message: ${response.statusText}`);
-    throw new Error(`Failed to send Telegram message: ${response.statusText}`);
+    if (!response.ok) {
+      throw new Error(`Failed to send Telegram message: ${response.statusText}`);
+    }
+
+    return response.json();
+  } catch (error) {
+    throw new Error(`Error sending message: ${error}`);
   }
-
-  return response.json();
 }
 
 // Store user state in database instead of memory
@@ -83,27 +85,21 @@ async function getUserByTelegramId(telegramId: string) {
 
 export async function POST(req: Request) {
   try {
-    console.log('Received Telegram webhook request');
     const update = (await req.json()) as TelegramUpdate;
-    console.log('Webhook update:', JSON.stringify(update, null, 2));
-    
     const { message } = update;
+    
     if (!message) {
-      console.log('No message in update');
       return NextResponse.json({ ok: true });
     }
 
     const chatId = message.chat.id;
-    console.log(`Processing message from chat ${chatId}`);
 
     // Check rate limit
     if (isRateLimited(chatId)) {
-      console.warn(`Rate limit exceeded for chat ID: ${chatId}`);
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
 
     const text = message.text;
-    console.log(`Message text: ${text}`);
 
     // Handle commands
     if (text?.startsWith('/')) {
@@ -138,7 +134,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error('Telegram webhook error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
@@ -570,40 +565,18 @@ async function handleChat(chatId: number, message: string, user: any) {
       body: JSON.stringify({
         model: 'gpt-3.5-turbo',
         messages: state.messages,
-        stream: true,
+        stream: false,
         temperature: 0.7,
         max_tokens: 1000
       })
     });
 
     if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status}`);
+      throw new Error('Failed to get chat completion');
     }
 
-    const reader = response.body!.getReader();
-    const decoder = new TextDecoder();
-    let assistantMessage = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n');
-      
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.choices[0]?.delta?.content) {
-              assistantMessage += data.choices[0].delta.content;
-            }
-          } catch (e) {
-            // Skip invalid JSON
-          }
-        }
-      }
-    }
+    const data = await response.json();
+    const assistantMessage = data.choices[0].message.content;
 
     // Add assistant response to history
     state.messages.push({
@@ -618,7 +591,6 @@ async function handleChat(chatId: number, message: string, user: any) {
     await sendTelegramMessage(chatId, assistantMessage);
 
   } catch (error) {
-    console.error('Chat error:', error);
     await sendTelegramMessage(
       chatId,
       '🌧️ I encountered an error while processing your message. Please try again.'
