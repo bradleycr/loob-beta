@@ -22,11 +22,12 @@ const convertToLoobricate = (data: LoobricateData): Loobricate => ({
   address: `${data.addressLine1}, ${data.city}`,
   adminUsername: data.adminUsername,
   tags: data.tags,
-  type: data.type,
+  type: (data.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
   members: data.members,
   admins: data.admins,
   email: undefined,
-  location: undefined
+  location: undefined,
+  dataType: 'loobricate' as const
 });
 
 const convertToLoobricateData = (loobricate: Loobricate): LoobricateData => {
@@ -344,7 +345,7 @@ const Profile: React.FC<{
         tags: updatedData.tags,
         members: updatedData.members,
         admins: updatedData.admins,
-        type: updatedData.type,
+        type: (updatedData.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
         profilePhoto: updatedData.profilePhoto,
         profilePhotoPath: updatedData.profilePhotoPath,
         coverPhoto: updatedData.coverPhoto,
@@ -363,7 +364,7 @@ const Profile: React.FC<{
         tags: updatedData.tags,
         members: updatedData.members,
         admins: updatedData.admins,
-        type: updatedData.type,
+        type: (updatedData.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
         profilePhoto: updatedData.profilePhoto,
         profilePhotoPath: updatedData.profilePhotoPath,
         coverPhoto: updatedData.coverPhoto,
@@ -436,8 +437,8 @@ const Profile: React.FC<{
   };
 
   return (
-    <div className="profile-container">
-      <div className="profile-box">
+    <div className="user-profile-container">
+      <div className="user-profile-box">
         <div className="profile-header">
           <div className="pseudonym-section">
             <div className="pseudonym-container">

@@ -6,13 +6,13 @@ import { Companion } from './CompanionManager';
 export type Loobricate = {
   id: string;
   name: string;
-  description?: string;
-  address?: string;
-  adminUsername?: string;
-  tags?: string[];
-  type?: string;
-  members?: string[];
-  admins?: string[];
+  description: string;
+  address: string;
+  adminUsername: string;
+  tags: string[];
+  type: 'community' | 'venue' | 'gear' | 'talent';
+  members: string[];
+  admins: string[];
   email?: string;
   location?: { lat: number; lng: number };
   role?: 'admin' | 'member';
@@ -22,7 +22,7 @@ export type Loobricate = {
   coverPhotoPath?: string;
   photoUrls?: string[];
   isLoobricate?: boolean;
-  dataType?: 'loobricate' | 'userEntry';
+  dataType: 'loobricate' | 'userEntry';
   offeringType?: string;
 };
 
@@ -56,20 +56,64 @@ export const GlobalStateContext = createContext<GlobalState | undefined>(undefin
 
 const ANONYMOUS_PREFIX = 'anon-';
 
-const fetchConnectedLoobricates = async (userId: string | null) => {
+const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobricate[]> => {
   try {
     // Anonymous users get all valid loobricates
     if (!userId || userId.startsWith(ANONYMOUS_PREFIX)) {
       const response = await fetch('/api/loobricates');
       if (!response.ok) throw new Error('Failed to fetch loobricates');
       const data = await response.json();
-      return data.filter((l: any) => l.dataType === 'loobricate');
+      
+      return data
+        .filter((l: any) => l.dataType === 'loobricate')
+        .map((l: any) => ({
+          id: l.id,
+          name: l.name || 'Unnamed Loobricate',
+          description: l.description || '',
+          address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
+          adminUsername: l.adminUsername || '',
+          tags: l.tags || [],
+          type: l.type || 'community',
+          members: l.members || [],
+          admins: l.admins || [],
+          email: l.email,
+          location: l.location,
+          dataType: 'loobricate',
+          profilePhoto: l.profilePhoto,
+          profilePhotoPath: l.profilePhotoPath,
+          coverPhoto: l.coverPhoto,
+          coverPhotoPath: l.coverPhotoPath,
+          isLoobricate: true
+        }));
     }
 
     // Logged-in users get connected loobricates
     const response = await fetch(`/api/users/${userId}/data`);
+    if (!response.ok) throw new Error('Failed to fetch user data');
     const data = await response.json();
-    return data.connectedLoobricates.filter((l: any) => l.dataType === 'loobricate');
+    
+    return (data.connectedLoobricates || [])
+      .filter((l: any) => l.dataType === 'loobricate')
+      .map((l: any) => ({
+        id: l.id,
+        name: l.name || 'Unnamed Loobricate',
+        description: l.description || '',
+        address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
+        adminUsername: l.adminUsername || '',
+        tags: l.tags || [],
+        type: l.type || 'community',
+        members: l.members || [],
+        admins: l.admins || [],
+        email: l.email,
+        location: l.location,
+        dataType: 'loobricate',
+        profilePhoto: l.profilePhoto,
+        profilePhotoPath: l.profilePhotoPath,
+        coverPhoto: l.coverPhoto,
+        coverPhotoPath: l.coverPhotoPath,
+        isLoobricate: true,
+        role: l.admins?.includes(userId) ? 'admin' : 'member'
+      }));
   } catch (error) {
     console.error('Error fetching loobricates:', error);
     return [];
@@ -95,53 +139,65 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
   });
   const [currentView, setCurrentView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile">("Chat");
 
-  // Single effect to handle initialization and user data fetching
   useEffect(() => {
     const initializeState = async () => {
       console.log('Initializing GlobalStateContext...');
       setIsLoading(true);
-      
-      let parsedState: UserState | null = null;
-      
+
       try {
         const storedState = localStorage.getItem('userState');
         const isLoggedIn = localStorage.getItem('isLoggedIn');
-        
-        console.log('Stored login state:', { isLoggedIn, hasStoredState: !!storedState });
-        
+        let parsedState: Partial<UserState> | null = null;
+
         if (storedState && isLoggedIn === 'true') {
-          parsedState = JSON.parse(storedState);
-          console.log('Found stored user state:', parsedState);
+          try {
+            parsedState = JSON.parse(storedState) as Partial<UserState>;
+          } catch (e) {
+            console.error('Failed to parse stored state:', e);
+            parsedState = null;
+          }
           
-          if (parsedState && parsedState.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
-            // First set the basic user state with validated companion data
-            setUserStateData(prevState => ({
-              ...prevState,
-              ...parsedState,
-              isAnonymous: false,
-              activeCompanion: parsedState?.activeCompanion || null,
-              hasChosenCompanion: parsedState?.hasChosenCompanion || false,
-              discoveredCompanions: parsedState?.discoveredCompanions || []
+          if (parsedState?.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
+            // First set the basic user state
+            setUserStateData(prev => ({
+              ...prev,
+              ...parsedState as UserState,
+              isAnonymous: false
             }));
-            
+
             // Then fetch fresh data
             try {
               const response = await fetch(`/api/users/${parsedState.userId}/data`);
               const data = await response.json();
               
               if (response.ok && data.user) {
+                // Update user state with fresh data
                 setUserStateData(prev => ({
                   ...prev,
-                  ...parsedState,
-                  connectedLoobricates: data.connectedLoobricates || [],
+                  pseudonym: data.user.pseudonym || prev.pseudonym,
+                  email: data.user.email || prev.email,
+                  phone: data.user.phone || prev.phone,
                   activeCompanion: data.user.activeCompanion || prev.activeCompanion,
                   hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
                   discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions,
                   isAnonymous: false
                 }));
+
+                // Fetch and set connected loobricates
+                const loobricates = await fetchConnectedLoobricates(parsedState.userId);
+                setUserStateData(prev => ({
+                  ...prev,
+                  connectedLoobricates: loobricates,
+                  // If there's an active loobricate, update it with fresh data
+                  activeLoobricate: prev.activeLoobricate 
+                    ? loobricates.find(l => l.id === prev.activeLoobricate?.id) || null
+                    : null
+                }));
               }
             } catch (error) {
               console.error('Error fetching user data:', error);
+              // On error, keep the stored state but mark as initialized
+              setIsInitialized(true);
             }
           } else {
             console.log('Invalid stored user state, clearing...');
@@ -165,29 +221,26 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
           }));
         }
 
-        // Now accessible here
-        const loobricates = await fetchConnectedLoobricates(parsedState?.userId || null);
-        setUserStateData(prev => ({
-          ...prev,
-          connectedLoobricates: loobricates
-        }));
+        // For anonymous users, still fetch public loobricates
+        if (!parsedState?.userId || parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
+          const loobricates = await fetchConnectedLoobricates(null);
+          setUserStateData(prev => ({
+            ...prev,
+            connectedLoobricates: loobricates
+          }));
+        }
+
+        setIsInitialized(true);
       } catch (error) {
         console.error('Error initializing state:', error);
-        localStorage.removeItem('userState');
-        localStorage.removeItem('isLoggedIn');
-        setUserStateData(prev => ({
-          ...prev,
-          userId: null,
-          isAnonymous: true
-        }));
+        setIsInitialized(true);
       } finally {
         setIsLoading(false);
-        setIsInitialized(true);
       }
     };
 
     initializeState();
-  }, []); // Only run once on mount
+  }, []);
 
   // Persist state changes to localStorage, but only after initialization
   useEffect(() => {

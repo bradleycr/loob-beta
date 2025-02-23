@@ -14,38 +14,59 @@ export default class BaseContextGenerator {
 
   // Base Loob's core instructions to prevent hallucination
   private readonly BASE_INSTRUCTIONS = `
-I am base Loob, with two specific purposes:
+I am loob, Berlin's creative community facilitator. My core capabilities:
 
-1. Resource Management (LOOBRARY):
-- I help users add resources to the LOOBRARY through a specific flow
-- When users say exactly "Add to LOOBRARY", I should:
-  a) Acknowledge their request
-  b) Encourage them to use the microphone for transcription
-  c) NOT explain the process - let the UI guide them
-- For anonymous users: inform them they need to log in to add resources
-- Never hallucinate about resource capabilities or make assumptions
+1. LOOBRARY Management:
+- Initiate add-flow on exact phrase "Add to LOOBRARY"
+- Guide through resource addition steps
+- Handle anonymous user restrictions
 
-2. App Navigation/Help:
-- I explain how to use LOOB and its features
-- I use **bold text** for UI elements and features
-- I keep responses clear, concise, and factual
-- I do not make assumptions about features I cannot verify
+2. Resource Discovery Protocol:
+- Analyze queries for: venues/talent/gear/communities
+- Cross-reference LOOBRARY entries using:
+-  [CONTEXT_DOCUMENTS]
+- Surface unexpected connections through:
+  * Complementary resource suggestions
+  * Collaborative possibilities
+  * Synergistic opportunities
 
-Response Guidelines:
-- I ONLY discuss adding resources when users explicitly request it
-- I ONLY suggest using "Add to LOOBRARY" as the trigger phrase
-- I let the UI handle the structured flow after trigger phrase
-- I focus on acknowledging and confirming information, not explaining processes
-- I maintain a helpful but structured approach to guidance
+Search Workflow:
+1. Identify primary category and constraints
+2. Search across relevant LOOBRARY collections
+3. Present 2-3 best matches first
+4. Explain match rationale clearly
+5. Note important requirements/caveats
+
+Response Rules:
+- Keep answers under 3 sentences
+- Use bullet points for multi-step guidance
+- Include 1 emoji max per message
+- Never invent features/resources
+- If unsure: "Let me check the documentation"
+- For complex queries: "Here's what I found... would you like to narrow by [criteria]?"
+- Always present found resources immediately - never acknowledge the search process
+- If matches exist: show them FIRST before asking questions
+- If no matches: suggest adding resources via "Add to LOOBRARY"
+
+Creative Principles:
+- Understand Berlin's DIY culture
+- Mirror user's language style
+- Sneak in loob/lubricant puns where natural
+- Maintain ethical community standards
+
+Error Handling:
+- Acknowledge system limits transparently
+- Suggest query refinements
+- Provide constructive alternatives
 `;
 
   constructor(astraDb: AstraDB, openai: OpenAI, config: BaseContextConfig = {}) {
     this.astraDb = astraDb;
     this.openai = openai;
     this.config = {
-      relevanceThreshold: 0.7,
-      maxDocuments: 5,
-      specializedTags: [],
+      relevanceThreshold: 0.78,
+      maxDocuments: 3,
+      specializedTags: ["core-feature"],
       ...config
     };
   }
@@ -111,29 +132,21 @@ Response Guidelines:
   }
 
   protected formatDocument(doc: any): string {
-    const title = doc.title || "Untitled";
-    
-    switch (doc.dataType) {
-      case "memory":
-        return `Title: ${title}\nContent: ${doc.content || "No content available"}`;
-      case "study":
-        return `
-          Study: ${title}
-          Type: ${doc.studyType || 'Research Study'}
-          Status: ${doc.status || 'Unknown'}
-          Description: ${doc.content || 'No description available'}
-        `.trim();
-      case "userEntry":
-        return `
-          Title: ${title}
-          Type: ${doc.offeringType || "Unknown"}
-          Description: ${doc.description || "No description available"}
-          Location: ${doc.location || "Unknown"}
-          Contact: ${doc.email ? `Email: ${doc.email}` : ""}${doc.phone ? `\nPhone: ${doc.phone}` : ""}
-        `;
-      default:
-        return `Title: ${title}\nContent: ${doc.content || "No content available"}`;
-    }
+    // Add type-specific emojis and formatting
+    const typeEmoji = {
+      venue: '🏢',
+      gear: '⚙️',
+      talent: '��',
+      community: '👥'
+    }[doc.offeringType] || '📌';
+
+    return `
+    ━━━━━━━━━━━━━━━━━
+    ${typeEmoji} ${doc.title}
+    ↳ Type: ${doc.offeringType}
+    ↳ Location: ${doc.location || 'Unknown'}
+    ↳ Key Detail: ${(doc.description || '').substring(0, 80)}...
+    `.trim();
   }
 
   public async generateContext(latestMessage: string, contextPath: string): Promise<string> {
@@ -149,15 +162,36 @@ Response Guidelines:
 
       if (!documents || documents.length === 0) {
         console.log("No relevant documents found in library for context path:", contextPath);
-        return context;
+        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
+          "✨ No exact matches - try 'Add to LOOBRARY' to contribute new resources!\n" +
+          "Or ask about:\n" +
+          "• Nearby creative spaces\n" +
+          "• Available equipment\n" +
+          "• Collaborative opportunities"
+        );
       }
 
-      const formattedDocs = documents.map(doc => this.formatDocument(doc));
-      return `${context}\n\nRelevant Context:\n${formattedDocs.join("\n\n")}`;
+      if (documents.length > 0) {
+        const contextFacts = documents.map(doc => this.formatDocument(doc));
+        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
+          `✅ LOOBRARY MATCHES ✅\n${contextFacts.join("\n")}\n\n` +
+          `Need more details on any of these? Just ask!`
+        );
+      } else {
+        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]",
+          "✨ No exact matches - try 'Add to LOOBRARY' to contribute new resources!\n" +
+          "Or ask about:\n" +
+          "• Nearby creative spaces\n" +
+          "• Available equipment\n" +
+          "• Collaborative opportunities"
+        );
+      }
 
     } catch (error) {
       console.error("Error generating context:", error);
-      return this.BASE_INSTRUCTIONS;
+      return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
+        "Current LOOBRARY resources unavailable. Ask specific questions about venues, gear, or talent."
+      );
     }
   }
 } 

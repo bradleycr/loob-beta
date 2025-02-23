@@ -50,8 +50,6 @@ const Settings: React.FC<Props> = ({
 }) => {
   const {
     connectedLoobricates = [],
-    activeLoobricate,
-    setActiveLoobricate,
     isAnonymous,
     userId,
   } = useGlobalState();
@@ -292,26 +290,28 @@ const Settings: React.FC<Props> = ({
           ) : (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Active Loobricate
-                </label>
-                <select
-                  className="w-full p-2 bg-gray-800 border border-gray-700 rounded-md shadow-sm text-white"
-                  value={activeLoobricate?.id || ""}
-                  onChange={(e) => {
-                    const selected = connectedLoobricates.find(
-                      (l) => l.id === e.target.value
-                    );
-                    setActiveLoobricate(selected || null);
-                  }}
-                >
-                  <option key="default-option" value="">Select a Loobricate</option>
-                  {connectedLoobricates.map((loobricate) => (
-                    <option key={`loobricate-${loobricate.id}`} value={loobricate.id}>
-                      {loobricate.name}
-                    </option>
-                  ))}
-                </select>
+                <h3 className="text-lg font-medium mb-2">Your Loobricates</h3>
+                <div className="bg-gray-800 p-4 rounded-md">
+                  {connectedLoobricates.length > 0 ? (
+                    <ul className="space-y-2">
+                      {connectedLoobricates.map(loobricate => (
+                        <li 
+                          key={loobricate.id}
+                          className="flex items-center justify-between p-2 bg-gray-700 rounded-md"
+                        >
+                          <div>
+                            <span className="font-medium">{loobricate.name}</span>
+                            <span className="text-sm text-gray-400 ml-2">
+                              {loobricate.role === 'admin' ? '(Admin)' : '(Member)'}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-gray-400">You haven't joined any Loobricates yet.</p>
+                  )}
+                </div>
               </div>
               
               <div className="space-y-2">

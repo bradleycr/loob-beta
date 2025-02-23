@@ -54,7 +54,7 @@ interface AddressSuggestion {
 
 const AddEntry: React.FC = () => {
   // Pull initial values from global state
-  const { userId, pseudonym, email, phone, isAnonymous } = useGlobalState();
+  const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates } = useGlobalState();
 
   // Default form type is set to "Location"
   const [selectedType, setSelectedType] = useState<string>('Location');
@@ -93,9 +93,6 @@ const AddEntry: React.FC = () => {
 
   // Predefined tag categories
   const predefinedCategories = ['Select a category', 'Capacity', 'Cost', 'Specs', 'Availability', 'Add Your Own'];
-
-  // Add state for available Loobricates
-  const [availableLoobricates, setAvailableLoobricates] = useState<Array<{id: string, name: string}>>([]);
 
   // Add state for address suggestions
   const [addressSuggestions, setAddressSuggestions] = useState<AddressSuggestion[]>([]);
@@ -148,20 +145,6 @@ const AddEntry: React.FC = () => {
       </div>
     </div>
   );
-
-  // Fetch available Loobricates on component mount
-  useEffect(() => {
-    const fetchLoobricates = async () => {
-      try {
-        const response = await fetch('/api/loobricates');
-        const data = await response.json();
-        setAvailableLoobricates(data);
-      } catch (error) {
-        console.error('Error fetching Loobricates:', error);
-      }
-    };
-    fetchLoobricates();
-  }, []);
 
   // Update the geocodeAddress function to use Nominatim
   const geocodeAddress = async (address: string): Promise<[number, number] | null> => {
@@ -754,7 +737,7 @@ const AddEntry: React.FC = () => {
       const successMsg = selectedType === 'Loobricate'
         ? `🎉 Successfully created new Loobricate: "${formData.name}"`
         : `✨ Successfully added ${selectedType.toLowerCase()} "${formData.title}" to ${
-            availableLoobricates.find(l => l.id === formData.loobricateId)?.name || 'Loobricate'
+            connectedLoobricates.find(l => l.id === formData.loobricateId)?.name || 'Loobricate'
           }`;
 
       setSuccessMessage(successMsg);
@@ -880,10 +863,12 @@ const AddEntry: React.FC = () => {
                     required
                   >
                     <option value="">Select a Loobricate...</option>
-                    {availableLoobricates.map(loobricate => (
-                      <option key={loobricate.id} value={loobricate.id}>
-                        {loobricate.name}
-                      </option>
+                    {connectedLoobricates
+                      .filter(l => l.dataType === 'loobricate')
+                      .map(loobricate => (
+                        <option key={loobricate.id} value={loobricate.id}>
+                          {loobricate.name}
+                        </option>
                     ))}
                   </select>
                   <p className="field-description">

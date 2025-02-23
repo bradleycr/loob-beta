@@ -740,21 +740,26 @@ const Map: React.FC = () => {
           
           // Convert the fresh data to Loobricate type
           const loobricateData = {
-            id: freshData.id,
+            id: freshData._id || freshData.id,
             name: freshData.name,
             description: freshData.description || '',
-            address: freshData.addressLine1 ? `${freshData.addressLine1}, ${freshData.city || 'Berlin'}` : '',
+            addressLine1: freshData.addressLine1,
+            city: freshData.city,
+            address: `${freshData.addressLine1}, ${freshData.city || 'Berlin'}`,
             adminUsername: freshData.adminUsername || '',
             tags: freshData.tags || [],
-            type: freshData.type || 'community',
+            type: (freshData.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
             members: freshData.members || [],
             admins: freshData.admins || [],
             email: freshData.email,
             location: freshData.location,
+            latitude: freshData.latitude,
+            longitude: freshData.longitude,
             profilePhoto: freshData.profilePhoto,
             profilePhotoPath: freshData.profilePhotoPath,
             coverPhoto: freshData.coverPhoto,
-            coverPhotoPath: freshData.coverPhotoPath
+            coverPhotoPath: freshData.coverPhotoPath,
+            dataType: 'loobricate' as const  // Add this line to match your DB schema
           };
           
           // Update the global state with the fresh loobricate data

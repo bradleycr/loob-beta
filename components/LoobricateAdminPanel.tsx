@@ -467,244 +467,257 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   };
 
   return (
-    <div className="admin-panel">
-      <div className="panel-header">
-        <h2>Admin Panel - {formData.name}</h2>
-        <div className="header-buttons">
-          {onViewProfile && (
-            <button 
-              className="view-profile-button"
-              onClick={onViewProfile}
-              disabled={isSaving}
-            >
-              View Profile
-            </button>
-          )}
-          <button 
-            className="close-button"
-            onClick={handleClose}
-            disabled={isSaving}
-          >
+    <div className="loobricate-admin-container">
+      {isLoading ? (
+        <div className="fullscreen-loading">
+          <div className="loading-spinner"></div>
+        </div>
+      ) : (
+        <div className="admin-panel-content">
+          <button className="close-button" onClick={onClose}>
             <FaTimes />
           </button>
-        </div>
-      </div>
-
-      <div className="admin-content">
-        <section className="info-section">
-          <h3>Loobricate Information</h3>
-          
-          <div className="cover-photo-section">
-            <div 
-              className="cover-photo-container"
-              onClick={handleCoverPhotoClick}
-            >
-              {coverPhoto ? (
-                <img src={coverPhoto} alt="Community cover" className="cover-photo" />
-              ) : (
-                <div className="cover-photo-placeholder">
-                  <FaImage />
-                </div>
-              )}
-              <div className="cover-photo-overlay">
-                <button className="upload-button" disabled={isUploading}>
-                  <FaCamera style={{ marginRight: '0.5rem' }} />
-                  {isUploading ? 'Uploading...' : 'Upload Cover'}
-                </button>
-              </div>
-            </div>
-            <input
-              ref={coverInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => handlePhotoUpload(e, 'cover')}
-              className="photo-input"
-            />
-          </div>
-
-          <div className="profile-photo-section">
-            <div 
-              className="profile-photo-container"
-              onClick={handleProfilePhotoClick}
-            >
-              {profilePhoto ? (
-                <img src={profilePhoto} alt="Community profile" />
-              ) : (
-                <div className="profile-photo-placeholder">
-                  <FaImage />
-                </div>
-              )}
-              <div className="profile-photo-overlay">
-                <button className="upload-button" disabled={isUploading}>
-                  <FaCamera style={{ marginRight: '0.5rem' }} />
-                  {isUploading ? 'Uploading...' : 'Upload Photo'}
-                </button>
-              </div>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => handlePhotoUpload(e, 'profile')}
-              className="photo-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Name</label>
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Description</label>
-            <textarea
-              name="description"
-              value={formData.description}
-              onChange={handleInputChange}
-              className="form-input"
-              rows={4}
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Address</label>
-            <input
-              type="text"
-              name="addressLine1"
-              value={formData.addressLine1}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>City</label>
-            <input
-              type="text"
-              name="city"
-              value={formData.city}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Tags (comma-separated)</label>
-            <input
-              type="text"
-              name="tags"
-              value={formData.tags.join(', ')}
-              onChange={handleTagChange}
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Admin Username</label>
-            <input
-              type="text"
-              name="adminUsername"
-              value={formData.adminUsername}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Admin Password (leave blank to keep current)</label>
-            <input
-              type="password"
-              name="adminPassword"
-              value={formData.adminPassword}
-              onChange={handleInputChange}
-              className="form-input"
-              placeholder="••••••••"
-            />
-          </div>
-        </section>
-
-        <section className="users-section">
-          <h3>User Management</h3>
-          
-          <div className="user-lists">
-            <div className="admins-list">
-              <h4>Administrators</h4>
-              <ul>
-                {users.admins.map(admin => (
-                  <li key={admin}>
-                    {admin}
-                    <button 
-                      onClick={() => handleRemoveUser(admin, 'admin')}
-                      className="remove-user"
-                    >
-                      <FaUserMinus />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="members-list">
-              <h4>Members</h4>
-              <ul>
-                {users.members.map(member => (
-                  <li key={member}>
-                    {member}
-                    <button 
-                      onClick={() => handleRemoveUser(member, 'member')}
-                      className="remove-user"
-                    >
-                      <FaUserMinus />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="add-user-container" ref={suggestionsRef}>
-            <input
-              type="text"
-              value={newUser}
-              onChange={handleUserSearch}
-              placeholder="Search for users..."
-              className="form-input"
-            />
-            
-            {showSuggestions && userSuggestions.length > 0 && (
-              <div className="user-suggestions">
-                {userSuggestions.map(user => (
-                  <div
-                    key={user.id}
-                    className="suggestion-item"
-                    onClick={() => handleSelectUser(user)}
+          <div className="admin-panel">
+            <div className="panel-header">
+              <h2>Admin Panel - {formData.name}</h2>
+              <div className="header-buttons">
+                {onViewProfile && (
+                  <button 
+                    className="view-profile-button"
+                    onClick={onViewProfile}
+                    disabled={isSaving}
                   >
-                    {user.pseudonym}
-                  </div>
-                ))}
+                    View Profile
+                  </button>
+                )}
+                <button 
+                  className="close-button"
+                  onClick={handleClose}
+                  disabled={isSaving}
+                >
+                  <FaTimes />
+                </button>
               </div>
-            )}
-            
-            {userError && <p className="error-message">{userError}</p>}
-          </div>
-        </section>
-      </div>
+            </div>
 
-      <div className="panel-footer">
-        <button
-          className="save-button"
-          onClick={handleSave}
-          disabled={!hasChanges || isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save Changes'}
-        </button>
-      </div>
+            <div className="admin-content">
+              <section className="info-section">
+                <h3>Loobricate Information</h3>
+                
+                <div className="cover-photo-section">
+                  <div 
+                    className="cover-photo-container"
+                    onClick={handleCoverPhotoClick}
+                  >
+                    {coverPhoto ? (
+                      <img src={coverPhoto} alt="Community cover" className="cover-photo" />
+                    ) : (
+                      <div className="cover-photo-placeholder">
+                        <FaImage />
+                      </div>
+                    )}
+                    <div className="cover-photo-overlay">
+                      <button className="upload-button" disabled={isUploading}>
+                        <FaCamera style={{ marginRight: '0.5rem' }} />
+                        {isUploading ? 'Uploading...' : 'Upload Cover'}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handlePhotoUpload(e, 'cover')}
+                    className="photo-input"
+                  />
+                </div>
+
+                <div className="profile-photo-section">
+                  <div 
+                    className="profile-photo-container"
+                    onClick={handleProfilePhotoClick}
+                  >
+                    {profilePhoto ? (
+                      <img src={profilePhoto} alt="Community profile" />
+                    ) : (
+                      <div className="profile-photo-placeholder">
+                        <FaImage />
+                      </div>
+                    )}
+                    <div className="profile-photo-overlay">
+                      <button className="upload-button" disabled={isUploading}>
+                        <FaCamera style={{ marginRight: '0.5rem' }} />
+                        {isUploading ? 'Uploading...' : 'Upload Photo'}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handlePhotoUpload(e, 'profile')}
+                    className="photo-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Description</label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    className="form-input"
+                    rows={4}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Address</label>
+                  <input
+                    type="text"
+                    name="addressLine1"
+                    value={formData.addressLine1}
+                    onChange={handleInputChange}
+                    className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>City</label>
+                  <input
+                    type="text"
+                    name="city"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Tags (comma-separated)</label>
+                  <input
+                    type="text"
+                    name="tags"
+                    value={formData.tags.join(', ')}
+                    onChange={handleTagChange}
+                    className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Admin Username</label>
+                  <input
+                    type="text"
+                    name="adminUsername"
+                    value={formData.adminUsername}
+                    onChange={handleInputChange}
+                    className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Admin Password (leave blank to keep current)</label>
+                  <input
+                    type="password"
+                    name="adminPassword"
+                    value={formData.adminPassword}
+                    onChange={handleInputChange}
+                    className="form-input"
+                    placeholder="••••••••"
+                  />
+                </div>
+              </section>
+
+              <section className="users-section">
+                <h3>User Management</h3>
+                
+                <div className="user-lists">
+                  <div className="admins-list">
+                    <h4>Administrators</h4>
+                    <ul>
+                      {users.admins.map(admin => (
+                        <li key={admin}>
+                          {admin}
+                          <button 
+                            onClick={() => handleRemoveUser(admin, 'admin')}
+                            className="remove-user"
+                          >
+                            <FaUserMinus />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="members-list">
+                    <h4>Members</h4>
+                    <ul>
+                      {users.members.map(member => (
+                        <li key={member}>
+                          {member}
+                          <button 
+                            onClick={() => handleRemoveUser(member, 'member')}
+                            className="remove-user"
+                          >
+                            <FaUserMinus />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="add-user-container" ref={suggestionsRef}>
+                  <input
+                    type="text"
+                    value={newUser}
+                    onChange={handleUserSearch}
+                    placeholder="Search for users..."
+                    className="form-input"
+                  />
+                  
+                  {showSuggestions && userSuggestions.length > 0 && (
+                    <div className="user-suggestions">
+                      {userSuggestions.map(user => (
+                        <div
+                          key={user.id}
+                          className="suggestion-item"
+                          onClick={() => handleSelectUser(user)}
+                        >
+                          {user.pseudonym}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {userError && <p className="error-message">{userError}</p>}
+                </div>
+              </section>
+            </div>
+
+            <div className="panel-footer">
+              <button
+                className="save-button"
+                onClick={handleSave}
+                disabled={!hasChanges || isSaving}
+              >
+                {isSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

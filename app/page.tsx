@@ -81,7 +81,19 @@ export default function Page() {
               setView("Map"); // Or whatever the previous view was
             }}
             onUpdate={(updatedLoobricate) => {
-              setActiveLoobricate(updatedLoobricate);
+              // Transform LoobricateData to Loobricate
+              const transformedLoobricate = {
+                ...updatedLoobricate,
+                dataType: 'loobricate' as const,
+                type: (updatedLoobricate.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
+                description: updatedLoobricate.description || '',
+                address: updatedLoobricate.addressLine1 ? `${updatedLoobricate.addressLine1}, ${updatedLoobricate.city || 'Berlin'}` : '',
+                adminUsername: updatedLoobricate.adminUsername || '',
+                tags: updatedLoobricate.tags || [],
+                members: updatedLoobricate.members || [],
+                admins: updatedLoobricate.admins || []
+              };
+              setActiveLoobricate(transformedLoobricate);
             }}
           />
         ) : null;

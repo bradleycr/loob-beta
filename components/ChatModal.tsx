@@ -50,14 +50,10 @@ const TypingIndicator = () => (
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean) => {
   if (activeCompanion?.isBaseCompanion) {
-    return "Hey there! Welcome to LOOB! I'm here to guide you through using the app. Here's a quick rundown to get you started:\n\n" +
-           "1. **Add to LOOBRARY**: Explore and add communities, gear, talent, and venues to our central database where users can connect and share resources.\n" +
-           "2. **NFC Scanner**: Scan NFC chips at events and venues to unlock new AI companions, join Loobricates (communities), access special features, and verify attendance at events.\n" +
-           "3. **Loob Chat**: Engage in conversations with AI companions like me to get information, advice, and support.\n" +
-           "4. **Map/Explore**: Discover and explore community resources and connect with like-minded individuals and organizations.\n" +
-           "5. **Profile**: Manage your personal information, Loobricate memberships, and daily dumps (your shared experiences and reflections).\n" +
-           "6. **Settings**: Customize your user experience, explore different tools and toys, and configure app settings to suit your preferences.\n\n" +
-           "Feel free to ask if you have any specific questions or need more detailed guidance! 🚀";
+    return "Hey there! I'm loob, your base companion. I specialize in two things:\n\n" +
+           "1. Teaching you how to use LOOB's core features\n" +
+           "2. Helping you add resources to the LOOBRARY\n\n" +
+           "Need guidance? Just ask about features or say 'Add to LOOBRARY' to start contributing!";
   }
 
   if (isAnonymous) {
