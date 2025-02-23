@@ -10,27 +10,53 @@ export async function telegramEdgeCollection(collectionName: string) {
   };
 
   return {
-    findOne: async (query: any) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/find-one`, {
+    find: async (query: any) => {
+      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/find`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ filter: query }),
       });
 
       if (!response.ok) {
-        throw new Error(`AstraDB findOne failed: ${response.statusText}`);
+        throw new Error(`AstraDB find failed: ${response.statusText}`);
       }
 
-      return response.json();
+      const data = await response.json();
+      return data.data || [];
     },
 
-    updateOne: async (query: any, update: any) => {
-      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/update-one`, {
+    // For single document queries, use find and take first result
+    findFirst: async (query: any) => {
+      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/find`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ 
+          filter: query,
+          options: {
+            limit: 1
+          }
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`AstraDB findFirst failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return (data.data || [])[0] || null;
+    },
+
+    updateOne: async (query: any, update: any, options: any = {}) => {
+      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/update`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           filter: query,
           update: update,
+          options: {
+            ...options,
+            limit: 1
+          }
         }),
       });
 
@@ -40,5 +66,24 @@ export async function telegramEdgeCollection(collectionName: string) {
 
       return response.json();
     },
+
+    deleteOne: async (query: any) => {
+      const response = await fetch(`${ASTRA_DB_ENDPOINT}/api/rest/v2/namespaces/${process.env.ASTRA_DB_NAMESPACE}/collections/${collectionName}/delete`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          filter: query,
+          options: {
+            limit: 1
+          }
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`AstraDB deleteOne failed: ${response.statusText}`);
+      }
+
+      return response.json();
+    }
   };
 } 

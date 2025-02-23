@@ -35,11 +35,10 @@ async function sendTelegramMessage(chatId: number, text: string) {
 // Store user state in database instead of memory
 async function getUserState(chatId: number) {
   const collection = await telegramEdgeCollection('usersandloobricates');
-  const state = await collection.findOne({
+  return await collection.findFirst({
     dataType: 'telegramState',
     chatId: chatId
   });
-  return state;
 }
 
 async function setUserState(chatId: number, state: any) {
@@ -118,7 +117,8 @@ async function startAuthFlow(chatId: number) {
   await setUserState(chatId, { 
     step: 'awaiting_pseudonym', 
     attempts: 0,
-    dataType: 'telegramState'
+    dataType: 'telegramState',
+    chatId: chatId
   });
   await sendTelegramMessage(
     chatId,
@@ -167,10 +167,11 @@ async function handleAuthFlow(chatId: number, text: string, from: any) {
 async function handlePseudonymStep(chatId: number, pseudonym: string, state: any) {
   console.log(`Handling pseudonym step for chat ${chatId} with pseudonym: ${pseudonym}`);
   const collection = await telegramEdgeCollection('usersandloobricates');
-  const user = await collection.findOne({
+  const users = await collection.find({
     pseudonym: pseudonym.trim(),
     dataType: 'userAccount'
   });
+  const user = users[0];
 
   if (!user) {
     state.attempts++;
@@ -202,10 +203,11 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
 async function handlePasswordStep(chatId: number, password: string, state: any, from: any) {
   console.log(`Handling password step for chat ${chatId}`);
   const collection = await telegramEdgeCollection('usersandloobricates');
-  const user = await collection.findOne({
+  const users = await collection.find({
     pseudonym: state.tempData?.pseudonym,
     dataType: 'userAccount'
   });
+  const user = users[0];
 
   if (!user) {
     await deleteUserState(chatId);
