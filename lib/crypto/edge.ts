@@ -1,5 +1,6 @@
-// Edge-compatible password verification using Web Crypto API
-export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+// Edge-compatible password verification specifically for Telegram webhook
+// This is a separate implementation from the main app's password handling
+export async function verifyTelegramPassword(password: string, hash: string): Promise<boolean> {
   try {
     // Parse the hash to get salt and iterations
     const [_, salt, hashValue] = hash.split('$');
@@ -23,8 +24,8 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   }
 }
 
-// Helper function to create hash for new passwords
-export async function hashPassword(password: string): Promise<string> {
+// Helper function to create hash for new passwords (if needed for Telegram operations)
+export async function hashTelegramPassword(password: string): Promise<string> {
   // Generate random salt
   const salt = crypto.randomUUID();
   

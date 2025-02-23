@@ -1,8 +1,9 @@
-// Edge-compatible AstraDB client
+// Edge-compatible AstraDB client specifically for Telegram webhook
+// This is a minimal implementation for edge runtime and should not affect the main AstraDB setup
 const ASTRA_DB_ENDPOINT = process.env.ASTRA_DB_ENDPOINT!;
 const ASTRA_DB_APPLICATION_TOKEN = process.env.ASTRA_DB_APPLICATION_TOKEN!;
 
-export async function edgeCollection(collectionName: string) {
+export async function telegramEdgeCollection(collectionName: string) {
   const headers = {
     'Content-Type': 'application/json',
     'X-Cassandra-Token': ASTRA_DB_APPLICATION_TOKEN,

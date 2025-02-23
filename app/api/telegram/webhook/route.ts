@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { edgeCollection } from '@/lib/astraDB/edge';
+import { telegramEdgeCollection } from '@/lib/astraDB/edge';
 import { verifyTelegramData } from '@/lib/telegram/auth';
-import { verifyPassword } from '@/lib/crypto/edge';
+import { verifyTelegramPassword } from '@/lib/crypto/edge';
+import { TelegramUpdate, TelegramUser } from '@/lib/telegram/types';
+import { isRateLimited } from '@/lib/telegram/rateLimit';
 
 export const runtime = 'edge';
 
@@ -31,6 +33,7 @@ async function sendTelegramMessage(chatId: number, text: string) {
   });
 
   if (!response.ok) {
+    console.error(`Failed to send Telegram message: ${response.statusText}`);
     throw new Error(`Failed to send Telegram message: ${response.statusText}`);
   }
 
@@ -39,10 +42,11 @@ async function sendTelegramMessage(chatId: number, text: string) {
 
 export async function POST(req: Request) {
   try {
-    const update = await req.json();
+    const update = (await req.json()) as TelegramUpdate;
     
     // Verify webhook authenticity
     if (!verifyTelegramWebhook(update)) {
+      console.error('Invalid webhook data received');
       return NextResponse.json({ error: 'Invalid webhook data' }, { status: 401 });
     }
 
@@ -52,6 +56,13 @@ export async function POST(req: Request) {
     }
 
     const chatId = message.chat.id;
+
+    // Check rate limit
+    if (isRateLimited(chatId)) {
+      console.warn(`Rate limit exceeded for chat ID: ${chatId}`);
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+    }
+
     const text = message.text;
 
     // Handle commands
@@ -61,7 +72,7 @@ export async function POST(req: Request) {
     }
 
     // Handle authentication flow
-    await handleAuthFlow(chatId, text, message.from);
+    await handleAuthFlow(chatId, text || '', message.from);
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -128,7 +139,7 @@ async function handleAuthFlow(chatId: number, text: string, from: any) {
 }
 
 async function handlePseudonymStep(chatId: number, pseudonym: string, state: any) {
-  const collection = await edgeCollection('usersandloobricates');
+  const collection = await telegramEdgeCollection('usersandloobricates');
   const user = await collection.findOne({
     pseudonym: pseudonym.trim(),
     dataType: 'userAccount'
@@ -160,7 +171,7 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
 }
 
 async function handlePasswordStep(chatId: number, password: string, state: any, from: any) {
-  const collection = await edgeCollection('usersandloobricates');
+  const collection = await telegramEdgeCollection('usersandloobricates');
   const user = await collection.findOne({
     pseudonym: state.tempData?.pseudonym,
     dataType: 'userAccount'
@@ -175,7 +186,7 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
     return;
   }
 
-  const isValidPassword = await verifyPassword(password, user.password);
+  const isValidPassword = await verifyTelegramPassword(password, user.password);
   if (!isValidPassword) {
     state.attempts++;
     if (state.attempts >= 3) {
