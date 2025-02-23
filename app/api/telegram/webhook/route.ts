@@ -139,13 +139,9 @@ async function handleCommand(chatId: number, command: string) {
         await sendTelegramMessage(
           chatId,
           '✨ Welcome to LOOB!\n\n' +
-          '⚠️ Important: Your Telegram username must match your LOOB pseudonym.\n' +
-          'If you haven\'t set your Telegram username yet, please:\n' +
-          '1. Go to Telegram Settings\n' +
-          '2. Tap on your profile\n' +
-          '3. Set your username to match your LOOB pseudonym\n\n' +
-          'Once your username is set, click this link to authenticate:\n' +
-          generateTelegramLoginLink(BOT_USERNAME)
+          'To get started, please connect your LOOB account:\n\n' +
+          `${process.env.NEXT_PUBLIC_APP_URL}/telegram/login\n\n` +
+          '⚠️ Important: Make sure your Telegram username matches your LOOB pseudonym.'
         );
         break;
       case '/cancel':

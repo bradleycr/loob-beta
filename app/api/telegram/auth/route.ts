@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { createHash, createHmac } from 'crypto';
 import { getCollection } from '../../../../lib/astraDB';
 import { baseLoobCompanion } from '../../../../lib/companions';
+import { telegramEdgeCollection } from '@/lib/astraDB/edge';
+import { verifyTelegramData } from '@/lib/telegram/auth';
+import { cookies } from 'next/headers';
 
 // Verify Telegram login widget data
 function verifyTelegramData(data: any): boolean {
@@ -29,6 +32,130 @@ function verifyTelegramData(data: any): boolean {
     .digest('hex');
   
   return calculatedHash === hash;
+}
+
+export const runtime = 'edge';
+
+export async function GET(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const data = Object.fromEntries(url.searchParams);
+    
+    // Verify the data from Telegram
+    if (!verifyTelegramData(data)) {
+      return new Response('Invalid authentication data', {
+        status: 401,
+        headers: {
+          'Location': '/telegram/login?error=invalid_auth'
+        }
+      });
+    }
+
+    const {
+      id: telegramId,
+      first_name: firstName,
+      last_name: lastName,
+      username,
+      photo_url: photoUrl,
+      auth_date: authDate
+    } = data;
+
+    if (!username) {
+      return Response.redirect(
+        `${process.env.NEXT_PUBLIC_APP_URL}/telegram/login?error=username_required`
+      );
+    }
+
+    const collection = await telegramEdgeCollection('usersandloobricates');
+    
+    // First check if there's an existing user with this Telegram ID
+    const existingTelegramUsers = await collection.find({
+      dataType: 'userAccount',
+      telegramId: telegramId.toString()
+    });
+
+    if (existingTelegramUsers.length > 0) {
+      // User already linked, just update their info
+      await collection.updateOne(
+        { _id: existingTelegramUsers[0]._id },
+        {
+          $set: {
+            telegramUsername: username,
+            telegramFirstName: firstName,
+            telegramLastName: lastName,
+            telegramPhotoUrl: photoUrl,
+            lastLoginAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        }
+      );
+
+      // Set auth cookie and redirect to success page
+      cookies().set('telegram_auth', JSON.stringify({
+        id: telegramId,
+        username,
+        auth_date: authDate
+      }), { 
+        secure: true,
+        httpOnly: true,
+        sameSite: 'lax'
+      });
+
+      return Response.redirect(
+        `${process.env.NEXT_PUBLIC_APP_URL}/telegram/success`
+      );
+    }
+
+    // Look for an existing LOOB user with matching username
+    const existingUsers = await collection.find({
+      dataType: 'userAccount',
+      pseudonym: username
+    });
+
+    if (existingUsers.length > 0) {
+      // Link Telegram to existing LOOB account
+      const existingUser = existingUsers[0];
+      await collection.updateOne(
+        { _id: existingUser._id },
+        {
+          $set: {
+            telegramId: telegramId.toString(),
+            telegramUsername: username,
+            telegramFirstName: firstName,
+            telegramLastName: lastName,
+            telegramPhotoUrl: photoUrl,
+            lastLoginAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        }
+      );
+
+      // Set auth cookie and redirect to success page
+      cookies().set('telegram_auth', JSON.stringify({
+        id: telegramId,
+        username,
+        auth_date: authDate
+      }), { 
+        secure: true,
+        httpOnly: true,
+        sameSite: 'lax'
+      });
+
+      return Response.redirect(
+        `${process.env.NEXT_PUBLIC_APP_URL}/telegram/success`
+      );
+    }
+
+    // No matching user found
+    return Response.redirect(
+      `${process.env.NEXT_PUBLIC_APP_URL}/telegram/login?error=no_matching_account`
+    );
+
+  } catch (error) {
+    return Response.redirect(
+      `${process.env.NEXT_PUBLIC_APP_URL}/telegram/login?error=server_error`
+    );
+  }
 }
 
 export async function POST(req: Request) {
