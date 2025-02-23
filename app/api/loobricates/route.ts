@@ -15,34 +15,28 @@ export async function GET() {
     // Fetch all documents that are explicitly marked as loobricates
     const loobricates = await collection.find({
       dataType: 'loobricate',
-      isLoobricate: true // Add explicit check
-    }).project({
-      _id: 1,
-      name: 1,
-      description: 1,
-      location: 1,
-      profilePhoto: 1,
-      coverPhoto: 1,
-      members: 1,
-      admins: 1,
-      tags: 1,
-      type: 1,
-      isLoobricate: 1 // Ensure this field is included
+      isLoobricate: true
     }).toArray();
 
-    // Filter out any accidental non-loobricates
-    const validLoobricates = loobricates.filter(l => l.isLoobricate);
+    // Transform and filter the results
+    const validLoobricates = loobricates
+      .filter(l => l.isLoobricate)
+      .map(l => ({
+        id: l._id,
+        name: l.name || 'Unnamed Loobricate',
+        description: l.description || '',
+        location: l.location || '',
+        members: l.members || [],
+        admins: l.admins || [],
+        tags: l.tags || [],
+        type: l.type || 'community',
+        profilePhoto: l.profilePhoto,
+        coverPhoto: l.coverPhoto,
+        isLoobricate: true,
+        dataType: 'loobricate'
+      }));
     
-    return NextResponse.json(validLoobricates.map(l => ({
-      id: l._id,
-      name: l.name,
-      description: l.description,
-      location: l.location,
-      members: l.members || [],
-      profilePhoto: l.profilePhoto,
-      coverPhoto: l.coverPhoto,
-      isLoobricate: true // Force override
-    })));
+    return NextResponse.json(validLoobricates);
   } catch (error) {
     console.error('Error fetching loobricates:', error);
     return NextResponse.json(
