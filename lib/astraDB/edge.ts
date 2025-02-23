@@ -18,10 +18,7 @@ export async function telegramEdgeCollection(collectionName: string) {
           method: 'POST',
           headers,
           body: JSON.stringify({ 
-            filter: query,
-            options: {
-              projection: { _id: 1 }
-            }
+            filter: query
           }),
         });
 
@@ -39,23 +36,23 @@ export async function telegramEdgeCollection(collectionName: string) {
 
     findFirst: async (query: any) => {
       try {
-        const results = await fetch(`${baseUrl}/find`, {
+        // For user queries, we know there should only be one match
+        const response = await fetch(`${baseUrl}/find`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ 
             filter: query,
             options: {
-              projection: { _id: 1 },
               limit: 1
             }
           }),
         });
 
-        if (!results.ok) {
-          throw new Error(`AstraDB find failed: ${results.status} ${results.statusText}`);
+        if (!response.ok) {
+          throw new Error(`AstraDB find failed: ${response.status} ${response.statusText}`);
         }
 
-        const data = await results.json();
+        const data = await response.json();
         return (data.data || [])[0] || null;
       } catch (error) {
         console.error('AstraDB findFirst error:', error);
@@ -63,7 +60,7 @@ export async function telegramEdgeCollection(collectionName: string) {
       }
     },
 
-    updateOne: async (query: any, update: any, options: any = {}) => {
+    updateOne: async (query: any, update: any) => {
       try {
         const response = await fetch(`${baseUrl}/update`, {
           method: 'POST',
@@ -72,7 +69,6 @@ export async function telegramEdgeCollection(collectionName: string) {
             filter: query,
             update: update,
             options: {
-              ...options,
               limit: 1
             }
           }),
@@ -119,7 +115,11 @@ export async function telegramEdgeCollection(collectionName: string) {
           method: 'POST',
           headers,
           body: JSON.stringify({
-            document
+            document: {
+              ...document,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }
           }),
         });
 

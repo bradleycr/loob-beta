@@ -350,14 +350,17 @@ async function submitResource(chatId: number, data: any, user: any) {
     await deleteUserState(chatId);
     await sendTelegramMessage(
       chatId,
-      '🎉 Resource successfully added to LOOBRARY!\n\n' +
-      'Use /add to add another resource.'
+      '✨ Amazing! Your resource has been added to the LOOBRARY! ✨\n\n' +
+      'Would you like to:\n' +
+      '1. Add another resource (/add)\n' +
+      '2. Chat with me about resources (/chat)\n' +
+      '3. See all available commands (/help)'
     );
   } catch (error) {
     console.error('Error submitting resource:', error);
     await sendTelegramMessage(
       chatId,
-      'Failed to submit resource. Please try again or contact support.'
+      '🌧️ Oh no! Something went wrong while adding your resource. Please try again or reach out for support.'
     );
   }
 }
@@ -372,7 +375,7 @@ async function startAuthFlow(chatId: number) {
   });
   await sendTelegramMessage(
     chatId,
-    'Welcome to Loob! Please enter your pseudonym to authenticate:'
+    '✨ Welcome to LOOB! To get started, please enter your pseudonym:'
   );
 }
 
@@ -429,14 +432,14 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
       await deleteUserState(chatId);
       await sendTelegramMessage(
         chatId,
-        'Too many failed attempts. Please use /start to try again.'
+        '🌧️ Hmm, I couldn\'t find that pseudonym after a few tries. Use /start when you\'re ready to try again!'
       );
       return;
     }
     await setUserState(chatId, state);
     await sendTelegramMessage(
       chatId,
-      'Pseudonym not found. Please try again:'
+      '🤔 I couldn\'t find that pseudonym. Please try again:'
     );
     return;
   }
@@ -446,7 +449,7 @@ async function handlePseudonymStep(chatId: number, pseudonym: string, state: any
   await setUserState(chatId, state);
   await sendTelegramMessage(
     chatId,
-    'Please enter your password:'
+    '✨ Found you! Please enter your password:'
   );
 }
 
@@ -463,7 +466,7 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
     await deleteUserState(chatId);
     await sendTelegramMessage(
       chatId,
-      'Authentication failed. Please use /start to try again.'
+      '🌧️ Something went wrong. Please use /start to try again.'
     );
     return;
   }
@@ -475,14 +478,14 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
       await deleteUserState(chatId);
       await sendTelegramMessage(
         chatId,
-        'Too many failed attempts. Please use /start to try again.'
+        '🌧️ Too many incorrect attempts. Please use /start to try again.'
       );
       return;
     }
     await setUserState(chatId, state);
     await sendTelegramMessage(
       chatId,
-      'Invalid password. Please try again:'
+      '🤔 That password doesn\'t match. Please try again:'
     );
     return;
   }
@@ -504,7 +507,12 @@ async function handlePasswordStep(chatId: number, password: string, state: any, 
   await deleteUserState(chatId);
   await sendTelegramMessage(
     chatId,
-    '🎉 Successfully authenticated! Your Telegram account is now linked to your Loob account.\n\nYou can now use the bot to interact with your account and upload resources.'
+    '✨ Wonderful! You\'re all set up!\n\n' +
+    'You can now:\n' +
+    '🎨 Add resources to the LOOBRARY (/add)\n' +
+    '💭 Chat with me about resources (/chat)\n' +
+    '❓ See all commands (/help)\n\n' +
+    'What would you like to do first?'
   );
 }
 
@@ -513,7 +521,7 @@ async function startChat(chatId: number) {
   if (!user) {
     await sendTelegramMessage(
       chatId,
-      'Please authenticate first using /start'
+      '✨ Welcome to LOOB! Please use /start to authenticate first.'
     );
     return;
   }
@@ -524,13 +532,18 @@ async function startChat(chatId: number) {
     flow: 'chat',
     messages: [{
       role: 'system',
-      content: "You are Loob, a helpful assistant that specializes in managing and discussing resources in the LOOBRARY. You can help users learn about available resources, suggest relevant ones based on their needs, and guide them through adding new resources."
+      content: "You are Loob, a friendly and enthusiastic assistant that helps people discover and share resources in the LOOBRARY. You speak in a warm, welcoming tone and use emojis occasionally. You're knowledgeable about creative spaces, equipment, and talents, and you love helping people find what they need or share what they have."
     }]
   });
 
   await sendTelegramMessage(
     chatId,
-    "I'm Loob! I can help you discover resources in the LOOBRARY or guide you through adding your own. What would you like to know?"
+    "✨ Hi there! I'm Loob, your friendly LOOBRARY companion!\n\n" +
+    "I can help you:\n" +
+    "🔍 Discover amazing resources\n" +
+    "💫 Learn about creative spaces and equipment\n" +
+    "🤝 Connect with talented people\n\n" +
+    "What would you like to explore today?"
   );
 }
 
