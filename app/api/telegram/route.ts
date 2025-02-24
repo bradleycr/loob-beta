@@ -74,17 +74,15 @@ try {
       // Check if this is an auth success callback
       const args = ctx.message.text.split(' ');
       if (args[1] === 'auth_success') {
-        const companion = user.activeCompanion || baseLoobCompanion;
         await ctx.reply(
-          `✨ Yo! ${companion.name} here!\n\n` +
-          "Your account is now linked! I'm your personal companion in the Loob space.\n\n" +
-          "What would you like to do?",
+          "🎉 Your account has been successfully linked!\n\n" +
+          "You now have full access to all features. What would you like to do?",
           {
             reply_markup: {
               inline_keyboard: [
-                [{ text: '💭 Chat with me', callback_data: 'chat' }],
+                [{ text: '💭 Chat with AI', callback_data: 'chat' }],
                 [{ text: '➕ Add Resource', callback_data: 'add_resource' }],
-                [{ text: '🌐 Visit Loob', url: appUrl }]
+                [{ text: '🌐 Visit Loob Web', url: appUrl }]
               ]
             }
           }
@@ -95,16 +93,17 @@ try {
       // Regular start command - focus on authentication first
       if (user.isAnonymous) {
         await ctx.reply(
-          "👋 Hey! I'm your Loob companion.\n\n" +
-          "To get started and unlock all features, you'll need to link your Loob account.\n\n" +
-          "Click the button below to securely link your account using Telegram's official login:",
+          "👋 Welcome to Loob!\n\n" +
+          "To get started and access all features, you'll need to link your Loob account.\n\n" +
+          "Click the button below to securely connect using Telegram Login:",
           {
             reply_markup: {
               inline_keyboard: [
                 [{ 
                   text: '🔗 Link Your Account',
                   url: `${appUrl}/telegram-login?telegram_id=${ctx.from.id}`
-                }]
+                }],
+                [{ text: '🌐 Visit Loob Web', url: appUrl }]
               ]
             }
           }
@@ -113,14 +112,14 @@ try {
         // User is already authenticated
         const companion = user.activeCompanion || baseLoobCompanion;
         await ctx.reply(
-          `Hey ${user.telegramUsername || 'friend'}! ${companion.name} here 👋\n\n` +
+          `Welcome back ${user.pseudonym || 'friend'}! 👋\n\n` +
           "What would you like to do?",
           {
             reply_markup: {
               inline_keyboard: [
-                [{ text: '💭 Chat with me', callback_data: 'chat' }],
+                [{ text: '💭 Chat with AI', callback_data: 'chat' }],
                 [{ text: '➕ Add Resource', callback_data: 'add_resource' }],
-                [{ text: '🌐 Visit Loob', url: appUrl }]
+                [{ text: '🌐 Visit Loob Web', url: appUrl }]
               ]
             }
           }
@@ -182,8 +181,8 @@ try {
       
       if (user.isAnonymous) {
         await ctx.reply(
-          "To chat with me, you'll need to link your Loob account first.\n\n" +
-          "Click below to get started:",
+          "👋 To chat with me, you'll need to link your Loob account first.\n\n" +
+          "Click the button below to get started:",
           {
             reply_markup: {
               inline_keyboard: [
@@ -199,27 +198,71 @@ try {
       }
 
       const companion = user.activeCompanion || baseLoobCompanion;
-      const context = await generateDocContext(companion, user.userId, user.pseudonym);
+      const messages = [
+        { 
+          role: "system", 
+          content: companion.systemPrompt 
+        },
+        { 
+          role: "user", 
+          content: ctx.message.text 
+        }
+      ];
 
-      // Get chat response from OpenAI
-      const response = await createChatCompletionWithFallback([
-        { role: "system", content: context },
-        { role: "user", content: ctx.message.text }
-      ]);
+      // Get chat response from OpenAI with proper streaming handling
+      const { type, response, model } = await createChatCompletionWithFallback(messages);
+      console.log(`Using model: ${model}`);
 
-      if (response && typeof response === 'string') {
-        await ctx.reply(response, {
+      let fullResponse = '';
+      
+      if (type === 'openai') {
+        for await (const chunk of response as any) {
+          const content = chunk.choices[0]?.delta?.content || '';
+          fullResponse += content;
+        }
+      } else {
+        // Handle Together.ai response
+        const reader = (response as Response).body?.getReader();
+        const decoder = new TextDecoder();
+        
+        if (reader) {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            
+            const chunk = decoder.decode(value);
+            const lines = chunk.split('\n');
+            
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                const data = line.slice(6);
+                if (data === '[DONE]') break;
+                
+                try {
+                  const json = JSON.parse(data);
+                  fullResponse += json.choices?.[0]?.delta?.content || '';
+                } catch (e) {
+                  console.error('Error parsing chunk:', e);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (fullResponse) {
+        await ctx.reply(fullResponse, {
           parse_mode: 'Markdown',
           reply_to_message_id: ctx.message.message_id
-        } as any); // Type assertion needed for Telegraf types
+        } as any);
       } else {
-        throw new Error('Failed to get response from AI');
+        throw new Error('No response generated from AI');
       }
     } catch (error) {
       console.error('Error handling message:', error);
       await ctx.reply(
         "Sorry, I encountered an error processing your message. Please try again later.",
-        { reply_to_message_id: ctx.message.message_id } as any // Type assertion needed for Telegraf types
+        { reply_to_message_id: ctx.message.message_id } as any
       );
     }
   });
