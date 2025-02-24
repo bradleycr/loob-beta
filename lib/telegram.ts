@@ -1,6 +1,22 @@
 import { Telegram } from 'telegraf';
+import { FormData } from '../components/AddEntry';
 
 const telegram = new Telegram(process.env.TELEGRAM_BOT_TOKEN!);
+
+// Define the structure for Telegram resource upload
+interface TelegramResourceUpload {
+  type: 'Location' | 'Talent' | 'Gear';
+  title: string;
+  description: string;
+  photos: string[];
+  tags: string[];
+  loobricateId: string;
+  location?: {
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+}
 
 export async function sendMessage(chatId: number | string, text: string, options: any = {}) {
   try {
@@ -34,6 +50,62 @@ export async function sendPhoto(chatId: number | string, photo: string | Buffer,
     return await telegram.sendPhoto(chatId, photo, options);
   } catch (error) {
     console.error('Error sending Telegram photo:', error);
+    throw error;
+  }
+}
+
+// New function to handle file uploads from Telegram
+export async function handleFileUpload(chatId: number | string, fileId: string): Promise<string> {
+  try {
+    const file = await telegram.getFile(fileId);
+    if (!file.file_path) {
+      throw new Error('File path not found');
+    }
+    
+    // Get the file URL from Telegram
+    const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${file.file_path}`;
+    return fileUrl;
+  } catch (error) {
+    console.error('Error handling file upload:', error);
+    throw error;
+  }
+}
+
+// New function to create a resource entry from Telegram data
+export async function createResourceFromTelegram(
+  telegramUserId: string,
+  resourceData: TelegramResourceUpload
+): Promise<void> {
+  try {
+    // Convert Telegram resource data to FormData format
+    const formData: Partial<FormData> = {
+      title: resourceData.title,
+      offeringType: resourceData.type.toLowerCase(),
+      description: resourceData.description,
+      tags: resourceData.tags,
+      loobricateId: resourceData.loobricateId,
+      photoUrls: resourceData.photos,
+      location: resourceData.location?.address,
+      latitude: resourceData.location?.latitude,
+      longitude: resourceData.location?.longitude,
+    };
+
+    // Send the data to your API endpoint
+    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/loobrary-signup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Auth': 'true',
+        'X-Telegram-User-Id': telegramUserId
+      },
+      body: JSON.stringify(formData)
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to create resource');
+    }
+  } catch (error) {
+    console.error('Error creating resource from Telegram:', error);
     throw error;
   }
 } 

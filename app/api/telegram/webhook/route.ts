@@ -1,458 +1,81 @@
 import { NextResponse } from 'next/server';
-import { telegramEdgeCollection } from '@/lib/astraDB/edge';
-import { verifyTelegramData, generateTelegramLoginLink } from '@/lib/telegram/auth';
-import { TelegramUpdate, TelegramUser } from '@/lib/telegram/types';
-import { isRateLimited } from '@/lib/telegram/rateLimit';
-
-export const runtime = 'edge';
-
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY!;
-const TOGETHER_API_KEY = process.env.TOGETHER_API_KEY!;
-const BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME!;
-
-// Resource upload state type
-interface ResourceUploadState {
-  step: 'type' | 'title' | 'description' | 'photos' | 'complete';
-  data: {
-    offeringType?: 'venue' | 'gear' | 'talent';
-    title?: string;
-    description?: string;
-    photos?: string[];
-  };
-}
-
-// Edge-compatible Telegram API wrapper
-async function sendTelegramMessage(chatId: number, text: string) {
-  try {
-    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: text,
-        parse_mode: 'HTML',
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to send Telegram message: ${response.statusText}`);
-    }
-
-    return response.json();
-  } catch (error) {
-    throw new Error(`Error sending message: ${error}`);
-  }
-}
-
-// Store user state in database instead of memory
-async function getUserState(chatId: number) {
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  return await collection.findFirst({
-    dataType: 'telegramState',
-    chatId: chatId
-  });
-}
-
-async function setUserState(chatId: number, state: any) {
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  await collection.updateOne(
-    { dataType: 'telegramState', chatId: chatId },
-    { $set: { ...state, updatedAt: new Date().toISOString() } },
-    { upsert: true }
-  );
-}
-
-async function deleteUserState(chatId: number) {
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  await collection.deleteOne({
-    dataType: 'telegramState',
-    chatId: chatId
-  });
-}
-
-// Get user by Telegram ID
-async function getUserByTelegramId(telegramId: string) {
-  const collection = await telegramEdgeCollection('usersandloobricates');
-  const users = await collection.find({
-    dataType: 'userAccount',
-    telegramId: telegramId
-  });
-  return users[0];
-}
+import { Telegram } from 'telegraf';
 
 export async function POST(req: Request) {
   try {
-    const update = (await req.json()) as TelegramUpdate;
-    const { message } = update;
-    
-    if (!message) {
-      return NextResponse.json({ ok: true });
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+      throw new Error('TELEGRAM_BOT_TOKEN is not set');
+    }
+    if (!process.env.NEXT_PUBLIC_APP_URL) {
+      throw new Error('NEXT_PUBLIC_APP_URL is not set');
     }
 
-    const chatId = message.chat.id;
+    const telegram = new Telegram(process.env.TELEGRAM_BOT_TOKEN);
+    const webhookUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/telegram`;
 
-    // Check rate limit
-    if (isRateLimited(chatId)) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
-    }
+    // Set up the webhook
+    await telegram.setWebhook(webhookUrl);
 
-    const text = message.text;
+    // Get webhook info
+    const webhookInfo = await telegram.getWebhookInfo();
 
-    // Handle commands
-    if (text?.startsWith('/')) {
-      await handleCommand(chatId, text);
-      return NextResponse.json({ ok: true });
-    }
-
-    // Check if user is authenticated
-    const user = await getUserByTelegramId(message.from?.id.toString() || '');
-    if (!user) {
-      await sendTelegramMessage(
-        chatId,
-        '✨ Welcome to LOOB! To get started, please authenticate using this link:\n\n' +
-        generateTelegramLoginLink(BOT_USERNAME)
-      );
-      return NextResponse.json({ ok: true });
-    }
-
-    // User is authenticated, handle their message
-    const state = await getUserState(chatId);
-    if (state?.flow === 'chat') {
-      await handleChat(chatId, text || '', user);
-    } else {
-      await handleAuthenticatedMessage(chatId, message, user);
-    }
-
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
-
-async function handleCommand(chatId: number, command: string) {
-  try {
-    switch (command) {
-      case '/start':
-        await sendTelegramMessage(
-          chatId,
-          '✨ Welcome to LOOB!\n\n' +
-          'To get started, please connect your LOOB account:\n\n' +
-          `${process.env.NEXT_PUBLIC_APP_URL}/telegram/login\n\n` +
-          '⚠️ Important: Make sure your Telegram username matches your LOOB pseudonym.'
-        );
-        break;
-      case '/cancel':
-        await deleteUserState(chatId);
-        await sendTelegramMessage(
-          chatId,
-          'Current operation cancelled. What would you like to do?\n\n' +
-          '/add - Add a new resource\n' +
-          '/chat - Chat with me\n' +
-          '/help - See all commands'
-        );
-        break;
-      case '/add':
-        await startResourceUpload(chatId);
-        break;
-      case '/chat':
-        await startChat(chatId);
-        break;
-      case '/help':
-        await sendTelegramMessage(
-          chatId,
-          'Available commands:\n' +
-          '/add - Add a new resource to LOOBRARY\n' +
-          '/chat - Chat with Loob about resources\n' +
-          '/cancel - Cancel current operation\n' +
-          '/help - Show this help message'
-        );
-        break;
-      default:
-        await sendTelegramMessage(chatId, 'Unknown command. Use /help to see available commands.');
-    }
-  } catch (error) {
-    await sendTelegramMessage(
-      chatId,
-      '🌧️ Something went wrong. Please try again.'
-    );
-  }
-}
-
-async function startResourceUpload(chatId: number) {
-  const user = await getUserByTelegramId(chatId.toString());
-  if (!user) {
-    await sendTelegramMessage(
-      chatId,
-      'Please authenticate first using /start'
-    );
-    return;
-  }
-
-  await setUserState(chatId, {
-    dataType: 'telegramState',
-    chatId: chatId,
-    flow: 'resource',
-    step: 'type',
-    data: {}
-  });
-
-  await sendTelegramMessage(
-    chatId,
-    'What type of resource would you like to add?\n\n' +
-    '1. Venue/Space\n' +
-    '2. Gear/Equipment\n' +
-    '3. Talent/Service\n\n' +
-    'Please reply with the number or type.'
-  );
-}
-
-async function handleAuthenticatedMessage(chatId: number, message: any, user: any) {
-  const state = await getUserState(chatId);
-  if (!state || state.flow !== 'resource') {
-    await sendTelegramMessage(
-      chatId,
-      'Use /add to start adding a resource, or /help to see all commands.'
-    );
-    return;
-  }
-
-  try {
-    switch (state.step) {
-      case 'type': {
-        const type = parseResourceType(message.text);
-        if (!type) {
-          await sendTelegramMessage(
-            chatId,
-            'Please choose a valid type:\n\n' +
-            '1. Venue/Space\n' +
-            '2. Gear/Equipment\n' +
-            '3. Talent/Service'
-          );
-          return;
-        }
-
-        await setUserState(chatId, {
-          ...state,
-          step: 'title',
-          data: { ...state.data, offeringType: type }
-        });
-
-        await sendTelegramMessage(
-          chatId,
-          'Great! What would you like to title this resource?'
-        );
-        break;
-      }
-
-      case 'title': {
-        await setUserState(chatId, {
-          ...state,
-          step: 'description',
-          data: { ...state.data, title: message.text }
-        });
-
-        await sendTelegramMessage(
-          chatId,
-          'Please provide a detailed description of your resource.'
-        );
-        break;
-      }
-
-      case 'description': {
-        await setUserState(chatId, {
-          ...state,
-          step: 'photos',
-          data: { ...state.data, description: message.text }
-        });
-
-        await sendTelegramMessage(
-          chatId,
-          'You can now send photos of your resource (optional).\n' +
-          'Send /done when finished or if you don\'t want to add photos.'
-        );
-        break;
-      }
-
-      case 'photos': {
-        if (message.text === '/done') {
-          await submitResource(chatId, state.data, user);
-        } else if (message.photo) {
-          // Get the largest photo (last in array)
-          const photo = message.photo[message.photo.length - 1];
-          const photos = state.data.photos || [];
-          
-          await setUserState(chatId, {
-            ...state,
-            data: { 
-              ...state.data, 
-              photos: [...photos, photo.file_id]
-            }
-          });
-
-          await sendTelegramMessage(
-            chatId,
-            `Photo added! Send more photos or /done to finish.`
-          );
-        } else {
-          await sendTelegramMessage(
-            chatId,
-            'Please send a photo or use /done to finish.'
-          );
-        }
-        break;
-      }
-    }
-  } catch (error) {
-    await sendTelegramMessage(
-      chatId,
-      '🌧️ An error occurred. Please try again or use /cancel to start over.'
-    );
-  }
-}
-
-function parseResourceType(text: string): 'venue' | 'gear' | 'talent' | null {
-  const normalized = text.toLowerCase().trim();
-  
-  if (['1', 'venue', 'space'].includes(normalized)) return 'venue';
-  if (['2', 'gear', 'equipment'].includes(normalized)) return 'gear';
-  if (['3', 'talent', 'service'].includes(normalized)) return 'talent';
-  
-  return null;
-}
-
-async function submitResource(chatId: number, data: any, user: any) {
-  try {
-    // Prepare resource data
-    const resourceData = {
-      dataType: 'userEntry',
-      title: data.title,
-      description: data.description,
-      offeringType: data.offeringType,
-      photos: data.photos || [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      status: 'active',
-      createdBy: user._id,
-      creatorPseudonym: user.pseudonym,
-      pseudonym: user.pseudonym,
-      email: user.email,
-      phone: user.phone
-    };
-
-    // Submit to API
-    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/resources`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(resourceData)
+    return NextResponse.json({
+      success: true,
+      message: 'Webhook set successfully',
+      webhookInfo
     });
 
-    if (!response.ok) {
-      throw new Error('Failed to submit resource');
-    }
-
-    // Clear state and send success message
-    await deleteUserState(chatId);
-    await sendTelegramMessage(
-      chatId,
-      '✨ Amazing! Your resource has been added to the LOOBRARY! ✨\n\n' +
-      'Would you like to:\n' +
-      '1. Add another resource (/add)\n' +
-      '2. Chat with me about resources (/chat)\n' +
-      '3. See all available commands (/help)'
-    );
   } catch (error) {
-    await sendTelegramMessage(
-      chatId,
-      '🌧️ Oh no! Something went wrong while adding your resource. Please try again or reach out for support.'
+    console.error('Error setting webhook:', error);
+    return NextResponse.json(
+      { error: 'Failed to set webhook' },
+      { status: 500 }
     );
   }
 }
 
-async function startChat(chatId: number) {
-  const user = await getUserByTelegramId(chatId.toString());
-  if (!user) {
-    await sendTelegramMessage(
-      chatId,
-      '✨ Welcome to LOOB! Please use /start to authenticate first.'
-    );
-    return;
-  }
-
-  await setUserState(chatId, {
-    dataType: 'telegramState',
-    chatId: chatId,
-    flow: 'chat',
-    messages: [{
-      role: 'system',
-      content: "You are Loob, a friendly and enthusiastic assistant that helps people discover and share resources in the LOOBRARY. You speak in a warm, welcoming tone and use emojis occasionally. You're knowledgeable about creative spaces, equipment, and talents, and you love helping people find what they need or share what they have."
-    }]
-  });
-
-  await sendTelegramMessage(
-    chatId,
-    "✨ Hi there! I'm Loob, your friendly LOOBRARY companion!\n\n" +
-    "I can help you:\n" +
-    "🔍 Discover amazing resources\n" +
-    "💫 Learn about creative spaces and equipment\n" +
-    "🤝 Connect with talented people\n\n" +
-    "What would you like to explore today?"
-  );
-}
-
-async function handleChat(chatId: number, message: string, user: any) {
-  const state = await getUserState(chatId);
-  if (!state?.messages) {
-    state.messages = [];
-  }
-
-  // Add user message to history
-  state.messages.push({
-    role: 'user',
-    content: message
-  });
-
+export async function GET(req: Request) {
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${OPENAI_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: 'gpt-3.5-turbo',
-        messages: state.messages,
-        stream: false,
-        temperature: 0.7,
-        max_tokens: 1000
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to get chat completion');
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+      throw new Error('TELEGRAM_BOT_TOKEN is not set');
     }
 
-    const data = await response.json();
-    const assistantMessage = data.choices[0].message.content;
+    const telegram = new Telegram(process.env.TELEGRAM_BOT_TOKEN);
+    const webhookInfo = await telegram.getWebhookInfo();
 
-    // Add assistant response to history
-    state.messages.push({
-      role: 'assistant',
-      content: assistantMessage
+    return NextResponse.json({
+      success: true,
+      webhookInfo
     });
 
-    // Update state with new messages
-    await setUserState(chatId, state);
+  } catch (error) {
+    console.error('Error getting webhook info:', error);
+    return NextResponse.json(
+      { error: 'Failed to get webhook info' },
+      { status: 500 }
+    );
+  }
+}
 
-    // Send response to user
-    await sendTelegramMessage(chatId, assistantMessage);
+export async function DELETE(req: Request) {
+  try {
+    if (!process.env.TELEGRAM_BOT_TOKEN) {
+      throw new Error('TELEGRAM_BOT_TOKEN is not set');
+    }
+
+    const telegram = new Telegram(process.env.TELEGRAM_BOT_TOKEN);
+    await telegram.deleteWebhook();
+
+    return NextResponse.json({
+      success: true,
+      message: 'Webhook deleted successfully'
+    });
 
   } catch (error) {
-    await sendTelegramMessage(
-      chatId,
-      '🌧️ I encountered an error while processing your message. Please try again.'
+    console.error('Error deleting webhook:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete webhook' },
+      { status: 500 }
     );
   }
 } 
