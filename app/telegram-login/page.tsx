@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useGlobalState } from '../../components/GlobalStateContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import SplashScreen from '../../components/SplashScreen';
 
 declare global {
@@ -14,6 +14,7 @@ declare global {
 export default function TelegramLoginPage() {
   const { setUserState } = useGlobalState();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showSplash, setShowSplash] = useState(false);
@@ -27,6 +28,8 @@ export default function TelegramLoginPage() {
 
   useEffect(() => {
     addDebugLog('Initializing Telegram login page');
+    const telegramId = searchParams.get('telegram_id');
+    addDebugLog(`Telegram ID from URL: ${telegramId}`);
     
     // Create global callback for Telegram widget
     window.dataOnauth = async (user) => {
@@ -40,6 +43,11 @@ export default function TelegramLoginPage() {
         // Validate Telegram data
         if (!user || !user.id) {
           throw new Error('Invalid Telegram user data received');
+        }
+
+        // Verify the Telegram ID matches if provided
+        if (telegramId && user.id.toString() !== telegramId) {
+          throw new Error('Telegram ID mismatch');
         }
 
         addDebugLog('Storing Telegram data and showing splash screen');
@@ -67,8 +75,12 @@ export default function TelegramLoginPage() {
       script.setAttribute('data-onauth', 'dataOnauth(user)');
       script.setAttribute('data-request-access', 'write');
       script.setAttribute('data-radius', '8');
-      // Add origin for additional security
-      script.setAttribute('data-auth-url', window.location.origin + '/telegram-login');
+      // Add origin and telegram_id for additional security
+      const authUrl = new URL(window.location.origin + '/telegram-login');
+      if (telegramId) {
+        authUrl.searchParams.set('telegram_id', telegramId);
+      }
+      script.setAttribute('data-auth-url', authUrl.toString());
       document.body.appendChild(script);
       addDebugLog('Telegram widget script added successfully');
     } catch (error) {
@@ -87,7 +99,7 @@ export default function TelegramLoginPage() {
       }
       delete window.dataOnauth;
     };
-  }, []);
+  }, [searchParams]);
 
   const handleSplashClose = async () => {
     addDebugLog('Handling splash screen close');
