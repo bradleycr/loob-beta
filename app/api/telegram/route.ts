@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Telegraf } from 'telegraf';
+import { Telegraf, Context } from 'telegraf';
 import { message } from 'telegraf/filters';
 import { InlineKeyboardMarkup } from '@telegraf/types';
 import { getCollection } from '../../../lib/astraDB';
@@ -159,7 +159,7 @@ try {
 
       // Get the active companion's context
       const companion = user.activeCompanion || baseLoobCompanion;
-      const context = await generateDocContext(companion);
+      const context = await generateDocContext(companion, user.userId, user.pseudonym);
 
       await ctx.reply(
         "I'm all ears! What's on your mind?",
@@ -199,7 +199,7 @@ try {
       }
 
       const companion = user.activeCompanion || baseLoobCompanion;
-      const context = await generateDocContext(companion);
+      const context = await generateDocContext(companion, user.userId, user.pseudonym);
 
       // Get chat response from OpenAI
       const response = await createChatCompletionWithFallback([
@@ -211,7 +211,7 @@ try {
         await ctx.reply(response, {
           parse_mode: 'Markdown',
           reply_to_message_id: ctx.message.message_id
-        });
+        } as any); // Type assertion needed for Telegraf types
       } else {
         throw new Error('Failed to get response from AI');
       }
@@ -219,7 +219,7 @@ try {
       console.error('Error handling message:', error);
       await ctx.reply(
         "Sorry, I encountered an error processing your message. Please try again later.",
-        { reply_to_message_id: ctx.message.message_id }
+        { reply_to_message_id: ctx.message.message_id } as any // Type assertion needed for Telegraf types
       );
     }
   });
