@@ -32,7 +32,24 @@ Example response: {"title":"Audio Equipment Set","description":"Professional mic
 export async function parseResourceDescription(
   transcription: string
 ): Promise<ParsedResource> {
+  if (!transcription || typeof transcription !== 'string') {
+    console.error('Invalid transcription input:', transcription);
+    return createDefaultResource('Invalid input');
+  }
+
   try {
+    // Clean up transcription
+    const cleanedTranscription = transcription.trim();
+    if (cleanedTranscription.length === 0) {
+      return createDefaultResource('Empty transcription');
+    }
+
+    // Log the request for debugging
+    console.log('Parsing resource description:', {
+      transcriptionLength: cleanedTranscription.length,
+      preview: cleanedTranscription.substring(0, 100) + '...'
+    });
+
     // Use the existing chat API
     const response = await fetch('/api/chat', {
       method: 'POST',
@@ -42,31 +59,52 @@ export async function parseResourceDescription(
       body: JSON.stringify({
         messages: [
           { role: 'system', content: PARSE_PROMPT },
-          { role: 'user', content: transcription }
+          { role: 'user', content: cleanedTranscription }
         ]
       })
     });
 
     if (!response.ok) {
+      console.error('Parse API error:', {
+        status: response.status,
+        statusText: response.statusText
+      });
       throw new Error('Failed to parse resource description');
     }
 
     const result = await response.json();
     let jsonStr = result.content || result.choices?.[0]?.message?.content || '';
 
+    // Log the raw response for debugging
+    console.log('Parse API response:', {
+      hasContent: !!result.content,
+      hasChoices: !!result.choices,
+      responseLength: jsonStr.length
+    });
+
     // More robust JSON extraction
     const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       console.warn('No JSON found in response:', jsonStr);
-      return createDefaultResource(transcription);
+      return createDefaultResource(cleanedTranscription);
     }
 
     try {
       const parsedResult = JSON.parse(jsonMatch[0]) as ParsedResource;
-      return validateAndCleanResource(parsedResult, transcription);
+      const validatedResource = validateAndCleanResource(parsedResult, cleanedTranscription);
+
+      // Log the final parsed resource
+      console.log('Successfully parsed resource:', {
+        title: validatedResource.title,
+        offeringType: validatedResource.offeringType,
+        descriptionLength: validatedResource.description.length,
+        numTags: validatedResource.tags.length
+      });
+
+      return validatedResource;
     } catch (parseError) {
       console.error('Error parsing JSON:', parseError, 'Raw response:', jsonStr);
-      return createDefaultResource(transcription);
+      return createDefaultResource(cleanedTranscription);
     }
   } catch (error) {
     console.error('Error in parseResourceDescription:', error);
@@ -78,15 +116,30 @@ function validateAndCleanResource(
   resource: Partial<ParsedResource>, 
   fallbackText: string
 ): ParsedResource {
+  // Ensure title is not too long
+  const title = resource.title?.trim() || createDefaultTitle(fallbackText);
+  const cleanedTitle = title.length > 100 ? title.substring(0, 97) + '...' : title;
+
+  // Ensure description is not empty
+  const description = resource.description?.trim() || fallbackText;
+
+  // Validate offering type
+  const offeringType = ['venue', 'gear', 'talent'].includes(resource.offeringType || '') 
+    ? resource.offeringType as 'venue' | 'gear' | 'talent'
+    : inferOfferingType(fallbackText);
+
+  // Clean and validate tags
+  const tags = (resource.tags || [])
+    .filter(tag => typeof tag === 'string' && tag.trim())
+    .map(tag => tag.trim().toLowerCase())
+    .filter((tag, index, self) => self.indexOf(tag) === index) // Remove duplicates
+    .slice(0, 5);
+
   return {
-    title: resource.title?.trim() || createDefaultTitle(fallbackText),
-    description: resource.description?.trim() || fallbackText,
-    offeringType: ['venue', 'gear', 'talent'].includes(resource.offeringType || '') 
-      ? resource.offeringType as 'venue' | 'gear' | 'talent'
-      : inferOfferingType(fallbackText),
-    tags: (resource.tags || [])
-      .filter(tag => typeof tag === 'string' && tag.trim())
-      .slice(0, 5)
+    title: cleanedTitle,
+    description,
+    offeringType,
+    tags
   };
 }
 

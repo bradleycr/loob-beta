@@ -9,8 +9,9 @@ import { ChatCompletionChunk } from 'openai/resources/chat';
 import { Stream } from 'openai/streaming';
 import generateDocContext from '../chat/generateDocContext';
 import { AstraDB } from "@datastax/astra-db-ts";
-import OpenAI from 'openai';
+import { OpenAI } from 'openai';
 import { handleFileUpload, createResourceFromTelegram } from '../../../lib/telegram';
+import { astraDb } from '../../../lib/astraDB';
 
 interface TogetherResponse extends Response {
   body: ReadableStream;
@@ -18,30 +19,78 @@ interface TogetherResponse extends Response {
 
 type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
 
-// Initialize OpenAI and AstraDB
+// Initialize OpenAI
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN,
-  process.env.ASTRA_DB_ENDPOINT,
-  process.env.ASTRA_DB_NAMESPACE
-);
+
+// Define user session types
+interface BaseUserSession {
+  needsAuth: boolean;
+}
+
+interface AnonymousUserSession extends BaseUserSession {
+  isAnonymous: true;
+  telegramId: string;
+  needsAuth: true;
+}
+
+interface AuthenticatedUserSession extends BaseUserSession {
+  isAnonymous: false;
+  userId: string;
+  telegramId: string;
+  pseudonym?: string;
+  activeCompanion?: any;
+  needsAuth: false;
+}
+
+type UserSession = AnonymousUserSession | AuthenticatedUserSession;
 
 // Initialize bot with your token
 let bot: Telegraf;
 
-// Helper function to get user session
-async function getUserSession(telegramId: number) {
+// Enhanced helper function to get user session with more context
+async function getUserSession(telegramId: number): Promise<UserSession> {
   const collection = await getCollection('usersandloobricates');
   const user = await collection.findOne({ telegramId: telegramId.toString() });
   
   if (!user) {
     return {
       isAnonymous: true,
-      telegramId: telegramId.toString()
+      telegramId: telegramId.toString(),
+      needsAuth: true
     };
   }
   
-  return user;
+  return {
+    ...user,
+    isAnonymous: false,
+    needsAuth: false
+  } as AuthenticatedUserSession;
+}
+
+// Helper function to send authentication prompt
+async function sendAuthPrompt(ctx: any, telegramId: number) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  return await ctx.reply(
+    "🔐 To get the most out of our conversation and access all features, please link your Loob account:\n\n" +
+    "✨ Benefits of linking your account:\n" +
+    "• Access to your personal AI companion\n" +
+    "• Upload resources directly from Telegram\n" +
+    "• Connect with your long-term memory\n" +
+    "• Sync preferences across platforms\n\n" +
+    "Click below to securely connect:",
+    {
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [
+          [{ 
+            text: '🔗 Link Your Loob Account',
+            url: `${appUrl}/telegram-login?telegram_id=${telegramId}`
+          }],
+          [{ text: '🌐 Visit Loob Web', url: appUrl }]
+        ]
+      }
+    }
+  );
 }
 
 // State management for resource upload flow
@@ -76,7 +125,11 @@ try {
       if (args[1] === 'auth_success') {
         await ctx.reply(
           "🎉 Your account has been successfully linked!\n\n" +
-          "You now have full access to all features. What would you like to do?",
+          "You now have full access to all features including:\n" +
+          "• Your personal AI companion\n" +
+          "• Resource uploading\n" +
+          "• Long-term memory access\n\n" +
+          "What would you like to do?",
           {
             reply_markup: {
               inline_keyboard: [
@@ -91,25 +144,9 @@ try {
       }
       
       // Regular start command - focus on authentication first
-      if (user.isAnonymous) {
-        await ctx.reply(
-          "👋 Welcome to Loob!\n\n" +
-          "To get started and access all features, you'll need to link your Loob account.\n\n" +
-          "Click the button below to securely connect using Telegram Login:",
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [{ 
-                  text: '🔗 Link Your Account',
-                  url: `${appUrl}/telegram-login?telegram_id=${ctx.from.id}`
-                }],
-                [{ text: '🌐 Visit Loob Web', url: appUrl }]
-              ]
-            }
-          }
-        );
+      if (user.needsAuth) {
+        await sendAuthPrompt(ctx, ctx.from.id);
       } else {
-        // User is already authenticated
         const companion = user.activeCompanion || baseLoobCompanion;
         await ctx.reply(
           `Welcome back ${user.pseudonym || 'friend'}! 👋\n\n` +
@@ -138,31 +175,29 @@ try {
     try {
       const user = await getUserSession(ctx.from!.id);
       
-      if (user.isAnonymous) {
-        await ctx.reply(
-          "To chat with me, you'll need to link your Loob account first.\n\n" +
-          "Click below to get started:",
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [{ 
-                  text: '🔗 Link Your Account',
-                  url: `${appUrl}/telegram-login?telegram_id=${ctx.from!.id}`
-                }]
-              ]
-            }
-          }
-        );
+      if (user.needsAuth) {
+        await sendAuthPrompt(ctx, ctx.from!.id);
         return;
       }
 
       // Get the active companion's context
-      const companion = user.activeCompanion || baseLoobCompanion;
-      const context = await generateDocContext(companion, user.userId, user.pseudonym);
+      const companion = !user.isAnonymous ? user.activeCompanion || baseLoobCompanion : baseLoobCompanion;
+      const context = await generateDocContext(
+        "Starting chat session",
+        astraDb,
+        openai,
+        companion.contextPath,
+        companion.id || 'base-loob'
+      );
 
       await ctx.reply(
-        "I'm all ears! What's on your mind?",
+        "I'm ready to chat! Remember, since your account is linked, I can:\n" +
+        "• Access your personal preferences\n" +
+        "• Reference our previous conversations\n" +
+        "• Help you manage resources\n\n" +
+        "What's on your mind?",
         {
+          parse_mode: 'HTML',
           reply_markup: {
             force_reply: true
           }
@@ -179,29 +214,67 @@ try {
     try {
       const user = await getUserSession(ctx.from.id);
       
-      if (user.isAnonymous) {
+      // If user isn't authenticated and message suggests resource management
+      const resourceKeywords = ['add', 'upload', 'share', 'post', 'new'];
+      if (user.needsAuth && resourceKeywords.some(keyword => 
+        ctx.message.text.toLowerCase().includes(keyword))) {
         await ctx.reply(
-          "👋 To chat with me, you'll need to link your Loob account first.\n\n" +
-          "Click the button below to get started:",
-          {
+          "I notice you're trying to manage resources. To do that, you'll need to link your account first.\n\n" +
+          "This ensures your uploads are properly associated with your profile and you can manage them later.",
+          { 
+            parse_mode: 'HTML',
             reply_markup: {
               inline_keyboard: [
                 [{ 
                   text: '🔗 Link Your Account',
-                  url: `${appUrl}/telegram-login?telegram_id=${ctx.from.id}`
+                  url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login?telegram_id=${ctx.from.id}`
                 }]
               ]
             }
           }
         );
+        await sendAuthPrompt(ctx, ctx.from.id);
+        return;
+      }
+      
+      // If user isn't authenticated, remind them periodically
+      if (user.needsAuth && Math.random() < 0.2) { // 20% chance to show auth prompt
+        await ctx.reply(
+          "👋 Quick reminder: Linking your account will give you access to more features and personalized responses.",
+          { 
+            parse_mode: 'HTML',
+            reply_markup: {
+              inline_keyboard: [
+                [{ 
+                  text: '🔗 Link Your Account',
+                  url: `${process.env.NEXT_PUBLIC_APP_URL}/telegram-login?telegram_id=${ctx.from.id}`
+                }]
+              ]
+            }
+          }
+        );
+        await sendAuthPrompt(ctx, ctx.from.id);
         return;
       }
 
-      const companion = user.activeCompanion || baseLoobCompanion;
+      const companion = !user.isAnonymous ? user.activeCompanion || baseLoobCompanion : baseLoobCompanion;
+      
+      // Generate context for the message
+      const context = await generateDocContext(
+        ctx.message.text,
+        astraDb,
+        openai,
+        companion.contextPath,
+        companion.id || 'base-loob'
+      );
+
       const messages = [
         { 
           role: "system", 
-          content: companion.systemPrompt 
+          content: companion.systemPrompt + (user.needsAuth ? 
+            "\nNote: This user hasn't linked their account yet. Encourage them to do so for full features." : 
+            "\nUser is authenticated and has full access to features.") +
+            (context ? `\n\nHere is some relevant context from the knowledge base:\n${context}` : '')
         },
         { 
           role: "user", 

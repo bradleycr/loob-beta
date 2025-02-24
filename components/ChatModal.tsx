@@ -418,26 +418,88 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
   const handleResourceAudioUpload = async (audioBlob: Blob) => {
     setIsProcessing(true);
     const formData = new FormData();
-    formData.append("audio", audioBlob);
 
     try {
+      // Create a proper filename with timestamp and extension
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const extension = audioBlob.type === 'audio/webm' ? 'webm' :
+                       audioBlob.type === 'audio/mp4' ? 'm4a' :
+                       audioBlob.type === 'audio/wav' ? 'wav' :
+                       audioBlob.type === 'audio/ogg' ? 'ogg' : 'webm';
+      
+      const filename = `audio-${timestamp}.${extension}`;
+
+      // Log the audio details for debugging
+      console.log('Uploading audio:', {
+        size: audioBlob.size,
+        type: audioBlob.type,
+        filename
+      });
+
+      // Ensure the blob has the correct type
+      const processedBlob = new Blob([audioBlob], { type: audioBlob.type || 'audio/webm' });
+      formData.append("audio", processedBlob, filename);
+
       const response = await fetch("/api/transcribe", {
         method: "POST",
         body: formData,
       });
 
-      if (!response.ok) {
-        throw new Error(`Server responded with ${response.status}`);
+      let data;
+      try {
+        data = await response.json();
+      } catch (e) {
+        console.error('Failed to parse response:', e);
+        throw new Error('Failed to parse server response');
       }
 
-      const { transcription } = await response.json();
-      const parsedResource = await parseResourceDescription(transcription);
+      if (!response.ok || !data) {
+        console.error('Transcription failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          data
+        });
+        
+        throw new Error(
+          data?.error || 
+          data?.details || 
+          'Failed to transcribe audio. Please try again.'
+        );
+      }
+
+      if (!data.transcription) {
+        throw new Error('No transcription received from server');
+      }
+
+      console.log('Transcription successful:', {
+        transcriptionLength: data.transcription.length,
+        fileDetails: data.fileDetails
+      });
+
+      // Parse the transcription with the LLM
+      const parsedResource = await parseResourceDescription(data.transcription);
       
       if (!parsedResource.offeringType) {
-        parsedResource.offeringType = inferOfferingType(transcription);
+        parsedResource.offeringType = inferOfferingType(data.transcription);
       }
 
-      // Always show modal with parsed data
+      // Validate user's loobricate access
+      if (!activeLoobricate) {
+        throw new Error('Please select a LOOBRICATE to add this resource to');
+      }
+
+      if (!userId) {
+        throw new Error('You must be logged in to add resources');
+      }
+
+      const isUserMember = activeLoobricate.members?.includes(userId) || 
+                          activeLoobricate.admins?.includes(userId);
+
+      if (!isUserMember) {
+        throw new Error('You must be a member of this LOOBRICATE to add resources');
+      }
+
+      // Show modal with parsed data
       setResourceData({
         ...parsedResource,
         loobricateId: activeLoobricate?.id
@@ -448,13 +510,27 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
       // Add transcription to chat
       append({
         role: 'user',
-        content: transcription
+        content: data.transcription
       });
+
+      // Add confirmation message
+      append({
+        role: 'assistant',
+        content: "I've transcribed your audio and parsed the resource details. Please review them in the form that just opened."
+      });
+
     } catch (error) {
       console.error("Error processing resource audio:", error);
+      
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      const userMessage = errorMessage.includes('413') ? 'The recording was too long.' :
+                         errorMessage.includes('format') ? 'The audio format is not supported.' :
+                         errorMessage.includes('Failed to parse') ? 'There was an issue processing the audio.' :
+                         'Please try again or type the details manually.';
+      
       append({
         role: "assistant",
-        content: "I had trouble processing your resource description. Please try again or type the details manually."
+        content: `I had trouble processing your resource description: ${userMessage}`
       });
     } finally {
       setIsProcessing(false);

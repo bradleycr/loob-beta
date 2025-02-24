@@ -60,17 +60,17 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
               }
 
               // Otherwise, get a signed URL from Supabase
-              const { data: { signedUrl }, error } = await supabase
+              const { data, error } = await supabase
                 .storage
                 .from('entry-photos')
                 .createSignedUrl(photoPath, 3600); // 1 hour expiry
 
-              if (error || !signedUrl) {
+              if (error || !data?.signedUrl) {
                 console.error('Error getting signed URL:', error);
                 return null;
               }
 
-              return signedUrl;
+              return data.signedUrl;
             } catch (error) {
               console.error('Error processing photo URL:', error);
               return null;

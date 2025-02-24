@@ -539,38 +539,61 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
     console.log('Device Info:', deviceInfo);
     
     setStatusMessage('Finalizing recording session...');
-    const audioBlob = new Blob(chunksRef.current, { 
-      type: mediaRecorderRef.current.mimeType || 'audio/webm' 
-    });
-
-    // Enhanced debug logging
-    console.log('Recording Details:', {
-      blobSize: audioBlob.size,
-      blobType: audioBlob.type,
-      numberOfChunks: chunksRef.current.length,
-      chunks: chunksRef.current.map(chunk => ({
-        size: chunk.size,
-        type: chunk.type
-      })),
-      mimeType: mediaRecorderRef.current.mimeType,
-      deviceInfo,
-      recordingDuration,
-      audioContext: {
-        sampleRate: analyserRef.current?.context?.sampleRate,
-        state: analyserRef.current?.context?.state
-      }
-    });
-
-    if (audioBlob.size === 0) {
-      setError('No audio data was captured');
-      setStatusMessage('Recording failed - no audio data');
-      return;
-    }
     
-    setStatusMessage('Recording complete - processing audio data');
-    stopRecordingProp();
-    onRecordingComplete(audioBlob);
-    cleanupRecording();
+    try {
+      // Ensure we have valid chunks
+      if (!chunksRef.current || chunksRef.current.length === 0) {
+        throw new Error('No audio data was captured');
+      }
+
+      // Get the MIME type, defaulting to webm
+      const mimeType = mediaRecorderRef.current.mimeType || 'audio/webm';
+      console.log('Creating blob with type:', mimeType);
+
+      // Create blob with explicit type
+      const audioBlob = new Blob(chunksRef.current, { type: mimeType });
+
+      // Validate blob
+      if (!audioBlob || audioBlob.size === 0) {
+        throw new Error('Generated audio blob is empty');
+      }
+
+      // Enhanced debug logging
+      console.log('Recording Details:', {
+        blobSize: audioBlob.size,
+        blobType: audioBlob.type,
+        numberOfChunks: chunksRef.current.length,
+        chunks: chunksRef.current.map(chunk => ({
+          size: chunk.size,
+          type: chunk.type
+        })),
+        mimeType: mediaRecorderRef.current.mimeType,
+        deviceInfo,
+        recordingDuration,
+        audioContext: {
+          sampleRate: analyserRef.current?.context?.sampleRate,
+          state: analyserRef.current?.context?.state
+        }
+      });
+
+      // Validate final blob size
+      if (audioBlob.size < 100) { // Arbitrary minimum size for a valid recording
+        throw new Error('Recording is too short or empty');
+      }
+      
+      setStatusMessage('Recording complete - processing audio data');
+      stopRecordingProp();
+      onRecordingComplete(audioBlob);
+    } catch (error) {
+      console.error('Error finalizing recording:', error);
+      setError(error instanceof Error ? error.message : 'Failed to finalize recording');
+      setStatusMessage('Recording failed - please try again');
+      if (onCancel) {
+        onCancel();
+      }
+    } finally {
+      cleanupRecording();
+    }
   };
 
   /**

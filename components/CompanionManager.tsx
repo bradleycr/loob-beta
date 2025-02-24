@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import CompanionInfoModal from './CompanionInfoModal';
+import { LLMTester } from './LLMTester';
 import './CompanionManager.css';
+
+export interface CompanionLLMPreference {
+  primary: string;
+  fallback: string;
+  useCase: 'general' | 'genui' | 'rag';
+}
 
 export interface Companion {
   id: string;
@@ -19,6 +26,7 @@ export interface Companion {
     radius: number; // meters
   };
   isBaseCompanion?: boolean;
+  llmPreferences?: CompanionLLMPreference;
 }
 
 export const defaultCompanions: Companion[] = [
@@ -35,6 +43,11 @@ export const defaultCompanions: Companion[] = [
       lat: 52.52,
       lng: 13.405,
       radius: 100
+    },
+    llmPreferences: {
+      primary: 'groq-mixtral-8x7b',
+      fallback: 'gpt-3.5-turbo',
+      useCase: 'general'
     }
   },
   {
@@ -50,6 +63,11 @@ export const defaultCompanions: Companion[] = [
       lat: 52.49,
       lng: 13.42,
       radius: 100
+    },
+    llmPreferences: {
+      primary: 'groq-mixtral-8x7b',
+      fallback: 'gpt-3.5-turbo',
+      useCase: 'general'
     }
   },
   {
@@ -65,6 +83,11 @@ export const defaultCompanions: Companion[] = [
       lat: 52.51,
       lng: 13.38,
       radius: 100
+    },
+    llmPreferences: {
+      primary: 'groq-mixtral-8x7b',
+      fallback: 'gpt-3.5-turbo',
+      useCase: 'general'
     }
   }
 ];
@@ -77,7 +100,12 @@ export const baseLoobCompanion: Companion = {
   icon: '/favicon.ico',
   traits: ['LOOB Guide', 'LOOBRARY Expert', 'Resource Manager'],
   level: 1,
-  isBaseCompanion: true
+  isBaseCompanion: true,
+  llmPreferences: {
+    primary: 'groq-mixtral-8x7b',
+    fallback: 'gpt-3.5-turbo',
+    useCase: 'genui'  // Base Loob specializes in GenUI for resource uploads
+  }
 };
 
 interface CompanionManagerProps {
@@ -90,6 +118,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   const { userId, isAnonymous, discoveredCompanions = [], activeCompanion } = useGlobalState();
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showLLMConfig, setShowLLMConfig] = useState(false);
 
   if (!isOpen) return null;
 
@@ -205,6 +234,19 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
     }
   };
 
+  // Add LLM configuration modal
+  const LLMConfigModal = () => (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-[#1a1b26] rounded-lg p-6 max-w-2xl w-full">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-xl font-semibold">LLM Configuration</h3>
+          <button onClick={() => setShowLLMConfig(false)} className="text-gray-400 hover:text-white">×</button>
+        </div>
+        <LLMTester onClose={() => setShowLLMConfig(false)} />
+      </div>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
       <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] md:max-h-[calc(100vh-160px)] overflow-hidden flex flex-col">
@@ -232,6 +274,16 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             >
               <span>ℹ️</span>
               Companion Guide
+            </button>
+          </div>
+
+          {/* Add LLM config button in the header */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowLLMConfig(true)}
+              className="px-3 py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-sm whitespace-nowrap"
+            >
+              <span>🤖</span> Configure LLMs
             </button>
           </div>
         </div>
@@ -340,6 +392,8 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
           isOpen={showInfoModal}
           onClose={() => setShowInfoModal(false)}
         />
+
+        {showLLMConfig && <LLMConfigModal />}
       </div>
     </div>
   );

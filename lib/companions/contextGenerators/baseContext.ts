@@ -1,5 +1,126 @@
 import { AstraDB } from "@datastax/astra-db-ts";
 import OpenAI from "openai";
+import { GroqClient } from "@/lib/groq";
+
+interface ResourceMetadata {
+  type: 'venue' | 'gear' | 'talent' | 'other';
+  name: string;
+  description: string;
+  location?: {
+    address?: string;
+    coordinates?: {
+      lat: number;
+      lng: number;
+    };
+  };
+  tags: string[];
+  availability?: string;
+  conditions?: string;
+  pricing?: {
+    amount?: number;
+    currency?: string;
+    unit?: string;
+  };
+  contact?: {
+    email?: string;
+    phone?: string;
+    website?: string;
+  };
+  specifications?: {
+    [key: string]: string | number | boolean;
+  };
+  images?: string[];
+  capacity?: number;
+  amenities?: string[];
+}
+
+// Function calling schema for resource parsing
+const RESOURCE_FUNCTIONS = {
+  parse_resource: {
+    name: "parse_resource",
+    description: "Parse user input into structured resource data for LOOBRARY",
+    parameters: {
+      type: "object",
+      properties: {
+        type: {
+          type: "string",
+          enum: ["venue", "gear", "talent", "other"],
+          description: "The type of resource being added"
+        },
+        name: {
+          type: "string",
+          description: "Name of the resource"
+        },
+        description: {
+          type: "string",
+          description: "Detailed description of the resource"
+        },
+        location: {
+          type: "object",
+          properties: {
+            address: { type: "string" },
+            coordinates: {
+              type: "object",
+              properties: {
+                lat: { type: "number" },
+                lng: { type: "number" }
+              }
+            }
+          }
+        },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          description: "Relevant tags for categorization"
+        },
+        availability: {
+          type: "string",
+          description: "When the resource is available"
+        },
+        conditions: {
+          type: "string",
+          description: "Usage conditions or requirements"
+        },
+        pricing: {
+          type: "object",
+          properties: {
+            amount: { type: "number" },
+            currency: { type: "string" },
+            unit: { type: "string" }
+          }
+        },
+        contact: {
+          type: "object",
+          properties: {
+            email: { type: "string" },
+            phone: { type: "string" },
+            website: { type: "string" }
+          }
+        },
+        specifications: {
+          type: "object",
+          additionalProperties: true,
+          description: "Technical specifications or details"
+        },
+        images: {
+          type: "array",
+          items: { type: "string" },
+          description: "URLs or descriptions of images"
+        },
+        capacity: {
+          type: "number",
+          description: "Capacity (for venues) or quantity (for gear)"
+        },
+        amenities: {
+          type: "array",
+          items: { type: "string" },
+          description: "Available amenities or features"
+        }
+      },
+      required: ["type", "name", "description", "tags"]
+    }
+  }
+};
 
 export interface BaseContextConfig {
   relevanceThreshold?: number;
@@ -149,49 +270,163 @@ Error Handling:
     </resource-card>`;
   }
 
-  public async generateContext(latestMessage: string, contextPath: string): Promise<string> {
+  private async parseResourceMetadata(
+    message: string,
+    llmClient: OpenAI | GroqClient
+  ): Promise<ResourceMetadata | null> {
     try {
-      console.log(`Generating context for message: "${latestMessage.substring(0, 50)}..."`);
-      console.log(`Using context path: ${contextPath}`);
+      const systemPrompt = `You are a resource parsing assistant for the LOOBRARY system.
+Your task is to intelligently extract resource information from user input.
+Be thorough in identifying all possible details, including implied information.
+If information is ambiguous, make reasonable assumptions but flag them in the description.
+For pricing, try to standardize the format (e.g., "per hour", "per day", "per unit").
+Generate relevant tags based on the resource type and description.
+
+YOU MUST RESPOND WITH A VALID JSON OBJECT ONLY.`;
+
+      // Handle Groq client
+      if ('chat' in llmClient && !('createChatCompletion' in llmClient)) {
+        const response = await llmClient.chat([
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: message }
+        ], {
+          functions: [RESOURCE_FUNCTIONS.parse_resource],
+          function_call: { name: 'parse_resource' }
+        });
+
+        if (response?.function_call?.arguments) {
+          try {
+            return JSON.parse(response.function_call.arguments);
+          } catch (e) {
+            console.error('Error parsing Groq function response:', e);
+            return null;
+          }
+        }
+      } 
+      // Handle OpenAI client
+      else if ('chat' in llmClient && 'createChatCompletion' in llmClient) {
+        const response = await llmClient.chat.completions.create({
+          model: 'gpt-4',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: message }
+          ],
+          functions: [RESOURCE_FUNCTIONS.parse_resource],
+          function_call: { name: 'parse_resource' }
+        });
+
+        const functionCall = response.choices[0]?.message?.function_call;
+        if (functionCall?.arguments) {
+          try {
+            return JSON.parse(functionCall.arguments);
+          } catch (e) {
+            console.error('Error parsing OpenAI function response:', e);
+            return null;
+          }
+        }
+      }
       
-      // Always include base instructions
-      let context = this.BASE_INSTRUCTIONS;
+      console.warn('No valid function call response from LLM');
+      return null;
+    } catch (error) {
+      console.error('Error parsing resource metadata:', error);
+      return null;
+    }
+  }
 
-      const embedding = await this.generateEmbedding(latestMessage);
-      const documents = await this.findRelevantDocuments(embedding, contextPath);
-
-      if (!documents || documents.length === 0) {
-        console.log("No relevant documents found in library for context path:", contextPath);
-        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
-          "✨ No exact matches - try 'Add to LOOBRARY' to contribute new resources!\n" +
-          "Or ask about:\n" +
-          "• Nearby creative spaces\n" +
-          "• Available equipment\n" +
-          "• Collaborative opportunities"
+  public async generateContext(
+    message: string,
+    contextPath: string,
+    llmClient?: GroqClient,
+    enhancedContext: string = ''
+  ): Promise<string> {
+    try {
+      // Check if this is a resource upload request
+      if (message.toLowerCase().includes('add to loobrary')) {
+        const metadata = await this.parseResourceMetadata(
+          message,
+          llmClient || this.openai
         );
+
+        if (metadata) {
+          // Return a special format that the UI can parse to pre-fill the form
+          return JSON.stringify({
+            type: 'resource_upload',
+            data: metadata,
+            message: `I've analyzed your resource. Here's what I found:
+Type: ${metadata.type}
+Name: ${metadata.name}
+${metadata.description ? `Description: ${metadata.description}` : ''}
+${metadata.location?.address ? `Location: ${metadata.location.address}` : ''}
+${metadata.tags?.length ? `Tags: ${metadata.tags.join(', ')}` : ''}
+${metadata.availability ? `Availability: ${metadata.availability}` : ''}
+${metadata.conditions ? `Conditions: ${metadata.conditions}` : ''}
+${metadata.pricing ? `Pricing: ${metadata.pricing.amount} ${metadata.pricing.currency}/${metadata.pricing.unit}` : ''}
+
+I've pre-filled the form with this information. Would you like to review and add any missing details?`
+          });
+        }
       }
 
-      if (documents.length > 0) {
-        const contextFacts = documents.map(doc => this.formatDocument(doc));
-        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
-          `✅ LOOBRARY MATCHES ✅\n${contextFacts.join("\n")}\n\n` +
-          `Click 'More Details' on any resource to view full information!`
-        );
-      } else {
-        return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]",
-          "✨ No exact matches - try 'Add to LOOBRARY' to contribute new resources!\n" +
-          "Or ask about:\n" +
-          "• Nearby creative spaces\n" +
-          "• Available equipment\n" +
-          "• Collaborative opportunities"
-        );
+      // For non-resource queries, query the library collection
+      const collection = await this.astraDb.collection("library");
+      
+      // First try with core-feature tags
+      let query = {
+        "$or": [
+          { "tags": { "$in": ["core-feature"] } },
+          { "dataType": { "$in": ["core-feature"] } }
+        ]
+      };
+      
+      try {
+        // Use find with options for pagination instead of limit
+        let results = await collection.find(query, {
+          limit: this.config.maxDocuments || 3
+        }).toArray();
+        
+        if (results.length === 0) {
+          console.log("No results with tags, trying without tags...");
+          results = await collection.find({}, {
+            limit: this.config.maxDocuments || 3
+          }).toArray();
+        }
+        
+        console.log(`Found ${results.length} documents in library`);
+        if (results.length > 0) {
+          console.log("Sample document types:", results.map(doc => doc.type).join(", "));
+          
+          // Combine results into context
+          const context = results
+            .map(doc => `${doc.content || doc.description || ""}`)
+            .join("\n\n");
+          
+          return enhancedContext + context;
+        }
+      } catch (dbError) {
+        console.error("Database query error:", dbError);
+        // Return a graceful fallback for database errors
+        return `I'm currently having trouble accessing the LOOBRARY. 
+Here are some things I can help you with:
+• Add new resources using "Add to LOOBRARY"
+• Learn about LOOB's features
+• Get help with specific questions`;
       }
+      
+      // Fallback for no results
+      return `I don't have any specific information about that in the LOOBRARY yet.
+Would you like to:
+• Add a new resource?
+• Search with different terms?
+• Learn about available features?`;
 
     } catch (error) {
-      console.error("Error generating context:", error);
-      return this.BASE_INSTRUCTIONS.replace("[CONTEXT_DOCUMENTS]", 
-        "Current LOOBRARY resources unavailable. Ask specific questions about venues, gear, or talent."
-      );
+      console.error("Error in generateContext:", error);
+      return `I'm here to help but running into some technical difficulties.
+Try asking your question in a different way, or let me know if you'd like to:
+• Add a new resource to LOOBRARY
+• Learn about LOOB's features
+• Get help with something specific`;
     }
   }
 } 

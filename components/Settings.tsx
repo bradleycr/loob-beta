@@ -8,8 +8,9 @@ import Toggle from "./Toggle";
 import { SimilarityMetric } from "../app/hooks/useConfiguration";
 import StickDashboard from "./StickDashboard";
 import GameOfLife from "./GameOfLife";
+import { LLMTester } from "./LLMTester";
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot } from 'react-icons/fa';
 
 interface Props {
   isOpen: boolean;
@@ -194,6 +195,7 @@ const Settings: React.FC<Props> = ({
   const [isCollaborationMode, setIsCollaborationMode] = useState(false);
   const [partnerName, setPartnerName] = useState('');
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [showLLMTester, setShowLLMTester] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -214,7 +216,10 @@ const Settings: React.FC<Props> = ({
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
     { id: 'yi-34b-chat', label: "Yi 34B Chat", value: "zero-one-ai/Yi-34B-Chat" },
-    { id: 'llama-2-13b', label: "Llama 2 13B", value: "togethercomputer/llama-2-13b-chat" }
+    { id: 'llama-2-13b', label: "Llama 2 13B", value: "togethercomputer/llama-2-13b-chat" },
+    { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "mixtral-8x7b-32768" },
+    { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "llama2-70b-4096" },
+    { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "gemma-7b-it" }
   ];
 
   const handleSave = () => {
@@ -242,6 +247,13 @@ const Settings: React.FC<Props> = ({
       description: 'Customize and explore your relationship preferences',
       icon: <FaHeart />,
       onClick: () => setShowSmorgasbord(true),
+    },
+    {
+      id: 'llm-tester',
+      title: 'Test LLM Configuration',
+      description: 'Test all configured LLM models and their response times',
+      icon: <FaRobot />,
+      onClick: () => setShowLLMTester(true),
     }
   ];
 
@@ -663,6 +675,11 @@ const Settings: React.FC<Props> = ({
           isOpen={showSmorgasbord} 
           onClose={() => setShowSmorgasbord(false)} 
         />
+
+        {/* Add LLMTester modal */}
+        {showLLMTester && (
+          <LLMTester onClose={() => setShowLLMTester(false)} />
+        )}
       </div>
     </>
   );
