@@ -1,6 +1,17 @@
-import { createHash, createHmac } from 'crypto';
+// Convert string to ArrayBuffer
+async function stringToArrayBuffer(str: string): Promise<ArrayBuffer> {
+  const encoder = new TextEncoder();
+  return encoder.encode(str);
+}
 
-export function verifyTelegramData(data: any): boolean {
+// Convert ArrayBuffer to hex string
+function arrayBufferToHex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function verifyTelegramData(data: any): Promise<boolean> {
   if (!process.env.TELEGRAM_BOT_TOKEN) {
     throw new Error('TELEGRAM_BOT_TOKEN is not set');
   }
@@ -11,19 +22,34 @@ export function verifyTelegramData(data: any): boolean {
     return false;
   }
 
+  // Create data check string
   const dataCheckArr = Object.keys(userData)
     .sort()
     .map(key => `${key}=${userData[key]}`);
   
   const dataCheckString = dataCheckArr.join('\n');
   
-  const secretKey = createHash('sha256')
-    .update(process.env.TELEGRAM_BOT_TOKEN)
-    .digest();
+  // Create secret key from bot token using Web Crypto API
+  const tokenBuffer = await stringToArrayBuffer(process.env.TELEGRAM_BOT_TOKEN);
+  const secretKey = await crypto.subtle.digest('SHA-256', tokenBuffer);
   
-  const calculatedHash = createHmac('sha256', secretKey)
-    .update(dataCheckString)
-    .digest('hex');
+  // Calculate HMAC using Web Crypto API
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    secretKey,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  
+  const dataBuffer = await stringToArrayBuffer(dataCheckString);
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    hmacKey,
+    dataBuffer
+  );
+  
+  const calculatedHash = arrayBufferToHex(signature);
   
   return calculatedHash === hash;
 }

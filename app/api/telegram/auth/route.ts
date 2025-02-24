@@ -1,38 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createHash, createHmac } from 'crypto';
 import { getCollection } from '../../../../lib/astraDB';
 import { baseLoobCompanion } from '../../../../lib/companions';
 import { telegramEdgeCollection } from '@/lib/astraDB/edge';
 import { verifyTelegramData } from '@/lib/telegram/auth';
 import { cookies } from 'next/headers';
-
-// Verify Telegram login widget data
-function verifyTelegramData(data: any): boolean {
-  if (!process.env.TELEGRAM_BOT_TOKEN) {
-    throw new Error('TELEGRAM_BOT_TOKEN is not set');
-  }
-
-  const { hash, ...userData } = data;
-  
-  // Create data check string
-  const dataCheckArr = Object.keys(userData)
-    .sort()
-    .map(key => `${key}=${userData[key]}`);
-  
-  const dataCheckString = dataCheckArr.join('\n');
-  
-  // Create secret key from bot token
-  const secretKey = createHash('sha256')
-    .update(process.env.TELEGRAM_BOT_TOKEN)
-    .digest();
-  
-  // Calculate hash
-  const calculatedHash = createHmac('sha256', secretKey)
-    .update(dataCheckString)
-    .digest('hex');
-  
-  return calculatedHash === hash;
-}
 
 export const runtime = 'edge';
 
@@ -42,7 +13,7 @@ export async function GET(req: Request) {
     const data = Object.fromEntries(url.searchParams);
     
     // Verify the data from Telegram
-    if (!verifyTelegramData(data)) {
+    if (!await verifyTelegramData(data)) {
       return new Response('Invalid authentication data', {
         status: 401,
         headers: {
@@ -163,7 +134,7 @@ export async function POST(req: Request) {
     const telegramData = await req.json();
     
     // Verify the data came from Telegram
-    if (!verifyTelegramData(telegramData)) {
+    if (!await verifyTelegramData(telegramData)) {
       return NextResponse.json({ error: 'Invalid authentication data' }, { status: 401 });
     }
 
