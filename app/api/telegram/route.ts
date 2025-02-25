@@ -50,7 +50,10 @@ let bot: Telegraf;
 // Enhanced helper function to get user session with more context
 async function getUserSession(telegramId: number): Promise<UserSession> {
   const collection = await getCollection('usersandloobricates');
-  const user = await collection.findOne({ telegramId: telegramId.toString() });
+  const user = await collection.findOne({ 
+    telegramId: telegramId.toString(),
+    dataType: 'userAccount' // Ensure we only get actual user accounts
+  });
   
   if (!user) {
     return {
@@ -67,27 +70,63 @@ async function getUserSession(telegramId: number): Promise<UserSession> {
   } as AuthenticatedUserSession;
 }
 
-// Helper function to send authentication prompt
+// Helper function to send authentication prompt with multiple options
 async function sendAuthPrompt(ctx: any, telegramId: number) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   return await ctx.reply(
-    "🔐 To get the most out of our conversation and access all features, please link your Loob account:\n\n" +
-    "✨ Benefits of linking your account:\n" +
-    "• Access to your personal AI companion\n" +
-    "• Upload resources directly from Telegram\n" +
-    "• Connect with your long-term memory\n" +
-    "• Sync preferences across platforms\n\n" +
-    "Click below to securely connect:",
+    "🔐 Link your Loob account to unlock all features:\n\n" +
+    "• Personal AI companion\n" +
+    "• Resource management\n" +
+    "• Cross-platform sync\n" +
+    "• Long-term memory\n\n" +
+    "Choose a linking method:",
     {
       parse_mode: 'HTML',
       reply_markup: {
         inline_keyboard: [
           [{ 
-            text: '🔗 Link Your Loob Account',
+            text: '🔗 Quick Link with Telegram',
             url: `${appUrl}/telegram-login?telegram_id=${telegramId}`
           }],
-          [{ text: '🌐 Visit Loob Web', url: appUrl }]
+          [{ 
+            text: '🌐 Link on Web',
+            url: `${appUrl}/link-account?telegram_id=${telegramId}`
+          }],
+          [{ 
+            text: '📱 Link with Code',
+            callback_data: 'link_with_code'
+          }]
         ]
+      }
+    }
+  );
+}
+
+// Helper function to show main menu
+async function showMainMenu(ctx: any, user: UserSession) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const buttons = [
+    [{ text: '💭 Chat with AI', callback_data: 'chat' }],
+    [{ text: '🔗 Link Account', callback_data: 'show_auth_options' }],
+    [{ text: '🌐 Visit Loob Web', url: appUrl }]
+  ];
+  
+  if (!user.needsAuth) {
+    buttons.splice(1, 0, [{ text: '➕ Add Resource', callback_data: 'add_resource' }]);
+  }
+
+  return ctx.reply(
+    user.needsAuth ?
+      "Welcome to Loob! 👋\n\n" +
+      "Link your account to unlock all features including:\n" +
+      "• Personal AI companion\n" +
+      "• Resource management\n" +
+      "• Cross-platform sync" :
+      `Welcome back ${user.pseudonym || 'friend'}! 👋\n\n` +
+      "What would you like to do?",
+    {
+      reply_markup: {
+        inline_keyboard: buttons
       }
     }
   );
@@ -122,51 +161,157 @@ try {
       
       // Check if this is an auth success callback
       const args = ctx.message.text.split(' ');
-      if (args[1] === 'auth_success') {
-        await ctx.reply(
-          "🎉 Your account has been successfully linked!\n\n" +
-          "You now have full access to all features including:\n" +
-          "• Your personal AI companion\n" +
-          "• Resource uploading\n" +
-          "• Long-term memory access\n\n" +
-          "What would you like to do?",
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '💭 Chat with AI', callback_data: 'chat' }],
-                [{ text: '➕ Add Resource', callback_data: 'add_resource' }],
-                [{ text: '🌐 Visit Loob Web', url: appUrl }]
-              ]
-            }
+      if (args[1]?.startsWith('auth_')) {
+        const authType = args[1].split('_')[1];
+        
+        if (authType === 'success') {
+          await ctx.reply(
+            "🎉 Your account has been successfully linked!\n\n" +
+            "You now have full access to all features including:\n" +
+            "• Your personal AI companion\n" +
+            "• Resource management\n" +
+            "• Cross-platform sync\n\n" +
+            "What would you like to do?"
+          );
+          // Create authenticated session
+          const authenticatedUser: AuthenticatedUserSession = {
+            isAnonymous: false,
+            needsAuth: false,
+            userId: user.isAnonymous ? `tg_${ctx.from.id}` : user.userId,
+            telegramId: ctx.from.id.toString(),
+            pseudonym: ctx.from.username || undefined,
+            activeCompanion: baseLoobCompanion
+          };
+          await showMainMenu(ctx, authenticatedUser);
+          return;
+        } else if (authType === 'code') {
+          // Handle code-based authentication
+          const code = args[2];
+          if (code) {
+            // Verify code and link account
+            // ... implement code verification ...
+            return;
           }
-        );
-        return;
+        }
       }
       
-      // Regular start command - focus on authentication first
+      // Show welcome message for new users
+      if (user.needsAuth) {
+        await ctx.reply(
+          "👋 Welcome to Loob on Telegram!\n\n" +
+          "I'm your AI assistant, ready to help you manage resources and more. " +
+          "To get started and access all features, please link your Loob account."
+        );
+      }
+      
+      await showMainMenu(ctx, user);
+      
       if (user.needsAuth) {
         await sendAuthPrompt(ctx, ctx.from.id);
-      } else {
-        const companion = user.activeCompanion || baseLoobCompanion;
-        await ctx.reply(
-          `Welcome back ${user.pseudonym || 'friend'}! 👋\n\n` +
-          "What would you like to do?",
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '💭 Chat with AI', callback_data: 'chat' }],
-                [{ text: '➕ Add Resource', callback_data: 'add_resource' }],
-                [{ text: '🌐 Visit Loob Web', url: appUrl }]
-              ]
-            }
-          }
-        );
       }
     } catch (error) {
       console.error('Error in /start command:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle show_auth_options callback
+  bot.action('show_auth_options', async (ctx) => {
+    try {
+      await sendAuthPrompt(ctx, ctx.from!.id);
+    } catch (error) {
+      console.error('Error showing auth options:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle link_with_code callback
+  bot.action('link_with_code', async (ctx) => {
+    try {
       await ctx.reply(
-        "Sorry, I encountered an error. Please try again later or contact support."
+        "To link your account with a code:\n\n" +
+        "1. Go to loob.app and log in\n" +
+        "2. Visit Settings > Linked Accounts\n" +
+        "3. Click 'Link Telegram'\n" +
+        "4. Copy the code shown\n" +
+        "5. Send the code here\n\n" +
+        "The code will expire in 10 minutes."
       );
+    } catch (error) {
+      console.error('Error in link_with_code:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle add_resource callback - strict auth check
+  bot.action('add_resource', async (ctx) => {
+    try {
+      const user = await getUserSession(ctx.from!.id);
+      
+      if (user.needsAuth) {
+        await sendAuthPrompt(ctx, ctx.from!.id);
+        return;
+      }
+
+      // Start resource upload flow
+      await ctx.reply(
+        "Select the type of resource to add:",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🏢 Location/Venue', callback_data: 'resource_type_location' }],
+              [{ text: '🎨 Talent/Service', callback_data: 'resource_type_talent' }],
+              [{ text: '🎥 Gear/Equipment', callback_data: 'resource_type_gear' }],
+              [{ text: '❌ Cancel', callback_data: 'cancel_resource' }]
+            ]
+          }
+        }
+      );
+    } catch (error) {
+      console.error('Error in add_resource action:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle resource type selection - strict auth check
+  bot.action(/resource_type_(location|talent|gear)/, async (ctx) => {
+    try {
+      const user = await getUserSession(ctx.from!.id);
+      if (user.needsAuth) {
+        await sendAuthPrompt(ctx, ctx.from!.id);
+        return;
+      }
+
+      const type = ctx.match[1].charAt(0).toUpperCase() + ctx.match[1].slice(1);
+      uploadStates.set(ctx.from!.id, {
+        type: type as 'Location' | 'Talent' | 'Gear',
+        step: 'title',
+        data: {}
+      });
+
+      await ctx.reply(
+        `Enter the title for your ${type}:`,
+        { 
+          reply_markup: {
+            force_reply: true,
+            selective: true
+          }
+        }
+      );
+    } catch (error) {
+      console.error('Error handling resource type selection:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle cancel resource
+  bot.action('cancel_resource', async (ctx) => {
+    try {
+      uploadStates.delete(ctx.from!.id);
+      await ctx.reply("Resource addition cancelled.");
+    } catch (error) {
+      console.error('Error cancelling resource addition:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
     }
   });
 
@@ -337,71 +482,6 @@ try {
         "Sorry, I encountered an error processing your message. Please try again later.",
         { reply_to_message_id: ctx.message.message_id } as any
       );
-    }
-  });
-
-  // Handle add_resource callback
-  bot.action('add_resource', async (ctx) => {
-    try {
-      const user = await getUserSession(ctx.from!.id);
-      
-      if (user.needsAuth) {
-        await ctx.reply(
-          "To add resources, you'll need to link your Loob account first.\n\n" +
-          "This ensures your uploads are properly associated with your profile.",
-          { parse_mode: 'HTML' }
-        );
-        await sendAuthPrompt(ctx, ctx.from!.id);
-        return;
-      }
-
-      // Start resource upload flow
-      await ctx.reply(
-        "What type of resource would you like to add?\n\n" +
-        "• 🏢 Location/Venue\n" +
-        "• 🎨 Talent/Service\n" +
-        "• 🎥 Gear/Equipment",
-        {
-          parse_mode: 'HTML',
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🏢 Location/Venue', callback_data: 'resource_type_location' }],
-              [{ text: '🎨 Talent/Service', callback_data: 'resource_type_talent' }],
-              [{ text: '🎥 Gear/Equipment', callback_data: 'resource_type_gear' }]
-            ]
-          }
-        }
-      );
-    } catch (error) {
-      console.error('Error in add_resource action:', error);
-      await ctx.reply("Sorry, I encountered an error. Please try again later.");
-    }
-  });
-
-  // Handle resource type selection
-  bot.action(/resource_type_(location|talent|gear)/, async (ctx) => {
-    try {
-      const user = await getUserSession(ctx.from!.id);
-      if (user.needsAuth) {
-        await sendAuthPrompt(ctx, ctx.from!.id);
-        return;
-      }
-
-      const type = ctx.match[1].charAt(0).toUpperCase() + ctx.match[1].slice(1);
-      uploadStates.set(ctx.from!.id, {
-        type: type as 'Location' | 'Talent' | 'Gear',
-        step: 'title',
-        data: {}
-      });
-
-      await ctx.reply(
-        `Great! Let's add a new ${type}.\n\n` +
-        "What's the title or name of this resource?",
-        { parse_mode: 'HTML' }
-      );
-    } catch (error) {
-      console.error('Error handling resource type selection:', error);
-      await ctx.reply("Sorry, I encountered an error. Please try again later.");
     }
   });
 
