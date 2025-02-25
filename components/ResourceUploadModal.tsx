@@ -23,10 +23,16 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   initialData,
   onSubmit
 }) => {
+  const { connectedLoobricates, activeLoobricate, userId, isAnonymous } = useGlobalState();
   const [formData, setFormData] = useState<ResourceData>(initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { connectedLoobricates, activeLoobricate } = useGlobalState();
+
+  // If user is anonymous, close the modal and return null
+  if (isAnonymous || !userId || userId.startsWith('anon-')) {
+    onClose();
+    return null;
+  }
 
   useEffect(() => {
     // Set active loobricate as default if available
@@ -98,16 +104,21 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                   >
                     <option value="">Select a Loob</option>
                     {connectedLoobricates
-                      .filter(loobricate => loobricate.name?.trim() && loobricate.dataType === 'loobricate')
-                      .map((loobricate, index) => (
+                      .filter(loobricate => 
+                        typeof loobricate === 'object' && 
+                        loobricate !== null && 
+                        loobricate.id && 
+                        typeof loobricate.name === 'string' && 
+                        loobricate.name.trim() !== ''
+                      )
+                      .map(loobricate => (
                         <option 
-                          key={`loobricate-${loobricate.id || index}`} 
+                          key={loobricate.id} 
                           value={loobricate.id}
-                          selected={loobricate.id === activeLoobricate?.id}
                         >
-                          {loobricate.name || 'Unnamed Loobricate'}
+                          {loobricate.name}
                         </option>
-                    ))}
+                      ))}
                   </select>
                 </div>
 

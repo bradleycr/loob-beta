@@ -20,12 +20,21 @@ export async function GET() {
     // Transform the data for the response
     const transformedLoobricates = loobricates.map(l => ({
       id: l._id,
-      name: l.name,
-      description: l.description,
-      location: l.location,
+      name: l.name || 'Unnamed Loobricate',
+      description: l.description || '',
+      address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
+      adminUsername: l.adminUsername || '',
+      tags: l.tags || [],
+      type: l.type || 'community',
       members: l.members || [],
+      admins: l.admins || [],
+      email: l.email,
+      location: l.location,
+      dataType: 'loobricate',
       profilePhoto: l.profilePhoto,
+      profilePhotoPath: l.profilePhotoPath,
       coverPhoto: l.coverPhoto,
+      coverPhotoPath: l.coverPhotoPath,
       isLoobricate: true
     }));
     

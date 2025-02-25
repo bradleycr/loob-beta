@@ -141,6 +141,48 @@ const uploadStates = new Map<number, {
 
 let webhookHandler: (req: Request) => Promise<NextResponse>;
 
+// Add helper function to verify link code
+async function verifyLinkCode(code: string): Promise<{ userId: string } | null> {
+  const collection = await getCollection('telegramLinkCodes');
+  const linkCode = await collection.findOne({
+    code,
+    used: false,
+    expiresAt: { $gt: new Date() }
+  });
+
+  if (!linkCode) {
+    return null;
+  }
+
+  // Mark code as used
+  await collection.updateOne(
+    { code },
+    { $set: { used: true, usedAt: new Date() } }
+  );
+
+  return { userId: linkCode.userId };
+}
+
+// Add helper function to link telegram account
+async function linkTelegramAccount(userId: string, telegramId: number): Promise<boolean> {
+  try {
+    const collection = await getCollection('usersandloobricates');
+    await collection.updateOne(
+      { userId },
+      { 
+        $set: { 
+          telegramId: telegramId.toString(),
+          updatedAt: new Date()
+        }
+      }
+    );
+    return true;
+  } catch (error) {
+    console.error('Error linking telegram account:', error);
+    return false;
+  }
+}
+
 try {
   if (!process.env.TELEGRAM_BOT_TOKEN) {
     throw new Error('TELEGRAM_BOT_TOKEN is not set');
@@ -357,6 +399,49 @@ try {
   // Handle text messages for chat
   bot.on(message('text'), async (ctx) => {
     try {
+      // Check if this is a link code (6 uppercase characters)
+      if (/^[A-Z0-9]{6}$/.test(ctx.message.text)) {
+        const verification = await verifyLinkCode(ctx.message.text);
+        
+        if (verification) {
+          const success = await linkTelegramAccount(verification.userId, ctx.from.id);
+          
+          if (success) {
+            await ctx.reply(
+              "🎉 Success! Your Telegram account has been linked.\n\n" +
+              "You now have full access to all features including:\n" +
+              "• Your personal AI companion\n" +
+              "• Resource management\n" +
+              "• Cross-platform sync\n\n" +
+              "What would you like to do?"
+            );
+            
+            // Create authenticated session
+            const authenticatedUser: AuthenticatedUserSession = {
+              isAnonymous: false,
+              needsAuth: false,
+              userId: verification.userId,
+              telegramId: ctx.from.id.toString(),
+              pseudonym: ctx.from.username || undefined,
+              activeCompanion: baseLoobCompanion
+            };
+            
+            await showMainMenu(ctx, authenticatedUser);
+            return;
+          } else {
+            await ctx.reply(
+              "❌ Sorry, there was an error linking your account. Please try again or contact support."
+            );
+            return;
+          }
+        } else {
+          await ctx.reply(
+            "❌ Invalid or expired code. Please generate a new code in the Loob web app."
+          );
+          return;
+        }
+      }
+
       const user = await getUserSession(ctx.from.id);
       
       // If user isn't authenticated and message suggests resource management

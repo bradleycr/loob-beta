@@ -10,7 +10,7 @@ import StickDashboard from "./StickDashboard";
 import GameOfLife from "./GameOfLife";
 import { LLMTester } from "./LLMTester";
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram } from 'react-icons/fa';
 
 interface Props {
   isOpen: boolean;
@@ -39,6 +39,12 @@ interface SmorgasbordItem {
   partnerIntensity?: number;
   partnerNotes?: string;
   isCustom?: boolean;
+}
+
+// Add interface for linking code
+interface TelegramLinkCode {
+  code: string;
+  expiresAt: Date;
 }
 
 const Settings: React.FC<Props> = ({
@@ -196,6 +202,9 @@ const Settings: React.FC<Props> = ({
   const [partnerName, setPartnerName] = useState('');
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [showLLMTester, setShowLLMTester] = useState(false);
+  const [showTelegramLink, setShowTelegramLink] = useState(false);
+  const [linkCode, setLinkCode] = useState<TelegramLinkCode | null>(null);
+  const [linkCodeError, setLinkCodeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -261,6 +270,42 @@ const Settings: React.FC<Props> = ({
     window.location.reload();
   };
 
+  // Function to generate a new linking code
+  const generateTelegramLinkCode = async () => {
+    try {
+      const response = await fetch('/api/telegram/generate-link-code', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to generate link code');
+      }
+      
+      const data = await response.json();
+      setLinkCode({
+        code: data.code,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes from now
+      });
+      setLinkCodeError(null);
+    } catch (error) {
+      setLinkCodeError('Failed to generate link code. Please try again.');
+      console.error('Error generating link code:', error);
+    }
+  };
+
+  // Function to format remaining time
+  const formatTimeRemaining = (expiresAt: Date) => {
+    const now = new Date();
+    const diff = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
+    const minutes = Math.floor(diff / 60);
+    const seconds = diff % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+
   const settingsSections = [
     {
       id: 'general',
@@ -268,7 +313,60 @@ const Settings: React.FC<Props> = ({
       icon: <FaCog className="text-lg" />,
       content: (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4">
+            {!isAnonymous && (
+              // Telegram Integration Section
+              <div className="bg-gray-800 p-4 rounded-md">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-medium">Telegram Integration</h3>
+                  <FaTelegram className="text-2xl text-blue-400" />
+                </div>
+                
+                <div className="space-y-4">
+                  <button 
+                    className="base-button w-full flex items-center justify-center gap-2"
+                    onClick={() => {
+                      setShowTelegramLink(true);
+                      generateTelegramLinkCode();
+                    }}
+                  >
+                    <FaTelegram />
+                    Link Telegram Account
+                  </button>
+
+                  {showTelegramLink && (
+                    <div className="mt-4 p-4 bg-gray-700 rounded-lg">
+                      {linkCodeError ? (
+                        <div className="text-red-400 mb-2">{linkCodeError}</div>
+                      ) : linkCode ? (
+                        <>
+                          <div className="text-sm text-gray-300 mb-2">
+                            Your linking code (expires in {formatTimeRemaining(linkCode.expiresAt)}):
+                          </div>
+                          <div className="bg-gray-800 p-3 rounded font-mono text-lg text-center mb-3">
+                            {linkCode.code}
+                          </div>
+                          <div className="text-sm text-gray-400">
+                            Send this code to the Loob bot on Telegram to link your account.
+                          </div>
+                          <button 
+                            className="base-button w-full mt-3"
+                            onClick={generateTelegramLinkCode}
+                          >
+                            Generate New Code
+                          </button>
+                        </>
+                      ) : (
+                        <div className="text-center text-gray-400">
+                          Generating code...
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <Dropdown
               fieldId="llm"
               label="LLM Model"

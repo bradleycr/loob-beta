@@ -864,12 +864,21 @@ const AddEntry: React.FC = () => {
                   >
                     <option value="">Select a Loobricate...</option>
                     {connectedLoobricates
-                      .filter(l => l.dataType === 'loobricate')
+                      .filter(l => 
+                        typeof l === 'object' && 
+                        l !== null && 
+                        l.id && 
+                        typeof l.name === 'string' && 
+                        l.name.trim() !== ''
+                      )
                       .map(loobricate => (
-                        <option key={loobricate.id} value={loobricate.id}>
+                        <option 
+                          key={loobricate.id} 
+                          value={loobricate.id}
+                        >
                           {loobricate.name}
                         </option>
-                    ))}
+                      ))}
                   </select>
                   <p className="field-description">
                     All entries must be associated with a Loobricate community
