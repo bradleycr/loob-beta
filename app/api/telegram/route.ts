@@ -340,6 +340,71 @@ try {
     }
   });
 
+  // Handle add_resource callback
+  bot.action('add_resource', async (ctx) => {
+    try {
+      const user = await getUserSession(ctx.from!.id);
+      
+      if (user.needsAuth) {
+        await ctx.reply(
+          "To add resources, you'll need to link your Loob account first.\n\n" +
+          "This ensures your uploads are properly associated with your profile.",
+          { parse_mode: 'HTML' }
+        );
+        await sendAuthPrompt(ctx, ctx.from!.id);
+        return;
+      }
+
+      // Start resource upload flow
+      await ctx.reply(
+        "What type of resource would you like to add?\n\n" +
+        "• 🏢 Location/Venue\n" +
+        "• 🎨 Talent/Service\n" +
+        "• 🎥 Gear/Equipment",
+        {
+          parse_mode: 'HTML',
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🏢 Location/Venue', callback_data: 'resource_type_location' }],
+              [{ text: '🎨 Talent/Service', callback_data: 'resource_type_talent' }],
+              [{ text: '🎥 Gear/Equipment', callback_data: 'resource_type_gear' }]
+            ]
+          }
+        }
+      );
+    } catch (error) {
+      console.error('Error in add_resource action:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle resource type selection
+  bot.action(/resource_type_(location|talent|gear)/, async (ctx) => {
+    try {
+      const user = await getUserSession(ctx.from!.id);
+      if (user.needsAuth) {
+        await sendAuthPrompt(ctx, ctx.from!.id);
+        return;
+      }
+
+      const type = ctx.match[1].charAt(0).toUpperCase() + ctx.match[1].slice(1);
+      uploadStates.set(ctx.from!.id, {
+        type: type as 'Location' | 'Talent' | 'Gear',
+        step: 'title',
+        data: {}
+      });
+
+      await ctx.reply(
+        `Great! Let's add a new ${type}.\n\n` +
+        "What's the title or name of this resource?",
+        { parse_mode: 'HTML' }
+      );
+    } catch (error) {
+      console.error('Error handling resource type selection:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
   // Create webhook handler
   webhookHandler = async (req: Request) => {
     try {
