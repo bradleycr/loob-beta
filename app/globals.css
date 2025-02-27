@@ -62,6 +62,7 @@
   --footer-height: 3rem;
   --max-content-width: 1200px;
   --side-padding: 1rem;
+  --app-height: 100%;
 }
 
 /* ============= Tailwind CSS Directives ============= */
@@ -78,6 +79,7 @@
 
 html, body {
   height: 100%;
+  height: var(--app-height);
   width: 100%;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -85,6 +87,11 @@ html, body {
   font-family: 'Nunito', 'Varela Round', sans-serif;
   background-color: #121212;
   color: #ffffff;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 /* ============= Global Styles ============= */
@@ -526,21 +533,28 @@ html, body {
 .app-layout {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100%;
+  height: var(--app-height);
+  overflow: hidden;
+  position: relative;
   background: var(--background-primary);
 }
 
 .app-content {
   flex: 1;
   position: relative;
-  padding-top: var(--header-height);
-  padding-bottom: var(--footer-height);
+  height: calc(100% - var(--header-height) - var(--footer-height));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .content-container {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow-y: auto;
 }
 
 /* Full-screen component handling */
@@ -604,15 +618,78 @@ button {
   outline-offset: 2px;
 }
 
-/* Mobile-specific styles */
-@media (max-width: 767px) {
+/* Mobile-specific styles - Enhanced version */
+@media (max-width: 767px), .mobile-view {
   .hidden-on-mobile {
     display: none !important;
   }
   
   /* Adjust main padding for mobile layout */
   main {
-    padding-top: 1rem;
-    padding-bottom: calc(var(--footer-height) + 1rem);
+    padding-top: 1rem !important;
+    padding-bottom: calc(var(--footer-height) + 1rem) !important;
   }
+  
+  /* Force header to bottom on mobile */
+  .header-container {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-bottom: none !important;
+    height: var(--footer-height, 4rem) !important;
+    padding: 0.5rem var(--side-padding) !important;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
+  }
+  
+  /* Adjust body padding for bottom header instead of top */
+  body {
+    padding-top: 0 !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+  }
+  
+  /* Adjust main container spacing */
+  .main-container,
+  .modal,
+  .app-content,
+  .content-container {
+    margin-top: 0 !important;
+    margin-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+  }
+}
+
+/* Mobile layout class for forced testing */
+.mobile-layout .header-container {
+  position: fixed !important;
+  top: auto !important;
+  bottom: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: none !important;
+  height: var(--footer-height, 4rem) !important;
+  padding: 0.5rem var(--side-padding) !important;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
+}
+
+.mobile-view .footer-container,
+.mobile-layout .footer-container {
+  display: none !important;
+}
+
+/* Mobile adjustments for app content */
+@media (max-width: 767px), .mobile-view {
+  .app-content {
+    height: calc(100% - var(--footer-height));
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  
+  .content-container {
+    padding-bottom: var(--footer-height) !important;
+  }
+}
+
+/* Add this JavaScript to dynamically set the viewport height */
+@media (max-width: 767px), .mobile-view {
+  /* Other mobile styles remain the same */
 }

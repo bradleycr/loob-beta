@@ -35,7 +35,9 @@ export const Header: React.FC<HeaderProps> = ({
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
     const checkIfMobile = () => {
-      setIsMobile(window.innerWidth < 768);
+      const isMobileWidth = window.innerWidth < 768;
+      const hasMobileClass = document.body.classList.contains('mobile-view');
+      setIsMobile(isMobileWidth || hasMobileClass);
     };
     
     // Initial check
@@ -44,8 +46,23 @@ export const Header: React.FC<HeaderProps> = ({
     // Add event listener for window resize
     window.addEventListener('resize', checkIfMobile);
     
+    // Create a MutationObserver to watch for class changes on body
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.attributeName === 'class') {
+          checkIfMobile();
+        }
+      });
+    });
+    
+    // Start observing the body for class changes
+    observer.observe(document.body, { attributes: true });
+    
     // Cleanup
-    return () => window.removeEventListener('resize', checkIfMobile);
+    return () => {
+      window.removeEventListener('resize', checkIfMobile);
+      observer.disconnect();
+    };
   }, []);
   
   return (
