@@ -62,7 +62,6 @@
   --footer-height: 3rem;
   --max-content-width: 1200px;
   --side-padding: 1rem;
-  --app-height: 100%;
 }
 
 /* ============= Tailwind CSS Directives ============= */
@@ -79,7 +78,6 @@
 
 html, body {
   height: 100%;
-  height: var(--app-height);
   width: 100%;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -87,11 +85,6 @@ html, body {
   font-family: 'Nunito', 'Varela Round', sans-serif;
   background-color: #121212;
   color: #ffffff;
-  overflow: hidden;
-  position: fixed;
-  width: 100%;
-  margin: 0;
-  padding: 0;
 }
 
 /* ============= Global Styles ============= */
@@ -533,8 +526,7 @@ html, body {
 .app-layout {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  height: var(--app-height);
+  height: 100vh;
   overflow: hidden;
   position: relative;
   background: var(--background-primary);
@@ -543,7 +535,7 @@ html, body {
 .app-content {
   flex: 1;
   position: relative;
-  height: calc(100% - var(--header-height) - var(--footer-height));
+  height: calc(100vh - var(--header-height) - var(--footer-height));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-top: 0;
@@ -679,7 +671,7 @@ button {
 /* Mobile adjustments for app content */
 @media (max-width: 767px), .mobile-view {
   .app-content {
-    height: calc(100% - var(--footer-height));
+    height: calc(100vh - var(--footer-height));
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
   }

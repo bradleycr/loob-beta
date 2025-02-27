@@ -43,13 +43,10 @@ export default function RootLayout({
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
   
-  // Add state for testing mobile view
-  const [forceMobileView, setForceMobileView] = useState(false);
-  
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
     const checkIfMobile = () => {
-      setIsMobile(window.innerWidth < 768 || forceMobileView);
+      setIsMobile(window.innerWidth < 768);
     };
     
     // Initial check
@@ -60,11 +57,11 @@ export default function RootLayout({
     
     // Cleanup
     return () => window.removeEventListener('resize', checkIfMobile);
-  }, [forceMobileView]);
+  }, []);
   
   // Apply mobile view class to body when in mobile mode
   useEffect(() => {
-    if (isMobile || forceMobileView) {
+    if (isMobile) {
       document.body.classList.add('mobile-view');
     } else {
       document.body.classList.remove('mobile-view');
@@ -73,30 +70,10 @@ export default function RootLayout({
     return () => {
       document.body.classList.remove('mobile-view');
     };
-  }, [isMobile, forceMobileView]);
+  }, [isMobile]);
 
   // Add state for the active loobricate when in LoobricateProfile view
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
-
-  // Fix for mobile viewport height
-  useEffect(() => {
-    const setAppHeight = () => {
-      const doc = document.documentElement;
-      doc.style.setProperty('--app-height', `${window.innerHeight}px`);
-    };
-    
-    // Set initial height
-    setAppHeight();
-    
-    // Update height on resize and orientation change
-    window.addEventListener('resize', setAppHeight);
-    window.addEventListener('orientationchange', setAppHeight);
-    
-    return () => {
-      window.removeEventListener('resize', setAppHeight);
-      window.removeEventListener('orientationchange', setAppHeight);
-    };
-  }, []);
 
   const handleSplashComplete = () => {
     setShowSplash(false);
@@ -153,31 +130,6 @@ export default function RootLayout({
     }
   };
 
-  // Test button for toggling mobile view
-  const TestMobileButton = () => {
-    if (isAdminRoute) return null;
-    
-    return (
-      <button
-        onClick={() => setForceMobileView(!forceMobileView)}
-        style={{
-          position: 'fixed',
-          right: '10px',
-          top: '10px',
-          zIndex: 9999,
-          background: '#333',
-          color: 'white',
-          border: '1px solid #666',
-          borderRadius: '4px',
-          padding: '4px 8px',
-          fontSize: '12px',
-        }}
-      >
-        {forceMobileView ? 'Desktop View' : 'Test Mobile View'}
-      </button>
-    );
-  };
-
   const renderMainContent = () => {
     if (isAdminRoute) {
       return children;
@@ -188,7 +140,7 @@ export default function RootLayout({
     }
 
     return (
-      <div className={`app-layout ${isMobile || forceMobileView ? 'mobile-layout' : ''}`}>
+      <div className={`app-layout ${isMobile ? 'mobile-layout' : ''}`}>
         <Header 
           toggleView={handleToggleView}
           onConfigureClick={handleConfigureClick}
@@ -212,15 +164,14 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
       </Head>
-      <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary ${isMobile || forceMobileView ? 'mobile-view' : ''}`}>
+      <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary ${isMobile ? 'mobile-view' : ''}`}>
         <GlobalStateProvider>
           <ModalProvider>
-            <TestMobileButton />
             {isAdminRoute ? children : (
               showSplash ? (
                 <SplashScreen onClose={handleSplashComplete} />
               ) : (
-                <div className={`app-layout ${isMobile || forceMobileView ? 'mobile-layout' : ''}`}>
+                <div className={`app-layout ${isMobile ? 'mobile-layout' : ''}`}>
                   <Header 
                     toggleView={handleToggleView}
                     onConfigureClick={handleConfigureClick}

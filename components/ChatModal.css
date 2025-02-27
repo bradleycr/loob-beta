@@ -47,11 +47,12 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1rem 1rem 0.75rem;
-  height: 100vh;
-  max-height: 100vh;
+  padding: 1rem 1rem 5rem; /* Increased bottom padding to make room for input */
+  height: calc(100vh - var(--header-height) - var(--footer-height));
+  max-height: calc(100vh - var(--header-height) - var(--footer-height));
   position: relative;
   z-index: 1;
+  overflow: hidden;
 }
 
 .chat-messages {
@@ -59,6 +60,7 @@ html, body {
   overflow-y: auto;
   margin-bottom: 0.5rem;
   padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
 }
 
 .chatbot-header {
@@ -127,10 +129,11 @@ html, body {
   background-color: var(--background-soft);
   border-radius: var(--border-radius-default);
   position: absolute;
-  bottom: 0; /* Anchored at the bottom inside the modal */
-  left: 0;
-  right: 0;
+  bottom: 1rem;
+  left: 1rem;
+  right: 1rem;
   box-sizing: border-box;
+  z-index: 50;
 }
 
 .chatbot-input {
@@ -194,6 +197,20 @@ html, body {
 
 /* Specific mobile optimizations */
 @media (max-width: 768px) {
+  .chatbot-section {
+    padding: 0.5rem 0.5rem 5rem; /* Increased bottom padding for input */
+    height: calc(100vh - var(--header-height));
+    max-height: calc(100vh - var(--header-height));
+  }
+  
+  .chat-messages {
+    padding-bottom: 1rem;
+  }
+  
+  .chatbot-input-container {
+    bottom: 1rem;
+  }
+  
   .audio-recorder-mobile {
     /* Increase touch target size on mobile */
     width: 56px !important;
