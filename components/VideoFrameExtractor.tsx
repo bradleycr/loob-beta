@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import './VideoFrameExtractor.css';
 
-const VideoFrameExtractor: React.FC = () => {
+export const VideoFrameExtractor: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [frames, setFrames] = useState<string[]>([]);
   const [progress, setProgress] = useState(0);
@@ -122,4 +122,3 @@ const VideoFrameExtractor: React.FC = () => {
   );
 };
 
-export default VideoFrameExtractor; 

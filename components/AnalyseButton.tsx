@@ -5,7 +5,7 @@ interface AnalyseButtonProps {
   onClick: (message: string) => void; // Define onClick prop to pass message to parent
 }
 
-const AnalyseButton: React.FC<AnalyseButtonProps & { className?: string }> = ({ onClick, className }) => {
+export const AnalyseButton: React.FC<AnalyseButtonProps & { className?: string }> = ({ onClick, className }) => {
   const handleButtonClick = () => {
     // Define the message to be sent when the button is clicked
     const analyseMessage = "Loob request: analyse my messages";
@@ -22,4 +22,3 @@ const AnalyseButton: React.FC<AnalyseButtonProps & { className?: string }> = ({ 
   );
 };
 
-export default AnalyseButton;

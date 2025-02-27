@@ -5,7 +5,7 @@ interface Props {
   onClose: () => void;
 }
 
-const GameOfLife: React.FC<Props> = ({ onClose }) => {
+export const GameOfLife: React.FC<Props> = ({ onClose }) => {
   const [grid, setGrid] = useState<boolean[][]>(() => {
     const rows = 50;
     const cols = 50;
@@ -118,6 +118,4 @@ const GameOfLife: React.FC<Props> = ({ onClose }) => {
       </div>
     </div>
   );
-};
-
-export default GameOfLife; 
+}; 

@@ -28,11 +28,12 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // If user is anonymous, close the modal and return null
-  if (isAnonymous || !userId || userId.startsWith('anon-')) {
-    onClose();
-    return null;
-  }
+  // Check if user is anonymous in useEffect instead of during render
+  useEffect(() => {
+    if (isOpen && (isAnonymous || !userId || userId.startsWith('anon-'))) {
+      onClose();
+    }
+  }, [isOpen, isAnonymous, userId, onClose]);
 
   useEffect(() => {
     // Set active loobricate as default if available
@@ -41,6 +42,11 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
       loobricateId: activeLoobricate?.id || prev.loobricateId
     }));
   }, [initialData, activeLoobricate]);
+
+  // If user is anonymous, render nothing but don't call onClose directly during render
+  if (isAnonymous || !userId || userId.startsWith('anon-')) {
+    return null;
+  }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -80,13 +86,13 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden shadow-xl"
+            className="bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden shadow-lg border border-gray-800"
           >
             <div className="p-6">
               <h2 className="text-2xl font-semibold text-white mb-4">
@@ -187,7 +193,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-4 py-2 bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494] rounded-lg transition-colors disabled:opacity-50"
+                    className="btn-gradient"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Resource'}
                   </button>
@@ -201,4 +207,3 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   );
 };
 
-export default ResourceUploadModal; 

@@ -137,6 +137,59 @@
   }
 }
 
+/* Mobile Bottom Navigation Bar */
+@media (max-width: 767px) {
+  .header-container {
+    top: auto;
+    bottom: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: none;
+    height: var(--footer-height, 4rem);
+    padding: 0.5rem var(--side-padding);
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+  }
+  
+  /* Adjust body padding for bottom header instead of top */
+  body {
+    padding-top: 0 !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+  }
+  
+  /* Adjust main container spacing */
+  .main-container,
+  .modal,
+  .app-content,
+  .content-container {
+    margin-top: 0 !important;
+    margin-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+  }
+  
+  /* Mobile-specific styles for the header components */
+  .mobile-slider-container {
+    max-width: 150px;
+    padding: 0.3rem;
+  }
+  
+  .mobile-left-icons,
+  .mobile-right-icons {
+    gap: 0.3rem;
+  }
+  
+  /* Make icons slightly smaller on mobile */
+  .header-container .icon-button {
+    padding: 0.3rem;
+  }
+  
+  /* Adjust slider buttons for mobile */
+  .slider-button {
+    line-height: 1.5rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+}
+
 /* Global Rule to Prevent Cramped Layout */
 body {
   padding-top: calc(var(--header-height, 20px) + 1rem); /* Adjust padding dynamically if needed */

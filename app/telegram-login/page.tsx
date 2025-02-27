@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useGlobalState } from '../../components/GlobalStateContext';
 import { useRouter, useSearchParams } from 'next/navigation';
-import SplashScreen from '../../components/SplashScreen';
+import { SplashScreen } from '../../components/SplashScreen';
 
 declare global {
   interface Window {
@@ -28,7 +28,7 @@ export default function TelegramLoginPage() {
 
   useEffect(() => {
     addDebugLog('Initializing Telegram login page');
-    const telegramId = searchParams.get('telegram_id');
+    const telegramId = searchParams?.get('telegram_id');
     addDebugLog(`Telegram ID from URL: ${telegramId}`);
     
     // Create global callback for Telegram widget

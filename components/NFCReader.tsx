@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from "react";
-import ItemProfile from "./GearProfile"; // Import the updated ItemProfile componen
-export default function NFCReader() {
+import { GearProfile } from "./GearProfile"; // Import the GearProfile component with named import
+
+export const NFCReader: React.FC = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [nfcMessage, setNfcMessage] = useState<string | null>(null);
   const [chipFound, setChipFound] = useState(false);
@@ -84,7 +85,7 @@ export default function NFCReader() {
 
       {/* Item Profile Modal */}
       {showItemProfile && itemData && (
-        <ItemProfile gear={itemData} onClose={handleCloseItemProfile} />
+        <GearProfile gear={itemData} onClose={handleCloseItemProfile} />
       )}
     </div>
   );

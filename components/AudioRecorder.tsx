@@ -1,14 +1,23 @@
 import React, { useState, useRef, useEffect } from "react";
 import styles from "./AudioRecorder.module.css";
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
+import { useGlobalState } from './GlobalStateContext';
 
 interface AudioRecorderProps {
-  onRecordingComplete: (audioData: Blob) => void;
-  startRecording: () => void;
-  stopRecording: () => void;
-  onCancel?: () => void;
+  onRecordingComplete: (audioBlob: Blob) => void;
+  onError?: (error: string) => void;
   className?: string;
+  startRecording?: () => void;
+  stopRecording?: () => void;
+  onCancel?: () => void;
   autoStart?: boolean;
+}
+
+// Add WebKit AudioContext type
+declare global {
+  interface Window {
+    webkitAudioContext: typeof AudioContext;
+  }
 }
 
 // Constants for audio chunking
@@ -22,41 +31,37 @@ const CHUNK_SIZE = 1024 * 16; // 16KB chunks for better memory management
  * A mobile-friendly audio recording component with visual feedback
  * and comprehensive error handling for various device scenarios.
  */
-const AudioRecorder: React.FC<AudioRecorderProps> = ({
+export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   onRecordingComplete,
-  startRecording: startRecordingProp,
-  stopRecording: stopRecordingProp,
+  onError,
+  className = "",
+  startRecording: onStartRecording,
+  stopRecording: onStopRecording,
   onCancel,
-  className,
-  autoStart = false
+  autoStart = false,
 }) => {
-  // State management for recording status and audio visualization
-  const [isRecording, setIsRecording] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0);
+  const { isRecording, setIsRecording } = useGlobalState();
   const [error, setError] = useState<string | null>(null);
+  const [browserSupport, setBrowserSupport] = useState({
+    hasMediaRecorder: false,
+    hasAudioSupport: false,
+    supportedMimeTypes: [] as string[]
+  });
   const [waveformBars, setWaveformBars] = useState<Array<number>>([]);
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [recordingDuration, setRecordingDuration] = useState<number>(0);
   const [recordingFormat, setRecordingFormat] = useState<string>('');
   
-  // Refs to maintain references across re-renders
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  const [browserSupport, setBrowserSupport] = useState<{
-    hasMediaRecorder: boolean;
-    hasAudioSupport: boolean;
-    supportedMimeTypes: string[];
-  }>({ hasMediaRecorder: false, hasAudioSupport: false, supportedMimeTypes: [] });
-
-  const [permissionState, setPermissionState] = useState<PermissionState>('prompt');
-
-  const [recordingDuration, setRecordingDuration] = useState(0);
   const recordingStartTimeRef = useRef<number | null>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const currentChunkStartTime = useRef<number>(0);
   const chunkIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const [permissionState, setPermissionState] = useState<PermissionState>('prompt');
 
   const animationFrameRef = useRef<number | null>(null);
 
@@ -131,7 +136,6 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
       // Reset all state
       setIsRecording(false);
-      setAudioLevel(0);
       setWaveformBars([]);
       setRecordingDuration(0);
       recordingStartTimeRef.current = null;
@@ -340,286 +344,29 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
    */
   const handleStartRecording = async () => {
     try {
-      // Reset state and cleanup before starting new recording
-      cleanupRecording();
-      setError(null);
-      setStatusMessage('Initializing audio system...');
-
-      const deviceInfo = getDeviceInfo();
-      console.log('Starting recording on device:', deviceInfo);
-
-      // Check if already recording
-      if (isRecording) {
-        handleStopRecording();
-        return;
-      }
-
-      // Request permission if not granted
-      if (permissionState !== 'granted') {
-        setStatusMessage('Requesting microphone access...');
-        const granted = await requestMicrophonePermission();
-        if (!granted) {
-          throw new Error(getPermissionInstructions('microphone'));
-        }
-        setPermissionState('granted');
-      }
-
-      if (!browserSupport.hasAudioSupport || !browserSupport.hasMediaRecorder) {
-        throw new Error(
-          `Your browser doesn't support audio recording. ${
-            !browserSupport.hasMediaRecorder ? 'MediaRecorder API is not available. ' : ''
-          }${!browserSupport.hasAudioSupport ? 'Audio capture is not supported. ' : ''
-          }Please try a different browser like Chrome or Safari.`
-        );
-      }
-
-      // Log supported formats
-      const supportedFormats = [
-        'audio/webm',
-        'audio/webm;codecs=opus',
-        'audio/mp4',
-        'audio/aac',
-        'audio/x-m4a',
-        'audio/wav'
-      ].filter(format => MediaRecorder.isTypeSupported(format));
-
-      console.log('Supported audio formats:', {
-        formats: supportedFormats,
-        deviceInfo
-      });
-
-      const mimeType = getSupportedMimeType();
-      console.log('Selected MIME type:', {
-        mimeType,
-        deviceInfo
-      });
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          ...(isMobile() && {
-            channelCount: 1,
-            sampleRate: 44100,
-          }),
-          ...(/iPad|iPhone|iPod/.test(navigator.userAgent) && {
-            // iOS-specific constraints
-            sampleSize: 16,
-            channelCount: 1,
-            sampleRate: 44100,
-            // These are important for iOS
-            echoCancellation: false,
-            autoGainControl: false,
-            noiseSuppression: false,
-          })
-        }
-      });
-      
-      setStatusMessage('Microphone connected - starting recording...');
-      
-      streamRef.current = stream;
-      recordingStartTimeRef.current = Date.now();
-      currentChunkStartTime.current = Date.now();
-
-      // Start duration tracking
-      recordingIntervalRef.current = setInterval(() => {
-        if (recordingStartTimeRef.current) {
-          const duration = Date.now() - recordingStartTimeRef.current;
-          setRecordingDuration(duration);
-
-          // Check if we've exceeded max duration
-          if (duration >= MAX_RECORDING_DURATION) {
-            handleStopRecording();
-            return;
-          }
-        }
-      }, 100);
-
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContext) {
-        throw new Error('AudioContext is not supported in this browser');
-      }
-
-      const audioContext = new AudioContext();
-      
-      if (audioContext.state === 'suspended') {
-        await audioContext.resume();
-      }
-      
-      const cleanup = analyzeAudio(audioContext, stream);
-
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: mimeType || 'audio/webm',
-        ...(isMobile() && {
-          audioBitsPerSecond: 128000,
-        })
-      });
-
-      chunksRef.current = [];
-      
-      mediaRecorder.ondataavailable = (e) => {
-        console.log('Data available:', {
-          chunkSize: e.data.size,
-          chunkType: e.data.type,
-          timestamp: new Date().toISOString()
-        });
-        
-        if (e.data.size > 0) {
-          chunksRef.current.push(e.data);
-          setStatusMessage(`Capturing audio (${formatDuration(recordingDuration)})`);
-        } else {
-          console.warn('Empty chunk received');
-          setStatusMessage('Warning: No audio data received');
-        }
-      };
-
-      mediaRecorder.onerror = (event) => {
-        console.error('MediaRecorder error:', event);
-        setError('An error occurred during recording');
-        setStatusMessage('Recording failed');
-        cleanupRecording();
-      };
-
-      mediaRecorder.onstop = () => {
-        cleanup();
-        if (chunksRef.current.length === 0) {
-          setError('No audio data was captured');
-          setStatusMessage('Recording failed - no audio data');
-          return;
-        }
-        setStatusMessage('Recording session ended');
-      };
-
-      mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start();
-
-      // Set up regular data requests
-      chunkIntervalRef.current = setInterval(() => {
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.requestData();
-        }
-      }, CHUNK_INTERVAL);
-
+      await initializeRecording();
+      onStartRecording?.();
       setIsRecording(true);
-      startRecordingProp();
-
-    } catch (error: any) {
-      console.error('Recording error:', {
-        error,
-        deviceInfo: getDeviceInfo(),
-        message: error.message,
-        name: error.name
-      });
-      const errorMessage = getErrorMessage(error);
-      setError(errorMessage);
-      setStatusMessage('Recording failed to start');
-      cleanupRecording();
-      
-      // Reset state after error
-      setIsRecording(false);
-      if (onCancel) {
-        onCancel();
-      }
-    }
-  };
-
-  const handleCancelRecording = () => {
-    cleanupRecording();
-    // Call the onCancel callback if provided
-    if (onCancel) {
-      onCancel();
-    }
-  };
-
-  const handleConfirmRecording = () => {
-    if (!mediaRecorderRef.current || !isRecording) return;
-    
-    const deviceInfo = getDeviceInfo();
-    console.log('Device Info:', deviceInfo);
-    
-    setStatusMessage('Finalizing recording session...');
-    
-    try {
-      // Ensure we have valid chunks
-      if (!chunksRef.current || chunksRef.current.length === 0) {
-        throw new Error('No audio data was captured');
-      }
-
-      // Get the MIME type, defaulting to webm
-      const mimeType = mediaRecorderRef.current.mimeType || 'audio/webm';
-      console.log('Creating blob with type:', mimeType);
-
-      // Create blob with explicit type
-      const audioBlob = new Blob(chunksRef.current, { type: mimeType });
-
-      // Validate blob
-      if (!audioBlob || audioBlob.size === 0) {
-        throw new Error('Generated audio blob is empty');
-      }
-
-      // Enhanced debug logging
-      console.log('Recording Details:', {
-        blobSize: audioBlob.size,
-        blobType: audioBlob.type,
-        numberOfChunks: chunksRef.current.length,
-        chunks: chunksRef.current.map(chunk => ({
-          size: chunk.size,
-          type: chunk.type
-        })),
-        mimeType: mediaRecorderRef.current.mimeType,
-        deviceInfo,
-        recordingDuration,
-        audioContext: {
-          sampleRate: analyserRef.current?.context?.sampleRate,
-          state: analyserRef.current?.context?.state
-        }
-      });
-
-      // Validate final blob size
-      if (audioBlob.size < 100) { // Arbitrary minimum size for a valid recording
-        throw new Error('Recording is too short or empty');
-      }
-      
-      setStatusMessage('Recording complete - processing audio data');
-      stopRecordingProp();
-      onRecordingComplete(audioBlob);
-    } catch (error) {
-      console.error('Error finalizing recording:', error);
-      setError(error instanceof Error ? error.message : 'Failed to finalize recording');
-      setStatusMessage('Recording failed - please try again');
-      if (onCancel) {
-        onCancel();
-      }
-    } finally {
-      cleanupRecording();
-    }
-  };
-
-  /**
-   * Safely stops recording and handles any errors during the process
-   */
-  const handleStopRecording = () => {
-    try {
-      if (!mediaRecorderRef.current || !isRecording) return;
-      
-      stopRecordingProp();
-      cleanupRecording();
-      
-      // Reset state
-      setIsRecording(false);
-      setStatusMessage('Stopping recording...');
       setError(null);
-    } catch (error) {
-      console.error("Error stopping recording:", error);
-      setError('Failed to stop recording properly');
-      cleanupRecording();
-      
-      // Reset state after error
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Failed to start recording";
+      setError(errorMessage);
+      onError?.(errorMessage);
+    }
+  };
+
+  const handleStopRecording = async () => {
+    try {
+      const audioBlob = await finalizeRecording();
+      onStopRecording?.();
       setIsRecording(false);
-      if (onCancel) {
-        onCancel();
+      if (audioBlob) {
+        onRecordingComplete(audioBlob);
       }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Failed to stop recording";
+      setError(errorMessage);
+      onError?.(errorMessage);
     }
   };
 
@@ -649,19 +396,22 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
     return error.message || 'An unexpected error occurred while accessing the microphone.';
   };
 
-  // Update waveform visualization
+  // Replace the useEffect for waveform visualization with this updated version
   useEffect(() => {
     if (isRecording && analyserRef.current) {
       const updateWaveform = () => {
         const analyser = analyserRef.current;
         if (!analyser) return;
 
+        // Use consistent settings with the main analyzer
+        analyser.fftSize = 256;
         analyser.minDecibels = -90;
         analyser.maxDecibels = -10;
-        analyser.smoothingTimeConstant = 0.85;
+        analyser.smoothingTimeConstant = 0.65;
 
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteTimeDomainData(dataArray);
+        // Use getByteFrequencyData consistently
+        analyser.getByteFrequencyData(dataArray);
 
         const bars: number[] = [];
         const barCount = Math.min(64, Math.max(32, Math.floor(window.innerWidth / 12))); // Responsive bar count
@@ -670,18 +420,23 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
         for (let i = 0; i < barCount; i++) {
           let sum = 0;
           let count = 0;
-          for (let j = 0; j < segmentLength; j++) {
-            const value = Math.abs(dataArray[i * segmentLength + j] - 128) / 128;
-            sum += value;
+          
+          const startIdx = Math.floor(i * segmentLength);
+          const endIdx = Math.min(startIdx + segmentLength, dataArray.length);
+          
+          for (let j = startIdx; j < endIdx; j++) {
+            // Use the same frequency weighting for consistent visualization
+            const weight = j < dataArray.length / 4 ? 2.0 : 
+                         j < dataArray.length / 2 ? 1.5 : 
+                         0.8;
+            sum += dataArray[j] * weight;
             count++;
           }
-          // Enhanced visualization with smoother transitions
-          const normalizedValue = (sum / count) * 100;
-          // Apply exponential smoothing for more natural movement
-          const smoothedValue = Math.pow(normalizedValue, 1.3);
-          // Add minimum height and amplify the signal
-          const amplifiedValue = Math.max(15, Math.min(95, smoothedValue * 4));
-          bars.push(amplifiedValue);
+
+          // Use the same normalization for consistent visualization
+          const normalizedValue = Math.pow((sum / count) / 255, 0.8) * 100;
+          const smoothedValue = Math.max(15, Math.min(98, normalizedValue * 1.2));
+          bars.push(smoothedValue);
         }
 
         setWaveformBars(bars);
@@ -706,11 +461,85 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (autoStart) {
-      handleStartRecording();
+  const initializeRecording = async () => {
+    if (isRecording) {
+      console.warn('Recording already in progress');
+      return;
     }
-  }, []);
+
+    // Check browser support
+    if (!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport) {
+      throw new Error('Your browser does not support audio recording');
+    }
+
+    // Request microphone permission
+    const permissionState = await checkPermission('microphone');
+    if (permissionState === 'denied') {
+      throw new Error(getPermissionInstructions('microphone'));
+    }
+
+    // Get audio stream
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
+
+    // Create audio context and analyzer
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    analyzeAudio(audioContext, stream);
+
+    // Set up MediaRecorder with supported format
+    const mimeType = getSupportedMimeType();
+    if (!mimeType) {
+      throw new Error('No supported audio format found');
+    }
+
+    const recorder = new MediaRecorder(stream, { mimeType });
+    mediaRecorderRef.current = recorder;
+    setRecordingFormat(mimeType);
+
+    // Set up recording handlers
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        chunksRef.current.push(event.data);
+      }
+    };
+
+    // Start recording
+    recorder.start();
+    recordingStartTimeRef.current = Date.now();
+
+    // Set up duration tracking
+    recordingIntervalRef.current = setInterval(() => {
+      if (recordingStartTimeRef.current) {
+        const duration = Date.now() - recordingStartTimeRef.current;
+        setRecordingDuration(duration);
+
+        if (duration >= MAX_RECORDING_DURATION) {
+          finalizeRecording();
+        }
+      }
+    }, 1000);
+  };
+
+  const finalizeRecording = async (): Promise<Blob | null> => {
+    if (!mediaRecorderRef.current || !isRecording) {
+      return null;
+    }
+
+    return new Promise((resolve, reject) => {
+      if (!mediaRecorderRef.current) {
+        reject(new Error('No recording in progress'));
+        return;
+      }
+
+      mediaRecorderRef.current.onstop = () => {
+        const audioBlob = new Blob(chunksRef.current, { type: recordingFormat });
+        cleanupRecording();
+        resolve(audioBlob);
+      };
+
+      mediaRecorderRef.current.stop();
+    });
+  };
 
   return (
     <div className={`${styles.container} ${isRecording ? styles.recording : ''}`}>
@@ -754,23 +583,27 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
         {isRecording && (
           <button
             className={styles.cancelButton}
-            onClick={handleCancelRecording}
+            onClick={handleStopRecording}
             aria-label="Cancel recording"
           >
             <CloseIcon />
           </button>
         )}
         <button
-          onClick={isRecording ? handleConfirmRecording : handleStartRecording}
-          className={styles.confirmButton}
-          aria-label={isRecording ? "Send recording" : "Start recording"}
-          disabled={!!error || !browserSupport.hasAudioSupport}
+          className="confirmButton"
+          aria-label={isRecording ? "Stop recording" : "Start recording"}
+          onClick={isRecording ? handleStopRecording : handleStartRecording}
+          disabled={!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport || error !== null}
         >
-          {isRecording ? <CheckIcon /> : <MicIcon />}
+          {isRecording ? (
+            <StopIcon className="w-6 h-6" />
+          ) : (
+            <MicrophoneIcon className="w-6 h-6" />
+          )}
         </button>
       </div>
 
-      {!browserSupport.hasAudioSupport && (
+      {!browserSupport.hasMediaRecorder && (
         <div className={styles.browserSupport}>
           Your browser doesn't support audio recording.
           Please try Chrome, Firefox, or Safari.
@@ -805,4 +638,9 @@ const CheckIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-export default AudioRecorder;
+const MicrophoneIcon = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+  </svg>
+);

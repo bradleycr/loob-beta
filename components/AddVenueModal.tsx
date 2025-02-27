@@ -12,7 +12,7 @@ interface AddVenueModalProps {
   // Optionally: pass in the user's location or other info if needed
 }
 
-const AddVenueModal: React.FC<AddVenueModalProps> = ({ onClose, onConfirm }) => {
+export const AddVenueModal: React.FC<AddVenueModalProps> = ({ onClose, onConfirm }) => {
   const [venueName, setVenueName] = useState('');
 
   return (
@@ -59,4 +59,3 @@ const AddVenueModal: React.FC<AddVenueModalProps> = ({ onClose, onConfirm }) => 
   );
 };
 
-export default AddVenueModal;

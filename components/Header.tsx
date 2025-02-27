@@ -1,110 +1,163 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   UserIcon,
   MapIcon,
   Cog6ToothIcon,
   QrCodeIcon,
   PlusCircleIcon,
+  ArrowLeftIcon,
 } from "@heroicons/react/24/outline";
 import "./Header.css";
 import Image from 'next/image';
+import { Settings } from './Settings';
 
 interface HeaderProps {
-  toggleView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry") => void;
+  toggleView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => void;
+  activeView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile";
   onConfigureClick: () => void;
-  activeView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry";
 }
 
-const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = ({
   toggleView,
-  onConfigureClick,
   activeView,
 }) => {
+  // Determine if we're in a special view that needs a back button
+  const showBackButton = activeView === "LoobricateProfile";
+  
+  // Add state for settings modal
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  
+  // Add state to track if we're on mobile
+  const [isMobile, setIsMobile] = useState(false);
+  
+  // Check if we're on mobile when component mounts and when window resizes
+  useEffect(() => {
+    const checkIfMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    
+    // Initial check
+    checkIfMobile();
+    
+    // Add event listener for window resize
+    window.addEventListener('resize', checkIfMobile);
+    
+    // Cleanup
+    return () => window.removeEventListener('resize', checkIfMobile);
+  }, []);
+  
   return (
-    <header className="header-container">
-      {/* Left Section */}
-      <div className="left-icons">
-        {/* Add Entry Icon */}
-        <button
-          className={`icon-button ${
-            activeView === "AddEntry" ? "active" : ""
-          }`}
-          onClick={() => toggleView("AddEntry")}
-        >
-          <PlusCircleIcon className="h-6 w-6" />
-        </button>
+    <>
+      <header className="header-container">
+        {/* Left Section */}
+        <div className={`left-icons ${isMobile ? 'mobile-left-icons' : ''}`}>
+          {showBackButton ? (
+            // Back button for LoobricateProfile view
+            <button
+              className="icon-button"
+              onClick={() => toggleView("Map")}
+              aria-label="Back to Map"
+            >
+              <ArrowLeftIcon className="h-6 w-6" />
+            </button>
+          ) : (
+            <>
+              {/* Add Entry Icon */}
+              <button
+                className={`icon-button ${
+                  activeView === "AddEntry" ? "active" : ""
+                }`}
+                onClick={() => toggleView("AddEntry")}
+                aria-label="Add Entry"
+              >
+                <PlusCircleIcon className="h-6 w-6" />
+              </button>
 
-        {/* NFC Reader Icon */}
-        <button
-          className={`icon-button ${
-            activeView === "NFCReader" ? "active" : ""
-          }`}
-          onClick={() => toggleView("NFCReader")}
-        >
-          <QrCodeIcon className="h-6 w-6" />
-        </button>
-      </div>
+              {/* NFC Reader Icon */}
+              <button
+                className={`icon-button ${
+                  activeView === "NFCReader" ? "active" : ""
+                }`}
+                onClick={() => toggleView("NFCReader")}
+                aria-label="NFC Reader"
+              >
+                <QrCodeIcon className="h-6 w-6" />
+              </button>
+            </>
+          )}
+        </div>
 
-      <div className="slider-container">
-  <div
-    className={`slider-pill ${
-      activeView === "Chat" ? "active-chat" : "active-discover"
-    }`}
-  ></div>
-<button
-  className={`slider-button flex items-center justify-center ${
-    activeView === "Chat" ? "active" : ""
-  }`}
-  onClick={() => toggleView("Chat")}
->
-  <Image 
-    src="/favicon.ico"
-    alt="Loob"
-    width={24}
-    height={24}
-    className="h-6 w-6 mr-2"
-  />
-  Chat
-</button>
+        <div className={`slider-container ${isMobile ? 'mobile-slider-container' : ''}`}>
+          <div
+            className={`slider-pill ${
+              activeView === "Chat" || activeView === "LoobricateProfile" 
+                ? "active-chat" 
+                : "active-discover"
+            }`}
+          ></div>
+          <button
+            className={`slider-button flex items-center justify-center ${
+              activeView === "Chat" ? "active" : ""
+            }`}
+            onClick={() => toggleView("Chat")}
+          >
+            <Image 
+              src="/favicon.ico"
+              alt="Loob"
+              width={24}
+              height={24}
+              className="h-6 w-6 mr-2"
+            />
+            {!isMobile && "Chat"}
+          </button>
 
-<button
-  className={`slider-button flex items-center justify-center ${
-    activeView === "Map" ? "active" : ""
-  }`}
-  onClick={() => toggleView("Map")}
->
-  Explore
-  <MapIcon className="h-6 w-6 ml-2" />
-</button>
+          <button
+            className={`slider-button flex items-center justify-center ${
+              activeView === "Map" || activeView === "LoobricateProfile" ? "active" : ""
+            }`}
+            onClick={() => toggleView("Map")}
+          >
+            {!isMobile && "Explore"}
+            <MapIcon className="h-6 w-6 ml-2" />
+          </button>
+        </div>
 
+        {/* Right Section */}
+        <div className={`right-icons ${isMobile ? 'mobile-right-icons' : ''}`}>
+          {/* Profile Icon */}
+          <button
+            className={`icon-button ${
+              activeView === "Profile" ? "active" : ""
+            }`}
+            onClick={() => toggleView("Profile")}
+            aria-label="Profile"
+          >
+            <UserIcon className="h-6 w-6" />
+          </button>
 
-
-</div>
-
-      {/* Right Section */}
-      <div className="right-icons">
-        {/* Profile Icon */}
-        <button
-          className={`icon-button ${
-            activeView === "Profile" ? "active" : ""
-          }`}
-          onClick={() => toggleView("Profile")}
-        >
-          <UserIcon className="h-6 w-6" />
-        </button>
-
-        {/* Settings Icon */}
-        <button
-          className="icon-button"
-          onClick={onConfigureClick}
-        >
-          <Cog6ToothIcon className="h-6 w-6" />
-        </button>
-      </div>
-    </header>
+          {/* Settings Icon */}
+          <button
+            className="icon-button"
+            onClick={() => setIsSettingsOpen(true)}
+            aria-label="Settings"
+          >
+            <Cog6ToothIcon className="h-6 w-6" />
+          </button>
+        </div>
+      </header>
+      
+      {/* Settings Modal */}
+      <Settings
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        useRag={true} // Default to true since you mentioned RAG is always on
+        llm="gpt-4" // Default LLM
+        similarityMetric="cosine" // Default similarity metric
+        setConfiguration={() => {}} // Empty function since you don't need this anymore
+      />
+    </>
   );
 };
 
-export default Header;

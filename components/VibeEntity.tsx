@@ -178,7 +178,7 @@ const STATE_UPDATE_INTERVAL = 5000;
 const MAX_CONNECTIONS = 4;
 const MIN_CONNECTIONS = 2;
 
-const VibeEntity: React.FC<VibeEntityProps> = ({ 
+export const VibeEntity: React.FC<VibeEntityProps> = ({ 
   entityId, 
   initialState, 
   onStateUpdate,
@@ -382,4 +382,3 @@ const VibeEntity: React.FC<VibeEntityProps> = ({
   );
 };
 
-export default VibeEntity; 

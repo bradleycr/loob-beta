@@ -87,4 +87,3 @@ export const ResourceUploadTooltip: React.FC<ResourceUploadTooltipProps> = ({
   );
 }
 
-export default ResourceUploadTooltip; 

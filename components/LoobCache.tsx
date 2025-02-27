@@ -44,7 +44,7 @@ const PLACEMENT_PARAMS = {
   MAX_ACTIVE_TREASURES: 10
 };
 
-const LoobCache: React.FC<LoobCacheProps> = ({ currentLocation, onLoobFound, mapInstance }) => {
+export const LoobCache: React.FC<LoobCacheProps> = ({ currentLocation, onLoobFound, mapInstance }) => {
   const [nearbyTreasures, setNearbyTreasures] = useState<LoobTreasure[]>([]);
   const [lastCheck, setLastCheck] = useState<Date>(new Date());
   const markersRef = useRef<maplibregl.Marker[]>([]);
@@ -282,4 +282,3 @@ const LoobCache: React.FC<LoobCacheProps> = ({ currentLocation, onLoobFound, map
   return null; // This component doesn't render anything
 };
 
-export default LoobCache; 

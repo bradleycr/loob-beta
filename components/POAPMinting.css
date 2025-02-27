@@ -1,0 +1,389 @@
+.poap-minting-container {
+  background-color: rgba(43, 39, 38, 0.95);
+  border-radius: 12px;
+  padding: 16px;
+  width: 90vw;
+  height: 90vh;
+  display: flex;
+  flex-direction: column;
+  color: #ffd6cc;
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  max-width: 1000px;
+  z-index: 1000;
+}
+
+.poap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 179, 153, 0.2);
+  flex-shrink: 0;
+}
+
+.poap-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: rgb(255, 179, 153);
+  font-weight: 400;
+}
+
+.close-button {
+  background: none;
+  border: none;
+  color: rgb(255, 179, 153);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.close-button:hover {
+  opacity: 1;
+}
+
+.poap-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Stream container */
+.stream-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stream-view {
+  position: relative;
+  aspect-ratio: 16/9;
+  background-color: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 179, 153, 0.2);
+}
+
+.stream-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.stream-video.active {
+  opacity: 1;
+}
+
+.stream-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 179, 153, 0.6);
+  gap: 12px;
+}
+
+.stream-controls {
+  display: flex;
+  gap: 12px;
+}
+
+/* QR code section */
+.qr-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qr-display {
+  height: 200px;
+  background-color: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 179, 153, 0.2);
+}
+
+.qr-code {
+  padding: 8px;
+  background-color: white;
+  border-radius: 8px;
+}
+
+.qr-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 179, 153, 0.6);
+  gap: 12px;
+}
+
+.qr-controls {
+  display: flex;
+  gap: 12px;
+}
+
+/* Button styles */
+.control-button {
+  background-color: rgba(61, 53, 51, 0.6);
+  border: 1px solid rgba(255, 179, 153, 0.2);
+  color: rgb(255, 179, 153);
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+  flex: 1;
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.control-button:hover:not(:disabled) {
+  background-color: rgba(255, 179, 153, 0.1);
+  border-color: rgba(255, 179, 153, 0.4);
+}
+
+.control-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.control-button.active {
+  background-color: rgba(255, 150, 120, 0.2);
+  border-color: rgba(255, 179, 153, 0.4);
+}
+
+/* POAP Status */
+.poap-status {
+  background-color: rgba(61, 53, 51, 0.3);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 179, 153, 0.1);
+}
+
+.poap-status h3 {
+  margin: 0 0 12px 0;
+  font-size: 1rem;
+  color: rgb(255, 179, 153);
+}
+
+.status-display {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.status-label {
+  color: rgba(255, 214, 204, 0.8);
+}
+
+.status-value {
+  font-weight: 500;
+}
+
+/* Minted POAPs */
+.minted-poaps {
+  background-color: rgba(61, 53, 51, 0.3);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 179, 153, 0.1);
+}
+
+.minted-poaps h3 {
+  margin: 0 0 12px 0;
+  font-size: 1rem;
+  color: rgb(255, 179, 153);
+}
+
+.poap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.poap-item {
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 179, 153, 0.2);
+}
+
+.poap-item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.poap-meta {
+  padding: 8px;
+  font-size: 0.8rem;
+  color: rgba(255, 214, 204, 0.8);
+}
+
+/* Settings overlay */
+.settings-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.settings-panel {
+  background-color: rgba(43, 39, 38, 0.95);
+  border-radius: 8px;
+  padding: 24px;
+  width: 90%;
+  max-width: 400px;
+  border: 1px solid rgba(255, 179, 153, 0.2);
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
+}
+
+.settings-panel h3 {
+  margin: 0 0 16px 0;
+  font-size: 1.2rem;
+  color: rgb(255, 179, 153);
+  text-align: center;
+}
+
+.settings-group {
+  margin-bottom: 16px;
+}
+
+.settings-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  color: rgba(255, 214, 204, 0.8);
+}
+
+.settings-group input {
+  width: 100%;
+  padding: 8px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 179, 153, 0.3);
+  border-radius: 4px;
+  color: rgb(255, 214, 204);
+  font-size: 0.9rem;
+}
+
+.settings-group input:focus {
+  outline: none;
+  border-color: rgba(255, 179, 153, 0.6);
+}
+
+.settings-button {
+  width: 100%;
+  padding: 10px;
+  background-color: rgba(255, 150, 120, 0.2);
+  border: 1px solid rgba(255, 179, 153, 0.4);
+  border-radius: 6px;
+  color: rgb(255, 179, 153);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+}
+
+.settings-button:hover {
+  background-color: rgba(255, 150, 120, 0.3);
+}
+
+.close-settings {
+  margin-top: 16px;
+  padding: 8px 16px;
+  background: none;
+  border: 1px solid rgba(255, 179, 153, 0.3);
+  border-radius: 6px;
+  color: rgb(255, 179, 153);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.close-settings:hover {
+  background-color: rgba(255, 150, 120, 0.2);
+}
+
+/* Responsive adjustments */
+@media (min-width: 768px) {
+  .poap-minting-container {
+    padding: 24px;
+  }
+
+  .poap-header h2 {
+    font-size: 1.5rem;
+  }
+
+  .poap-content {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .stream-container {
+    width: 60%;
+    padding-right: 12px;
+  }
+
+  .qr-container {
+    width: 40%;
+    padding-left: 12px;
+  }
+
+  .poap-status, 
+  .minted-poaps {
+    width: 100%;
+  }
+}
+
+/* Mobile adjustments */
+@media (max-width: 767px) {
+  .poap-minting-container {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  
+  .stream-controls,
+  .qr-controls {
+    flex-direction: column;
+  }
+  
+  .poap-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+} 

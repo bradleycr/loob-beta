@@ -2,64 +2,18 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import './LoobricateProfile.css';
-import VibeEntity from './VibeEntity';
+import { VibeEntity } from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
 import type { Loobricate } from './GlobalStateContext';
-import LoobricateAdminPanel from './LoobricateAdminPanel';
-import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser } from 'react-icons/fa';
+import { LoobricateAdminPanel } from './LoobricateAdminPanel';
+import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import type { Node } from './Map';
-import OfferingProfile from './OfferingProfile';
-
-// Define the Offering interface here since it's not exported from OfferingProfile
-interface Offering {
-  _id: string;
-  title: string;
-  description: string;
-  offeringType: 'venue' | 'gear' | 'talent';
-  location?: {
-    address: string;
-    coordinates: [number, number];
-  };
-  pseudonym?: string;
-  email?: string;
-  phone?: string;
-  tags?: string[];
-  loobricates?: string[];
-  dataType?: string;
-  createdAt: string;
-  status?: 'available' | 'checked_out' | 'maintenance' | 'reserved';
-  lastCheckedOut?: string;
-  lastCheckedIn?: string;
-  currentHolder?: string;
-  photos?: string[];
-  photoUrls?: string[];
-  images: string[];
-  contact?: {
-    whatsapp?: string;
-    telegram?: string;
-  };
-  [key: string]: any;
-}
-
-interface Listing {
-  id: string;
-  title: string;
-  description: string;
-  type: string;
-  photos: {
-    gallery: string[];
-  };
-  author: {
-    name: string;
-    location?: string;
-  };
-  metadata: {
-    createdAt: string;
-  };
-  tags?: string[];
-}
+import { VenueProfile as OfferingProfile } from './VenueProfile';
+import { Offering } from '../types/offering';
+import { ListingsCards } from './ListingsCards';
+import { Listing } from './ListingCard';
 
 // Sub-components for better organization
 const ProfileHeader = ({ 
@@ -214,152 +168,6 @@ const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData 
   </div>
 );
 
-const ListingsSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
-  const [displayCount, setDisplayCount] = useState(5); // Number of items to show initially
-  const [hasMore, setHasMore] = useState(true);
-
-  useEffect(() => {
-    const fetchListings = async () => {
-      try {
-        const response = await fetch(`/api/listings?loobricateId=${currentLoobricate.id}`);
-        if (!response.ok) throw new Error('Failed to fetch listings');
-        const data = await response.json();
-        setListings(data.listings);
-        setHasMore(data.listings.length > displayCount);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load listings');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchListings();
-  }, [currentLoobricate.id, displayCount]);
-
-  const handleLoadMore = () => {
-    setDisplayCount(prev => {
-      const newCount = prev + 5;
-      setHasMore(listings.length > newCount);
-      return newCount;
-    });
-  };
-
-  const handleViewDetails = (listing: any) => {
-    const offering: Offering = {
-      _id: listing.id,
-      title: listing.title,
-      description: listing.description,
-      offeringType: listing.type.toLowerCase() as 'venue' | 'gear' | 'talent',
-      createdAt: listing.metadata.createdAt,
-      location: listing.location ? {
-        address: listing.location.address || '',
-        coordinates: [listing.location.lon, listing.location.lat]
-      } : undefined,
-      images: listing.photos.gallery || [],
-      contact: {
-        whatsapp: undefined,
-        telegram: undefined
-      }
-    };
-    setSelectedOffering(offering);
-  };
-
-  if (isLoading) {
-    return <div className="listings-loading">Loading listings...</div>;
-  }
-
-  if (error) {
-    return <div className="listings-error">Error: {error}</div>;
-  }
-
-  return (
-    <>
-      <div className="listings-section">
-        <h3 className="listings-title">Current Listings</h3>
-        {listings.length > 0 ? (
-          <>
-            <div className="listings-grid">
-              {listings.slice(0, displayCount).map((listing) => (
-                <div key={listing.id} className="listing-card">
-                  <div className="listing-image">
-                    {listing.photos.gallery[0] ? (
-                      <img 
-                        src={listing.photos.gallery[0]} 
-                        alt={listing.title}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="listing-image-placeholder">
-                        <FaImage />
-                      </div>
-                    )}
-                  </div>
-                  <div className="listing-content">
-                    <div className="listing-header">
-                      <h3 className="listing-title">{listing.title}</h3>
-                      <span className="listing-type">{listing.type}</span>
-                    </div>
-                    <div className="listing-meta">
-                      <span>
-                        <FaUser />
-                        {listing.author.name}
-                      </span>
-                      {listing.author.location && (
-                        <span>
-                          <FaMapMarkerAlt />
-                          {listing.author.location}
-                        </span>
-                      )}
-                    </div>
-                    <p className="listing-description">{listing.description}</p>
-                    <div className="listing-footer">
-                      <span className="listing-date">
-                        {new Date(listing.metadata.createdAt).toLocaleDateString()}
-                      </span>
-                      <button 
-                        className="listing-view-btn"
-                        onClick={() => handleViewDetails(listing)}
-                      >
-                        View Details
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {hasMore && (
-              <div className="load-more-container">
-                <button 
-                  className="load-more-btn"
-                  onClick={handleLoadMore}
-                >
-                  Load More
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="listings-empty">
-            <h3>No Active Listings</h3>
-            <p>This community doesn't have any active listings at the moment.</p>
-          </div>
-        )}
-      </div>
-
-      {selectedOffering && (
-        <OfferingProfile 
-          offering={selectedOffering} 
-          onClose={() => setSelectedOffering(null)} 
-        />
-      )}
-    </>
-  );
-};
-
 interface VibeData {
   id: string;
   state: any; // Replace with proper vibe state type
@@ -370,13 +178,15 @@ interface LoobricateProfileProps {
   onClose: () => void;
   isAdmin?: boolean;
   onUpdate?: (updatedLoobricate: LoobricateData) => void;
+  isMainView?: boolean; // Add this prop to determine if it's a main view
 }
 
-const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
+export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   loobricate,
   onClose,
   isAdmin = false,
-  onUpdate
+  onUpdate,
+  isMainView = false // Default to false for backward compatibility
 }) => {
   const [activeModal, setActiveModal] = useState<'login' | 'admin' | null>(null);
   const [showLoginForm, setShowLoginForm] = useState(false);
@@ -413,10 +223,10 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [error, setError] = React.useState('');
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [isLoadingListings, setIsLoadingListings] = useState(false);
-  const [listingsError, setListingsError] = useState<string | null>(null);
   const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
+  
+  // State for selected offering
+  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -475,48 +285,159 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   };
 
   const handleUpdate = async (updatedLoobricate: LoobricateData) => {
-    setIsUpdating(true);
     try {
-      const response = await fetch(`/api/loobricates/${updatedLoobricate.id}`, {
-        method: 'GET'
+    setIsUpdating(true);
+      const loobricateId = currentLoobricate.id;
+      
+      // First, verify that the loobricate exists
+      const verifyResponse = await fetch(`/api/loobricate/${loobricateId}`);
+      if (!verifyResponse.ok) {
+        throw new Error(
+          verifyResponse.status === 404 
+            ? 'Loobricate not found. Please refresh and try again.' 
+            : 'Failed to verify loobricate exists'
+        );
+      }
+      
+      // Prepare the data to update
+      const formData = new FormData();
+      
+      if (updatedLoobricate.name) {
+        formData.append('name', updatedLoobricate.name);
+      }
+      
+      if (updatedLoobricate.description) {
+        formData.append('description', updatedLoobricate.description);
+      }
+      
+      // Handle profile photo and cover photo uploads
+      // In LoobricateAdminPanel, these files would be passed as File objects
+      // but in the LoobricateData type, they're stored as strings
+      
+      // Get userId from global context for image uploads
+      const { userId } = useGlobalState();
+      
+      // Check if cover photo is a File object (from a file input)
+      if (updatedLoobricate.coverPhoto && 
+          typeof updatedLoobricate.coverPhoto === 'object' && 
+          'name' in updatedLoobricate.coverPhoto && 
+          'type' in updatedLoobricate.coverPhoto) {
+        
+        try {
+          // Type assertion to help TypeScript understand this is a File
+          const coverPhotoFile = updatedLoobricate.coverPhoto as unknown as File;
+          
+          const uploadResult = await uploadImage(
+            coverPhotoFile,
+            'entry-photos',
+            'covers',
+            userId
+          );
+          
+          // The uploadImage function returns an object with url and path
+          if (uploadResult && uploadResult.url) {
+            formData.append('coverPhoto', uploadResult.url);
+            if (uploadResult.path) {
+              formData.append('coverPhotoPath', uploadResult.path);
+            }
+          }
+        } catch (error) {
+          console.error('Error uploading cover photo:', error);
+          // Continue without the cover photo
+        }
+      } else if (typeof updatedLoobricate.coverPhoto === 'string') {
+        // If it's already a string URL, just use it directly
+        formData.append('coverPhoto', updatedLoobricate.coverPhoto);
+      }
+      
+      // Check if profile photo is a File object (from a file input)
+      if (updatedLoobricate.profilePhoto && 
+          typeof updatedLoobricate.profilePhoto === 'object' && 
+          'name' in updatedLoobricate.profilePhoto && 
+          'type' in updatedLoobricate.profilePhoto) {
+        
+        try {
+          // Type assertion to help TypeScript understand this is a File
+          const profilePhotoFile = updatedLoobricate.profilePhoto as unknown as File;
+          
+          const uploadResult = await uploadImage(
+            profilePhotoFile,
+            'entry-photos',
+            'profiles',
+            userId
+          );
+          
+          // The uploadImage function returns an object with url and path
+          if (uploadResult && uploadResult.url) {
+            formData.append('profilePhoto', uploadResult.url);
+            if (uploadResult.path) {
+              formData.append('profilePhotoPath', uploadResult.path);
+            }
+          }
+        } catch (error) {
+          console.error('Error uploading profile photo:', error);
+          // Continue without the profile photo
+        }
+      } else if (typeof updatedLoobricate.profilePhoto === 'string') {
+        // If it's already a string URL, just use it directly
+        formData.append('profilePhoto', updatedLoobricate.profilePhoto);
+      }
+      
+      // Update the loobricate with the new data
+      const updateResponse = await fetch(`/api/loobricate/${loobricateId}`, {
+        method: 'PUT',
+        body: formData,
       });
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to verify loobricate update');
+      if (!updateResponse.ok) {
+        const errorData = await updateResponse.json();
+        throw new Error(errorData.message || 'Failed to update loobricate');
       }
       
-      const data = await response.json();
+      // Get the updated data
+      const updatedResponseData = await updateResponse.json();
       
-      // Transform the API response into LoobricateData format
-      const verifiedData: LoobricateData = {
-        id: data._id,
-        name: data.name,
-        description: data.description || '',
-        addressLine1: data.addressLine1 || '',
-        city: data.city || '',
-        adminUsername: data.adminUsername || '',
-        tags: data.tags || [],
-        admins: data.admins || [],
-        members: data.members || [],
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt || new Date().toISOString(),
-        type: data.type || 'community',
-        status: data.status || 'active',
-        profilePhoto: data.profilePhoto,
-        profilePhotoPath: data.profilePhotoPath,
-        coverPhoto: data.coverPhoto,
-        coverPhotoPath: data.coverPhotoPath
+      // Normalize the updated data to match LoobricateData structure
+      const normalizedData: LoobricateData = {
+        id: updatedResponseData.id || currentLoobricate.id,
+        name: updatedResponseData.name || currentLoobricate.name,
+        description: updatedResponseData.description || currentLoobricate.description,
+        addressLine1: updatedResponseData.addressLine1 || currentLoobricate.addressLine1 || '',
+        city: updatedResponseData.city || currentLoobricate.city || '',
+        adminUsername: updatedResponseData.adminUsername || currentLoobricate.adminUsername || '',
+        tags: updatedResponseData.tags || currentLoobricate.tags || [],
+        admins: updatedResponseData.admins || currentLoobricate.admins || [],
+        members: updatedResponseData.members || currentLoobricate.members || [],
+        createdAt: updatedResponseData.createdAt || currentLoobricate.createdAt,
+        updatedAt: updatedResponseData.updatedAt || new Date().toISOString(),
+        type: updatedResponseData.type || currentLoobricate.type || 'community',
+        status: updatedResponseData.status || currentLoobricate.status || 'active',
+        profilePhoto: updatedResponseData.profilePhoto || currentLoobricate.profilePhoto,
+        profilePhotoPath: updatedResponseData.profilePhotoPath || currentLoobricate.profilePhotoPath,
+        coverPhoto: updatedResponseData.coverPhoto || currentLoobricate.coverPhoto,
+        coverPhotoPath: updatedResponseData.coverPhotoPath || currentLoobricate.coverPhotoPath
       };
-
-      setCurrentLoobricate(verifiedData);
+      
+      // Update the state with normalized data
+      setCurrentLoobricate(normalizedData);
+      
       if (onUpdate) {
-        onUpdate(verifiedData);
+        onUpdate(normalizedData);
       }
+      
       setActiveModal(null);
+      
+      return {
+        success: true,
+        message: 'Loobricate updated successfully',
+      };
     } catch (error) {
-      console.error('Error verifying loobricate update:', error);
-      setLoginError(error instanceof Error ? error.message : 'Failed to verify changes. Please try again.');
+      console.error('Error updating loobricate:', error);
+      setLoginError(error instanceof Error ? error.message : 'Failed to update changes. Please try again.');
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Unknown error occurred',
+      };
     } finally {
       setIsUpdating(false);
     }
@@ -600,34 +521,43 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
     }
   };
 
-  const fetchListings = useCallback(async () => {
-    setIsLoadingListings(true);
-    setListingsError(null);
-    try {
-      const response = await fetch(
-        `/api/listings?loobricateId=${currentLoobricate.id}`
-      );
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch listings');
+  // Handle listing click to show offering details
+  const handleListingClick = (listing: Listing) => {
+    // Create an Offering object from the Listing
+    const offering: Offering = {
+      _id: listing.id,
+      title: listing.title,
+      description: listing.description,
+      offeringType: listing.type ? listing.type.toLowerCase() as 'venue' | 'gear' | 'talent' : 'gear',
+      createdAt: listing.metadata.createdAt,
+      // Handle the location property safely
+      location: undefined, // Default to undefined
+      images: listing.photos.gallery || [],
+      contact: {
+        whatsapp: undefined,
+        telegram: undefined
       }
-      
-      const data = await response.json();
-      setListings(data.listings || []);
-    } catch (error) {
-      console.error('Error fetching listings:', error);
-      setListingsError('Failed to load listings');
-    } finally {
-      setIsLoadingListings(false);
+    };
+    
+    // If the listing has location data, add it to the offering
+    if ('location' in listing && listing.location) {
+      const loc = listing.location;
+      if (typeof loc === 'object' && 'address' in loc) {
+        offering.location = {
+          address: loc.address || '',
+          coordinates: [
+            typeof loc.lon === 'number' ? loc.lon : 0,
+            typeof loc.lat === 'number' ? loc.lat : 0
+          ]
+        };
+      }
     }
-  }, [currentLoobricate.id]);
-
-  useEffect(() => {
-    fetchListings();
-  }, [fetchListings]);
+    
+    setSelectedOffering(offering);
+  };
 
   return (
-    <div className="full-screen-container">
+    <div className={isMainView ? "main-view-container" : "full-screen-container"}>
       {isLoobricateLoading ? (
         <div className="loading-overlay">
           <div className="loading-spinner"></div>
@@ -639,14 +569,16 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
           onUpdate={handleUpdate}
         />
       ) : (
-        <div className="loobricate-profile-content">
-          <button 
-            className="close-button" 
-            onClick={onClose}
-            aria-label="Close profile"
-          >
-            <FaTimes />
-          </button>
+        <div className={`loobricate-profile-content ${isMainView ? 'main-view' : ''}`}>
+          {!isMainView && (
+            <button 
+              className="close-button" 
+              onClick={onClose}
+              aria-label="Close profile"
+            >
+              <FaTimes />
+            </button>
+          )}
 
           <div className="loobricate-profile-container">
             <div className="profile-header-section">
@@ -699,7 +631,18 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   showVibeComparison={showVibeComparison}
                   onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
                 />
-                <ListingsSection currentLoobricate={currentLoobricate} />
+                
+                {/* Use the new ListingsCards component */}
+                <ListingsCards 
+                  fetchUrl={`/api/listings?loobricateId=${currentLoobricate.id}`}
+                  title={`${currentLoobricate.name} Listings`}
+                  onListingClick={handleListingClick}
+                  emptyStateMessage={`This community doesn't have any active listings at the moment.`}
+                  defaultViewMode="grid"
+                  defaultItemsPerPage={6}
+                  showAddNew={true}
+                  onAddNew={() => alert('Add listing feature coming soon!')}
+                />
               </div>
 
               {!isAdmin && (
@@ -718,8 +661,13 @@ const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
           </div>
         </div>
       )}
+
+      {selectedOffering && (
+        <OfferingProfile 
+          offering={selectedOffering} 
+          onClose={() => setSelectedOffering(null)} 
+        />
+      )}
     </div>
   );
-};
-
-export default LoobricateProfile; 
+}; 

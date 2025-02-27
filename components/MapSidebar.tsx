@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { FaMapMarkerAlt, FaUser, FaTools, FaUsers } from "react-icons/fa";
 import "./MapSidebar.css";
 import { useGlobalState } from './GlobalStateContext';
+import { useModal } from './ModalContext';
 
 /**
  * Interface representing a node item in the map.
@@ -27,6 +28,7 @@ export interface Node {
   coverPhoto?: string;
   coverPhotoPath?: string;
   title?: string;
+  createdAt?: string;
 }
 
 /**
@@ -53,7 +55,7 @@ const NODE_TYPES = {
 /**
  * MapSidebar Component
  */
-const MapSidebar: React.FC<MapSidebarProps> = ({
+export const MapSidebar: React.FC<MapSidebarProps> = ({
   nodes,
   onNodeSelect,
   onMoreInfo,
@@ -62,7 +64,8 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
   selectedType: externalSelectedType,
   selectedLoobricate: externalSelectedLoobricate,
 }) => {
-  const { connectedLoobricates, userId } = useGlobalState();
+  const { connectedLoobricates, userId, setActiveLoobricate, setView } = useGlobalState();
+  const { setActiveOffering, setIsOfferingModalOpen } = useModal();
   const [searchQuery, setSearchQuery] = useState("");
   const [internalSelectedType, setInternalSelectedType] = useState<string>("");
   const [internalSelectedLoobricate, setInternalSelectedLoobricate] = useState<string>("");
@@ -176,6 +179,48 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
     });
   }, [nodes, searchQuery, selectedLoobricate, selectedType, connectedLoobricates, connectedLoobricateIds, userId]);
 
+  const handleMoreInfo = (node: Node) => {
+    if (node.isLoobricate) {
+      // Convert node to Loobricate type and navigate
+      const loobricate = {
+        id: node.id,
+        name: node.label,
+        description: node.details,
+        type: node.type.toLowerCase() as 'community' | 'venue' | 'gear' | 'talent',
+        address: node.contact,
+        dataType: 'loobricate' as const,
+        members: node.members || [],
+        admins: node.admins || [],
+        tags: [],
+        adminUsername: '',
+        profilePhoto: node.profilePhoto,
+        profilePhotoPath: node.profilePhotoPath,
+        coverPhoto: node.coverPhoto,
+        coverPhotoPath: node.coverPhotoPath
+      };
+      setActiveLoobricate(loobricate);
+      setView('LoobricateProfile');
+      toggleSidebar(false);
+    } else {
+      // Show OfferingProfile modal
+      const offering = {
+        _id: node.id,
+        title: node.title || node.label,
+        description: node.details,
+        offeringType: node.type.toLowerCase() as 'venue' | 'gear' | 'talent',
+        images: node.profilePhoto ? [node.profilePhoto] : [],
+        location: node.lat && node.lon ? {
+          address: node.contact,
+          coordinates: [node.lat, node.lon] as [number, number]
+        } : undefined,
+        createdAt: node.createdAt || new Date().toISOString()
+      };
+      setActiveOffering(offering);
+      setIsOfferingModalOpen(true);
+      toggleSidebar(false);
+    }
+  };
+
   return (
     <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
       <button
@@ -241,7 +286,7 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
                   className="more-info-btn"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onMoreInfo(node);
+                    handleMoreInfo(node);
                   }}
                 >
                   More Info
@@ -259,4 +304,3 @@ const MapSidebar: React.FC<MapSidebarProps> = ({
   );
 };
 
-export default MapSidebar;

@@ -1,4 +1,4 @@
-const PromptSuggestionButton = ({ text, onClick }) => {
+export const PromptSuggestionButton = ({ text, onClick }) => {
   return (
     <button
       onClick={onClick}
@@ -14,4 +14,3 @@ const PromptSuggestionButton = ({ text, onClick }) => {
   );
 };
 
-export default PromptSuggestionButton;

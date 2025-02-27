@@ -49,7 +49,7 @@ const availableSurveys: Survey[] = [
   }
 ];
 
-const SurveyModal: React.FC<SurveyModalProps> = ({ 
+export const SurveyModal: React.FC<SurveyModalProps> = ({ 
   isOpen, 
   onClose, 
   onSelectSurvey,
@@ -261,6 +261,4 @@ const SurveyModal: React.FC<SurveyModalProps> = ({
       </motion.div>
     </motion.div>
   );
-};
-
-export default SurveyModal; 
+}; 

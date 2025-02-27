@@ -4,11 +4,11 @@ import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGlobalState } from "./GlobalStateContext";
 import LoobrarySignUp from "./SignUp";
-import CompanionSelection from "./CompanionSelection";
+import { CompanionSelection } from './CompanionSelection';
 import "./SplashScreen.css";
 import Image from 'next/image';
 
-const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { setUserState, setSessionId } = useGlobalState();
   const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "companionPhase" | "closing">("introPhase");
   const [username, setUsername] = useState<string>("");
@@ -275,4 +275,3 @@ const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-export default SplashScreen;

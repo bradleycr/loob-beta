@@ -1,9 +1,9 @@
 import React from "react";
 
-const Footer = ({ className = "" }) => {
+export const Footer = ({ className = "" }) => {
   return (
     <footer
-      className={`footer-container ${className}`}
+      className={`footer-container ${className} hidden-on-mobile`}
       style={{
         position: "fixed",
         bottom: 0,
@@ -52,4 +52,3 @@ const Footer = ({ className = "" }) => {
   );
 };
 
-export default Footer;

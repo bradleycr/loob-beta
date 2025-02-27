@@ -21,7 +21,7 @@ interface VenueSelectorModalProps {
   onClose: () => void;
 }
 
-const VenueSelectorModal: React.FC<VenueSelectorModalProps> = ({
+export const VenueSelectorModal: React.FC<VenueSelectorModalProps> = ({
   nodes,
   currentLocation,
   onSetActiveVenue,
@@ -103,4 +103,3 @@ const VenueSelectorModal: React.FC<VenueSelectorModalProps> = ({
   );
 };
 
-export default VenueSelectorModal;

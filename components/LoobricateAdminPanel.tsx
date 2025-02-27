@@ -19,7 +19,7 @@ interface UserSuggestion {
   pseudonym: string;
 }
 
-const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
+export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   loobricateId,
   onClose,
   onUpdate,
@@ -720,6 +720,4 @@ const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
       )}
     </div>
   );
-};
-
-export default LoobricateAdminPanel; 
+}; 

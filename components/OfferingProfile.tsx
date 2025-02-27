@@ -1,31 +1,98 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import './OfferingProfile.css';
-import { Close, LocationOn, Email, Phone, WhatsApp, Telegram } from '@mui/icons-material';
-import { IconButton } from '@mui/material';
+import { 
+  Close, 
+  LocationOn, 
+  Email, 
+  Phone, 
+  WhatsApp, 
+  Telegram,
+  Image as ImageIcon
+} from '@mui/icons-material';
+import { useModal } from './ModalContext';
+import { Offering } from '../types/offering';
+import { 
+  Box, 
+  Typography, 
+  Chip, 
+  Card, 
+  CardContent, 
+  CardMedia, 
+  IconButton, 
+  Grid, 
+  Divider, 
+  List, 
+  ListItem, 
+  ListItemIcon, 
+  ListItemText,
+  styled
+} from '@mui/material';
 
-interface Offering {
-  _id: string;
-  title: string;
-  description: string;
-  offeringType: 'venue' | 'gear' | 'talent';
-  createdAt: string;
-  location?: {
-    address: string;
-    coordinates: [number, number];
-  };
-  pseudonym?: string;
-  email?: string;
-  phone?: string;
-  tags?: string[];
-  status?: 'available' | 'checked_out' | 'maintenance' | 'reserved';
-  images: string[];
-  contact?: {
-    whatsapp?: string;
-    telegram?: string;
-  };
-}
+// Re-export the Offering type for backward compatibility
+export type { Offering } from '../types/offering';
+
+// Styled components for better React Native portability
+const ModalOverlay = styled(Box)(({ theme }) => ({
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+  padding: theme.spacing(2),
+}));
+
+const ModalCard = styled(Card)(({ theme }) => ({
+  width: '100%',
+  maxWidth: 900,
+  maxHeight: '90vh',
+  overflow: 'auto',
+  borderRadius: theme.spacing(1),
+  boxShadow: theme.shadows[10],
+}));
+
+const ModalHeader = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: theme.spacing(2, 3),
+  borderBottom: `1px solid ${theme.palette.divider}`,
+}));
+
+const ImageContainer = styled(Box)(({ theme }) => ({
+  height: 300,
+  position: 'relative',
+  backgroundColor: theme.palette.grey[100],
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  [theme.breakpoints.down('sm')]: {
+    height: 200,
+  },
+}));
+
+const NoImagePlaceholder = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: theme.palette.grey[500],
+  height: '100%',
+  width: '100%',
+}));
+
+const TagsContainer = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.spacing(1),
+  marginBottom: theme.spacing(2),
+}));
 
 interface OfferingProfileProps {
   offering: Offering;
@@ -33,131 +100,177 @@ interface OfferingProfileProps {
 }
 
 export const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) => {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [showContactInfo, setShowContactInfo] = useState(false);
+  const { isOfferingModalOpen, setIsOfferingModalOpen } = useModal();
 
-  const handleThumbnailClick = (index: number) => {
-    setCurrentImageIndex(index);
+  const handleClose = () => {
+    setIsOfferingModalOpen(false);
+    onClose();
   };
 
   return (
-    <div className="offering-profile-overlay" onClick={onClose}>
-      <div className="offering-profile-container" onClick={e => e.stopPropagation()}>
-        <div className="offering-header">
-          <h1>{offering.title}</h1>
-          <button className="close-button" onClick={onClose}>
+    <ModalOverlay 
+      onClick={handleClose}
+      data-testid="offeringprofile"
+      role="dialog"
+      aria-labelledby="offering-title"
+      className={isOfferingModalOpen ? 'visible' : ''}
+    >
+      <ModalCard onClick={e => e.stopPropagation()}>
+        <ModalHeader>
+          <Typography variant="h5" component="h1" fontWeight="bold">
+            {offering.title}
+          </Typography>
+          <IconButton onClick={handleClose} aria-label="close">
             <Close />
-          </button>
-        </div>
+          </IconButton>
+        </ModalHeader>
 
-        <div className="offering-content">
-          <div className="content-left">
-            <div className="image-gallery">
-              {offering.images.length > 0 ? (
-                <img
-                  src={offering.images[currentImageIndex]}
-                  alt={`${offering.title}`}
-                  className="main-image"
+        <ImageContainer>
+          {offering.images.length > 0 ? (
+            <CardMedia
+              component="img"
+              image={offering.images[0]}
+              alt={offering.title}
+              sx={{ height: '100%', objectFit: 'contain' }}
+            />
+          ) : (
+            <NoImagePlaceholder>
+              <ImageIcon sx={{ fontSize: 60 }} />
+              <Typography variant="body2" mt={1}>
+                No images available
+              </Typography>
+            </NoImagePlaceholder>
+          )}
+        </ImageContainer>
+
+        <CardContent>
+          <Grid container spacing={3}>
+            <Grid item xs={12}>
+              <TagsContainer>
+                <Chip 
+                  label={offering.offeringType.toUpperCase()} 
+                  color="primary" 
+                  variant="filled" 
                 />
-              ) : (
-                <div className="no-image">No images available</div>
-              )}
-            </div>
-
-            {offering.images.length > 1 && (
-              <div className="thumbnails">
-                {offering.images.map((image, index) => (
-                  <div
-                    key={index}
-                    className={`thumbnail ${index === currentImageIndex ? 'active' : ''}`}
-                    onClick={() => handleThumbnailClick(index)}
-                  >
-                    <img src={image} alt={`${offering.title} thumbnail ${index + 1}`} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="content-right">
-            <div className="info-section">
-              <div className="tags">
-                <span className="tag">{offering.offeringType.toUpperCase()}</span>
                 {offering.status && (
-                  <span className={`status-badge ${offering.status}`}>
-                    {offering.status.replace('_', ' ').toUpperCase()}
-                  </span>
+                  <Chip
+                    label={offering.status.charAt(0).toUpperCase() + offering.status.slice(1)}
+                    color={offering.status === 'available' ? 'success' : 'warning'}
+                  />
                 )}
-              </div>
-              <p className="description">{offering.description}</p>
-              <button className="contact-button" onClick={() => setShowContactInfo(true)}>
-                Send Request
-              </button>
-            </div>
+                {offering.tags?.map((tag, index) => (
+                  <Chip key={index} label={tag} variant="outlined" />
+                ))}
+              </TagsContainer>
+              
+              <Typography variant="body1" paragraph>
+                {offering.description}
+              </Typography>
+            </Grid>
 
-            {offering.location && (
-              <div className="info-section">
-                <h2>Location</h2>
-                <div className="contact-item">
-                  <LocationOn />
-                  <span>{offering.location.address}</span>
-                </div>
-              </div>
-            )}
+            <Grid item xs={12} md={6}>
+              {offering.location && (
+                <>
+                  <Typography variant="h6" gutterBottom>
+                    Location
+                  </Typography>
+                  <List disablePadding>
+                    <ListItem disablePadding>
+                      <ListItemIcon sx={{ minWidth: 40 }}>
+                        <LocationOn />
+                      </ListItemIcon>
+                      <ListItemText>
+                        {typeof offering.location === 'string' 
+                          ? offering.location 
+                          : offering.location.address}
+                      </ListItemText>
+                    </ListItem>
+                  </List>
+                  <Divider sx={{ my: 2 }} />
+                </>
+              )}
+            </Grid>
 
-            {(offering.email || offering.phone || offering.contact) && (
-              <div className="info-section">
-                <h2>Contact Information</h2>
-                <div className="contact-info">
-                  {offering.email && (
-                    <div className="contact-item">
-                      <Email />
-                      <a href={`mailto:${offering.email}`}>{offering.email}</a>
-                    </div>
-                  )}
-                  {offering.phone && (
-                    <div className="contact-item">
-                      <Phone />
-                      <span>{offering.phone}</span>
-                    </div>
-                  )}
-                  {offering.contact?.whatsapp && (
-                    <div className="contact-item">
-                      <WhatsApp />
-                      <a href={`https://wa.me/${offering.contact.whatsapp}`} target="_blank" rel="noopener noreferrer">
-                        WhatsApp
-                      </a>
-                    </div>
-                  )}
-                  {offering.contact?.telegram && (
-                    <div className="contact-item">
-                      <Telegram />
-                      <a href={`https://t.me/${offering.contact.telegram}`} target="_blank" rel="noopener noreferrer">
-                        Telegram
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {offering.tags && offering.tags.length > 0 && (
-              <div className="info-section">
-                <h2>Tags</h2>
-                <div className="tags">
-                  {offering.tags.map((tag, index) => (
-                    <span key={index} className="tag">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+            <Grid item xs={12} md={6}>
+              {(offering.email || offering.phone || offering.contact) && (
+                <>
+                  <Typography variant="h6" gutterBottom>
+                    Contact Information
+                  </Typography>
+                  <List disablePadding>
+                    {offering.email && (
+                      <ListItem disablePadding>
+                        <ListItemIcon sx={{ minWidth: 40 }}>
+                          <Email />
+                        </ListItemIcon>
+                        <ListItemText>
+                          <a href={`mailto:${offering.email}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                            {offering.email}
+                          </a>
+                        </ListItemText>
+                      </ListItem>
+                    )}
+                    
+                    {offering.phone && (
+                      <ListItem disablePadding>
+                        <ListItemIcon sx={{ minWidth: 40 }}>
+                          <Phone />
+                        </ListItemIcon>
+                        <ListItemText>
+                          {offering.phone}
+                        </ListItemText>
+                      </ListItem>
+                    )}
+                    
+                    {offering.contact?.whatsapp && (
+                      <ListItem disablePadding>
+                        <ListItemIcon sx={{ minWidth: 40 }}>
+                          <WhatsApp />
+                        </ListItemIcon>
+                        <ListItemText>
+                          <a 
+                            href={`https://wa.me/${offering.contact.whatsapp}`} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            style={{ textDecoration: 'none', color: 'inherit' }}
+                          >
+                            WhatsApp
+                          </a>
+                        </ListItemText>
+                      </ListItem>
+                    )}
+                    
+                    {offering.contact?.telegram && (
+                      <ListItem disablePadding>
+                        <ListItemIcon sx={{ minWidth: 40 }}>
+                          <Telegram />
+                        </ListItemIcon>
+                        <ListItemText>
+                          <a 
+                            href={`https://t.me/${offering.contact.telegram}`} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            style={{ textDecoration: 'none', color: 'inherit' }}
+                          >
+                            Telegram
+                          </a>
+                        </ListItemText>
+                      </ListItem>
+                    )}
+                  </List>
+                </>
+              )}
+            </Grid>
+            
+            <Grid item xs={12}>
+              <Typography variant="body2" color="text.secondary" mt={2}>
+                Created: {new Date(offering.createdAt).toLocaleDateString()}
+              </Typography>
+            </Grid>
+          </Grid>
+        </CardContent>
+      </ModalCard>
+    </ModalOverlay>
   );
 };
 
-export default OfferingProfile;

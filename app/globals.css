@@ -603,3 +603,16 @@ button {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* Mobile-specific styles */
+@media (max-width: 767px) {
+  .hidden-on-mobile {
+    display: none !important;
+  }
+  
+  /* Adjust main padding for mobile layout */
+  main {
+    padding-top: 1rem;
+    padding-bottom: calc(var(--footer-height) + 1rem);
+  }
+}

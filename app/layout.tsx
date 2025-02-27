@@ -2,21 +2,23 @@
 
 import React, { useState, useEffect } from "react";
 import { GlobalStateProvider, useGlobalState } from "../components/GlobalStateContext";
+import { ModalProvider } from "../components/ModalContext";
 import { createBrowserClient } from '@supabase/ssr';
 import { usePathname } from 'next/navigation';
-import SplashScreen from "../components/SplashScreen";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
-import Profile from "../components/Profile";
+import { SplashScreen } from "../components/SplashScreen";
+import { Header } from "../components/Header";
+import { Footer } from "../components/Footer";
+import { Profile } from "../components/Profile";
 import { Map } from "../components/Map";
-import ConfigureModal from "../components/ConfigureModal";
-import ChatSection from "../components/ChatModal";
-import NFCReader from "../components/NFCReader";
-import AddEntry from "../components/AddEntry";
+import { ConfigureModal } from "../components/ConfigureModal";
+import { ChatModal } from "../components/ChatModal";
+import { NFCReader } from "../components/NFCReader";
+import { AddEntry } from "../components/AddEntry";
+import { LoobricateProfile } from "../components/LoobricateProfile";
 import "./globals.css";
 import { Inter, Space_Grotesk } from "next/font/google";
 import Head from 'next/head';
-import CompanionSelection from "../components/CompanionSelection";
+import { CompanionSelection } from "../components/CompanionSelection";
 
 const inter = Inter({ subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ 
@@ -33,10 +35,32 @@ export default function RootLayout({
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ));
-  const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry">("Chat");
+  const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile">("Chat");
   const [configureOpen, setConfigureOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const pathname = usePathname();
+  
+  // Add state to track if we're on mobile
+  const [isMobile, setIsMobile] = useState(false);
+  
+  // Check if we're on mobile when component mounts and when window resizes
+  useEffect(() => {
+    const checkIfMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    
+    // Initial check
+    checkIfMobile();
+    
+    // Add event listener for window resize
+    window.addEventListener('resize', checkIfMobile);
+    
+    // Cleanup
+    return () => window.removeEventListener('resize', checkIfMobile);
+  }, []);
+
+  // Add state for the active loobricate when in LoobricateProfile view
+  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
 
   const handleSplashComplete = () => {
     setShowSplash(false);
@@ -45,9 +69,15 @@ export default function RootLayout({
   const isAdminRoute = pathname?.startsWith('/admin');
 
   const handleToggleView = (
-    newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry"
+    newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile"
   ) => {
     setView(newView);
+  };
+
+  // Add a function to navigate to the LoobricateProfile view with a specific loobricate
+  const navigateToLoobricate = (loobricate: any) => {
+    setActiveLoobricate(loobricate);
+    setView("LoobricateProfile");
   };
 
   const handleConfigureClick = () => setConfigureOpen(true);
@@ -58,15 +88,28 @@ export default function RootLayout({
       case "Profile":
         return <Profile />;
       case "Map":
-        return <Map />;
+        return <Map onShowLoobricate={navigateToLoobricate} />;
       case "NFCReader":
         return <NFCReader />;
       case "AddEntry":
         return <AddEntry />;
+      case "LoobricateProfile":
+        return activeLoobricate ? (
+          <LoobricateProfile 
+            loobricate={activeLoobricate} 
+            onClose={() => setView("Map")} 
+            isMainView={true}
+          />
+        ) : (
+          // Fallback if no loobricate is selected
+          <div className="flex items-center justify-center h-full">
+            <p>No loobricate selected. Please select a loobricate from the map.</p>
+          </div>
+        );
       case "Chat":
       default:
         return (
-          <ChatSection
+          <ChatModal
             onConfigureOpen={handleConfigureClick}
             showModal={() => {}}
           />
@@ -93,9 +136,10 @@ export default function RootLayout({
         <div className="app-content">
           <div className="content-container">
             {renderAppContent()}
-            {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+            {configureOpen && <ConfigureModal isOpen={configureOpen} onClose={handleCloseConfigure} />}
           </div>
         </div>
+        {/* Only render Footer on desktop */}
         <Footer />
       </div>
     );
@@ -109,26 +153,29 @@ export default function RootLayout({
       </Head>
       <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary`}>
         <GlobalStateProvider>
-          {isAdminRoute ? children : (
-            showSplash ? (
-              <SplashScreen onClose={handleSplashComplete} />
-            ) : (
-              <div className="app-layout">
-                <Header 
-                  toggleView={handleToggleView}
-                  onConfigureClick={handleConfigureClick}
-                  activeView={view}
-                />
-                <div className="app-content">
-                  <div className="content-container">
-                    {renderAppContent()}
-                    {configureOpen && <ConfigureModal onClose={handleCloseConfigure} />}
+          <ModalProvider>
+            {isAdminRoute ? children : (
+              showSplash ? (
+                <SplashScreen onClose={handleSplashComplete} />
+              ) : (
+                <div className="app-layout">
+                  <Header 
+                    toggleView={handleToggleView}
+                    onConfigureClick={handleConfigureClick}
+                    activeView={view}
+                  />
+                  <div className="app-content">
+                    <div className="content-container">
+                      {renderAppContent()}
+                      {configureOpen && <ConfigureModal isOpen={configureOpen} onClose={handleCloseConfigure} />}
+                    </div>
                   </div>
+                  {/* Only render Footer on desktop */}
+                  <Footer />
                 </div>
-                <Footer />
-              </div>
-            )
-          )}
+              )
+            )}
+          </ModalProvider>
         </GlobalStateProvider>
       </body>
     </html>

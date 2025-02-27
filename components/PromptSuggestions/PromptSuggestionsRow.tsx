@@ -1,4 +1,4 @@
-import PromptSuggestionButton from "./PromptSuggestionButton";
+import { PromptSuggestionButton } from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -35,7 +35,7 @@ const defaultPrompts = [
   "What can LOOB do?"
 ];
 
-const PromptSuggestionRow = ({ onPromptClick, hasMessages = false }) => {
+const PromptSuggestionsRow = ({ onPromptClick, hasMessages = false }) => {
   const { activeCompanion, isAnonymous } = useGlobalState();
   
   const prompts = (!isAnonymous && activeCompanion?.id) 
@@ -67,4 +67,4 @@ const PromptSuggestionRow = ({ onPromptClick, hasMessages = false }) => {
   );
 };
 
-export default PromptSuggestionRow;
+export { PromptSuggestionsRow };

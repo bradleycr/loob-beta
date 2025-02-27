@@ -18,7 +18,7 @@ interface DailyQuestProps {
   onClose: () => void;
 }
 
-const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDump, onClose }) => {
+export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDump, onClose }) => {
   const { userId } = useGlobalState();
   const [quest, setQuest] = useState<Quest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -218,4 +218,3 @@ const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDump, onC
   );
 };
 
-export default DailyQuest; 

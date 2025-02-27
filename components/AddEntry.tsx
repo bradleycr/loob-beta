@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera } from 'react-icons/fa';
+import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaImage, FaTimes } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
@@ -52,7 +52,7 @@ interface AddressSuggestion {
   lon: string;
 }
 
-const AddEntry: React.FC = () => {
+export const AddEntry: React.FC = () => {
   // Pull initial values from global state
   const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates } = useGlobalState();
 
@@ -87,9 +87,10 @@ const AddEntry: React.FC = () => {
   const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
 
   // State to handle errors and submission states
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submissionSuccess, setSubmissionSuccess] = useState<boolean>(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   // Predefined tag categories
   const predefinedCategories = ['Select a category', 'Capacity', 'Cost', 'Specs', 'Availability', 'Add Your Own'];
@@ -110,35 +111,35 @@ const AddEntry: React.FC = () => {
   // Update the AuthOverlay component
   const AuthOverlay = () => (
     <div className="relative w-full h-full flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-background/95 backdrop-blur-sm" />
-      <div className="relative z-10 max-w-md w-full bg-card rounded-xl shadow-2xl border border-border p-6">
-        {/* Lock Icon */}
-        <div className="w-16 h-16 mb-6 mx-auto rounded-full bg-gradient-to-br from-brand-peach to-brand-rose flex items-center justify-center">
-          <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+      <div className="relative z-10 max-w-md w-full bg-[#1a1b26] rounded-xl shadow-lg border border-gray-800 p-6">
+        {/* Lock Icon with subtle styling */}
+        <div className="w-16 h-16 mb-6 mx-auto rounded-full bg-[#2a2b36] flex items-center justify-center">
+          <svg className="w-8 h-8 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
         </div>
 
         {/* Title */}
-        <h3 className="text-2xl font-bold text-text-primary text-center mb-4">
+        <h3 className="text-2xl font-bold text-white text-center mb-4">
           Sign In to Add Entries
         </h3>
 
         {/* Content */}
         <div className="space-y-6">
-          <p className="text-text-secondary text-center">
+          <p className="text-gray-300 text-center">
             You need to be signed in to add entries to the Loobrary.
             Your contributions help grow our community.
           </p>
           
           <button
             onClick={() => window.location.reload()}
-            className="w-full py-3 px-4 bg-gradient-to-r from-brand-peach to-brand-rose text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
+            className="btn-fleshy w-full py-3"
           >
             Sign In
           </button>
           
-          <p className="text-text-tertiary text-sm text-center">
+          <p className="text-gray-400 text-sm text-center">
             Don't have an account? Sign up when you sign in.
           </p>
         </div>
@@ -247,6 +248,20 @@ const AddEntry: React.FC = () => {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  // Add handleTagKeyDown function
+  const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && tagInput.trim()) {
+      e.preventDefault();
+      if (!formData.tags.includes(tagInput.trim())) {
+        setFormData(prev => ({
+          ...prev,
+          tags: [...prev.tags, tagInput.trim()]
+        }));
+      }
+      setTagInput('');
+    }
   };
 
   // Update the handleTagInputChange function
@@ -388,51 +403,80 @@ const AddEntry: React.FC = () => {
 
   // Update the renderFormFields function
   const renderFormFields = () => {
-    switch (selectedType) {
-      case 'Location':
+    switch (formData.offeringType.toLowerCase()) {
+      case 'venue':
+      case 'gear':
+      case 'talent':
         return (
-          <>
-            <p className="info-text">Add a new venue to the Loobrary.</p>
-            <input
-              type="text"
-              name="title"
-              placeholder="Venue Name"
-              value={formData.title || ''}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-            <textarea
-              name="description"
-              placeholder="Describe the venue."
-              value={formData.description || ''}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </>
+          <div className="space-y-6">
+            <div>
+              <label htmlFor="title" className="block text-sm font-medium text-gray-200">
+                Title
+              </label>
+              <input
+                type="text"
+                name="title"
+                id="title"
+                value={formData.title}
+                onChange={handleInputChange}
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="description" className="block text-sm font-medium text-gray-200">
+                Description
+              </label>
+              <textarea
+                name="description"
+                id="description"
+                value={formData.description}
+                onChange={handleInputChange}
+                rows={4}
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              />
+            </div>
+
+            {/* Photo Upload Section */}
+            {renderPhotoUpload()}
+
+            {/* Location Input */}
+            <AddressInput />
+
+            {/* Tags Input */}
+            <div>
+              <label className="block text-sm font-medium text-gray-200">
+                Tags
+              </label>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {formData.tags.map((tag, index) => (
+                  <span
+                    key={index}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-700 text-gray-200"
+                  >
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() => handleTagRemove(index)}
+                      className="ml-1 inline-flex items-center p-0.5 rounded-full text-gray-400 hover:text-gray-200 focus:outline-none"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <input
+                type="text"
+                placeholder="Add tags..."
+                value={tagInput}
+                onChange={(e) => handleTagInputChange(e.target.value)}
+                onKeyDown={handleTagKeyDown}
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              />
+            </div>
+          </div>
         );
-      case 'Talent':
-      case 'Gear':
-        return (
-          <>
-            <p className="info-text">{`Add a new ${selectedType.toLowerCase()} to the Loobrary.`}</p>
-            <input
-              type="text"
-              name="title"
-              placeholder={`${selectedType} Name`}
-              value={formData.title || ''}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-            <textarea
-              name="description"
-              placeholder={`Describe the ${selectedType.toLowerCase()}.`}
-              value={formData.description || ''}
-              onChange={handleInputChange}
-              className="form-input"
-            />
-          </>
-        );
-      case 'Loobricate':
+      case 'loobricate':
         return (
           <>
             <p className="info-text">Provide all required information for Loobricate setup.</p>
@@ -535,34 +579,71 @@ const AddEntry: React.FC = () => {
       errors.push('Description is required');
     }
 
+    // Add photo validation if needed
+    if (formData.offeringType !== 'loobricate' && formData.photoUrls.length === 0) {
+      errors.push('Please add at least one photo');
+    }
+
     return errors;
   };
 
   // Add this after the renderFormFields function
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-
-    // Convert FileList to array and filter for images
-    const newPhotos = Array.from(files).filter(file => 
-      file.type.startsWith('image/')
-    );
-
-    if (newPhotos.length + formData.photos.length > 5) {
-      setError('Maximum 5 photos allowed');
+    const files = Array.from(e.target.files || []);
+    const remainingSlots = 4 - formData.photos.length;
+    
+    if (remainingSlots <= 0) {
+      alert('Maximum 4 photos allowed');
       return;
     }
 
-    setFormData(prev => ({
-      ...prev,
-      photos: [...prev.photos, ...newPhotos]
-    }));
+    const newFiles = files.slice(0, remainingSlots);
+    const validFiles = newFiles.filter(file => {
+      if (!file.type.startsWith('image/')) {
+        alert('Please upload only image files');
+        return false;
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        alert('Image size should be less than 5MB');
+        return false;
+      }
+      return true;
+    });
+
+    if (validFiles.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      const uploadPromises = validFiles.map(async (file) => {
+        const { url, path } = await uploadImage(
+          file,
+          'entry-photos',
+          formData.offeringType.toLowerCase(),
+          userId
+        );
+        return { url, path };
+      });
+
+      const results = await Promise.all(uploadPromises);
+      
+      setFormData(prev => ({
+        ...prev,
+        photos: [...prev.photos, ...validFiles],
+        photoUrls: [...prev.photoUrls, ...results.map(r => r.url)]
+      }));
+    } catch (error) {
+      console.error('Error uploading photos:', error);
+      alert('Failed to upload photos. Please try again.');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const removePhoto = (index: number) => {
     setFormData(prev => ({
       ...prev,
-      photos: prev.photos.filter((_, i) => i !== index)
+      photos: prev.photos.filter((_, i) => i !== index),
+      photoUrls: prev.photoUrls.filter((_, i) => i !== index)
     }));
   };
 
@@ -595,178 +676,48 @@ const AddEntry: React.FC = () => {
 
   // Update the handleSubmit function to handle photo uploads
   const handleSubmit = async () => {
+    const errors = validateForm();
+    if (errors.length > 0) {
+      setError(errors.join('\n'));
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
     try {
-      setError('');
-      setSuccessMessage('');
-      
-      const validationErrors = validateForm();
-      if (validationErrors.length > 0) {
-        setError(validationErrors.join('\n'));
-        return;
-      }
-
-      setIsSubmitting(true);
-
-      // Upload profile photo first if it exists (for Loobricate)
-      let profilePhotoData: { url: string; path: string } | null = null;
-      if (selectedType === 'Loobricate' && formData.profilePhoto) {
-        try {
-          profilePhotoData = await uploadImage(
-            formData.profilePhoto,
-            'entry-photos',
-            'profiles',
-            userId
-          );
-        } catch (error) {
-          setError(error instanceof Error ? error.message : 'Failed to upload profile photo');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
-      // Upload photos to Supabase storage first
-      const photoData: { url: string; path: string }[] = [];
-      if (formData.photos.length > 0) {
-        try {
-          for (const photo of formData.photos) {
-            try {
-              const { url, path } = await uploadImage(
-                photo,
-                'entry-photos',
-                selectedType.toLowerCase(),
-                userId
-              );
-              photoData.push({ url, path });
-            } catch (uploadError) {
-              console.error('Error uploading photo:', uploadError);
-              throw new Error(
-                uploadError instanceof Error
-                  ? uploadError.message
-                  : 'Failed to upload photo. Please try again.'
-              );
-            }
-          }
-        } catch (error) {
-          setError(error instanceof Error ? error.message : 'Failed to upload photos. Please try again.');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
-      // For non-Loobricate entries, fetch the Loobricate's location data
-      let locationData = {};
-      if (selectedType !== 'Loobricate' && formData.loobricateId) {
-        try {
-          const response = await fetch(`/api/loobricates/${formData.loobricateId}`);
-          const loobricate = await response.json();
-          locationData = {
-            location: loobricate.location,
-            latitude: loobricate.latitude,
-            longitude: loobricate.longitude
-          };
-        } catch (error) {
-          console.error('Failed to fetch Loobricate location:', error);
-        }
-      }
-
-      // Prepare the base submission data
-      const baseData = {
-        ...(selectedType === 'Loobricate' ? {
-          location: formData.location,
-          latitude: formData.latitude,
-          longitude: formData.longitude,
-        } : locationData),
+      const entryData = {
+        title: formData.title,
         description: formData.description,
+        offeringType: formData.offeringType.toLowerCase(),
+        location: formData.location,
         tags: formData.tags,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        status: 'active',
-        photos: photoData.map(p => p.path),     // Include photos only once
-        photoUrls: photoData.map(p => p.url),   // Include photoUrls only once
+        photos: formData.photoUrls, // Include the photo URLs
         createdBy: userId,
-        creatorPseudonym: pseudonym
+        creatorPseudonym: pseudonym,
+        loobricateId: formData.loobricateId || null,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+        status: 'available'
       };
 
-      console.log('Photo data after upload:', photoData);
-
-      // Prepare type-specific data
-      const submissionData = selectedType === 'Loobricate' 
-        ? {
-            ...baseData,
-            dataType: 'loobricate',
-            name: formData.name,
-            adminUsername: formData.adminUsername,
-            adminPassword: formData.adminPassword,
-            members: [userId],
-            admins: [userId],
-            profilePhoto: profilePhotoData?.url || null,
-          }
-        : {
-            dataType: 'userEntry',
-            loobricateId: formData.loobricateId,
-            loobricates: [formData.loobricateId],
-            ...baseData,
-            offeringType: selectedType.toLowerCase(),
-            title: formData.title,
-            pseudonym,
-            email,
-            phone
-          };
-
-      // Add validation before submission
-      if (selectedType !== 'Loobricate' && !formData.loobricateId) {
-        setError('Please select a Loobricate community');
-        return;
-      }
-
-      console.log('Final submission data:', submissionData);
-
-      const response = await fetch('/api/loobrary-signup', {
+      const response = await fetch('/api/entries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(submissionData),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(entryData),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to submit entry');
+        throw new Error('Failed to create entry');
       }
 
-      // Set success message based on type
-      const successMsg = selectedType === 'Loobricate'
-        ? `🎉 Successfully created new Loobricate: "${formData.name}"`
-        : `✨ Successfully added ${selectedType.toLowerCase()} "${formData.title}" to ${
-            connectedLoobricates.find(l => l.id === formData.loobricateId)?.name || 'Loobricate'
-          }`;
-
-      setSuccessMessage(successMsg);
       setSubmissionSuccess(true);
       resetForm();
-
     } catch (error) {
-      let errorMsg = '';
-      if (error instanceof Error) {
-        // Friendly error messages
-        switch (true) {
-          case error.message.includes('duplicate'):
-            errorMsg = selectedType === 'Loobricate'
-              ? '⚠️ This Loobricate name is already taken. Please choose another name.'
-              : '⚠️ This entry already exists in the selected Loobricate.';
-            break;
-          case error.message.includes('validation'):
-            errorMsg = '⚠️ Please check all required fields and try again.';
-            break;
-          case error.message.includes('coordinates'):
-            errorMsg = '⚠️ Please select a valid address from the suggestions.';
-            break;
-          default:
-            errorMsg = '⚠️ ' + error.message;
-        }
-      } else {
-        errorMsg = '⚠️ An unexpected error occurred. Please try again.';
-      }
-      setError(errorMsg);
+      console.error('Error creating entry:', error);
+      setError(error instanceof Error ? error.message : 'Failed to create entry');
     } finally {
       setIsSubmitting(false);
     }
@@ -800,6 +751,57 @@ const AddEntry: React.FC = () => {
     setError('');
     setSubmissionSuccess(false);
   };
+
+  // Add renderPhotoUpload function
+  const renderPhotoUpload = () => (
+    <div className="space-y-4">
+      <label className="block text-sm font-medium text-gray-200">
+        Photos (up to 4)
+      </label>
+      
+      <div className="grid grid-cols-2 gap-4">
+        {formData.photoUrls.map((url, index) => (
+          <div key={index} className="relative group">
+            <img
+              src={url}
+              alt={`Entry photo ${index + 1}`}
+              className="w-full h-48 object-cover rounded-lg"
+            />
+            <button
+              type="button"
+              onClick={() => removePhoto(index)}
+              className="absolute top-2 right-2 p-1 bg-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <FaTimes className="text-white" />
+            </button>
+          </div>
+        ))}
+        
+        {formData.photoUrls.length < 4 && (
+          <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer hover:border-gray-400 transition-colors">
+            <div className="flex flex-col items-center justify-center pt-5 pb-6">
+              <FaImage className="text-3xl text-gray-400 mb-2" />
+              <p className="text-sm text-gray-400">
+                {isUploading ? 'Uploading...' : 'Click to add photos'}
+              </p>
+            </div>
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoUpload}
+              disabled={isUploading}
+            />
+          </label>
+        )}
+      </div>
+      
+      <p className="text-sm text-gray-400">
+        {4 - formData.photoUrls.length} slots remaining
+      </p>
+    </div>
+  );
 
   return (
     <div className="add-entry-container relative min-h-[600px]">
@@ -886,77 +888,7 @@ const AddEntry: React.FC = () => {
                 </div>
               )}
               {renderFormFields()}
-              <div className="tag-section">
-                <h3>Tags</h3>
-                <div className="tag-input-container">
-                  <input
-                    type="text"
-                    value={tagInput}
-                    onChange={(e) => handleTagInputChange(e.target.value)}
-                    placeholder="Add keyword tags..."
-                    className="form-input tag-input"
-                  />
-                  <button onClick={handleAddTag} className="small-plus">
-                    +
-                  </button>
-                </div>
-                
-                {suggestedTags.length > 0 && (
-                  <div className="tag-suggestions">
-                    {suggestedTags.map((tag, index) => (
-                      <div
-                        key={index}
-                        className="tag-suggestion"
-                        onClick={() => {
-                          setTagInput(tag);
-                          setSuggestedTags([]);
-                        }}
-                      >
-                        {tag}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {formData.tags.length > 0 && (
-                  <div className="tag-list">
-                    {formData.tags.map((tag: string, index: number) => (
-                      <div key={index} className="tag-item">
-                        <span className="tag-label">{tag}</span>
-                        <button className="remove-tag" onClick={() => handleTagRemove(index)}>
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {error && (
-                <div className="message error-container">
-                  <p className="error-message">{error}</p>
-                  <div className="error-help">
-                    <p>Please check:</p>
-                    <ul>
-                      {selectedType === 'Loobricate' ? (
-                        <>
-                          <li>Loobricate name is unique and filled</li>
-                          <li>Admin username and password are set</li>
-                          <li>Location is selected from suggestions</li>
-                          <li>Description explains the purpose of your Loobricate</li>
-                        </>
-                      ) : (
-                        <>
-                          <li>A Loobricate community is selected</li>
-                          <li>Title and description are filled</li>
-                          <li>Location is selected from suggestions</li>
-                          <li>All required fields are complete</li>
-                        </>
-                      )}
-                    </ul>
-                  </div>
-                </div>
-              )}
-              <button className="actionButton" onClick={handleSubmit} disabled={isSubmitting}>
+              <button className="btn-fleshy w-full" onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? 'Submitting...' : 'Submit'}
               </button>
             </div>
@@ -991,4 +923,3 @@ function debounce(func: Function, wait: number) {
   };
 }
 
-export default AddEntry;

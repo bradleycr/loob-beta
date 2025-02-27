@@ -2,7 +2,7 @@
 
 import React from 'react';
 import './OfferingProfile.css';
-import VibeEntity from './VibeEntity';
+import { VibeEntity } from './VibeEntity';
 import {
   Box,
   Modal,
@@ -18,27 +18,14 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CloseIcon from '@mui/icons-material/Close';
+import { Offering } from '../types/offering';
 
-interface Offering {
-  _id: string;
-  title: string;
-  description: string;
-  offeringType: 'venue' | 'gear' | 'talent';
-  location?: string;
-  pseudonym?: string;
-  email?: string;
-  phone?: string;
-  tags?: string[];
-  createdAt: string;
-  [key: string]: any; // Allow for additional dynamic fields
-}
-
-interface OfferingProfileProps {
+interface VenueProfileProps {
   offering: Offering;
   onClose: () => void;
 }
 
-const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) => {
+export const VenueProfile: React.FC<VenueProfileProps> = ({ offering, onClose }) => {
   return (
     <Modal
       open={true}
@@ -120,7 +107,7 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
                     <Typography>Location</Typography>
                   </AccordionSummary>
                   <AccordionDetails>
-                    <Typography>{offering.location}</Typography>
+                    <Typography>{typeof offering.location === 'string' ? offering.location : offering.location.address}</Typography>
                   </AccordionDetails>
                 </Accordion>
               )}
@@ -160,5 +147,3 @@ const OfferingProfile: React.FC<OfferingProfileProps> = ({ offering, onClose }) 
     </Modal>
   );
 };
-
-export default OfferingProfile;

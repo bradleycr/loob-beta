@@ -16,13 +16,13 @@ import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaUserCircle } from
 import { GlobalStateContext, Loobricate, GlobalState } from './GlobalStateContext';
 
 // Child components with their prop types
-import VibeEntity from "./VibeEntity";
-import OfferingProfile from "./OfferingProfile";
-import MapSidebar from "./MapSidebar";
-import AddVenueModal from "./AddVenueModal";
-import LoobCache from './LoobCache';
-import LoobricateProfile from './LoobricateProfile';
-import SurveyModal from './SurveyModal';
+import { VibeEntity } from "./VibeEntity";
+import { OfferingProfile } from "./OfferingProfile";
+import { MapSidebar } from "./MapSidebar";
+import { AddVenueModal } from "./AddVenueModal";
+import { LoobCache } from './LoobCache';
+import { LoobricateProfile } from './LoobricateProfile';
+import { SurveyModal } from './SurveyModal';
 
 // Types
 export type VisualView = "Today";
@@ -267,7 +267,12 @@ const requestLocation = (): Promise<[number, number]> => {
   });
 };
 
-const Map: React.FC = () => {
+// Add this interface for the Map component props
+interface MapProps {
+  onShowLoobricate?: (loobricate: any) => void;
+}
+
+export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   const globalState = useContext(GlobalStateContext);
   if (!globalState) throw new Error('Map must be used within a GlobalStateProvider');
   
@@ -759,17 +764,26 @@ const Map: React.FC = () => {
             profilePhotoPath: freshData.profilePhotoPath,
             coverPhoto: freshData.coverPhoto,
             coverPhotoPath: freshData.coverPhotoPath,
-            dataType: 'loobricate' as const  // Add this line to match your DB schema
+            dataType: 'loobricate' as const
           };
           
-          // Update the global state with the fresh loobricate data
-          state.setActiveLoobricate(loobricateData);
-          setShowLoobricateProfile(true);
+          // If onShowLoobricate is provided, use it to navigate to the LoobricateProfile view
+          if (onShowLoobricate) {
+            onShowLoobricate(loobricateData);
+          } else {
+            // Fallback to the old behavior
+            state.setActiveLoobricate(loobricateData);
+            setShowLoobricateProfile(true);
+          }
         } catch (error) {
           console.error('Error fetching Loobricate details:', error);
           // Fallback to existing data if fetch fails
-          state.setActiveLoobricate(loobricate);
-          setShowLoobricateProfile(true);
+          if (onShowLoobricate) {
+            onShowLoobricate(loobricate);
+          } else {
+            state.setActiveLoobricate(loobricate);
+            setShowLoobricateProfile(true);
+          }
         }
       }
     } else {
@@ -1077,5 +1091,3 @@ const Map: React.FC = () => {
     </div>
   );
 };
-
-export { Map };

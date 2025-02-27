@@ -1,4 +1,4 @@
-const Dropdown = ({ fieldId, label, options, value, onSelect }) => {
+export const Dropdown = ({ fieldId, label, options, value, onSelect }) => {
   return (
     <div className="relative inline-block w-full text-gray-700">
       {label && (
@@ -29,4 +29,3 @@ const Dropdown = ({ fieldId, label, options, value, onSelect }) => {
   );
 };
 
-export default Dropdown;

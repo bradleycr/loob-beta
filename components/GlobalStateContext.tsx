@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { Companion } from './CompanionManager';
+import type { ViewType } from '../app/page';
 
 export type Loobricate = {
   id: string;
@@ -26,6 +27,20 @@ export type Loobricate = {
   offeringType?: string;
 };
 
+export interface Entry {
+  id: string;
+  title: string;
+  description: string;
+  offeringType: string;
+  photos: string[];
+  createdAt: string;
+  status: 'available' | 'unavailable' | 'maintenance';
+  loobricateId: string;
+  createdBy: string;
+  creatorPseudonym: string;
+  location?: string | { lat: number; lon: number };
+}
+
 interface UserState {
   userId: string | null;
   pseudonym: string | null;
@@ -37,7 +52,11 @@ interface UserState {
   activeLoobricate: Loobricate | null;
   activeCompanion: Companion | null;
   hasChosenCompanion: boolean;
-  discoveredCompanions: string[];
+  discoveredCompanions: Companion[];
+  editingEntry: Entry | null;
+  isRecording: boolean;
+  isProcessing: boolean;
+  transcription: string | null;
 }
 
 export interface GlobalState extends UserState {
@@ -48,8 +67,12 @@ export interface GlobalState extends UserState {
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
   setConnectedLoobricates: (loobricates: Loobricate[]) => void;
   setActiveCompanion: (companion: Companion | null) => void;
-  view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile";
-  setView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => void;
+  view: ViewType;
+  setView: (view: ViewType) => void;
+  setEditingEntry: (entry: Entry | null) => void;
+  setIsRecording: (isRecording: boolean) => void;
+  setIsProcessing: (isProcessing: boolean) => void;
+  setTranscription: (transcription: string | null) => void;
 }
 
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
@@ -58,12 +81,17 @@ const ANONYMOUS_PREFIX = 'anon-';
 
 const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobricate[]> => {
   try {
-    // Anonymous users get all valid loobricates
-    if (!userId || userId.startsWith(ANONYMOUS_PREFIX)) {
+    if (!userId) {
+      // For anonymous users, fetch public loobricates
       const response = await fetch('/api/loobricates');
       if (!response.ok) throw new Error('Failed to fetch loobricates');
       const data = await response.json();
       
+      if (!Array.isArray(data)) {
+        console.error('Expected array of loobricates but got:', typeof data);
+        return [];
+      }
+
       return data
         .filter((l: any) => l.dataType === 'loobricate')
         .map((l: any) => ({
@@ -92,7 +120,12 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
     if (!response.ok) throw new Error('Failed to fetch user data');
     const data = await response.json();
     
-    return (data.connectedLoobricates || [])
+    if (!data.connectedLoobricates || !Array.isArray(data.connectedLoobricates)) {
+      console.error('Expected array of connected loobricates but got:', typeof data.connectedLoobricates);
+      return [];
+    }
+    
+    return data.connectedLoobricates
       .filter((l: any) => l.dataType === 'loobricate')
       .map((l: any) => ({
         id: l.id,
@@ -120,26 +153,38 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
   }
 };
 
-export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [sessionId, setSessionIdState] = useState<string | null>(null);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+export const GlobalStateProvider: React.FC<{ 
+  children: ReactNode;
+  initialState?: Partial<GlobalState>;
+}> = ({ children, initialState }) => {
+  const [sessionId, setSessionIdState] = useState<string | null>(initialState?.sessionId ?? null);
+  const [isInitialized, setIsInitialized] = useState(!!initialState);
+  const [isLoading, setIsLoading] = useState(!initialState);
   const [userState, setUserStateData] = useState<UserState>({
-    userId: null,
-    pseudonym: null,
-    email: null,
-    phone: null,
-    isAnonymous: true,
-    connectedLoobricates: [],
-    loobricates: [],
-    activeLoobricate: null,
-    activeCompanion: null,
-    hasChosenCompanion: false,
-    discoveredCompanions: []
+    userId: initialState?.userId ?? null,
+    pseudonym: initialState?.pseudonym ?? null,
+    email: initialState?.email ?? null,
+    phone: initialState?.phone ?? null,
+    isAnonymous: initialState?.isAnonymous ?? true,
+    connectedLoobricates: initialState?.connectedLoobricates ?? [],
+    loobricates: initialState?.loobricates ?? [],
+    activeLoobricate: initialState?.activeLoobricate ?? null,
+    activeCompanion: initialState?.activeCompanion ?? null,
+    hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
+    discoveredCompanions: initialState?.discoveredCompanions ?? [],
+    editingEntry: initialState?.editingEntry ?? null,
+    isRecording: initialState?.isRecording ?? false,
+    isProcessing: initialState?.isProcessing ?? false,
+    transcription: initialState?.transcription ?? null
   });
-  const [currentView, setCurrentView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile">("Chat");
+  const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
 
   useEffect(() => {
+    // Skip initialization if initialState is provided (for testing)
+    if (initialState) {
+      return;
+    }
+
     const initializeState = async () => {
       console.log('Initializing GlobalStateContext...');
       setIsLoading(true);
@@ -209,7 +254,11 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
               isAnonymous: true,
               activeCompanion: null,
               hasChosenCompanion: false,
-              discoveredCompanions: []
+              discoveredCompanions: [],
+              editingEntry: null,
+              isRecording: false,
+              isProcessing: false,
+              transcription: null
             }));
           }
         } else {
@@ -217,11 +266,17 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
           setUserStateData(prev => ({
             ...prev,
             userId: null,
-            isAnonymous: true
+            isAnonymous: true,
+            activeCompanion: null,
+            hasChosenCompanion: false,
+            discoveredCompanions: [],
+            editingEntry: null,
+            isRecording: false,
+            isProcessing: false,
+            transcription: null
           }));
         }
 
-        // For anonymous users, still fetch public loobricates
         if (!parsedState?.userId || parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
           const loobricates = await fetchConnectedLoobricates(null);
           setUserStateData(prev => ({
@@ -229,18 +284,16 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
             connectedLoobricates: loobricates
           }));
         }
-
-        setIsInitialized(true);
       } catch (error) {
         console.error('Error initializing state:', error);
-        setIsInitialized(true);
       } finally {
+        setIsInitialized(true);
         setIsLoading(false);
       }
     };
 
     initializeState();
-  }, []);
+  }, [initialState]);
 
   // Persist state changes to localStorage, but only after initialization
   useEffect(() => {
@@ -292,7 +345,11 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
       activeLoobricate: null,
       activeCompanion: null,
       hasChosenCompanion: false,
-      discoveredCompanions: []
+      discoveredCompanions: [],
+      editingEntry: null,
+      isRecording: false,
+      isProcessing: false,
+      transcription: null
     });
     console.log('User state cleared');
   };
@@ -318,8 +375,36 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     }));
   };
 
-  const handleViewChange = (newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => {
+  const handleViewChange = (newView: ViewType) => {
     setCurrentView(newView);
+  };
+
+  const setEditingEntry = (entry: Entry | null) => {
+    setUserStateData(prev => ({
+      ...prev,
+      editingEntry: entry
+    }));
+  };
+
+  const setIsRecording = (isRecording: boolean) => {
+    setUserStateData(prev => ({
+      ...prev,
+      isRecording: isRecording
+    }));
+  };
+
+  const setIsProcessing = (isProcessing: boolean) => {
+    setUserStateData(prev => ({
+      ...prev,
+      isProcessing: isProcessing
+    }));
+  };
+
+  const setTranscription = (transcription: string | null) => {
+    setUserStateData(prev => ({
+      ...prev,
+      transcription: transcription
+    }));
   };
 
   const value = {
@@ -333,6 +418,10 @@ export const GlobalStateProvider: React.FC<{ children: ReactNode }> = ({ childre
     setActiveCompanion,
     view: currentView,
     setView: handleViewChange,
+    setEditingEntry,
+    setIsRecording,
+    setIsProcessing,
+    setTranscription
   };
 
   return (

@@ -2,17 +2,18 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import './Profile.css';
-import LoobricateProfile from './LoobricateProfile';
-import LoobricateAdminPanel from './LoobricateAdminPanel';
+import { LoobricateProfile } from './LoobricateProfile';
+import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import { useGlobalState } from './GlobalStateContext';
 import type { Loobricate } from './GlobalStateContext';
 import type { LoobricateData } from '../types/loobricate';
-import DailyDump from './DailyDump';
-import DailyQuest from './DailyQuest';
-import VibeEntity from './VibeEntity';
+import { DailyDump } from './DailyDump';
+import { DailyQuest } from './DailyQuest';
+import { VibeEntity } from './VibeEntity';
 import { FaImage, FaMapMarkerAlt } from 'react-icons/fa';
 import { uploadImage } from '../lib/supabase/client';
 import { EditEntryModal } from './EditEntryModal';
+import { ViewType } from '../app/page';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -69,16 +70,19 @@ interface Entry {
   offeringType: string;
   photos: string[];
   createdAt: string;
-  status: string;
+  status: 'available' | 'unavailable' | 'maintenance';
   loobricateId: string;
   createdBy: string;
   creatorPseudonym: string;
   location?: string | { lat: number; lon: number };
 }
 
-const Profile: React.FC<{
-  toggleView?: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry") => void;
-}> = ({ toggleView }) => {
+interface ProfileProps {
+  toggleView?: (view: ViewType) => void;
+  setActiveLoobricate?: (loobricate: Loobricate) => void;
+}
+
+export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
   const { 
     userId, 
     pseudonym,
@@ -91,7 +95,9 @@ const Profile: React.FC<{
     setUserState,
     activeCompanion,
     hasChosenCompanion,
-    discoveredCompanions
+    discoveredCompanions,
+    setView,
+    setActiveLoobricate: globalSetActiveLoobricate
   } = useGlobalState();
 
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -290,38 +296,26 @@ const Profile: React.FC<{
   };
 
   // Update the handleLoobricateClick function
-  const handleLoobricateClick = async (loobricate: Loobricate) => {
-    setIsLoobricateLoading(true);
-    setShowLoobricateModal(true);
-    
-    try {
-      // Fetch fresh data from the server
-      const response = await fetch(`/api/loobricates/${loobricate.id}`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch Loobricate data');
+  const handleLoobricateClick = useCallback((loobricate: Loobricate) => {
+    console.log('Loobricate clicked:', loobricate);
+    if (toggleView) {
+      // Navigate to the loobricate profile
+      if (setActiveLoobricate) {
+        setActiveLoobricate(loobricate);
+      } else if (globalSetActiveLoobricate) {
+        globalSetActiveLoobricate(loobricate);
       }
-      const freshData = await response.json();
-      
-      // Update the selected Loobricate with fresh data
-      setSelectedLoobricate({
-        ...loobricate,
-        members: freshData.members || [],
-        admins: freshData.admins || [],
-        description: freshData.description || loobricate.description || '',
-        tags: freshData.tags || loobricate.tags || [],
-        profilePhoto: freshData.profilePhoto,
-        profilePhotoPath: freshData.profilePhotoPath,
-        coverPhoto: freshData.coverPhoto,
-        coverPhotoPath: freshData.coverPhotoPath
-      });
-    } catch (error) {
-      console.error('Error fetching Loobricate details:', error);
-      // Fallback to existing data if fetch fails
-      setSelectedLoobricate(loobricate);
-    } finally {
-      setIsLoobricateLoading(false);
+      toggleView('LoobricateProfile');
     }
-  };
+  }, [toggleView, setActiveLoobricate, globalSetActiveLoobricate]);
+
+  // Add effect to load entries when view becomes active
+  useEffect(() => {
+    // Force refresh entries when component mounts
+    if (!isAnonymous && userId && !userId.startsWith('anon-') && pseudonym) {
+      refreshEntries();
+    }
+  }, []); // Empty dependency array to run only on mount
 
   // Handle modal close
   const handleModalClose = () => {
@@ -406,322 +400,246 @@ const Profile: React.FC<{
   // Add function to handle edit submission
   const handleEditSubmit = async (updatedEntry: Entry) => {
     try {
+      console.log('Updating entry:', updatedEntry);
       setIsUpdating(true);
+      
+      // Prepare the data for the API
+      const entryData = {
+        title: updatedEntry.title,
+        description: updatedEntry.description,
+        status: updatedEntry.status,
+        photos: updatedEntry.photos,
+        // Include other fields that might have changed
+        location: updatedEntry.location
+      };
+      
+      // Use PATCH instead of PUT as that's what the API endpoint supports
       const response = await fetch(`/api/entries/${updatedEntry.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(updatedEntry),
+        body: JSON.stringify(entryData),
       });
-
+      
       if (!response.ok) {
-        throw new Error('Failed to update entry');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update entry');
       }
-
-      // Update local state
-      setEntries(prev => 
-        prev.map(entry => 
-          entry.id === updatedEntry.id ? updatedEntry : entry
+      
+      // Get the updated entry from the response
+      const updatedData = await response.json();
+      
+      // Update local state with the response data to ensure consistency
+      setEntries(prevEntries => 
+        prevEntries.map(entry => 
+          entry.id === updatedEntry.id ? {
+            ...entry,
+            ...updatedData,
+            // Ensure photos is always an array
+            photos: Array.isArray(updatedData.photos) 
+              ? updatedData.photos 
+              : updatedData.photos?.gallery || entry.photos || []
+          } : entry
         )
       );
-
+      
+      // Close the modal
       setIsEditModalOpen(false);
       setEditingEntry(null);
     } catch (error) {
       console.error('Error updating entry:', error);
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to update entry');
+      alert(error instanceof Error ? error.message : 'Failed to update entry. Please try again.');
     } finally {
       setIsUpdating(false);
     }
   };
 
   return (
-    <div className="user-profile-container">
-      <div className="user-profile-box">
-        <div className="profile-header">
+    <div className="profile-root">
+      <div className="profile-container">
+        <div className="profile-content">
           <div className="pseudonym-section">
-            <div className="pseudonym-container">
-              <p className="pseudonym-label">Pseudonym:</p>
-              <p className="pseudonym-value">
-                {isAnonymous ? 'Anonymous User' : pseudonym}
-              </p>
+            <div className="text-center mb-4">
+              <h2 className="pseudonym-label">Pseudonym:</h2>
+              <h1 className="pseudonym-value">{pseudonym || 'Anonymous'}</h1>
             </div>
-            
-            {/* Connected Loobricates Section */}
-            <div className="connected-loobricates">
-              {isAnonymous ? (
-                <div className="anonymous-loobricates">
-                  <div className="badges-container">
-                    {placeholderBadges.map((badge) => (
-                      <div
-                        key={badge.id}
-                        className="badge-placeholder"
-                      >
-                        <div className="badge-avatar">?</div>
-                        <span className="badge-name">Loobricate</span>
-                      </div>
-                    ))}
+          </div>
+
+          {/* Connected Loobricates */}
+          <div className="connected-loobricates">
+            <div className="badges-container">
+              {connectedLoobricates.map((loobricate) => (
+                <div
+                  key={loobricate.id}
+                  className="loobricate-badge"
+                  onClick={() => handleLoobricateClick(loobricate)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ${loobricate.name} profile`}
+                >
+                  <div className="badge-avatar">
+                    {loobricate.profilePhoto ? (
+                      <img 
+                        src={loobricate.profilePhoto} 
+                        alt={loobricate.name} 
+                        loading="lazy"
+                      />
+                    ) : (
+                      loobricate.name.charAt(0).toUpperCase()
+                    )}
                   </div>
-                </div>
-              ) : connectedLoobricates.length > 0 ? (
-                <div className="badges-container">
-                  {connectedLoobricates.map((loobricate) => (
-                    <button
-                      key={loobricate.id}
-                      onClick={() => handleLoobricateClick(loobricate)}
-                      className="loobricate-badge"
-                    >
-                      <div className="badge-avatar">
-                        {loobricate.name.charAt(0).toUpperCase()}
-                      </div>
-                      <span className="badge-name">{loobricate.name}</span>
-                      {loobricate.role === 'admin' && (
-                        <span className="admin-indicator">Admin</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-loobricates">
-                  <p className="empty-message">Discover Loobricates in the wild to join them</p>
-                  <button 
-                    onClick={() => setShowDiscoveryHint(!showDiscoveryHint)}
-                    className="add-loobricate-button"
-                  >
-                    How to Find Loobricates
-                  </button>
-                  
-                  {showDiscoveryHint && (
-                    <div className="discovery-hint">
-                      <p>Currently, Loobricates can only be discovered in real life! Explore your neighborhood and look for the Loob logo at local businesses, community boards, and events near you.</p>
-                    </div>
+                  <div className="badge-name">{loobricate.name}</div>
+                  {loobricate.admins && Array.isArray(loobricate.admins) && userId && 
+                    loobricate.admins.some(adminId => adminId === userId) && (
+                    <div className="admin-indicator">Admin</div>
                   )}
                 </div>
-              )}
+              ))}
+              {/* Add Loobricate button */}
+              <button
+                className="add-loobricate-button btn-gradient"
+                onClick={() => setView('AddEntry')}
+                aria-label="Add new loobricate"
+              >
+                +
+              </button>
             </div>
           </div>
-          {routeMessage && <p className="route-message">{routeMessage}</p>}
-        </div>
 
-        <div className="visualization-container">
-          <VibeEntity 
-            entityId={userId || 'default'} 
-            className="profile-vibe-entity"
-            onStateUpdate={async (state) => {
-              try {
-                await fetch('/api/vibe_entities', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ id: userId, state })
-                });
-              } catch (error) {
-                console.error('Failed to update vibe state:', error);
-              }
-            }}
-          />
-        </div>
-
-        {/* For anonymous users, show welcome message */}
-        {isAnonymous ? (
-          <div className="anonymous-message">
-            <h2>Welcome to Loob!</h2>
-            <p>Join our community to unlock all features:</p>
-            <ul>
-              <li>Connect with Loobricates in your area</li>
-              <li>Track your daily journey with Dumps and Quests</li>
-              <li>Discover and share new experiences</li>
-              <li>Build your personal Loobrary</li>
-            </ul>
+          {/* Daily Actions */}
+          <div className="daily-actions">
             <button 
-              onClick={handleLoginClick}
-              className="loobricate-login-button"
+              className="daily-dump-button"
+              onClick={() => setShowDailyDumpModal(true)}
             >
-              Log In to Get Started
+              Daily Dump
             </button>
+            <p className="helper-text">
+              Share thoughts and goals to help Loob understand you better.
+            </p>
+
+            <button 
+              className={`daily-quest-button ${!hasDumpedToday ? 'locked' : ''}`}
+              onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
+              disabled={!hasDumpedToday}
+            >
+              Daily Quest
+            </button>
+            <p className="helper-text">
+              Complete a Daily Dump first to unlock your quest.
+            </p>
           </div>
-        ) : (
-          <>
-            {/* Daily Challenges Section */}
-            <div className="daily-section">
-              <div className="daily-buttons-container">
-                <div>
-                  <button
-                    className="daily-dump-button"
-                    onClick={() => setShowDailyDumpModal(true)}
-                    disabled={hasDumpedToday}
-                  >
-                    Daily Dump
-                    {hasDumpedToday && (
-                      <span className="completion-indicator">✓ Done Today</span>
-                    )}
-                  </button>
-                  <p className="helper-text">
-                    Share thoughts and goals to help Loob understand you better.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    className={`daily-quest-button ${!hasDumpedToday ? 'locked' : ''}`}
-                    onClick={() => setShowDailyQuestModal(true)}
-                    disabled={!hasDumpedToday}
-                  >
-                    Daily Quest
-                    {!hasDumpedToday && (
-                      <span className="lock-indicator">Locked</span>
-                    )}
-                  </button>
-                  <p className="helper-text">
-                    {hasDumpedToday 
-                      ? "Receive a mystical quest based on your journey so far."
-                      : "Complete a Daily Dump first to unlock your quest."}
-                  </p>
-                </div>
+
+          {/* Recent Discoveries */}
+          <div className="recent-discoveries">
+            <h2>Recent Discoveries</h2>
+            {recentDiscoveries.length > 0 ? (
+              <ul className="list">
+                {recentDiscoveries.map((r) => (
+                  <li key={r.id} className="list-item">
+                    <div className="list-item-content">
+                      <span>{r.title}</span>
+                      <p>Visited on: {new Date(r.dateVisited).toLocaleDateString()}</p>
+                    </div>
+                    <div className="button-group">
+                      <button 
+                        className="inline-button"
+                        onClick={() => toggleView && toggleView("Map")}
+                      >
+                        View on Map
+                      </button>
+                      <button className="inline-button" onClick={handlePlaceholderClick}>
+                        Share
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>You have no recent discoveries yet.</p>
+            )}
+          </div>
+
+          {/* Recent Entries */}
+          <div className="recent-entries">
+            <div className="section-header">
+              <h2>Recent Entries</h2>
+              <div className="entry-controls">
+                <select
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="all">All Types</option>
+                  <option value="venue">Venues</option>
+                  <option value="talent">Talent</option>
+                  <option value="gear">Gear</option>
+                </select>
+                <button
+                  onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
+                  className="sort-button"
+                >
+                  {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
+                </button>
               </div>
             </div>
-
-            {/* Recent Discoveries Section */}
-            <div className="profile-section">
-              <h2 className="section-heading">Recent Discoveries</h2>
-              {recentDiscoveries.length > 0 ? (
-                <ul className="list">
-                  {recentDiscoveries.map((r) => (
-                    <li key={r.id} className="list-item">
-                      <div className="list-item-content">
-                        <span>{r.title}</span>
-                        <p>Visited on: {new Date(r.dateVisited).toLocaleDateString()}</p>
-                      </div>
-                      <div className="button-group">
-                        <button 
-                          className="inline-button"
-                          onClick={() => toggleView && toggleView("Map")}
-                        >
-                          View on Map
-                        </button>
-                        <button className="inline-button" onClick={handlePlaceholderClick}>
-                          Share
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="empty-message">You have no recent discoveries yet.</p>
-              )}
-            </div>
-
-            {/* Recent Entries Section */}
-            <div className="profile-section">
-              <div className="section-header">
-                <h2 className="section-heading">Recent Entries</h2>
-                <div className="entry-controls">
-                  <select
-                    value={filterType}
-                    onChange={(e) => setFilterType(e.target.value)}
-                    className="filter-select"
-                  >
-                    <option value="all">All Types</option>
-                    <option value="venue">Venues</option>
-                    <option value="talent">Talent</option>
-                    <option value="gear">Gear</option>
-                  </select>
-                  <button
-                    onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-                    className="sort-button"
-                  >
-                    {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
-                  </button>
-                </div>
-              </div>
-
+            <div className="entries-grid">
               {isEntriesLoading ? (
                 <div className="loading-container">
                   <div className="loading-spinner"></div>
                   <p className="loading-text">Loading entries...</p>
                 </div>
               ) : (
-                <div className="entries-grid">
-                  {getFilteredAndSortedEntries().map((entry) => (
-                    <div key={entry.id} className="entry-card">
-                      <div className="entry-image">
-                        {entry.photos && entry.photos.length > 0 ? (
-                          <img 
-                            src={entry.photos[0]} 
-                            alt={entry.title}
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="entry-image-placeholder">
-                            <FaImage />
-                          </div>
-                        )}
+                getFilteredAndSortedEntries().map((entry) => (
+                  <div key={entry.id} className="entry-card">
+                    {entry.photos && entry.photos.length > 0 && (
+                      <div className="entry-photo">
+                        <img src={entry.photos[0]} alt={entry.title} />
                       </div>
-                      <div className="entry-content">
-                        <div className="entry-header">
-                          <h3 className="entry-title">{entry.title}</h3>
-                          <span className="entry-type">{entry.offeringType}</span>
+                    )}
+                    <div className="entry-content">
+                      <div className="entry-header">
+                        <h3 className="entry-title">{entry.title}</h3>
+                        <span className="entry-type">{entry.offeringType}</span>
+                        <button
+                          className="edit-button btn-gradient"
+                          onClick={() => {
+                            console.log('Setting editing entry:', entry);
+                            setEditingEntry(entry);
+                            setIsEditModalOpen(true);
+                          }}
+                          aria-label={`Edit ${entry.title}`}
+                        >
+                          Edit
+                        </button>
+                      </div>
+                      <p className="entry-description">{entry.description}</p>
+                      {entry.location && typeof entry.location === 'string' ? (
+                        <div className="entry-location">
+                          <FaMapMarkerAlt />
+                          <span>{entry.location}</span>
                         </div>
-                        <p className="entry-description">{entry.description}</p>
-                        {entry.location && typeof entry.location === 'string' ? (
-                          <div className="entry-location">
-                            <FaMapMarkerAlt />
-                            <span>{entry.location}</span>
-                          </div>
-                        ) : entry.location && typeof entry.location === 'object' ? (
-                          <div className="entry-location">
-                            <FaMapMarkerAlt />
-                            <span>
-                              {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
-                            </span>
-                          </div>
-                        ) : null}
-                        <div className="entry-footer">
-                          <span className="entry-date">
-                            {new Date(entry.createdAt).toLocaleDateString()}
+                      ) : entry.location && typeof entry.location === 'object' ? (
+                        <div className="entry-location">
+                          <FaMapMarkerAlt />
+                          <span>
+                            {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
                           </span>
-                          <div className="entry-actions">
-                            <button 
-                              onClick={() => {
-                                console.log('Opening edit modal for entry:', entry);
-                                setEditingEntry(entry);
-                                setIsEditModalOpen(true);
-                              }}
-                              className="edit-button"
-                            >
-                              Edit
-                            </button>
-                            <button 
-                              onClick={() => toggleView && toggleView("Map")}
-                              className="view-map-button"
-                            >
-                              View on Map
-                            </button>
-                          </div>
                         </div>
-                      </div>
+                      ) : null}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))
               )}
             </div>
-          </>
-        )}
-
-        {/* Buttons Container */}
-        <div className="buttons-container">
-          <div className="button-group">
-            {!isAnonymous && (
-              <button className="logout-button" onClick={handleLogOut}>
-                Log Out
-              </button>
-            )}
           </div>
         </div>
       </div>
 
       {/* Modals */}
-      {showDailyDumpModal && !isAnonymous && (
-        <div className={`modal-overlay ${showDailyDumpModal ? 'visible' : ''}`}>
+      {showDailyDumpModal && (
+        <div className="modal-overlay visible">
           <DailyDump 
             isOpen={showDailyDumpModal}
             onClose={() => setShowDailyDumpModal(false)}
@@ -733,63 +651,30 @@ const Profile: React.FC<{
         </div>
       )}
 
-      {showDailyQuestModal && !isAnonymous && (
-        <div className={`modal-overlay ${showDailyQuestModal ? 'visible' : ''}`}>
+      {showDailyQuestModal && (
+        <div className="modal-overlay visible">
           <DailyQuest 
             hasDumpedToday={hasDumpedToday}
-            onOpenDump={() => {
-              setShowDailyQuestModal(false);
-              setShowDailyDumpModal(true);
-            }}
+            onOpenDump={() => setShowDailyDumpModal(true)}
             onClose={() => setShowDailyQuestModal(false)}
           />
         </div>
       )}
 
-      {showLoobricateModal && (
-        <div className={`modal-overlay ${showLoobricateModal ? 'visible' : ''}`}>
-          {isLoobricateLoading ? (
-            <div className="loading-container">
-              <div className="loading-spinner"></div>
-              <p className="loading-text">Loading Loobricate...</p>
-            </div>
-          ) : selectedLoobricate && (
-            selectedLoobricate.admins?.includes(userId || '') ? (
-              <LoobricateAdminPanel
-                loobricateId={selectedLoobricate.id}
-                onClose={handleModalClose}
-                onUpdate={handleLoobricateUpdate}
-              />
-            ) : (
-              <LoobricateProfile
-                loobricate={convertToLoobricateData(selectedLoobricate)}
-                onClose={handleModalClose}
-                onUpdate={handleLoobricateUpdate}
-              />
-            )
-          )}
+      {editingEntry && isEditModalOpen && (
+        <div className="modal-overlay visible">
+          <EditEntryModal
+            entry={editingEntry}
+            onClose={() => {
+              setIsEditModalOpen(false);
+              setEditingEntry(null);
+            }}
+            onSubmit={handleEditSubmit}
+            isUpdating={isUpdating}
+          />
         </div>
-      )}
-
-      {/* Edit Modal */}
-      {isEditModalOpen && editingEntry && (
-        <EditEntryModal
-          key={editingEntry.id}
-          entry={editingEntry}
-          onClose={() => {
-            console.log('Closing edit modal');
-            setIsEditModalOpen(false);
-            setEditingEntry(null);
-          }}
-          onSubmit={(updatedEntry) => {
-            console.log('Submitting updated entry:', updatedEntry);
-            handleEditSubmit(updatedEntry);
-          }}
-          isUpdating={isUpdating}
-        />
       )}
     </div>
   );
 };
 
-export default Profile;

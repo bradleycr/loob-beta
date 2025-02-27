@@ -41,7 +41,7 @@ const defaultCompanions: Companion[] = [
   }
 ];
 
-const CompanionSelection: React.FC<CompanionSelectionProps> = ({ 
+export const CompanionSelection: React.FC<CompanionSelectionProps> = ({ 
   isOpen, 
   onClose, 
   onSelect,
@@ -314,4 +314,3 @@ const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   );
 };
 
-export default CompanionSelection; 

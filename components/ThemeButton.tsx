@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const ToggleButton: React.FC = () => {
+export const ThemeButton: React.FC = () => {
   const [theme, setTheme] = useState<string | null>(null);
 
   // Set initial theme based on localStorage or system preference
@@ -96,5 +96,3 @@ const ToggleButton: React.FC = () => {
     </button>
   );
 };
-
-export default ToggleButton;

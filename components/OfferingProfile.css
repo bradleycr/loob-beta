@@ -198,7 +198,12 @@
   color: #4caf50;
 }
 
-.status-badge.checked_out {
+.status-badge.unavailable {
+  background-color: rgba(244, 67, 54, 0.1);
+  color: #f44336;
+}
+
+.status-badge.maintenance {
   background-color: rgba(255, 152, 0, 0.1);
   color: #ff9800;
 }

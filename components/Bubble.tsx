@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './Bubble.css';
-import SurveyModal from './SurveyModal';
-import LoobricateProfile from './LoobricateProfile';
+import { SurveyModal } from './SurveyModal';
+import { LoobricateProfile } from './LoobricateProfile';
 import Link from "next/link";
 import {forwardRef, JSXElementConstructor, useMemo, RefObject} from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { LoobricateData } from '../types/loobricate';
 import type { Survey } from '../types/survey';
-import OfferingProfile from './OfferingProfile';
+import { VenueProfile as OfferingProfile } from './VenueProfile';
 
 interface InteractiveElement {
   type: 'survey' | 'loobricate' | 'link' | 'action' | 'choice';
@@ -96,7 +96,7 @@ const InteractiveChoice: React.FC<{
   );
 };
 
-const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ content, icon }, ref) {
+export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ content, icon }, ref) {
   const { role } = content;
   const isUser = role === "user";
   const [activeModal, setActiveModal] = useState<InteractiveElement | null>(null);
@@ -337,4 +337,3 @@ const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ 
   )
 })
 
-export default Bubble;

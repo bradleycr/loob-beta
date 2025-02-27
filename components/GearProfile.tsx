@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from "react";
-import VibeEntity from "./VibeEntity";
+import { VibeEntity } from "./VibeEntity";
 import { supabase } from '../lib/supabase/client';
 import { CircularProgress } from '@mui/material';
 
@@ -28,7 +28,7 @@ interface GearProfileProps {
   onAddToMap?: () => void;
 }
 
-const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
+export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(0);
   const [showVibeEntity, setShowVibeEntity] = useState<boolean>(false);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
@@ -256,5 +256,3 @@ const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
     </div>
   );
 };
-
-export default GearProfile;

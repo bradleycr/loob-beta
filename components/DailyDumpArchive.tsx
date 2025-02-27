@@ -24,7 +24,7 @@ interface DumpEntry {
   };
 }
 
-const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
+export const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
   const { userId } = useGlobalState();
   const [dumps, setDumps] = useState<DumpEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,14 +100,19 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-900 text-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col">
-        {/* Header */}
+      <div 
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="memory-archive-title"
+        className="bg-gray-900 text-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col"
+      >
         <div className="flex items-center justify-between p-6 border-b border-gray-800">
-          <h2 className="text-2xl font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+          <h2 id="memory-archive-title" className="text-2xl font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
             Memory Archive
           </h2>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-gray-400 hover:text-white transition-colors text-2xl"
           >
             ×
@@ -122,11 +127,12 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full px-4 py-2 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            aria-label="Search memories"
           />
         </div>
 
         {/* Date Navigation */}
-        <div className="flex gap-2 p-4 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-700">
+        <div className="flex gap-2 p-4 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-700" role="tablist">
           {dates.length > 0 && (
             <button
               onClick={() => setSelectedDate(null)}
@@ -135,6 +141,9 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
                   ? 'bg-gradient-to-r from-pink-200 via-purple-200 to-blue-200 text-gray-800'
                   : 'bg-gray-800 text-gray-300 hover:bg-gradient-to-r hover:from-pink-200/30 hover:via-purple-200/30 hover:to-blue-200/30'
               }`}
+              role="tab"
+              aria-selected={!selectedDate}
+              aria-controls="all-dates-tab"
             >
               All Dates
             </button>
@@ -148,6 +157,9 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
                   ? 'bg-gradient-to-r from-pink-200 via-purple-200 to-blue-200 text-gray-800'
                   : 'bg-gray-800 text-gray-300 hover:bg-gradient-to-r hover:from-pink-200/30 hover:via-purple-200/30 hover:to-blue-200/30'
               }`}
+              role="tab"
+              aria-selected={selectedDate === date}
+              aria-controls={`${date}-tab`}
             >
               {date}
             </button>
@@ -157,27 +169,29 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
         {/* Content */}
         {loading ? (
           <div className="flex-1 flex items-center justify-center">
-            <div className="text-blue-400 animate-pulse">Loading your memories...</div>
+            <div className="text-blue-400 animate-pulse" role="status" aria-live="polite">Loading your memories...</div>
           </div>
         ) : error ? (
           <div className="flex-1 flex items-center justify-center flex-col gap-4">
-            <div className="text-red-400">{error}</div>
+            <div className="text-red-400" role="alert">{error}</div>
             <button
               onClick={fetchDumps}
               className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-white transition-colors"
+              aria-label="Try loading memories again"
             >
               Try Again
             </button>
           </div>
         ) : dates.length === 0 ? (
           <div className="flex-1 flex items-center justify-center flex-col gap-4">
-            <div className="text-gray-400">
+            <div className="text-gray-400" role="status">
               {searchTerm ? 'No memories found matching your search' : 'No memories found'}
             </div>
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
                 className="text-purple-400 hover:text-purple-300"
+                aria-label="Clear search"
               >
                 Clear search
               </button>
@@ -186,7 +200,7 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
         ) : (
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {(selectedDate ? [selectedDate] : dates).map(date => (
-              <div key={date} className="space-y-4">
+              <div key={date} className="space-y-4" role="tabpanel" id={`${date}-tab`} aria-labelledby={date}>
                 <h3 className="text-lg font-semibold text-gray-300">{date}</h3>
                 {groupedDumps[date].map((dump) => (
                   <div
@@ -198,7 +212,7 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
                         {format(parseISO(dump.createdAt), 'h:mm a')}
                       </div>
                       {dump.analysis?.mood && (
-                        <div className="text-sm px-3 py-1 rounded-full bg-gray-700 text-gray-300">
+                        <div className="text-sm px-3 py-1 rounded-full bg-gray-700 text-gray-300" role="note">
                           {dump.analysis.mood}
                         </div>
                       )}
@@ -210,11 +224,12 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
 
                     {/* Topics */}
                     {dump.analysis?.topics && dump.analysis.topics.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-2">
+                      <div className="flex flex-wrap gap-2 pt-2" role="list" aria-label="Topics">
                         {dump.analysis.topics.map((topic, i) => (
                           <span
                             key={i}
                             className="text-xs px-2 py-1 rounded-full bg-purple-900/50 text-purple-200"
+                            role="listitem"
                           >
                             {topic}
                           </span>
@@ -223,11 +238,12 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
                     )}
 
                     {/* Keywords */}
-                    <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2 pt-2" role="list" aria-label="Keywords">
                       {extractKeywords(dump.content).map((keyword, i) => (
                         <span
                           key={i}
                           className="text-xs px-2 py-1 rounded-full bg-gray-700/50 text-gray-300"
+                          role="listitem"
                         >
                           #{keyword}
                         </span>
@@ -243,5 +259,3 @@ const DailyDumpArchive: React.FC<DailyDumpArchiveProps> = ({ onClose }) => {
     </div>
   );
 };
-
-export default DailyDumpArchive; 

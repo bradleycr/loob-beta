@@ -1,4 +1,4 @@
-const Toggle = ({ enabled, label, onChange }) => {
+export const Toggle = ({ enabled, label, onChange }) => {
   return (
     <div className="flex items-center justify-center w-full self-end">
       <label htmlFor="toggle" className="flex items-center cursor-pointer py-2">
@@ -23,4 +23,3 @@ const Toggle = ({ enabled, label, onChange }) => {
   );
 };
 
-export default Toggle;

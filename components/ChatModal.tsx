@@ -1,16 +1,16 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Bubble from "./Bubble";
+import { Bubble } from './Bubble';
+import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
-import PromptSuggestionRow from "./PromptSuggestions/PromptSuggestionsRow";
-import AudioRecorder from "./AudioRecorder";
+import { PromptSuggestionsRow } from "./PromptSuggestions/PromptSuggestionsRow";
+import { AudioRecorder } from "./AudioRecorder";
 import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
 import useConfiguration from '../app/hooks/useConfiguration';
-import ResourceUploadTooltip from './ResourceUploadTooltip';
-import ResourceUploadModal from './ResourceUploadModal';
+import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
 
 interface ChatModalProps {
@@ -67,7 +67,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   return `Hi! I'm ${activeCompanion.name}, ${activeCompanion.description}. I'm excited to assist you!`;
 };
 
-export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps) {
+export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous, pseudonym, email, phone, loobricates } = useGlobalState();
   const { llm } = useConfiguration();
   const [showServitorManager, setShowServitorManager] = useState(false);
@@ -708,7 +708,7 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
       </div>
 
       {/* Prompt Suggestions */}
-      <PromptSuggestionRow 
+      <PromptSuggestionsRow 
         onPromptClick={handlePrompt} 
         hasMessages={messages.length > 0}
       />
@@ -787,10 +787,9 @@ export default function ChatModal({ onConfigureOpen, showModal }: ChatModalProps
           <button 
             type="submit" 
             disabled={!input.trim() || inputDisabled}
-            className={`base-button primary whitespace-nowrap transition-all touch-target
-              ${(!input.trim() || inputDisabled) ? 'opacity-50 cursor-not-allowed' : 'hover:scale-105'}`}
+            className={`px-4 py-2 bg-gradient-to-r from-orange-300 to-pink-300 text-gray-800 rounded-lg font-medium hover:opacity-90 transition-opacity disabled:opacity-50`}
           >
-            Send
+            {isLoading ? 'Sending...' : 'Send'}
           </button>
         </form>
       </div>

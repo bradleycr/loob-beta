@@ -19,7 +19,7 @@ interface VenueSelectorProps {
   onClose: () => void; // Callback to close the modal
 }
 
-const VenueSelector: React.FC<VenueSelectorProps> = ({ nodes, setActiveVenue, onClose }) => {
+export const VenueSelector: React.FC<VenueSelectorProps> = ({ nodes, setActiveVenue, onClose }) => {
   const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
   const [recommendedVenue, setRecommendedVenue] = useState<Node | null>(null);
   const [newVenueName, setNewVenueName] = useState('');
@@ -145,4 +145,3 @@ const VenueSelector: React.FC<VenueSelectorProps> = ({ nodes, setActiveVenue, on
   );
 };
 
-export default VenueSelector;
