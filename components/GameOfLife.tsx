@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import './GameOfLife.css';
 
@@ -6,6 +8,7 @@ interface Props {
 }
 
 export const GameOfLife: React.FC<Props> = ({ onClose }) => {
+  const [isClient, setIsClient] = useState(false);
   const [grid, setGrid] = useState<boolean[][]>(() => {
     const rows = 50;
     const cols = 50;
@@ -18,8 +21,13 @@ export const GameOfLife: React.FC<Props> = ({ onClose }) => {
   const runningRef = useRef(isRunning);
   runningRef.current = isRunning;
 
+  // Set isClient to true once component mounts
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   const runSimulation = useCallback(() => {
-    if (!runningRef.current) return;
+    if (!runningRef.current || !isClient) return;
 
     setGrid((g) => {
       const newGrid = g.map((row, i) => {
@@ -49,9 +57,10 @@ export const GameOfLife: React.FC<Props> = ({ onClose }) => {
     });
 
     setTimeout(runSimulation, 150); // Slightly slower for better visualization
-  }, []);
+  }, [isClient]);
 
   const handleCellClick = (i: number, j: number) => {
+    if (!isClient) return;
     setGrid(g => {
       const newGrid = g.map(row => [...row]);
       newGrid[i][j] = !newGrid[i][j];
@@ -60,18 +69,21 @@ export const GameOfLife: React.FC<Props> = ({ onClose }) => {
   };
 
   const clearGrid = () => {
+    if (!isClient) return;
     setGrid(grid.map(row => row.map(() => false)));
   };
 
   const randomizeGrid = () => {
+    if (!isClient) return;
     setGrid(grid.map(row => row.map(() => Math.random() > 0.85)));
   };
 
   useEffect(() => {
+    if (!isClient) return;
     if (isRunning) {
       runSimulation();
     }
-  }, [isRunning, runSimulation]);
+  }, [isRunning, runSimulation, isClient]);
 
   return (
     <div className="game-of-life-container">
@@ -83,7 +95,7 @@ export const GameOfLife: React.FC<Props> = ({ onClose }) => {
       <div className="controls">
         <button 
           className="control-button"
-          onClick={() => setIsRunning(!isRunning)}
+          onClick={() => isClient && setIsRunning(!isRunning)}
         >
           {isRunning ? 'Stop' : 'Start'}
         </button>

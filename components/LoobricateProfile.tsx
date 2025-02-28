@@ -20,12 +20,14 @@ const ProfileHeader = ({
   currentLoobricate, 
   isAdmin, 
   onPhotoUpload, 
-  isUploading 
+  isUploading,
+  onLoginClick 
 }: { 
   currentLoobricate: LoobricateData;
   isAdmin: boolean;
   onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'cover') => void;
   isUploading: boolean;
+  onLoginClick: () => void;
 }) => {
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
@@ -35,6 +37,15 @@ const ProfileHeader = ({
 
   return (
     <div className="profile-header">
+      {!isAdmin && (
+        <button 
+          className="admin-login-button"
+          onClick={onLoginClick}
+          data-testid="admin-login-button"
+        >
+          <FaLock /> Admin Login
+        </button>
+      )}
       <div className="cover-photo-section">
         {currentLoobricate.coverPhoto ? (
           <img 
@@ -181,6 +192,62 @@ interface LoobricateProfileProps {
   isMainView?: boolean; // Add this prop to determine if it's a main view
 }
 
+const LoginModal = ({ 
+  onClose, 
+  onSubmit, 
+  error, 
+  isLoggingIn 
+}: { 
+  onClose: () => void;
+  onSubmit: (username: string, password: string) => Promise<void>;
+  error: string;
+  isLoggingIn: boolean;
+}) => (
+  <div className="modal-overlay" onClick={onClose}>
+    <div className="login-modal" onClick={e => e.stopPropagation()}>
+      <button className="close-button" onClick={onClose}>×</button>
+      <h2>Admin Login</h2>
+      <form onSubmit={async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        await onSubmit(
+          formData.get('username') as string,
+          formData.get('password') as string
+        );
+      }}>
+        <div className="form-group">
+          <label htmlFor="username">Username</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            required
+            autoComplete="username"
+          />
+        </div>
+        <div className="form-group">
+          <label htmlFor="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autoComplete="current-password"
+          />
+        </div>
+        {error && <div className="error-message">{error}</div>}
+        <button 
+          type="submit" 
+          className="submit-button" 
+          disabled={isLoggingIn}
+        >
+          {isLoggingIn ? 'Logging in...' : 'Login'}
+        </button>
+      </form>
+    </div>
+  </div>
+);
+
 export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   loobricate,
   onClose,
@@ -228,13 +295,12 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   // State for selected offering
   const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async (username: string, password: string) => {
     setLoginError('');
     setIsLoggingIn(true);
 
     try {
-      const response = await fetch('/api/auth/loobricate-login', {
+      const response = await fetch('/api/auth/loobricate-auth', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -250,31 +316,29 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       if (response.ok) {
         // Convert the loobricate data to the correct format
         const loobricateData: LoobricateData = {
-          id: data.loobricate._id,
-          name: data.loobricate.name,
-          description: data.loobricate.description || '',
-          addressLine1: data.loobricate.addressLine1 || '',
-          city: data.loobricate.city || '',
-          adminUsername: data.loobricate.adminUsername || '',
-          tags: data.loobricate.tags || [],
-          admins: data.loobricate.admins || [],
-          members: data.loobricate.members || [],
-          createdAt: data.loobricate.createdAt,
+          id: data._id,
+          name: data.name,
+          description: data.description || '',
+          addressLine1: data.addressLine1 || '',
+          city: data.city || '',
+          adminUsername: data.adminUsername || '',
+          tags: data.tags || [],
+          admins: data.admins || [],
+          members: data.members || [],
+          createdAt: data.createdAt,
           updatedAt: new Date().toISOString(),
-          type: data.loobricate.type || 'community',
+          type: data.type || 'community',
           status: 'active',
-          profilePhoto: data.loobricate.profilePhoto,
-          profilePhotoPath: data.loobricate.profilePhotoPath,
-          coverPhoto: data.loobricate.coverPhoto,
-          coverPhotoPath: data.loobricate.coverPhotoPath
+          profilePhoto: data.profilePhoto,
+          profilePhotoPath: data.profilePhotoPath,
+          coverPhoto: data.coverPhoto,
+          coverPhotoPath: data.coverPhotoPath
         };
 
         setCurrentLoobricate(loobricateData);
         setActiveModal('admin');
-        setUsername('');
-        setPassword('');
       } else {
-        setLoginError(data.details || data.error || 'Invalid credentials');
+        setLoginError(data.error || 'Invalid credentials');
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -557,7 +621,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   };
 
   return (
-    <div className={isMainView ? "main-view-container" : "full-screen-container"}>
+    <div className="loobricate-profile" data-testid="loobricate-profile">
       {isLoobricateLoading ? (
         <div className="loading-overlay">
           <div className="loading-spinner"></div>
@@ -567,6 +631,13 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
           loobricateId={currentLoobricate.id}
           onClose={() => setActiveModal(null)}
           onUpdate={handleUpdate}
+        />
+      ) : activeModal === 'login' ? (
+        <LoginModal
+          onClose={() => setActiveModal(null)}
+          onSubmit={handleLogin}
+          error={loginError}
+          isLoggingIn={isLoggingIn}
         />
       ) : (
         <div className={`loobricate-profile-content ${isMainView ? 'main-view' : ''}`}>
@@ -580,37 +651,25 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
             </button>
           )}
 
+          {!isAdmin && (
+            <button 
+              className="admin-login-button"
+              onClick={() => setActiveModal('login')}
+              data-testid="admin-login-button"
+            >
+              <FaLock /> Admin Login
+            </button>
+          )}
+
           <div className="loobricate-profile-container">
             <div className="profile-header-section">
-              <div className="cover-photo-section">
-                {currentLoobricate.coverPhoto ? (
-                  <img 
-                    src={currentLoobricate.coverPhoto} 
-                    alt="Cover" 
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="cover-photo-placeholder">
-                    <FaImage />
-                  </div>
-                )}
-              </div>
-              
-              <div className="profile-photo-wrapper">
-                <div className="profile-photo">
-                  {currentLoobricate.profilePhoto ? (
-                    <img 
-                      src={currentLoobricate.profilePhoto} 
-                      alt="Profile" 
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="profile-photo-placeholder">
-                      <FaUserCircle />
-                    </div>
-                  )}
-                </div>
-              </div>
+              <ProfileHeader 
+                currentLoobricate={currentLoobricate}
+                isAdmin={isAdmin}
+                onPhotoUpload={handlePhotoUpload}
+                isUploading={isUploading}
+                onLoginClick={() => setActiveModal('login')}
+              />
             </div>
 
             <main className="main-content">
@@ -644,19 +703,6 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   onAddNew={() => alert('Add listing feature coming soon!')}
                 />
               </div>
-
-              {!isAdmin && (
-                <div className="mt-8 pt-8 border-t border-gray-800">
-                  <button 
-                    className="w-full bg-gradient-to-r from-brand-peach to-brand-rose 
-                             text-dark font-semibold py-3 px-4 rounded-lg
-                             hover:opacity-90 transition-opacity"
-                    onClick={() => setActiveModal('admin')}
-                  >
-                    Admin Login
-                  </button>
-                </div>
-              )}
             </main>
           </div>
         </div>

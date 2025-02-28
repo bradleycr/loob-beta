@@ -369,7 +369,14 @@
 <a name='L304'></a><a href='#L304'>304</a>
 <a name='L305'></a><a href='#L305'>305</a>
 <a name='L306'></a><a href='#L306'>306</a>
-<a name='L307'></a><a href='#L307'>307</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L307'></a><a href='#L307'>307</a>
+<a name='L308'></a><a href='#L308'>308</a>
+<a name='L309'></a><a href='#L309'>309</a>
+<a name='L310'></a><a href='#L310'>310</a>
+<a name='L311'></a><a href='#L311'>311</a>
+<a name='L312'></a><a href='#L312'>312</a>
+<a name='L313'></a><a href='#L313'>313</a>
+<a name='L314'></a><a href='#L314'>314</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -596,15 +603,14 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -613,6 +619,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -621,7 +628,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -637,12 +644,18 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -658,6 +671,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -899,42 +913,10 @@ export const <span class="cstat-no" title="statement not covered" >MapSidebar: R
   };
 &nbsp;
   return (
-    &lt;div className={`sidebar-container ${sidebarActive ? "active" : ""}`}&gt;
-      &lt;button
-        className="toggle-sidebar"
-        onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >t</span>oggleSidebar(true)}</span>
-        aria-label="Open sidebar"
-      /&gt;
-      &lt;div className={`sidebar-content`}&gt;
-        &lt;div className="sidebar-header"&gt;
-          &lt;button
-            className="sidebar-close"
-            onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >t</span>oggleSidebar(false)}</span>
-            aria-label="Close sidebar"
-          &gt;
-            ×
-          &lt;/button&gt;
-          
-          &lt;div className="search-by-container"&gt;
-            &lt;h3 className="search-by-title"&gt;Your Loobricates&lt;/h3&gt;
-            &lt;select
-              className="explore-dropdown"
-              value={selectedLoobricate || ""}
-              onChange={handleLoobricateChange}
-            &gt;
-              &lt;option key="select-default" value=""&gt;Select Loobricate&lt;/option&gt;
-              &lt;option key="select-all" value="All"&gt;All My Loobricates&lt;/option&gt;
-              {connectedLoobricates
-                .filter(<span class="fstat-no" title="function not covered" >loobricate =&gt; <span class="cstat-no" title="statement not covered" >l</span>oobricate.name?.trim())</span>
-                .map(<span class="fstat-no" title="function not covered" >(l</span>oobricate, index) =&gt; (
-<span class="cstat-no" title="statement not covered" >                  &lt;option key={`loobricate-${loobricate.id || index}`} v</span>alue={loobricate.name}&gt;
-                    {loobricate.name || 'Unnamed Loobricate'}
-                  &lt;/option&gt;
-                ))}
-            &lt;/select&gt;
-            {typeSelectionIcons}
-          &lt;/div&gt;
-&nbsp;
+    &lt;&gt;
+      {/* Render search bar outside sidebar */}
+      &lt;div className="search-bar-container"&gt;
+        &lt;div className="search-bar-header"&gt;
           &lt;div className="search-input-container"&gt;
             &lt;input
               type="text"
@@ -945,39 +927,78 @@ export const <span class="cstat-no" title="statement not covered" >MapSidebar: R
             /&gt;
           &lt;/div&gt;
         &lt;/div&gt;
+      &lt;/div&gt;
 &nbsp;
-        &lt;div className="sidebar-list"&gt;
-          {filteredNodes.length &gt; 0 ? (
-<span class="branch-0 cbranch-no" title="branch not covered" >            filteredNodes.map(<span class="fstat-no" title="function not covered" >(n</span>ode) =&gt; (</span>
-<span class="cstat-no" title="statement not covered" >              &lt;div</span>
-                key={node.id}
-                className="sidebar-item"
-                onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >h</span>andleNodeSelect(node)}</span>
-                style={{ cursor: "pointer" }}
+      &lt;div className={`sidebar-container ${sidebarActive ? "active" : ""}`}&gt;
+        &lt;button
+          className="toggle-sidebar"
+          onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >t</span>oggleSidebar(true)}</span>
+          aria-label="Open sidebar"
+        /&gt;
+        &lt;div className={`sidebar-content`}&gt;
+          &lt;div className="sidebar-header"&gt;
+            &lt;button
+              className="sidebar-close"
+              onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >t</span>oggleSidebar(false)}</span>
+              aria-label="Close sidebar"
+            &gt;
+              ×
+            &lt;/button&gt;
+            
+            &lt;div className="search-by-container"&gt;
+              &lt;h3 className="search-by-title"&gt;Your Loobricates&lt;/h3&gt;
+              &lt;select
+                className="explore-dropdown"
+                value={selectedLoobricate || ""}
+                onChange={handleLoobricateChange}
               &gt;
-                &lt;div className="sidebar-item-content"&gt;
-                  &lt;div className="sidebar-item-title"&gt;{node.label}&lt;/div&gt;
-                  &lt;div className="sidebar-item-description"&gt;{node.details}&lt;/div&gt;
-                &lt;/div&gt;
-                &lt;button
-                  className="more-info-btn"
-                  onClick={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; {
-<span class="cstat-no" title="statement not covered" >                    e.stopPropagation();</span>
-<span class="cstat-no" title="statement not covered" >                    handleMoreInfo(node);</span>
-                  }}
-                &gt;
-                  More Info
-                &lt;/button&gt;
-              &lt;/div&gt;
-            ))
-          ) : (
-            &lt;div className="empty-state"&gt;
-              &lt;p&gt;No items found in your loobricates&lt;/p&gt;
+                &lt;option key="select-default" value=""&gt;Select Loobricate&lt;/option&gt;
+                &lt;option key="select-all" value="All"&gt;All My Loobricates&lt;/option&gt;
+                {connectedLoobricates
+                  .filter(<span class="fstat-no" title="function not covered" >loobricate =&gt; <span class="cstat-no" title="statement not covered" >l</span>oobricate.name?.trim())</span>
+                  .map(<span class="fstat-no" title="function not covered" >(l</span>oobricate, index) =&gt; (
+<span class="cstat-no" title="statement not covered" >                    &lt;option key={`loobricate-${loobricate.id || index}`} v</span>alue={loobricate.name}&gt;
+                      {loobricate.name || 'Unnamed Loobricate'}
+                    &lt;/option&gt;
+                  ))}
+              &lt;/select&gt;
+              {typeSelectionIcons}
             &lt;/div&gt;
-          )}
+          &lt;/div&gt;
+&nbsp;
+          &lt;div className="sidebar-list"&gt;
+            {filteredNodes.length &gt; 0 ? (
+<span class="branch-0 cbranch-no" title="branch not covered" >              filteredNodes.map(<span class="fstat-no" title="function not covered" >(n</span>ode) =&gt; (</span>
+<span class="cstat-no" title="statement not covered" >                &lt;div</span>
+                  key={node.id}
+                  className="sidebar-item"
+                  onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >h</span>andleNodeSelect(node)}</span>
+                  style={{ cursor: "pointer" }}
+                &gt;
+                  &lt;div className="sidebar-item-content"&gt;
+                    &lt;div className="sidebar-item-title"&gt;{node.label}&lt;/div&gt;
+                    &lt;div className="sidebar-item-description"&gt;{node.details}&lt;/div&gt;
+                  &lt;/div&gt;
+                  &lt;button
+                    className="more-info-btn"
+                    onClick={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; {
+<span class="cstat-no" title="statement not covered" >                      e.stopPropagation();</span>
+<span class="cstat-no" title="statement not covered" >                      handleMoreInfo(node);</span>
+                    }}
+                  &gt;
+                    More Info
+                  &lt;/button&gt;
+                &lt;/div&gt;
+              ))
+            ) : (
+              &lt;div className="empty-state"&gt;
+                &lt;p&gt;No items found in your loobricates&lt;/p&gt;
+              &lt;/div&gt;
+            )}
+          &lt;/div&gt;
         &lt;/div&gt;
       &lt;/div&gt;
-    &lt;/div&gt;
+    &lt;/&gt;
   );
 };
 &nbsp;
@@ -988,7 +1009,7 @@ export const <span class="cstat-no" title="statement not covered" >MapSidebar: R
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-28T01:54:15.922Z
+                at 2025-02-28T14:27:48.031Z
             </div>
         <script src="../prettify.js"></script>
         <script>

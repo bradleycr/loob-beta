@@ -227,4 +227,50 @@ describe('EditEntryModal', () => {
     const updatedPhotoItems = document.querySelectorAll('.photo-item');
     expect(updatedPhotoItems.length).toBe(1);
   });
+
+  test('has correct z-index and visibility styles', () => {
+    render(
+      <EditEntryModal
+        entry={mockEntry}
+        onClose={mockOnClose}
+        onSubmit={mockOnSubmit}
+        isUpdating={false}
+      />
+    );
+
+    const modalOverlay = document.querySelector('.modal-overlay');
+    const modalContent = document.querySelector('.edit-modal');
+    
+    expect(modalOverlay).toHaveStyle({
+      position: 'fixed',
+      zIndex: '10000',
+      backgroundColor: 'rgba(0, 0, 0, 0.75)'
+    });
+    
+    expect(modalContent).toHaveStyle({
+      zIndex: '10001',
+      position: 'relative'
+    });
+  });
+
+  test('animates visibility when mounted', async () => {
+    render(
+      <EditEntryModal
+        entry={mockEntry}
+        onClose={mockOnClose}
+        onSubmit={mockOnSubmit}
+        isUpdating={false}
+      />
+    );
+
+    const modalOverlay = document.querySelector('.modal-overlay');
+    
+    // Initially opacity should be 0
+    expect(modalOverlay).toHaveStyle({ opacity: '0' });
+    
+    // After animation delay, opacity should be 1
+    await waitFor(() => {
+      expect(modalOverlay).toHaveStyle({ opacity: '1' });
+    });
+  });
 });

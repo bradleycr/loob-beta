@@ -21,15 +21,21 @@ interface Entry {
 interface EditEntryModalProps {
   entry: Entry;
   onClose: () => void;
-  onSubmit: (updatedEntry: Entry) => void;
+  onSubmit: (updatedEntry: Entry) => Promise<void>;
   isUpdating: boolean;
+  role?: string;
+  'aria-modal'?: string;
+  'aria-labelledby'?: string;
 }
 
 export const EditEntryModal: React.FC<EditEntryModalProps> = ({ 
   entry, 
   onClose, 
   onSubmit,
-  isUpdating 
+  isUpdating,
+  role,
+  'aria-modal': ariaModal,
+  'aria-labelledby': ariaLabelledBy
 }) => {
   const { userId } = useGlobalState();
   const [formData, setFormData] = useState<Entry>({
@@ -156,7 +162,17 @@ export const EditEntryModal: React.FC<EditEntryModalProps> = ({
   return (
     <div 
       className="modal-overlay"
-      style={{ 
+      style={{
+        position: 'fixed',
+        zIndex: 10000,
+        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         opacity: isVisible ? 1 : 0,
         transition: 'opacity 0.2s ease-out'
       }}
@@ -166,6 +182,7 @@ export const EditEntryModal: React.FC<EditEntryModalProps> = ({
     >
       <div 
         className="edit-modal"
+        style={{ position: 'relative', zIndex: 10001 }}
         onClick={e => e.stopPropagation()}
       >
         <div className="modal-header">

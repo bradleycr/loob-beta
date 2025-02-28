@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Pusher, { Channel } from 'pusher-js';
 
@@ -45,6 +47,8 @@ class Node {
   }
 
   setNewTarget() {
+    if (typeof window === 'undefined') return;
+    
     // Create a new target position with more organic, random movement patterns
     const randomFactor = 1.2; // Increased range of movement
     const noiseOffset = Math.sin(this.age * 0.5) * 0.3; // Adds some noise to movement
@@ -143,20 +147,33 @@ class Node {
 }
 
 const generatePersonality = (sentiment: number = 0, intensity: number = 0.5): NodePersonality => {
+  if (typeof window === 'undefined') {
+    // Return stable values for server-side rendering
+    return {
+      mood: sentiment > 0 ? 'positive' : sentiment < 0 ? 'negative' : 'neutral',
+      energy: intensity,
+      color: `hsl(30, 80%, 80%)`,
+      size: 0.5,
+      velocity: { x: 0, y: 0, z: 0 },
+      sentiment,
+      intensity
+    };
+  }
+
   // Generate pastel pink/orange colors
-  const baseHue = 15 + Math.random() * 25; // Orange base (15-40)
+  const baseHue = 15 + Math.random() * 25;
   const isRosy = Math.random() > 0.5;
-  const hue = isRosy ? (340 + Math.random() * 30) : baseHue; // Mix of pinks (340-370) and oranges
-  const saturation = 70 + intensity * 20; // Softer saturation for pastels
-  const lightness = 75 + intensity * 15; // Higher lightness for pastels
+  const hue = isRosy ? (340 + Math.random() * 30) : baseHue;
+  const saturation = 70 + intensity * 20;
+  const lightness = 75 + intensity * 15;
   
   return {
     mood: sentiment > 0 ? 'positive' : sentiment < 0 ? 'negative' : 'neutral',
     energy: intensity,
     color: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
-    size: 0.3 + intensity * 0.4, // Slightly smaller nodes
+    size: 0.3 + intensity * 0.4,
     velocity: {
-      x: (Math.random() - 0.5) * 0.1, // Slower movement
+      x: (Math.random() - 0.5) * 0.1,
       y: (Math.random() - 0.5) * 0.1,
       z: (Math.random() - 0.5) * 0.1
     },
@@ -190,12 +207,20 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
   const lastUpdateRef = useRef<number>(0);
   const pusherRef = useRef<Pusher | null>(null);
   const channelRef = useRef<Channel | null>(null);
+  const [isClient, setIsClient] = useState(false);
   const [quaternion, setQuaternion] = useState<[number, number, number, number]>(
     initialState?.quaternion || [1, 0, 0, 0]
   );
 
-  // Initialize nodes
+  // Set isClient to true once component mounts
   useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  // Initialize nodes only on client side
+  useEffect(() => {
+    if (!isClient) return;
+
     // Create initial nodes in a more organic pattern
     for (let i = 0; i < INITIAL_NODES; i++) {
       const angle = (i / INITIAL_NODES) * Math.PI * 2;
@@ -207,7 +232,7 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
       ];
       const personality = generatePersonality(
         Math.random() * 2 - 1,
-        0.3 + Math.random() * 0.4 // More moderate intensities
+        0.3 + Math.random() * 0.4
       );
       nodesRef.current.push(new Node(position, personality));
     }
@@ -238,10 +263,12 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
         others[i].connections.push(node);
       }
     });
-  }, []);
+  }, [isClient]);
 
-  // Animation loop
+  // Animation loop - only run on client side
   useEffect(() => {
+    if (!isClient) return;
+
     let lastTime = performance.now();
     
     const animate = () => {
@@ -295,7 +322,7 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, []);
+  }, [isClient]);
 
   // Set up Pusher subscription with proper cleanup
   useEffect(() => {
@@ -368,7 +395,7 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
   return (
     <canvas 
       ref={canvasRef} 
-      className={className}
+      className={`vibe-entity ${className || ''}`}
       style={{ 
         width: '100%',
         height: '100%',

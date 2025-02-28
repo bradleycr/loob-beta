@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, FC } from 'react';
 import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
@@ -82,7 +82,7 @@ interface ProfileProps {
   setActiveLoobricate?: (loobricate: Loobricate) => void;
 }
 
-export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
+export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
   const { 
     userId, 
     pseudonym,
@@ -100,10 +100,11 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
     setActiveLoobricate: globalSetActiveLoobricate
   } = useGlobalState();
 
+  // Initialize state with empty arrays and proper types
   const [entries, setEntries] = useState<Entry[]>([]);
   const [recentDiscoveries, setRecentDiscoveries] = useState<any[]>([]);
-  const [routeMessage, setRouteMessage] = useState('');
-  const [showDailyDumpModal, setShowDailyDumpModal] = useState(false);
+  const [routeMessage, setRouteMessage] = useState<string>('');
+  const [showDailyDumpModal, setShowDailyDumpModal] = useState<boolean>(false);
   const [showDailyQuestModal, setShowDailyQuestModal] = useState(false);
   const [loadingState, setLoadingState] = useState<'idle' | 'loading' | 'error' | 'success'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -125,14 +126,6 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
-
-  // Add state for client-side rendering
-  const [isClient, setIsClient] = useState(false);
-
-  // Use useEffect to mark when component is mounted on client
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
 
   // Add function to refresh entries
   const refreshEntries = useCallback(async () => {
@@ -181,22 +174,30 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
           return null;
         }
         
+        // Convert to Loobricate type
         return {
           id: loobricate.id,
           name: loobricate.name,
           description: loobricate.description || '',
-          address: loobricate.address || '',
+          address: loobricate.address || '',  // Use existing address or empty string
           adminUsername: loobricate.adminUsername || '',
           tags: loobricate.tags || [],
-          type: loobricate.type || 'community',
+          type: (loobricate.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
           members: loobricate.members || [],
           admins: loobricate.admins || [],
           email: undefined,
-          location: undefined
+          location: undefined,
+          dataType: 'loobricate' as const,
+          isLoobricate: true,
+          role: loobricate.admins?.includes(userId || '') ? 'admin' : 'member',
+          profilePhoto: loobricate.profilePhoto,
+          profilePhotoPath: loobricate.profilePhotoPath,
+          coverPhoto: loobricate.coverPhoto,
+          coverPhotoPath: loobricate.coverPhotoPath
         } as Loobricate;
       })
       .filter((l): l is NonNullable<typeof l> => l !== null)
-  , [rawConnectedLoobricates]);
+  , [rawConnectedLoobricates, userId]);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -276,21 +277,24 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
   }, [userId, isAnonymous, hasLoadedInitialData, pseudonym, email, phone, rawConnectedLoobricates, setUserState]);
 
   // Add effect to check if user has dumped today
-  useEffect(() => {
-    const checkDumpStatus = async () => {
-      if (!userId || userId.startsWith('anon-')) return;
-      
-      try {
-        const response = await fetch(`/api/daily-dumps/today?userId=${userId}`);
-        const data = await response.json();
-        setHasDumpedToday(data.hasDumped);
-      } catch (error) {
-        console.error('Error checking dump status:', error);
+  const checkDumpStatus = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const response = await fetch(`/api/daily-dumps/today?userId=${encodeURIComponent(userId)}`);
+      if (!response.ok) {
+        throw new Error('Failed to check dump status');
       }
-    };
-
-    checkDumpStatus();
+      const data = await response.json();
+      setHasDumpedToday(data?.hasDumped ?? false);
+    } catch (error) {
+      console.error('Error checking dump status:', error);
+      setHasDumpedToday(false);
+    }
   }, [userId]);
+
+  useEffect(() => {
+    checkDumpStatus();
+  }, [checkDumpStatus]);
 
   // Log Out Button Handler
   const handleLogOut = () => {
@@ -304,23 +308,39 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
   };
 
   // Update the handleLoobricateClick function
-  const handleLoobricateClick = useCallback((loobricate: Loobricate) => {
-    console.log('Loobricate clicked:', loobricate);
-    const enrichedLoobricate = {
-      ...loobricate,
-      dataType: 'loobricate' as const,
-      isLoobricate: true,
-      role: loobricate.admins?.includes(userId || '') ? 'admin' as const : 'member' as const
-    };
-    
-    if (toggleView && setActiveLoobricate) {
-      setActiveLoobricate(enrichedLoobricate);
-      toggleView('LoobricateProfile');
-    } else if (globalSetActiveLoobricate) {
-      globalSetActiveLoobricate(enrichedLoobricate);
-      setView('LoobricateProfile');
+  const handleLoobricateClick = async (loobricate: Loobricate) => {
+    try {
+      setIsLoobricateLoading(true);
+      const response = await fetch(`/api/auth/loobricate-auth`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: loobricate.adminUsername,
+          loobricateId: loobricate.id
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to authenticate with loobricate');
+      }
+
+      const data = await response.json();
+      setSelectedLoobricate(data);
+      setShowLoobricateModal(true);
+      if (globalSetActiveLoobricate) {
+        globalSetActiveLoobricate(data);
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to authenticate with loobricate';
+      alert(errorMessage);
+      console.error('Error authenticating with loobricate:', error);
+    } finally {
+      setIsLoobricateLoading(false);
     }
-  }, [toggleView, setActiveLoobricate, globalSetActiveLoobricate, setView, userId]);
+  };
 
   // Add effect to load entries when view becomes active
   useEffect(() => {
@@ -468,20 +488,22 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
     }
   };
 
-  if (!isClient) {
-    return (
-      <div className="profile-root">
-        <div className="profile-container">
-          <div className="profile-content">
-            <div className="loading-container">
-              <div className="loading-spinner"></div>
-              <p className="loading-text">Loading profile...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Update the useEffect for loading entries
+  useEffect(() => {
+    const loadEntries = async () => {
+      try {
+        const response = await fetch('/api/user-listings');
+        if (response.ok) {
+          const data = await response.json();
+          setEntries(data.entries || []);
+        }
+      } catch (error) {
+        console.error('Failed to load entries:', error);
+      }
+    };
+    
+    loadEntries();
+  }, []);
 
   return (
     <div className="profile-root">
@@ -519,15 +541,17 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
                         loading="lazy"
                       />
                     ) : (
-                      <span>{loobricate.name.charAt(0).toUpperCase()}</span>
+                      loobricate.name.charAt(0).toUpperCase()
                     )}
                   </div>
                   <div className="badge-name">{loobricate.name}</div>
-                  {userId && loobricate.admins?.includes(userId) && (
+                  {loobricate.admins && Array.isArray(loobricate.admins) && userId && 
+                    loobricate.admins.some(adminId => adminId === userId) && (
                     <div className="admin-indicator">Admin</div>
                   )}
                 </div>
               ))}
+              {/* Add Loobricate button */}
               <button
                 className="btn-primary add-loobricate-button"
                 onClick={() => setView('AddEntry')}
@@ -622,7 +646,7 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
                 </button>
               </div>
             </div>
-            <div className="entries-grid">
+            <div className="entries-grid" data-testid="entries-grid">
               {isEntriesLoading ? (
                 <div className="loading-container">
                   <div className="loading-spinner"></div>
@@ -698,8 +722,8 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
         </div>
       )}
 
-      {editingEntry && isEditModalOpen && (
-        <div className="modal-overlay visible" role="dialog">
+      {isEditModalOpen && editingEntry && (
+        <div role="dialog" aria-modal="true" aria-labelledby="edit-entry-title">
           <EditEntryModal
             entry={editingEntry}
             onClose={() => {
@@ -708,6 +732,17 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
             }}
             onSubmit={handleEditSubmit}
             isUpdating={isUpdating}
+          />
+        </div>
+      )}
+
+      {showLoobricateModal && selectedLoobricate && (
+        <div className="modal-overlay visible">
+          <LoobricateProfile
+            loobricate={selectedLoobricate}
+            onClose={handleModalClose}
+            isAdmin={selectedLoobricate.admins?.includes(userId || '')}
+            onUpdate={handleLoobricateUpdate}
           />
         </div>
       )}

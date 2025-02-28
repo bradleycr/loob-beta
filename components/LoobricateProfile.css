@@ -1544,4 +1544,106 @@
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1.5rem;
   margin-bottom: 2rem;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.login-modal {
+  background: var(--background-color, #1a1a1a);
+  border-radius: 8px;
+  padding: 2rem;
+  width: 100%;
+  max-width: 400px;
+  position: relative;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.login-modal .close-button {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: var(--text-color, #ffffff);
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.login-modal .close-button:hover {
+  opacity: 1;
+}
+
+.login-modal h2 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text-color, #ffffff);
+}
+
+.login-modal .form-group {
+  margin-bottom: 1rem;
+}
+
+.login-modal label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--text-color, #ffffff);
+  font-size: 0.875rem;
+}
+
+.login-modal input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 4px;
+  background: var(--input-background, #2a2a2a);
+  color: var(--text-color, #ffffff);
+  font-size: 1rem;
+}
+
+.login-modal input:focus {
+  outline: none;
+  border-color: var(--primary-color, #ff6b6b);
+  box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.2);
+}
+
+.login-modal .error-message {
+  color: var(--error-color, #ff4444);
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.login-modal .submit-button {
+  width: 100%;
+  padding: 0.75rem;
+  background: linear-gradient(to right, var(--brand-peach, #ff6b6b), var(--brand-rose, #ff8787));
+  color: var(--dark-text, #1a1a1a);
+  border: none;
+  border-radius: 4px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.login-modal .submit-button:hover {
+  opacity: 0.9;
+}
+
+.login-modal .submit-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 } 

@@ -272,6 +272,17 @@ interface MapProps {
   onShowLoobricate?: (loobricate: any) => void;
 }
 
+// Add this function before the Map component
+const getStableCoords = (index: number): [number, number] => {
+  // Use a deterministic pattern based on index
+  const angle = (index / 10) * Math.PI * 2;
+  const radius = 0.1;
+  return [
+    13.405 + Math.cos(angle) * radius,
+    52.52 + Math.sin(angle) * radius
+  ];
+};
+
 export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   const globalState = useContext(GlobalStateContext);
   if (!globalState) throw new Error('Map must be used within a GlobalStateProvider');
@@ -312,6 +323,9 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   // Add new state for survey modal
   const [showSurveyModal, setShowSurveyModal] = useState(false);
 
+  // Add state for randomized nodes
+  const [randomizedNodes, setRandomizedNodes] = useState<MapNode[]>([]);
+
   // Add debug logging for photo data
   useEffect(() => {
     if (previewNode) {
@@ -342,18 +356,12 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
 
         if (!isMounted) return;
 
-        function getRandomCoordsNearBerlin(): [number, number] {
-          const lon = 13.2 + Math.random() * 0.5;
-          const lat = 52.4 + Math.random() * 0.4;
-          return [lon, lat];
-        }
-
-        // Process all nodes in one batch
+        // Process all nodes with stable coordinates first
         const allNodes = [
-          ...libraryData.map((entry: any) => {
-            const [lon, lat] = getRandomCoordsNearBerlin();
+          ...libraryData.map((entry: any, index: number) => {
+            const [lon, lat] = getStableCoords(index);
             return {
-              id: entry.document_id || `temp-${Math.random()}`,
+              id: entry.document_id || `stable-${index}`,
               lat,
               lon,
               label: entry.title ?? "Untitled Entry",
@@ -379,9 +387,9 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
           }),
           ...state.connectedLoobricates
             .filter(loobricate => loobricate.name?.trim())
-            .map((loobricate: Loobricate) => {
+            .map((loobricate: Loobricate, index: number) => {
               if (!loobricate.name?.trim()) return null;
-              const [lon, lat] = getRandomCoordsNearBerlin();
+              const [lon, lat] = getStableCoords(libraryData.length + index);
               return {
                 id: loobricate.id,
                 lat,
@@ -420,6 +428,25 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
       isMounted = false;
     };
   }, [state.connectedLoobricates]);
+
+  // Add effect to randomize coordinates after initial render
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
+    function getRandomCoordsNearBerlin(): [number, number] {
+      const lon = 13.2 + Math.random() * 0.5;
+      const lat = 52.4 + Math.random() * 0.4;
+      return [lon, lat];
+    }
+
+    // Only randomize coordinates on the client side
+    const randomizedNodes = nodes.map(node => ({
+      ...node,
+      ...getRandomCoordsNearBerlin()
+    }));
+
+    setRandomizedNodes(randomizedNodes);
+  }, [nodes]);
 
   /**
    * 2) Adjust sidebar on window resize
@@ -491,19 +518,17 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     mapInstanceRef.current = mapInstance.current;
   }, [mapInstance.current]);
 
-  /**
-   * 4) Whenever `nodes` changes, we remove old markers and add new ones.
-   */
+  // Use randomizedNodes instead of nodes for rendering markers
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map) return;
+    if (!map || !randomizedNodes.length) return;
 
     // Remove existing markers
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
 
-    // Process nodes into clusters
-    const { loobricates, orphanedNodes } = processNodesIntoClusters(nodes);
+    // Process nodes into clusters using randomizedNodes instead of nodes
+    const { loobricates, orphanedNodes } = processNodesIntoClusters(randomizedNodes);
 
     // Create markers for each cluster
     loobricates.forEach((cluster) => {
@@ -569,7 +594,7 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
     };
-  }, [nodes]);
+  }, [randomizedNodes]);
 
   /**
    * 5) Geolocation logic

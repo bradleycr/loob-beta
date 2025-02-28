@@ -7,6 +7,10 @@ import '@testing-library/jest-dom';
 // Mock the fetch function
 global.fetch = jest.fn();
 
+// Mock functions for view and loobricate management
+const mockSetView = jest.fn();
+const mockGlobalSetActiveLoobricate = jest.fn();
+
 // Mock the DailyDump component
 jest.mock('../DailyDump', () => ({
   DailyDump: ({ isOpen, onClose, onDumpComplete }: any) => (
@@ -119,6 +123,7 @@ describe('Profile Component', () => {
     // Reset all mocks before each test
     jest.clearAllMocks();
     (global.fetch as jest.Mock).mockReset();
+    jest.useFakeTimers();
     
     // Mock the fetch calls with more specific responses
     (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
@@ -166,6 +171,10 @@ describe('Profile Component', () => {
         json: () => Promise.resolve({})
       });
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('renders the profile with user information', async () => {
@@ -259,7 +268,7 @@ describe('Profile Component', () => {
 
     // Wait for entries to load
     await waitFor(() => {
-      expect(screen.getByText('Test Entry 1')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /recent entries/i })).toBeInTheDocument();
     });
 
     // Find all edit buttons
@@ -269,7 +278,7 @@ describe('Profile Component', () => {
     // Click the first edit button
     fireEvent.click(editButtons[0]);
 
-    // Verify the edit modal opens
+    // Verify the edit modal opens with correct role
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -425,6 +434,292 @@ describe('Profile Component', () => {
         role: 'admin'
       }));
       expect(mockSetView).toHaveBeenCalledWith('LoobricateProfile');
+    });
+  });
+
+  it('handles the complete edit entry flow', async () => {
+    // Mock the PATCH request for updating an entry
+    (global.fetch as jest.Mock).mockImplementation(async (url: string, options: any) => {
+      if (url.includes('/api/entries/') && options.method === 'PATCH') {
+        const body = JSON.parse(options.body);
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            ...mockEntries[0],
+            ...body
+          })
+        });
+      }
+      // Return default mock responses for other requests
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ entries: mockEntries })
+      });
+    });
+
+    await act(async () => {
+      render(
+        <GlobalStateProvider>
+          <Profile />
+        </GlobalStateProvider>
+      );
+    });
+
+    // Wait for entries to load
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /recent entries/i })).toBeInTheDocument();
+    });
+
+    // Click edit button on first entry
+    const editButtons = screen.getAllByText('Edit');
+    fireEvent.click(editButtons[0]);
+
+    // Verify modal is visible
+    const modal = screen.getByRole('dialog');
+    expect(modal).toBeInTheDocument();
+
+    // Make changes in the form
+    const titleInput = screen.getByDisplayValue('Test Entry 1');
+    const descriptionInput = screen.getByDisplayValue('Test Description 1');
+    const statusSelect = screen.getByTestId('status-select');
+
+    fireEvent.change(titleInput, { target: { value: 'Updated Entry 1' } });
+    fireEvent.change(descriptionInput, { target: { value: 'Updated Description 1' } });
+    fireEvent.change(statusSelect, { target: { value: 'unavailable' } });
+
+    // Submit the form
+    const submitButton = screen.getByText('Save Changes');
+    fireEvent.click(submitButton);
+
+    // Verify the PATCH request was made with correct data
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/entries/entry-1',
+        expect.objectContaining({
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            title: 'Updated Entry 1',
+            description: 'Updated Description 1',
+            status: 'unavailable',
+            photos: ['https://test.com/photo1.jpg'],
+            location: 'Test Location'
+          })
+        })
+      );
+    });
+
+    // Verify the entry was updated in the UI
+    await waitFor(() => {
+      expect(screen.getByText('Updated Entry 1')).toBeInTheDocument();
+    });
+
+    // Verify modal is closed
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('handles errors during entry update', async () => {
+    // Mock the PATCH request to fail
+    (global.fetch as jest.Mock).mockImplementation(async (url: string, options: any) => {
+      if (url.includes('/api/entries/') && options.method === 'PATCH') {
+        return Promise.resolve({
+          ok: false,
+          json: () => Promise.resolve({ error: 'Failed to update entry' })
+        });
+      }
+      // Return default mock responses for other requests
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          user: {
+            pseudonym: 'TestUser',
+            email: 'test@example.com',
+            phone: '+1234567890'
+          },
+          entries: mockEntries,
+          discoveries: mockDiscoveries
+        })
+      });
+    });
+
+    const mockAlert = jest.spyOn(window, 'alert').mockImplementation(() => {});
+
+    await act(async () => {
+      render(
+        <GlobalStateProvider>
+          <Profile />
+        </GlobalStateProvider>
+      );
+    });
+
+    // Wait for entries grid to be rendered
+    await waitFor(() => {
+      expect(screen.getByTestId('entries-grid')).toBeInTheDocument();
+    });
+
+    // Wait for entries to load
+    await waitFor(() => {
+      expect(screen.getByText('Test Entry 1')).toBeInTheDocument();
+    });
+
+    // Click edit button on first entry
+    const editButtons = screen.getAllByText('Edit');
+    fireEvent.click(editButtons[0]);
+
+    // Make a change and submit
+    const titleInput = screen.getByDisplayValue('Test Entry 1');
+    fireEvent.change(titleInput, { target: { value: 'Updated Entry 1' } });
+    
+    const submitButton = screen.getByText('Save Changes');
+    fireEvent.click(submitButton);
+
+    // Verify error handling
+    await waitFor(() => {
+      expect(mockAlert).toHaveBeenCalledWith('Failed to update entry');
+      expect(screen.getByRole('dialog')).toBeInTheDocument(); // Modal should stay open
+    });
+
+    mockAlert.mockRestore();
+  });
+
+  it('handles loading state and data fetching correctly', async () => {
+    // Mock the fetch responses
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes('/api/profile')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            user: {
+              pseudonym: 'TestUser',
+              email: 'test@example.com',
+              phone: '+1234567890'
+            },
+            entries: mockEntries,
+            discoveries: mockDiscoveries
+          })
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
+    });
+
+    await act(async () => {
+      render(
+        <GlobalStateProvider>
+          <Profile />
+        </GlobalStateProvider>
+      );
+    });
+
+    // Check loading state
+    expect(screen.getByText('TestUser')).toBeInTheDocument();
+    
+    // Wait for entries grid
+    await waitFor(() => {
+      expect(screen.getByTestId('entries-grid')).toBeInTheDocument();
+    });
+
+    // Verify entries are loaded
+    await waitFor(() => {
+      expect(screen.getByText('Test Entry 1')).toBeInTheDocument();
+      expect(screen.getByText('Test Entry 2')).toBeInTheDocument();
+    });
+  });
+
+  it('handles loobricate data conversion correctly', async () => {
+    const mockLoobricate = {
+      id: 'test-loobricate-1',
+      name: 'Test Loobricate',
+      description: 'Test Description',
+      address: '123 Test St, Berlin',
+      adminUsername: 'test-admin',
+      tags: ['test'],
+      type: 'venue' as const,
+      members: ['member1'],
+      admins: ['test-user'],
+      dataType: 'loobricate' as const,
+      isLoobricate: true
+    };
+
+    await act(async () => {
+      render(
+        <GlobalStateProvider initialState={{
+          userId: 'test-user',
+          pseudonym: 'TestUser',
+          isAnonymous: false,
+          connectedLoobricates: [mockLoobricate]
+        }}>
+          <Profile />
+        </GlobalStateProvider>
+      );
+    });
+
+    // Verify loobricate badge is rendered correctly
+    await waitFor(() => {
+      const badge = screen.getByRole('button', { name: /view test loobricate profile/i });
+      expect(badge).toBeInTheDocument();
+      expect(badge).toHaveTextContent('Test Loobricate');
+      expect(badge).toHaveTextContent('Admin');
+    });
+  });
+
+  it('handles entries refresh correctly', async () => {
+    let fetchCount = 0;
+    (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes('/api/user-listings')) {
+        fetchCount++;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ 
+            entries: fetchCount === 1 ? mockEntries : [
+              ...mockEntries,
+              {
+                id: 'entry-3',
+                title: 'New Test Entry',
+                description: 'New Description',
+                offeringType: 'venue',
+                photos: [],
+                createdAt: '2024-02-28T00:00:00Z',
+                status: 'available',
+                loobricateId: 'test-loobricate-1',
+                createdBy: 'test-user',
+                creatorPseudonym: 'TestUser'
+              }
+            ]
+          })
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({})
+      });
+    });
+
+    await act(async () => {
+      render(
+        <GlobalStateProvider>
+          <Profile />
+        </GlobalStateProvider>
+      );
+    });
+
+    // Wait for initial entries
+    await waitFor(() => {
+      expect(screen.getByText('Test Entry 1')).toBeInTheDocument();
+    });
+
+    // Force a refresh
+    await act(async () => {
+      jest.advanceTimersByTime(30000); // Advance past the refresh interval
+    });
+
+    // Verify new entry appears
+    await waitFor(() => {
+      expect(screen.getByText('New Test Entry')).toBeInTheDocument();
     });
   });
 });

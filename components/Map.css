@@ -2,33 +2,22 @@
    FULL SCREEN MAP CONTAINER
 ============================ */
 .map-container {
-  position: fixed;
-  top: var(--header-height, 4rem);
-  left: 0;
-  right: 0;
-  bottom: var(--footer-height, 3rem);
-  width: 100vw;
-  height: calc(100vh - var(--header-height, 4rem) - var(--footer-height, 3rem));
+  position: relative;
+  width: 100%;
+  height: 100vh;
   overflow: hidden;
-  background: #1a1b26; /* Dark background to prevent white flash */
-  display: flex;
-  flex-direction: column;
-  touch-action: pan-x pan-y; /* Enable smooth touch scrolling */
-  -webkit-overflow-scrolling: touch; /* Smooth iOS scrolling */
-  z-index: 1;
 }
 
 .map-layer {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   z-index: 1;
-  touch-action: none;
-  background: #1a1b26;
 }
 
-/* Apply grayscale only to the actual map canvas */
+/* Apply grayscale to the map canvas */
 .map-layer canvas {
   filter: grayscale(100%);
 }
@@ -1546,181 +1535,114 @@
   }
 }
 
-/* Add a small arrow for reopening sidebar */
-.sidebar-toggle-mini {
-  position: fixed;
-  top: 20px;
-  left: 20px;
-  width: 32px;
-  height: 32px;
-  background: rgba(26, 27, 38, 0.95);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
-  z-index: 999;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s ease;
-}
-
-.sidebar-toggle-mini:hover {
-  transform: scale(1.1);
-}
-
-@media screen and (min-width: 769px) {
-  .sidebar-toggle-mini {
-    display: flex;
-  }
-  
-  .sidebar-container:not(.active) + .sidebar-toggle-mini {
-    display: flex;
-  }
-  
-  .sidebar-container.active + .sidebar-toggle-mini {
-    display: none;
-  }
-}
-
 /* Map Controls Container */
 .map-controls {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 16px;
+  bottom: 100px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   z-index: 1000;
 }
 
-/* Update tilt controller positioning */
+/* Tilt Controller */
 .tilt-controller {
   display: flex;
   flex-direction: column;
   gap: 8px;
   background: rgba(26, 27, 38, 0.95);
   padding: 8px;
-  border-radius: 8px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-/* Ensure controls are visible on desktop */
-@media screen and (min-width: 1024px) {
+.tilt-button {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.tilt-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Recenter Button */
+.recenter-button {
+  width: 40px;
+  height: 40px;
+  background: rgba(26, 27, 38, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+  color: white;
+}
+
+.recenter-button:hover {
+  transform: scale(1.05);
+  background: rgba(26, 27, 38, 0.98);
+}
+
+.recenter-button.not-centered {
+  animation: subtlePulse 2s infinite;
+}
+
+@keyframes subtlePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* Mobile Optimizations */
+@media (max-width: 768px) {
   .map-controls {
-    display: flex !important;
+    bottom: 80px;
   }
   
   .tilt-controller {
-    display: flex !important;
+    padding: 6px;
   }
   
+  .tilt-button,
   .recenter-button {
-    display: flex !important;
+    width: 36px;
+    height: 36px;
   }
 }
 
-/* Mobile adjustments */
-@media screen and (max-width: 768px) {
-  .map-controls {
-    bottom: 80px; /* Adjust for mobile spacing */
-  }
-}
-
-/* Update existing recenter button styles */
-.recenter-button {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  background: rgba(26, 27, 38, 0.95);
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(8px);
-  transition: all 0.3s ease;
-}
-
-/* Sidebar Toggle Tab */
-.toggle-sidebar {
-  position: fixed;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
+/* User Location Marker */
+.user-location-marker {
   width: 32px;
-  height: 80px;
+  height: 32px;
   background: rgba(26, 27, 38, 0.95);
-  border: none;
-  border-radius: 0 8px 8px 0;
-  color: white;
-  font-size: 20px;
-  cursor: pointer;
-  z-index: 999;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
-  transition: all 0.3s ease;
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
 }
 
-.toggle-sidebar:hover {
-  background: rgba(26, 27, 38, 0.98);
-  width: 36px;
-}
-
-/* Companion-specific styles */
-.companion-indicator.logis {
-  filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5)) brightness(1.2) saturate(1.2);
-}
-
-.companion-indicator.harmoni {
-  filter: drop-shadow(0 0 10px rgba(148, 255, 192, 0.5)) brightness(1.2) saturate(1.2);
-}
-
-.companion-indicator.nexus {
-  filter: drop-shadow(0 0 10px rgba(148, 192, 255, 0.5)) brightness(1.2) saturate(1.2);
-}
-
-.companion-indicator.base-loob {
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.5)) brightness(1.2);
-}
-
-/* Update floating animation */
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0) translateX(-50%);
-  }
-  50% {
-    transform: translateY(-10px) translateX(-50%);
-  }
-}
-
-.companion-indicator {
-  position: absolute;
-  top: -20px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 24px;
-  height: 24px;
-  background-image: url('/favicon.ico');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  filter: drop-shadow(0 0 10px rgba(255, 148, 148, 0.5));
-  animation: float 3s ease-in-out infinite;
-  z-index: 2;
-  pointer-events: none;
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-font-smoothing: antialiased;
+.user-location-marker::after {
+  content: '👤';
+  font-size: 20px;
+  line-height: 1;
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback } from "react";
+import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { FaMapMarkerAlt, FaUser, FaTools, FaUsers } from "react-icons/fa";
 import "./MapSidebar.css";
 import { useGlobalState } from './GlobalStateContext';
@@ -221,72 +221,108 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
     }
   };
 
+  // Add new refs and state for bottom sheet behavior
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const startY = useRef<number>(0);
+  const currentY = useRef<number>(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState<'minimal' | 'partial' | 'full'>('minimal');
+
+  // Touch event handlers for bottom sheet
+  const handleTouchStart = (e: React.TouchEvent) => {
+    startY.current = e.touches[0].clientY;
+    currentY.current = e.touches[0].clientY;
+    setIsDragging(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging || !sheetRef.current) return;
+    
+    const deltaY = e.touches[0].clientY - currentY.current;
+    currentY.current = e.touches[0].clientY;
+    
+    const sheet = sheetRef.current;
+    const newHeight = window.innerHeight - currentY.current;
+    
+    // Calculate height percentage
+    const heightPercentage = (newHeight / window.innerHeight) * 100;
+    
+    // Update sheet height state based on percentage
+    if (heightPercentage < 25) {
+      setSheetHeight('minimal');
+    } else if (heightPercentage < 75) {
+      setSheetHeight('partial');
+    } else {
+      setSheetHeight('full');
+    }
+  };
+
+  const handleTouchEnd = () => {
+    setIsDragging(false);
+    
+    // Snap to nearest position
+    if (sheetHeight === 'minimal') {
+      toggleSidebar(false);
+    }
+  };
+
   return (
     <>
-      {/* Render search bar outside sidebar */}
-      <div className="search-bar-container">
-        <div className="search-bar-header">
-          <div className="search-input-container">
-            <input
-              type="text"
-              className="sidebar-input"
-              placeholder="Search your loobricates and offerings..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        </div>
+      {/* Floating search bar */}
+      <div className="floating-search-bar">
+        <input
+          type="text"
+          className="search-input"
+          placeholder="Search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
       </div>
 
-      <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
-        <button
-          className="toggle-sidebar"
-          onClick={() => toggleSidebar(true)}
-          aria-label="Open sidebar"
-        />
-        <div className={`sidebar-content`}>
-          <div className="sidebar-header">
-            <button
-              className="sidebar-close"
-              onClick={() => toggleSidebar(false)}
-              aria-label="Close sidebar"
+      {/* Bottom sheet */}
+      <div 
+        ref={sheetRef}
+        className={`bottom-sheet ${sidebarActive ? "active" : ""} ${sheetHeight} ${isDragging ? "dragging" : ""}`}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* Pull indicator */}
+        <div className="pull-indicator">
+          <div className="pull-indicator-bar" />
+        </div>
+
+        <div className="bottom-sheet-content">
+          <div className="search-by-container">
+            <select
+              className="explore-dropdown"
+              value={selectedLoobricate || ""}
+              onChange={handleLoobricateChange}
             >
-              ×
-            </button>
-            
-            <div className="search-by-container">
-              <h3 className="search-by-title">Your Loobricates</h3>
-              <select
-                className="explore-dropdown"
-                value={selectedLoobricate || ""}
-                onChange={handleLoobricateChange}
-              >
-                <option key="select-default" value="">Select Loobricate</option>
-                <option key="select-all" value="All">All My Loobricates</option>
-                {connectedLoobricates
-                  .filter(loobricate => loobricate.name?.trim())
-                  .map((loobricate, index) => (
-                    <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
-                      {loobricate.name || 'Unnamed Loobricate'}
-                    </option>
-                  ))}
-              </select>
-              {typeSelectionIcons}
-            </div>
+              <option key="select-default" value="">Select Loobricate</option>
+              <option key="select-all" value="All">All My Loobricates</option>
+              {connectedLoobricates
+                .filter(loobricate => loobricate.name?.trim())
+                .map((loobricate, index) => (
+                  <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
+                    {loobricate.name || 'Unnamed Loobricate'}
+                  </option>
+                ))}
+            </select>
+            {typeSelectionIcons}
           </div>
 
-          <div className="sidebar-list">
+          <div className="bottom-sheet-list">
             {filteredNodes.length > 0 ? (
               filteredNodes.map((node) => (
                 <div
                   key={node.id}
-                  className="sidebar-item"
+                  className="list-item"
                   onClick={() => handleNodeSelect(node)}
-                  style={{ cursor: "pointer" }}
                 >
-                  <div className="sidebar-item-content">
-                    <div className="sidebar-item-title">{node.label}</div>
-                    <div className="sidebar-item-description">{node.details}</div>
+                  <div className="list-item-content">
+                    <div className="list-item-title">{node.label}</div>
+                    <div className="list-item-description">{node.details}</div>
                   </div>
                   <button
                     className="more-info-btn"

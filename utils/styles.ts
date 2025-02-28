@@ -11,11 +11,11 @@ export function cn(...classes: (string | undefined | null | false)[]) {
     size?: 'sm' | 'md' | 'lg';
     className?: string;
   }) {
-    const components = require('../styles/components').default;
+    const { buttonBase, buttonVariants, buttonSizes } = require('../styles/components').default;
     return cn(
-      components.button.base,
-      components.button[variant],
-      components.button.sizes[size],
+      buttonBase,
+      buttonVariants[variant],
+      buttonSizes[size],
       className
     );
   }
@@ -29,11 +29,11 @@ export function cn(...classes: (string | undefined | null | false)[]) {
     state?: 'error' | 'success';
     className?: string;
   }) {
-    const components = require('../styles/components').default;
+    const { inputBase, inputSizes, inputStates } = require('../styles/components').default;
     return cn(
-      components.input.base,
-      components.input.sizes[size],
-      state && components.input.states[state],
+      inputBase,
+      inputSizes[size],
+      state && inputStates[state],
       className
     );
   }
@@ -43,12 +43,12 @@ export function cn(...classes: (string | undefined | null | false)[]) {
   }: {
     className?: string;
   }) {
-    const components = require('../styles/components').default;
+    const { modalOverlay, modalContainer, modalTitle, modalContent } = require('../styles/components').default;
     return {
-      overlay: cn(components.modal.overlay),
-      container: cn(components.modal.container, className),
-      title: cn(components.modal.title),
-      content: cn(components.modal.content),
+      overlay: cn(modalOverlay),
+      container: cn(modalContainer, className),
+      title: cn(modalTitle),
+      content: cn(modalContent),
     };
   }
   
@@ -57,12 +57,12 @@ export function cn(...classes: (string | undefined | null | false)[]) {
   }: {
     className?: string;
   }) {
-    const components = require('../styles/components').default;
+    const { cardBase, cardHeader, cardContent, cardFooter } = require('../styles/components').default;
     return {
-      base: cn(components.card.base, className),
-      header: cn(components.card.header),
-      content: cn(components.card.content),
-      footer: cn(components.card.footer),
+      base: cn(cardBase, className),
+      header: cn(cardHeader),
+      content: cn(cardContent),
+      footer: cn(cardFooter),
     };
   }
   
@@ -73,10 +73,10 @@ export function cn(...classes: (string | undefined | null | false)[]) {
     color?: 'primary' | 'secondary' | 'neutral';
     className?: string;
   }) {
-    const components = require('../styles/components').default;
+    const { tagBase, tagColors } = require('../styles/components').default;
     return cn(
-      components.tag.base,
-      components.tag.colors[color],
+      tagBase,
+      tagColors[color],
       className
     );
   } 

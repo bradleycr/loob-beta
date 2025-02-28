@@ -1,7 +1,7 @@
 // settings.tsx
 "use client";
 
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import StickDashboard from "./StickDashboard";
@@ -42,6 +42,9 @@ interface TelegramLinkCode {
   code: string;
   expiresAt: Date;
 }
+
+// Add this utility function for stable IDs
+const generateStableId = (prefix: string, index: number) => `${prefix}-${index}`;
 
 export const Settings: React.FC<Props> = ({
   isOpen,
@@ -304,12 +307,13 @@ export const Settings: React.FC<Props> = ({
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
 
-  // Function to generate a unique collaboration ID
-  const generateCollaborationId = () => {
+  // Modify the generateCollaborationId function to be client-side only
+  const generateCollaborationId = useCallback(() => {
+    if (typeof window === 'undefined') return '';
     return `smorg-${Math.random().toString(36).substring(2, 9)}`;
-  };
+  }, []);
   
-  // Start a new collaboration session
+  // Modify the startCollaboration function
   const startCollaboration = () => {
     if (!partnerName) {
       setCollaborationError('Please enter your partner\'s name');
@@ -318,9 +322,11 @@ export const Settings: React.FC<Props> = ({
     
     setCollaborationStatus('creating');
     
-    // Create a new collaboration ID
-    const newCollabId = generateCollaborationId();
-    setCollaborationId(newCollabId);
+    // Only generate collaboration ID on client side
+    if (typeof window !== 'undefined') {
+      const newCollabId = generateCollaborationId();
+      setCollaborationId(newCollabId);
+    }
     
     // In a real implementation, this would save to a database or server
     // For now, we'll simulate with local state
@@ -340,7 +346,7 @@ export const Settings: React.FC<Props> = ({
     }, 1000);
   };
   
-  // Join an existing collaboration
+  // Modify the joinCollaboration function to use stable initial values
   const joinCollaboration = () => {
     if (!partnerName) {
       setCollaborationError('Please enter your partner\'s name');
@@ -363,16 +369,17 @@ export const Settings: React.FC<Props> = ({
         setCollaborationStatus('active');
         setCollaborationError(null);
         
-        // Simulate receiving partner data
-        // In a real implementation, this would fetch from a server
-        setSmorgasbordItems(prev => 
-          prev.map(item => ({
-            ...item,
-            partnerStatus: ['yes', 'no', 'maybe', 'future'][Math.floor(Math.random() * 4)] as 'yes' | 'no' | 'maybe' | 'future',
-            partnerIntensity: Math.floor(Math.random() * 101),
-            partnerNotes: Math.random() > 0.5 ? `Some thoughts from ${partnerName}...` : ''
-          }))
-        );
+        // Use client-side effect for random values
+        if (typeof window !== 'undefined') {
+          setSmorgasbordItems(prev => 
+            prev.map(item => ({
+              ...item,
+              partnerStatus: ['yes', 'no', 'maybe', 'future'][Math.floor(Math.random() * 4)] as 'yes' | 'no' | 'maybe' | 'future',
+              partnerIntensity: Math.floor(Math.random() * 101),
+              partnerNotes: Math.random() > 0.5 ? `Some thoughts from ${partnerName}...` : ''
+            }))
+          );
+        }
       } else {
         setCollaborationStatus('error');
         setCollaborationError('Invalid collaboration code');
@@ -499,9 +506,11 @@ export const Settings: React.FC<Props> = ({
                 <div className="bg-gray-800 p-4 rounded-md">
                   {connectedLoobricates.length > 0 ? (
                     <ul className="space-y-2">
-                      {connectedLoobricates.map(loobricate => (
+                      {connectedLoobricates.map((loobricate, index) => (
                         <li 
-                          key={typeof loobricate === 'object' && loobricate !== null ? loobricate.id : `loobricate-${Math.random()}`}
+                          key={typeof loobricate === 'object' && loobricate !== null 
+                            ? loobricate.id 
+                            : generateStableId('loobricate', index)}
                           className="flex justify-between items-center p-2 bg-gray-700 rounded-md"
                         >
                           <div>
