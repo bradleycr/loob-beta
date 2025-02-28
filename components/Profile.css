@@ -1,4 +1,6 @@
+/* ============= Import Fonts ============= */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
 /* General Layout */
 .profile-root {
   width: 100%;
@@ -301,9 +303,11 @@
 .daily-actions {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  align-items: center;
-  margin: 2rem 0;
+  gap: 1.5rem;
+  padding: 1rem;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
 }
 
 /* Entries grid */
@@ -607,8 +611,11 @@
 .badges-container {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 1rem;
+  padding: 1.5rem;
+  margin-top: 1rem;
+  justify-content: flex-start;
+  align-items: center;
 }
 
 .loobricate-badge {
@@ -1143,4 +1150,25 @@
   .buttons-container {
     justify-content: flex-start;
   }
+}
+
+.btn-secondary,
+.btn-tertiary {
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  padding: 0.875rem 1.5rem;
+  border-radius: 1rem;
+  font-weight: 600;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-tertiary {
+  opacity: 1;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.btn-tertiary[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

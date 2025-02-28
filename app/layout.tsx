@@ -19,6 +19,7 @@ import "./globals.css";
 import { Inter, Space_Grotesk } from "next/font/google";
 import Head from 'next/head';
 import { CompanionSelection } from "../components/CompanionSelection";
+import { cn } from "../lib/utils";
 
 const inter = Inter({ subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ 
@@ -164,7 +165,12 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
       </Head>
-      <body className={`${inter.className} ${spaceGrotesk.variable} bg-background-primary ${isMobile ? 'mobile-view' : ''}`}>
+      <body className={cn(
+        inter.className,
+        spaceGrotesk.variable,
+        'bg-background-primary',
+        isMobile && 'mobile-view'
+      )}>
         <GlobalStateProvider>
           <ModalProvider>
             {isAdminRoute ? children : (

@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { poapService, POAPEvent } from '@/lib/services/poapService';
+import { poapService, POAPEventCreationParams } from '@/lib/services/poapService';
+import { 
+  createPOAPEvent, 
+  createPOAPMintLink, 
+  getPOAPEventByPOAPId 
+} from '@/lib/supabase';
 
 export const runtime = 'edge';
 
@@ -8,7 +13,8 @@ interface EventResponse {
   message: string;
   data?: {
     eventId?: string;
-    mintLinks?: string[];
+    eventDetails?: any;
+    mintLinks?: any[];
   };
 }
 
@@ -26,27 +32,83 @@ export async function POST(request: NextRequest): Promise<NextResponse<EventResp
     }
     
     // Prepare event data
-    const eventData: Partial<POAPEvent> = {
+    const eventData: POAPEventCreationParams = {
       name: body.name,
       description: body.description,
-      start_date: body.startDate || new Date().toISOString(),
-      end_date: body.endDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // Default 1 day
-      virtual_event: true,
+      start_date: body.startDate || new Date().toISOString().split('T')[0],
+      end_date: body.endDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      email: body.email || 'your-email@example.com', // In a real app, use the user's email
+      requested_codes: body.requestedCodes || 100,
+      virtual_event: body.virtualEvent !== undefined ? body.virtualEvent : true,
       private_event: body.privateEvent || false,
-      supply: body.supply || 100,
       city: body.city || '',
       country: body.country || '',
       event_url: body.eventUrl || '',
     };
     
-    // Create POAP event (in a real app, this would call the POAP API)
-    const eventId = await poapService.createEvent(eventData);
+    // If image data is provided, upload it
+    if (body.imageData) {
+      try {
+        const imageUrl = await poapService.uploadEventImage(body.imageData);
+        eventData.image_url = imageUrl;
+      } catch (error) {
+        console.error('Failed to upload event image:', error);
+        // Continue without image
+      }
+    }
+    
+    // Create POAP event
+    const eventResponse = await poapService.createEvent(eventData);
+    
+    // Store event in Supabase (if not already stored by the service)
+    try {
+      const existingEvent = await getPOAPEventByPOAPId(eventResponse.id);
+      
+      if (!existingEvent) {
+        await createPOAPEvent({
+          poap_id: eventResponse.id,
+          name: eventResponse.name,
+          description: eventResponse.description,
+          start_date: eventResponse.start_date,
+          end_date: eventResponse.end_date,
+          image_url: eventResponse.image_url,
+          secret: eventResponse.secret
+        });
+      }
+    } catch (dbError) {
+      console.error('Failed to store POAP event in database:', dbError);
+      // Continue anyway
+    }
     
     // Request mint links if specified
-    let mintLinks: string[] = [];
+    let mintLinks: any[] = [];
     if (body.requestMintLinks && body.mintLinkQuantity) {
-      const links = await poapService.requestMintLinks(eventId, body.mintLinkQuantity);
-      mintLinks = links.map(link => link.claim_url);
+      try {
+        const linksResponse = await poapService.requestMintLinks(
+          eventResponse.id, 
+          eventResponse.secret, 
+          body.mintLinkQuantity
+        );
+        mintLinks = linksResponse.links;
+        
+        // Store mint links in Supabase (if not already stored by the service)
+        try {
+          for (const link of mintLinks) {
+            await createPOAPMintLink({
+              event_id: eventResponse.id,
+              mint_link: link.claim_url,
+              qr_hash: link.qr_hash,
+              claimed: link.claimed
+            });
+          }
+        } catch (dbError) {
+          console.error('Failed to store POAP mint links in database:', dbError);
+          // Continue anyway
+        }
+      } catch (error) {
+        console.error('Failed to request mint links:', error);
+        // Continue without mint links
+      }
     }
     
     return NextResponse.json(
@@ -54,7 +116,15 @@ export async function POST(request: NextRequest): Promise<NextResponse<EventResp
         success: true,
         message: 'POAP event created successfully',
         data: {
-          eventId,
+          eventId: eventResponse.id,
+          eventDetails: {
+            id: eventResponse.id,
+            name: eventResponse.name,
+            description: eventResponse.description,
+            start_date: eventResponse.start_date,
+            end_date: eventResponse.end_date,
+            secret: eventResponse.secret
+          },
           mintLinks: mintLinks.length > 0 ? mintLinks : undefined
         }
       },
@@ -99,7 +169,8 @@ export async function GET(request: NextRequest): Promise<NextResponse<EventRespo
         success: true,
         message: 'Event details retrieved successfully',
         data: {
-          eventId: eventDetails.id
+          eventId: eventDetails.id,
+          eventDetails
         }
       },
       { status: 200 }

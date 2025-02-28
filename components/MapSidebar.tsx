@@ -222,42 +222,10 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
   };
 
   return (
-    <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
-      <button
-        className="toggle-sidebar"
-        onClick={() => toggleSidebar(true)}
-        aria-label="Open sidebar"
-      />
-      <div className={`sidebar-content`}>
-        <div className="sidebar-header">
-          <button
-            className="sidebar-close"
-            onClick={() => toggleSidebar(false)}
-            aria-label="Close sidebar"
-          >
-            ×
-          </button>
-          
-          <div className="search-by-container">
-            <h3 className="search-by-title">Your Loobricates</h3>
-            <select
-              className="explore-dropdown"
-              value={selectedLoobricate || ""}
-              onChange={handleLoobricateChange}
-            >
-              <option key="select-default" value="">Select Loobricate</option>
-              <option key="select-all" value="All">All My Loobricates</option>
-              {connectedLoobricates
-                .filter(loobricate => loobricate.name?.trim())
-                .map((loobricate, index) => (
-                  <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
-                    {loobricate.name || 'Unnamed Loobricate'}
-                  </option>
-                ))}
-            </select>
-            {typeSelectionIcons}
-          </div>
-
+    <>
+      {/* Render search bar outside sidebar */}
+      <div className="search-bar-container">
+        <div className="search-bar-header">
           <div className="search-input-container">
             <input
               type="text"
@@ -268,39 +236,78 @@ export const MapSidebar: React.FC<MapSidebarProps> = ({
             />
           </div>
         </div>
+      </div>
 
-        <div className="sidebar-list">
-          {filteredNodes.length > 0 ? (
-            filteredNodes.map((node) => (
-              <div
-                key={node.id}
-                className="sidebar-item"
-                onClick={() => handleNodeSelect(node)}
-                style={{ cursor: "pointer" }}
+      <div className={`sidebar-container ${sidebarActive ? "active" : ""}`}>
+        <button
+          className="toggle-sidebar"
+          onClick={() => toggleSidebar(true)}
+          aria-label="Open sidebar"
+        />
+        <div className={`sidebar-content`}>
+          <div className="sidebar-header">
+            <button
+              className="sidebar-close"
+              onClick={() => toggleSidebar(false)}
+              aria-label="Close sidebar"
+            >
+              ×
+            </button>
+            
+            <div className="search-by-container">
+              <h3 className="search-by-title">Your Loobricates</h3>
+              <select
+                className="explore-dropdown"
+                value={selectedLoobricate || ""}
+                onChange={handleLoobricateChange}
               >
-                <div className="sidebar-item-content">
-                  <div className="sidebar-item-title">{node.label}</div>
-                  <div className="sidebar-item-description">{node.details}</div>
-                </div>
-                <button
-                  className="more-info-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMoreInfo(node);
-                  }}
-                >
-                  More Info
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="empty-state">
-              <p>No items found in your loobricates</p>
+                <option key="select-default" value="">Select Loobricate</option>
+                <option key="select-all" value="All">All My Loobricates</option>
+                {connectedLoobricates
+                  .filter(loobricate => loobricate.name?.trim())
+                  .map((loobricate, index) => (
+                    <option key={`loobricate-${loobricate.id || index}`} value={loobricate.name}>
+                      {loobricate.name || 'Unnamed Loobricate'}
+                    </option>
+                  ))}
+              </select>
+              {typeSelectionIcons}
             </div>
-          )}
+          </div>
+
+          <div className="sidebar-list">
+            {filteredNodes.length > 0 ? (
+              filteredNodes.map((node) => (
+                <div
+                  key={node.id}
+                  className="sidebar-item"
+                  onClick={() => handleNodeSelect(node)}
+                  style={{ cursor: "pointer" }}
+                >
+                  <div className="sidebar-item-content">
+                    <div className="sidebar-item-title">{node.label}</div>
+                    <div className="sidebar-item-description">{node.details}</div>
+                  </div>
+                  <button
+                    className="more-info-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMoreInfo(node);
+                    }}
+                  >
+                    More Info
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="empty-state">
+                <p>No items found in your loobricates</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
 

@@ -1,351 +1,225 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { FaBroadcastTower, FaQrcode, FaCamera, FaCog } from 'react-icons/fa';
+import React, { useState, useEffect } from 'react';
+import { FaQrcode, FaEthereum, FaExternalLinkAlt, FaCheck } from 'react-icons/fa';
 import QRCode from 'react-qr-code';
 import axios from 'axios';
 import './POAPMinting.css';
 
 export interface Props {
   onClose: () => void;
+  dropId?: string; // Optional drop ID for specific events
+  dropName?: string; // Optional name for the drop
 }
 
-type StreamStatus = 'inactive' | 'connecting' | 'active' | 'error';
 type QRStatus = 'inactive' | 'generated' | 'scanned';
 type POAPStatus = 'inactive' | 'generating' | 'minted' | 'error';
+type ClaimMethod = 'qr' | 'direct';
 
-export const POAPMinting: React.FC<Props> = ({ onClose }) => {
-  // Stream state
-  const [streamStatus, setStreamStatus] = useState<StreamStatus>('inactive');
-  const [streamUrl, setStreamUrl] = useState<string>('');
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+interface POAPEvent {
+  id: string;
+  name: string;
+  description: string;
+  start_date: string;
+  end_date: string;
+  secret?: string;
+}
 
-  // QR code state
+interface MintLink {
+  id: string;
+  qr_hash: string;
+  claimed: boolean;
+  claim_url: string;
+}
+
+interface POAPDrop {
+  id: string;
+  name: string;
+}
+
+export const POAPMinting: React.FC<Props> = ({ 
+  onClose, 
+  dropId, 
+  dropName
+}) => {
   const [qrStatus, setQRStatus] = useState<QRStatus>('inactive');
-  const [qrCodeUrl, setQRCodeUrl] = useState<string>('');
-  const [qrData, setQrData] = useState<string>('');
+  const [poapStatus, setPOAPStatus] = useState<POAPStatus>('inactive');
+  const [claimMethod, setClaimMethod] = useState<ClaimMethod>('qr');
+  const [qrCodeData, setQRCodeData] = useState('');
+  const [mintedPOAPs, setMintedPOAPs] = useState<string[]>([]);
+  const [currentDrop, setCurrentDrop] = useState<POAPDrop | null>(null);
+  const [availableDrops, setAvailableDrops] = useState<POAPDrop[]>([]);
+  const [websocket, setWebsocket] = useState<WebSocket | null>(null);
 
-  // POAP state
-  const [poapStatus, setPoapStatus] = useState<POAPStatus>('inactive');
-  const [poapEventId, setPoapEventId] = useState<string>('');
-  const [mintLinks, setMintLinks] = useState<string[]>([]);
-  const [currentMintLinkIndex, setCurrentMintLinkIndex] = useState<number>(0);
-  const [mintedPOAPs, setMintedPOAPs] = useState<Array<{id: string, image: string, timestamp: Date}>>([]);
-  
-  // Settings state
-  const [eventName, setEventName] = useState<string>('Live Stream POAP Memories');
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [captureDelay, setCaptureDelay] = useState<number>(3);
-  
-  // Mock stream connection (in a real implementation, this would connect to a streaming service)
-  const connectToStream = useCallback(async () => {
-    try {
-      setStreamStatus('connecting');
-      
-      // In a real implementation, this would connect to RTMP, WebRTC, or other stream source
-      // For demo purposes, we'll use the webcam as our "stream"
-      if (videoRef.current && navigator.mediaDevices) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        setStreamStatus('active');
-      } else {
-        throw new Error('Video element or media devices not available');
+  useEffect(() => {
+    // Load available drops
+    const loadAvailableDrops = async () => {
+      try {
+        const response = await axios.get('/api/poap/drops');
+        if (response.data.success) {
+          setAvailableDrops(response.data.data.drops);
+        }
+      } catch (error) {
+        console.error('Failed to load POAP drops:', error);
       }
-    } catch (error) {
-      console.error('Stream connection error:', error);
-      setStreamStatus('error');
-    }
+    };
+    
+    loadAvailableDrops();
   }, []);
   
-  // Disconnect from stream
-  const disconnectFromStream = useCallback(() => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      const tracks = stream.getTracks();
-      tracks.forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    setStreamStatus('inactive');
+  useEffect(() => {
+    // Connect to websocket
+    const connectWebsocket = () => {
+      const ws = new WebSocket('wss://your-websocket-url');
+
+      ws.onopen = () => {
+        console.log('Websocket connected');
+      };
+
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        if (message.type === 'gif') {
+          // Received a GIF from the on-site team
+          const gifUrl = message.data.url;
+          const metadata = message.data.metadata;
+          handleReceivedGif(gifUrl, metadata);
+        }
+      };
+
+      ws.onclose = () => {
+        console.log('Websocket disconnected');
+        setWebsocket(null);
+      };
+
+      setWebsocket(ws);
+    };
+
+    connectWebsocket();
+
+    // Cleanup on unmount
+    return () => {
+      if (websocket) {
+        websocket.close();
+      }
+    };
   }, []);
-  
-  // Generate QR code for scanning
-  const generateQRCode = useCallback(() => {
-    // In a production app, this would create a unique claim URL or fetch from POAP API
-    const uniqueId = Math.random().toString(36).substring(2, 15);
-    const claimUrl = `${window.location.origin}/api/poap/claim?id=${uniqueId}`;
-    
-    setQrData(claimUrl);
-    setQRStatus('generated');
-  }, []);
-  
-  // Capture frame from video stream
-  const captureFrame = useCallback((): string | null => {
-    if (!videoRef.current || !canvasRef.current || streamStatus !== 'active') {
-      return null;
-    }
-    
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    
-    // Set canvas dimensions to match video
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    
-    // Draw current video frame to canvas
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    
-    // Convert canvas to data URL (JPEG format with 0.95 quality)
-    return canvas.toDataURL('image/jpeg', 0.95);
-  }, [streamStatus]);
-  
-  // Simulate QR code scan (in real implementation, this would be triggered by user scanning QR)
-  const simulateScan = useCallback(async () => {
-    if (qrStatus !== 'generated' || streamStatus !== 'active' || currentMintLinkIndex >= mintLinks.length) {
+
+  const handleReceivedGif = async (gifUrl: string, metadata: any) => {
+    console.log('Received GIF:', gifUrl);
+    console.log('Metadata:', metadata);
+
+    // TODO: Integrate with POAP API to mint the POAP with the custom GIF
+    // You can use the metadata (name, email, etc) to associate with the POAP
+    // Once minted, you can display the minted POAP or send the link to the user
+  };
+
+  const createOrLoadPOAPEvent = async () => {
+    if (!currentDrop) {
+      console.error('No POAP drop selected');
       return;
     }
     
-    setQRStatus('scanned');
-    setPoapStatus('generating');
-    
     try {
-      // Capture current frame as "moment"
-      const frameDataUrl = captureFrame();
-      if (!frameDataUrl) {
-        throw new Error('Failed to capture frame');
+      const response = await axios.get(`/api/poap/event/${currentDrop.id}`);
+      if (response.data.success) {
+        const event: POAPEvent = response.data.data.event;
+        console.log('Loaded POAP event:', event);
+        // Generate QR code data
+        const qrData = `${window.location.origin}/claim-poap?eventId=${event.id}`;
+        setQRCodeData(qrData);
+        setQRStatus('generated');
       }
-      
-      // In a real implementation, this would call your API to mint a POAP
-      // For demo, we'll simulate the process with a timeout
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // Add to minted POAPs
-      const newMintedPOAP = {
-        id: `poap-${Date.now()}`,
-        image: frameDataUrl,
-        timestamp: new Date()
-      };
-      
-      setMintedPOAPs(prev => [...prev, newMintedPOAP]);
-      setPoapStatus('minted');
-      
-      // Use the next mint link
-      setCurrentMintLinkIndex(prev => prev + 1);
-      
-      // Reset QR status to allow new scans
-      setTimeout(() => {
-        setQRStatus('inactive');
-        setPoapStatus('inactive');
-      }, 3000);
-      
     } catch (error) {
-      console.error('POAP minting error:', error);
-      setPoapStatus('error');
-      
-      // Reset after error
-      setTimeout(() => {
+      console.error('Failed to load POAP event:', error);
+    }
+  };
+
+  const resetState = () => {
         setQRStatus('inactive');
-        setPoapStatus('inactive');
-      }, 3000);
-    }
-  }, [qrStatus, streamStatus, captureFrame, currentMintLinkIndex, mintLinks.length]);
-  
-  // Mock setup of POAP event and mint links (in real app, would call POAP API)
-  const setupPOAPEvent = useCallback(async () => {
-    try {
-      // In a real implementation, this would create an event in POAP admin or API
-      // and retrieve a set of mint links or setup claim website
-      
-      // For demo, we'll simulate the process with mock data
-      setPoapEventId(`event-${Date.now()}`);
-      
-      // Generate 5 mock mint links
-      const mockMintLinks = Array(5).fill(0).map((_, i) => 
-        `https://poap.xyz/claim/${Math.random().toString(36).substring(2, 15)}`
-      );
-      
-      setMintLinks(mockMintLinks);
-      return true;
-    } catch (error) {
-      console.error('Failed to setup POAP event:', error);
-      return false;
-    }
-  }, []);
-  
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      disconnectFromStream();
-    };
-  }, [disconnectFromStream]);
-  
-  // Settings panel
-  const SettingsPanel = () => (
-    <div className="settings-panel">
-      <h3>POAP Settings</h3>
-      
-      <div className="settings-group">
-        <label>Event Name</label>
-        <input 
-          type="text" 
-          value={eventName} 
-          onChange={(e) => setEventName(e.target.value)}
-          placeholder="Event Name" 
-        />
-      </div>
-      
-      <div className="settings-group">
-        <label>Capture Delay (seconds)</label>
-        <input 
-          type="number" 
-          min="1" 
-          max="10" 
-          value={captureDelay} 
-          onChange={(e) => setCaptureDelay(parseInt(e.target.value) || 3)}
-        />
-      </div>
-      
-      <div className="settings-group">
-        <button 
-          className="settings-button"
-          onClick={() => setupPOAPEvent().then(() => setShowSettings(false))}
-        >
-          Save & Setup Event
-        </button>
-      </div>
-    </div>
-  );
+    setPOAPStatus('inactive');
+    setQRCodeData('');
+    setMintedPOAPs([]);
+  };
+
+  const handleDropChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const dropId = e.target.value;
+    const drop = availableDrops.find((d) => d.id === dropId);
+    setCurrentDrop(drop || null);
+    resetState();
+  };
   
   return (
     <div className="poap-minting-container">
       <div className="poap-header">
-        <h2>Real-time POAP Minting</h2>
-        <button onClick={onClose} className="close-button">×</button>
+        <h2>POAP Minting</h2>
+        <button className="close-button" onClick={onClose}>
+          &times;
+        </button>
       </div>
-      
-      <div className="poap-content">
-        <div className="stream-container">
-          <div className="stream-view">
-            <video 
-              ref={videoRef} 
-              className={`stream-video ${streamStatus === 'active' ? 'active' : ''}`} 
-              muted 
-              playsInline
-            />
-            {streamStatus !== 'active' && (
-              <div className="stream-placeholder">
-                <FaBroadcastTower size={40} />
-                <p>{streamStatus === 'connecting' ? 'Connecting...' : 'Stream inactive'}</p>
+        <div className="drop-selection">
+        <label htmlFor="drop-select">Select a POAP Drop:</label>
+          <select 
+            id="drop-select" 
+          value={currentDrop?.id || ''}
+            onChange={handleDropChange}
+        >
+          <option value="">Select a drop</option>
+          {availableDrops.map((drop) => (
+            <option key={drop.id} value={drop.id}>
+              {drop.name}
+            </option>
+            ))}
+          </select>
+      </div>
+      {currentDrop && (
+        <>
+      <div className="qr-container">
+        {qrStatus === 'inactive' && (
+          <div className="qr-placeholder">
+                <button onClick={createOrLoadPOAPEvent}>
+                  Generate QR Code
+            </button>
               </div>
             )}
-          </div>
-          
-          <div className="stream-controls">
-            <button 
-              className={`control-button ${streamStatus === 'active' ? 'active' : ''}`}
-              onClick={streamStatus !== 'active' ? connectToStream : disconnectFromStream}
-            >
-              {streamStatus !== 'active' ? 'Start Stream' : 'Stop Stream'}
-            </button>
-            
-            <button 
-              className="control-button settings"
-              onClick={() => setShowSettings(!showSettings)}
-            >
-              <FaCog /> Settings
-            </button>
-          </div>
-        </div>
-        
-        <div className="qr-container">
+        {qrStatus === 'generated' && (
           <div className="qr-display">
-            {qrStatus === 'generated' ? (
-              <div className="qr-code">
-                <QRCode value={qrData} size={180} />
-              </div>
-            ) : (
-              <div className="qr-placeholder">
-                <FaQrcode size={40} />
-                <p>{qrStatus === 'scanned' ? 'QR Code Scanned!' : 'Generate QR to continue'}</p>
-              </div>
-            )}
+                <QRCode value={qrCodeData} size={256} />
+            <p>Scan this QR code to claim your POAP</p>
           </div>
-          
-          <div className="qr-controls">
-            <button 
-              className="control-button"
-              onClick={generateQRCode}
-              disabled={streamStatus !== 'active' || qrStatus !== 'inactive' || mintLinks.length === 0}
-            >
-              Generate QR Code
-            </button>
-            
-            {/* For demo purposes - this button simulates someone scanning the QR code */}
-            <button 
-              className="control-button"
-              onClick={simulateScan}
-              disabled={qrStatus !== 'generated' || currentMintLinkIndex >= mintLinks.length}
-            >
-              Simulate Scan
-            </button>
-          </div>
-        </div>
-        
-        <div className="poap-status">
-          <h3>POAP Status</h3>
-          <div className="status-display">
-            <div className="status-row">
-              <span className="status-label">Event ID:</span>
-              <span className="status-value">{poapEventId || 'Not created'}</span>
-            </div>
-            <div className="status-row">
-              <span className="status-label">Available Mint Links:</span>
-              <span className="status-value">
-                {mintLinks.length ? `${mintLinks.length - currentMintLinkIndex} / ${mintLinks.length}` : 'None'}
-              </span>
-            </div>
-            <div className="status-row">
-              <span className="status-label">Minted POAPs:</span>
-              <span className="status-value">{mintedPOAPs.length}</span>
-            </div>
-          </div>
-        </div>
-        
-        {mintedPOAPs.length > 0 && (
-          <div className="minted-poaps">
-            <h3>Minted Moments</h3>
-            <div className="poap-grid">
-              {mintedPOAPs.map(poap => (
-                <div key={poap.id} className="poap-item">
-                  <img src={poap.image} alt="POAP Moment" />
-                  <div className="poap-meta">
-                    <span className="poap-timestamp">
-                      {poap.timestamp.toLocaleTimeString()}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+        )}
+        {qrStatus === 'scanned' && (
+          <div className="qr-scanned">
+                <FaCheck size={48} />
+                <p>QR code scanned!</p>
           </div>
         )}
       </div>
-      
-      {/* Hidden canvas for capturing frames */}
-      <canvas ref={canvasRef} style={{ display: 'none' }} />
-      
-      {/* Settings overlay */}
-      {showSettings && (
-        <div className="settings-overlay">
-          <SettingsPanel />
-          <button 
-            className="close-settings"
-            onClick={() => setShowSettings(false)}
-          >
-            Close
-          </button>
-        </div>
+      <div className="poap-status">
+            {poapStatus === 'inactive' && <p>Ready to mint POAP</p>}
+            {poapStatus === 'generating' && <p>Generating POAP...</p>}
+        {poapStatus === 'minted' && <p>POAP minted successfully!</p>}
+            {poapStatus === 'error' && (
+              <p>Error minting POAP. Please try again.</p>
+            )}
+      </div>
+      {mintedPOAPs.length > 0 && (
+        <div className="minted-poaps">
+          <h3>Your Minted POAPs</h3>
+          <div className="poap-grid">
+                {mintedPOAPs.map((poapUrl) => (
+                  <div key={poapUrl} className="poap-item">
+                    <img src={poapUrl} alt="Minted POAP" />
+                    <a
+                      href={poapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View POAP <FaExternalLinkAlt />
+                    </a>
+                  </div>
+                ))}
+              </div>
+          </div>
+          )}
+        </>
       )}
     </div>
   );

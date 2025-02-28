@@ -133,4 +133,183 @@ export const testConnection = async () => {
       error: error instanceof Error ? error.message : String(error)
     }
   }
+}
+
+// POAP Interfaces
+export interface POAPEvent {
+  id: string;
+  poap_id: string;
+  name: string;
+  description?: string;
+  start_date: string;
+  end_date: string;
+  image_url?: string;
+  secret?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface POAPMintLink {
+  id: string;
+  event_id: string;
+  mint_link: string;
+  qr_hash?: string;
+  claimed: boolean;
+  claimed_at?: string;
+  claimed_by?: string;
+  image_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface POAPClaim {
+  id: string;
+  claim_id: string;
+  event_id: string;
+  mint_link: string;
+  mint_link_id: string;
+  image_url?: string;
+  claimed: boolean;
+  claimed_at?: string;
+  claimed_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// POAP Functions
+export async function createPOAPEvent(eventData: Omit<POAPEvent, 'id' | 'created_at' | 'updated_at'>): Promise<POAPEvent> {
+  const { data, error } = await supabase
+    .from('poap_events')
+    .insert(eventData)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getPOAPEvent(eventId: string): Promise<POAPEvent | null> {
+  const { data, error } = await supabase
+    .from('poap_events')
+    .select('*')
+    .eq('id', eventId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') throw error; // PGRST116 is "not found"
+  return data;
+}
+
+export async function getPOAPEventByPOAPId(poapId: string): Promise<POAPEvent | null> {
+  const { data, error } = await supabase
+    .from('poap_events')
+    .select('*')
+    .eq('poap_id', poapId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') throw error;
+  return data;
+}
+
+export async function createPOAPMintLink(mintLinkData: Omit<POAPMintLink, 'id' | 'created_at' | 'updated_at'>): Promise<POAPMintLink> {
+  const { data, error } = await supabase
+    .from('poap_mint_links')
+    .insert(mintLinkData)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getPOAPMintLink(mintLinkId: string): Promise<POAPMintLink | null> {
+  const { data, error } = await supabase
+    .from('poap_mint_links')
+    .select('*')
+    .eq('id', mintLinkId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') throw error;
+  return data;
+}
+
+export async function getPOAPMintLinkByLink(mintLink: string): Promise<POAPMintLink | null> {
+  const { data, error } = await supabase
+    .from('poap_mint_links')
+    .select('*')
+    .eq('mint_link', mintLink)
+    .single();
+
+  if (error && error.code !== 'PGRST116') throw error;
+  return data;
+}
+
+export async function updatePOAPMintLink(mintLinkId: string, updateData: Partial<POAPMintLink>): Promise<POAPMintLink> {
+  const { data, error } = await supabase
+    .from('poap_mint_links')
+    .update(updateData)
+    .eq('id', mintLinkId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function createPOAPClaim(claimData: Omit<POAPClaim, 'id' | 'created_at' | 'updated_at'>): Promise<POAPClaim> {
+  const { data, error } = await supabase
+    .from('poap_claims')
+    .insert(claimData)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getPOAPClaim(claimId: string): Promise<POAPClaim | null> {
+  const { data, error } = await supabase
+    .from('poap_claims')
+    .select('*')
+    .eq('claim_id', claimId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') throw error;
+  return data;
+}
+
+export async function updatePOAPClaim(claimId: string, updateData: Partial<POAPClaim>): Promise<POAPClaim> {
+  const { data, error } = await supabase
+    .from('poap_claims')
+    .update(updateData)
+    .eq('claim_id', claimId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function uploadPOAPGif(file: File, filename: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from('poap-gifs')
+    .upload(`gifs/${filename}`, file, {
+      cacheControl: '3600',
+      upsert: true
+    });
+
+  if (error) throw error;
+
+  const { data: { publicUrl } } = supabase.storage
+    .from('poap-gifs')
+    .getPublicUrl(`gifs/${filename}`);
+
+  return publicUrl;
+}
+
+export async function deletePOAPGif(filename: string): Promise<void> {
+  const { error } = await supabase.storage
+    .from('poap-gifs')
+    .remove([`gifs/${filename}`]);
+
+  if (error) throw error;
 } 

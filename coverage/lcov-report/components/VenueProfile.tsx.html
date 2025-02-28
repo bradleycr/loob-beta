@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">75% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>9/12</span>
+                <span class='fraction'>0/12</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">75% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>6/8</span>
+                <span class='fraction'>0/8</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">66.66% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>2/3</span>
+                <span class='fraction'>0/3</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">72.72% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>8/11</span>
+                <span class='fraction'>0/11</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line medium'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -214,9 +214,9 @@
 <a name='L149'></a><a href='#L149'>149</a>
 <a name='L150'></a><a href='#L150'>150</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -229,9 +229,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -239,7 +239,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -335,7 +335,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -363,9 +363,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">'use client';
 &nbsp;
-import React from 'react';
-import './OfferingProfile.css';
-import { VibeEntity } from './VibeEntity';
+import React from <span class="cstat-no" title="statement not covered" >'react';</span>
+import <span class="cstat-no" title="statement not covered" >'./OfferingProfile.css';</span>
+import { VibeEntity } from <span class="cstat-no" title="statement not covered" >'./VibeEntity';</span>
 import {
   Box,
   Modal,
@@ -378,9 +378,9 @@ import {
   CardContent,
   Chip,
   Stack,
-} from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import CloseIcon from '@mui/icons-material/Close';
+} from <span class="cstat-no" title="statement not covered" >'@mui/material';</span>
+import ExpandMoreIcon from <span class="cstat-no" title="statement not covered" >'@mui/icons-material/ExpandMore';</span>
+import CloseIcon from <span class="cstat-no" title="statement not covered" >'@mui/icons-material/Close';</span>
 import { Offering } from '../types/offering';
 &nbsp;
 interface VenueProfileProps {
@@ -388,7 +388,7 @@ interface VenueProfileProps {
   onClose: () =&gt; void;
 }
 &nbsp;
-export const VenueProfile: React.FC&lt;VenueProfileProps&gt; = ({ offering, onClose }) =&gt; {
+export const <span class="cstat-no" title="statement not covered" >VenueProfile: React.FC&lt;VenueProfileProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span> offering, onClose }) =&gt; {</span>
   return (
     &lt;Modal
       open={true}
@@ -450,13 +450,13 @@ export const VenueProfile: React.FC&lt;VenueProfileProps&gt; = ({ offering, onCl
                 &lt;/AccordionSummary&gt;
                 &lt;AccordionDetails&gt;
                   &lt;Stack spacing={1}&gt;
-                    {offering.pseudonym &amp;&amp; (
+                    {<span class="branch-0 cbranch-no" title="branch not covered" >offering.pseudonym </span>&amp;&amp; (
                       &lt;Typography&gt;Pseudonym: {offering.pseudonym}&lt;/Typography&gt;
                     )}
-                    {offering.email &amp;&amp; (
+                    {<span class="branch-0 cbranch-no" title="branch not covered" >offering.email </span>&amp;&amp; (
                       &lt;Typography&gt;Email: {offering.email}&lt;/Typography&gt;
                     )}
-                    {offering.phone &amp;&amp; (
+                    {<span class="branch-0 cbranch-no" title="branch not covered" >offering.phone </span>&amp;&amp; (
                       &lt;Typography&gt;Phone: {offering.phone}&lt;/Typography&gt;
                     )}
                   &lt;/Stack&gt;
@@ -464,7 +464,7 @@ export const VenueProfile: React.FC&lt;VenueProfileProps&gt; = ({ offering, onCl
               &lt;/Accordion&gt;
 &nbsp;
               {/* Location */}
-              {offering.location &amp;&amp; (
+              {<span class="branch-0 cbranch-no" title="branch not covered" >offering.location </span>&amp;&amp; (
                 &lt;Accordion&gt;
                   &lt;AccordionSummary expandIcon={&lt;ExpandMoreIcon /&gt;}&gt;
                     &lt;Typography&gt;Location&lt;/Typography&gt;
@@ -483,8 +483,8 @@ export const VenueProfile: React.FC&lt;VenueProfileProps&gt; = ({ offering, onCl
                   &lt;/AccordionSummary&gt;
                   &lt;AccordionDetails&gt;
                     &lt;Stack direction="row" spacing={1} flexWrap="wrap" gap={1}&gt;
-                      {offering.tags.map((tag, index) =&gt; (
-                        &lt;Chip key={index} label={tag} variant="outlined" /&gt;
+                      {offering.tags.map(<span class="fstat-no" title="function not covered" >(t</span>ag, index) =&gt; (
+<span class="cstat-no" title="statement not covered" >                        &lt;Chip key={index} l</span>abel={tag} variant="outlined" /&gt;
                       ))}
                     &lt;/Stack&gt;
                   &lt;/AccordionDetails&gt;
@@ -517,7 +517,7 @@ export const VenueProfile: React.FC&lt;VenueProfileProps&gt; = ({ offering, onCl
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

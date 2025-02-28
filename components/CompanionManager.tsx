@@ -115,10 +115,12 @@ interface CompanionManagerProps {
 }
 
 export default function CompanionManager({ isOpen, onClose, onSelect }: CompanionManagerProps) {
-  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion } = useGlobalState();
+  const globalState = useGlobalState();
+  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion } = globalState;
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showLLMConfig, setShowLLMConfig] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
 
@@ -180,9 +182,12 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   }
 
   // For logged-in users, show base Loob and discovered companions
-  const availableCompanions = [
+  const availableCompanions: Companion[] = [
     baseLoobCompanion,
-    ...defaultCompanions.filter(companion => discoveredCompanions.includes(companion.id))
+    ...defaultCompanions.filter(companion => 
+      Array.isArray(discoveredCompanions) && 
+      discoveredCompanions.some(discovered => discovered.id === companion.id)
+    )
   ];
 
   const handleCompanionSelect = (companion: Companion) => {
@@ -191,28 +196,30 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   const handleConfirmSelection = async () => {
     if (selectedCompanion && userId) {
-      // Get current state from localStorage
-      const userState = localStorage.getItem('userState');
-      if (userState) {
-        const parsedState = JSON.parse(userState);
-        const existingDiscovered = parsedState.discoveredCompanions || [];
+      setIsLoading(true);
+      
+      try {
+        // Get current state from localStorage
+        const userState = localStorage.getItem('userState');
+        if (userState) {
+          const parsedState = JSON.parse(userState);
+          const existingDiscovered = parsedState.discoveredCompanions || [];
 
-        // Create new state with merged discovered companions
-        const newState = {
-          activeCompanion: selectedCompanion,
-          hasChosenCompanion: true,
-          discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
-        };
+          // Create new state with merged discovered companions
+          const newState = {
+            activeCompanion: selectedCompanion,
+            hasChosenCompanion: true,
+            discoveredCompanions: [...existingDiscovered, selectedCompanion]
+          };
 
-        // Update localStorage
-        const updatedState = {
-          ...parsedState,
-          ...newState
-        };
-        localStorage.setItem('userState', JSON.stringify(updatedState));
+          // Update localStorage
+          const updatedState = {
+            ...parsedState,
+            ...newState
+          };
+          localStorage.setItem('userState', JSON.stringify(updatedState));
 
-        // Update AstraDB
-        try {
+          // Update AstraDB
           const response = await fetch(`/api/users/${userId}/companions`, {
             method: 'POST',
             headers: {
@@ -224,12 +231,17 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
           if (!response.ok) {
             console.error('Failed to persist companion data to AstraDB');
           }
-        } catch (error) {
-          console.error('Error persisting companion data:', error);
-        }
 
-        onSelect(selectedCompanion);
-        onClose();
+          // Add a small delay for better UX
+          await new Promise(resolve => setTimeout(resolve, 800));
+          
+          onSelect(selectedCompanion);
+          onClose();
+        }
+      } catch (error) {
+        console.error('Error persisting companion data:', error);
+      } finally {
+        setIsLoading(false);
       }
     }
   };
@@ -249,9 +261,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
-      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] md:max-h-[calc(100vh-160px)] overflow-hidden flex flex-col">
+      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl h-[calc(100vh-88px)] md:h-[calc(100vh-160px)] flex flex-col">
         {/* Header */}
-        <div className="p-4 md:p-4 border-b border-[#2a2b36]">
+        <div className="p-4 md:p-6 border-b border-[#2a2b36] flex-shrink-0">
           <div className="flex items-center justify-between mb-1 md:mb-2">
             <h2 className="text-xl md:text-2xl font-semibold text-white">
               Choose Your Companion
@@ -289,19 +301,19 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         </div>
 
         {/* Companion Grid - Scrollable */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 auto-rows-fr">
             {availableCompanions.map((companion) => (
               <button
                 key={companion.id}
                 onClick={() => handleCompanionSelect(companion)}
                 className={`
-                  flex flex-col items-center p-3 md:p-4 rounded-lg transition-all duration-300 h-full
+                  flex flex-col items-center p-4 md:p-6 rounded-lg transition-all duration-300
                   ${selectedCompanion?.id === companion.id 
                     ? 'bg-[#ff9494]/20 border-2 border-[#ff9494]' 
                     : 'bg-[#2a2b36] border-2 border-transparent hover:border-[#ff9494]/50'}
                   ${activeCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
-                  relative overflow-hidden group
+                  relative overflow-hidden group h-full min-h-[280px]
                 `}
               >
                 {activeCompanion?.id === companion.id && (
@@ -370,7 +382,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
         {/* Footer Actions */}
         {selectedCompanion && (
-          <div className="border-t border-[#2a2b36] p-4 md:p-6">
+          <div className="border-t border-[#2a2b36] p-4 md:p-6 flex-shrink-0">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div className="text-gray-300">
                 <span className="text-base font-medium">{selectedCompanion.name}</span>
@@ -379,10 +391,30 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               </div>
               <button
                 onClick={handleConfirmSelection}
-                className="w-full sm:w-auto px-4 py-2 bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494] rounded-lg transition-colors flex items-center justify-center gap-2"
+                disabled={isLoading}
+                className={`
+                  w-full sm:w-auto px-6 py-3 rounded-lg transition-all duration-300
+                  flex items-center justify-center gap-2 text-base
+                  ${isLoading 
+                    ? 'bg-[#ff9494]/10 text-[#ff9494]/50 cursor-not-allowed'
+                    : 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]'
+                  }
+                `}
               >
-                Make Active Companion
-                <span className="text-lg">→</span>
+                {isLoading ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-[#ff9494]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Summoning Companion...
+                  </>
+                ) : (
+                  <>
+                    Make Active Companion
+                    <span className="text-lg">→</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

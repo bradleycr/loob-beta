@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">85.71% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>6/7</span>
+                <span class='fraction'>0/7</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">50% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>1/2</span>
+                <span class='fraction'>0/2</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">66.66% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>2/3</span>
+                <span class='fraction'>0/3</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">83.33% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>5/6</span>
+                <span class='fraction'>0/6</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line high'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -102,19 +102,17 @@
 <a name='L37'></a><a href='#L37'>37</a>
 <a name='L38'></a><a href='#L38'>38</a>
 <a name='L39'></a><a href='#L39'>39</a>
-<a name='L40'></a><a href='#L40'>40</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<a name='L40'></a><a href='#L40'>40</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -124,7 +122,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -141,17 +141,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React from 'react';
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React from <span class="cstat-no" title="statement not covered" >'react';</span>
 import { ViewType } from '../app/page';
-import { FaUser, FaMap, FaComment, FaQrcode, FaPlus } from 'react-icons/fa';
+import { FaUser, FaMap, FaComment, FaQrcode, FaPlus } from <span class="cstat-no" title="statement not covered" >'react-icons/fa';</span>
 &nbsp;
 interface NavigationProps {
   currentView: ViewType;
   onViewChange: (view: ViewType) =&gt; void;
 }
 &nbsp;
-export const Navigation: React.FC&lt;NavigationProps&gt; = ({ currentView, onViewChange }) =&gt; {
-  const navItems = [
+export const <span class="cstat-no" title="statement not covered" >Navigation: React.FC&lt;NavigationProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span> currentView, onViewChange }) =&gt; {</span>
+  const navItems = <span class="cstat-no" title="statement not covered" >[</span>
     { view: 'Profile' as ViewType, icon: &lt;FaUser /&gt;, label: 'Profile' },
     { view: 'Map' as ViewType, icon: &lt;FaMap /&gt;, label: 'Map' },
     { view: 'Chat' as ViewType, icon: &lt;FaComment /&gt;, label: 'Chat' },
@@ -162,13 +162,13 @@ export const Navigation: React.FC&lt;NavigationProps&gt; = ({ currentView, onVie
   return (
     &lt;nav className="bg-gray-900 border-t border-gray-800 fixed bottom-0 left-0 right-0 z-50 safe-area-bottom"&gt;
       &lt;div className="flex justify-around items-center h-16"&gt;
-        {navItems.map(({ view, icon, label }) =&gt; (
-          &lt;button
+        {navItems.map(<span class="fstat-no" title="function not covered" >({</span> view, icon, label }) =&gt; (
+<span class="cstat-no" title="statement not covered" >          &lt;button</span>
             key={view}
             onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nViewChange(view)}</span>
             className={`flex flex-col items-center justify-center w-full h-full space-y-1 transition-colors
               ${currentView === view 
-                ? <span class="branch-0 cbranch-no" title="branch not covered" >'text-blue-400' </span>
+                ? 'text-blue-400' 
                 : 'text-gray-400 hover:text-gray-300'}`}
           &gt;
             &lt;span className="text-xl"&gt;{icon}&lt;/span&gt;
@@ -187,7 +187,7 @@ export const Navigation: React.FC&lt;NavigationProps&gt; = ({ currentView, onVie
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

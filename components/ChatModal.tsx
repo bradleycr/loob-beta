@@ -99,6 +99,26 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     collectedData: {}
   });
 
+  // Add no-scroll class to body when component mounts
+  useEffect(() => {
+    // Add classes to prevent scrolling
+    document.body.classList.add('in-chat-view');
+    
+    // Find the app layout element and add the chat-active class
+    const appLayout = document.querySelector('.app-layout');
+    if (appLayout) {
+      appLayout.classList.add('chat-active');
+    }
+    
+    // Clean up when component unmounts
+    return () => {
+      document.body.classList.remove('in-chat-view');
+      if (appLayout) {
+        appLayout.classList.remove('chat-active');
+      }
+    };
+  }, []);
+
   // Clear messages when companion changes
   useEffect(() => {
     setMessages([]);

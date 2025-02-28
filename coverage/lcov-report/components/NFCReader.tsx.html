@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">57.69% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>15/26</span>
+                <span class='fraction'>0/26</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">71.42% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>10/14</span>
+                <span class='fraction'>0/14</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">50% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>3/6</span>
+                <span class='fraction'>0/6</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">54.16% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>13/24</span>
+                <span class='fraction'>0/24</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line medium'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -156,20 +156,20 @@
 <a name='L91'></a><a href='#L91'>91</a>
 <a name='L92'></a><a href='#L92'>92</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -192,17 +192,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -247,20 +247,20 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">'use client';
 &nbsp;
-import React, { useState, useEffect } from "react";
-import { GearProfile } from "./GearProfile"; // Import the GearProfile component with named import
+import React, { useState, useEffect } from <span class="cstat-no" title="statement not covered" >"react";</span>
+import { GearProfile } from <span class="cstat-no" title="statement not covered" >"./GearProfile"; // Import the GearProfile component with named import</span>
 &nbsp;
-export const NFCReader: React.FC = () =&gt; {
-  const [isScanning, setIsScanning] = useState(false);
-  const [nfcMessage, setNfcMessage] = useState&lt;string | null&gt;(null);
-  const [chipFound, setChipFound] = useState(false);
-  const [itemData, setItemData] = useState&lt;any | null&gt;(null); // State for item data
-  const [showItemProfile, setShowItemProfile] = useState(false); // Show/hide ItemProfile
+export const <span class="cstat-no" title="statement not covered" >NFCReader: React.FC = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>) =&gt; {</span></span>
+  const [isScanning, setIsScanning] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
+  const [nfcMessage, setNfcMessage] = <span class="cstat-no" title="statement not covered" >useState&lt;string | null&gt;(null);</span>
+  const [chipFound, setChipFound] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
+  const [itemData, setItemData] = <span class="cstat-no" title="statement not covered" >useState&lt;any | null&gt;(null); /</span>/ State for item data
+  const [showItemProfile, setShowItemProfile] = <span class="cstat-no" title="statement not covered" >useState(false); /</span>/ Show/hide ItemProfile
 &nbsp;
-  useEffect(() =&gt; {
+<span class="cstat-no" title="statement not covered" >  useEffect(<span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
     let timeout: NodeJS.Timeout;
 &nbsp;
-    <span class="missing-if-branch" title="if path not taken" >I</span>if (isScanning) {
+<span class="cstat-no" title="statement not covered" >    <span class="missing-if-branch" title="if path not taken" >I</span>if (isScanning) {</span>
       // Simulate scanning and finding a chip
 <span class="cstat-no" title="statement not covered" >      timeout = setTimeout(<span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
 <span class="cstat-no" title="statement not covered" >        setChipFound(true); /</span>/ Simulate chip found
@@ -283,17 +283,17 @@ export const NFCReader: React.FC = () =&gt; {
       }, 3000); // Mock a 3-second scan delay
     }
 &nbsp;
-    return () =&gt; clearTimeout(timeout);
+<span class="cstat-no" title="statement not covered" >    return <span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >c</span>learTimeout(timeout);</span></span>
   }, [isScanning]);
 &nbsp;
-  const handleScanClick = <span class="fstat-no" title="function not covered" >() =&gt; {</span>
+  const handleScanClick = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
 <span class="cstat-no" title="statement not covered" >    setIsScanning(true);</span>
 <span class="cstat-no" title="statement not covered" >    setChipFound(false);</span>
 <span class="cstat-no" title="statement not covered" >    setNfcMessage(null); /</span>/ Reset previous message
 <span class="cstat-no" title="statement not covered" >    setShowItemProfile(false); /</span>/ Reset modal visibility
   };
 &nbsp;
-  const handleCloseItemProfile = <span class="fstat-no" title="function not covered" >() =&gt; {</span>
+  const handleCloseItemProfile = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
 <span class="cstat-no" title="statement not covered" >    setShowItemProfile(false); /</span>/ Close the item profile modal
   };
 &nbsp;
@@ -304,7 +304,7 @@ export const NFCReader: React.FC = () =&gt; {
         {/* Pulsing Animation */}
         &lt;div
           className={`absolute w-full h-full rounded-full border-4 ${
-            isScanning ? <span class="branch-0 cbranch-no" title="branch not covered" >"animate-ping border-gradient" : "</span>border-transparent"
+            isScanning ? "animate-ping border-gradient" : "border-transparent"
           }`}
         &gt;&lt;/div&gt;
         {/* Main Button with Gradient */}
@@ -314,14 +314,14 @@ export const NFCReader: React.FC = () =&gt; {
             className="bg-black text-white font-semibold rounded-full px-6 py-3 focus:outline-none focus:ring-2 focus:ring-pink-300"
             disabled={isScanning}
           &gt;
-            {isScanning ? <span class="branch-0 cbranch-no" title="branch not covered" >"Scanning..." : "</span>Scan NFC"}
+            {isScanning ? "Scanning..." : "Scan NFC"}
           &lt;/button&gt;
         &lt;/div&gt;
       &lt;/div&gt;
 &nbsp;
       {/* Status Message */}
       &lt;div className="mt-4 text-center"&gt;
-        {isScanning &amp;&amp; &lt;p className="text-pink-500"&gt;Searching for NFC chip...&lt;/p&gt;}
+        {<span class="branch-0 cbranch-no" title="branch not covered" >isScanning &amp;&amp; &lt;</span>p className="text-pink-500"&gt;Searching for NFC chip...&lt;/p&gt;}
         {!isScanning &amp;&amp; !chipFound &amp;&amp; nfcMessage === null &amp;&amp; (
           &lt;p className="text-gray-500"&gt;Click the button to start scanning.&lt;/p&gt;
         )}
@@ -331,7 +331,7 @@ export const NFCReader: React.FC = () =&gt; {
       &lt;/div&gt;
 &nbsp;
       {/* Item Profile Modal */}
-      {showItemProfile &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >itemData &amp;&amp; (</span>
+      {showItemProfile &amp;&amp; itemData &amp;&amp; (
         &lt;GearProfile gear={itemData} onClose={handleCloseItemProfile} /&gt;
       )}
     &lt;/div&gt;
@@ -343,7 +343,7 @@ export const NFCReader: React.FC = () =&gt; {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

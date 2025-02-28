@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaImage, FaTimes } from 'react-icons/fa';
+import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaImage, FaTimes, FaExclamationCircle } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
@@ -107,6 +107,9 @@ export const AddEntry: React.FC = () => {
 
   // If user is not authenticated, render the form in a disabled state
   const isDisabled = isAnonymous || !userId || userId.startsWith('anon-');
+
+  // Add a state for tracking field-specific errors
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Update the AuthOverlay component
   const AuthOverlay = () => (
@@ -332,7 +335,7 @@ export const AddEntry: React.FC = () => {
   };
 
   // Update the AddressInput component
-  const AddressInput = () => {
+  const AddressInput = ({ errorMessage }: { errorMessage?: string }) => {
     const {
       inputValue,
       suggestions,
@@ -354,15 +357,28 @@ export const AddEntry: React.FC = () => {
 
     return (
       <div className="address-input-container" ref={containerRef}>
+        <div className="field-label">
+          <label htmlFor="location" className="block text-sm font-medium text-gray-200">
+            Location
+          </label>
+          <span className="field-required">Required</span>
+        </div>
         <input
           type="text"
+          id="location"
           name="location"
-          placeholder="Start typing an address..."
           value={inputValue}
           onChange={handleInputChange}
-          className="form-input"
-          required
+          placeholder="Enter an address"
+          className={`form-input ${errorMessage ? 'error' : ''}`}
+          autoComplete="off"
         />
+        {errorMessage && (
+          <div className="input-error-message">
+            <FaExclamationCircle />
+            <span>{errorMessage}</span>
+          </div>
+        )}
         {loading && (
           <div className="search-indicator">Searching...</div>
         )}
@@ -409,39 +425,121 @@ export const AddEntry: React.FC = () => {
       case 'talent':
         return (
           <div className="space-y-6">
+            {/* Error summary at the top if there are errors */}
+            {Object.keys(fieldErrors).length > 0 && (
+              <div className="error-summary">
+                <div className="error-summary-title">
+                  <FaExclamationCircle />
+                  <span>Please fix the following issues:</span>
+                </div>
+                <ul className="error-summary-list">
+                  {Object.values(fieldErrors).map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            
             <div>
-              <label htmlFor="title" className="block text-sm font-medium text-gray-200">
-                Title
-              </label>
+              <div className="field-label">
+                <label htmlFor="title" className="block text-sm font-medium text-gray-200">
+                  Title
+                </label>
+                <span className="field-required">Required</span>
+              </div>
               <input
                 type="text"
                 name="title"
                 id="title"
                 value={formData.title}
                 onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                className={`mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input ${fieldErrors.title ? 'error' : ''}`}
+                placeholder={`Enter a title for your ${selectedType.toLowerCase()} offering`}
               />
+              {renderFieldError('title')}
             </div>
 
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-200">
-                Description
-              </label>
+              <div className="field-label">
+                <label htmlFor="description" className="block text-sm font-medium text-gray-200">
+                  Description
+                </label>
+                <span className="field-required">Required</span>
+              </div>
               <textarea
                 name="description"
                 id="description"
                 value={formData.description}
                 onChange={handleInputChange}
                 rows={4}
-                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                className={`mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input ${fieldErrors.description ? 'error' : ''}`}
+                placeholder={`Describe your ${selectedType.toLowerCase()} offering`}
               />
+              {renderFieldError('description')}
+            </div>
+
+            {/* Loobricate Selection */}
+            <div>
+              <div className="field-label">
+                <label htmlFor="loobricateId" className="block text-sm font-medium text-gray-200">
+                  Loobricate Community
+                </label>
+                <span className="field-required">Required</span>
+              </div>
+              <select
+                name="loobricateId"
+                id="loobricateId"
+                value={formData.loobricateId || ''}
+                onChange={handleInputChange}
+                className={`mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input ${fieldErrors.loobricateId ? 'error' : ''}`}
+              >
+                <option value="">Select a Loobricate</option>
+                {connectedLoobricates && Array.isArray(connectedLoobricates) ? 
+                  connectedLoobricates
+                    .filter(loobricate => 
+                      typeof loobricate === 'object' && 
+                      loobricate !== null && 
+                      loobricate.id && 
+                      typeof loobricate.name === 'string' && 
+                      loobricate.name.trim() !== ''
+                    )
+                    .map(loobricate => (
+                      <option 
+                        key={loobricate.id} 
+                        value={loobricate.id}
+                      >
+                        {loobricate.name}
+                      </option>
+                    ))
+                  : null
+                }
+              </select>
+              {renderFieldError('loobricateId')}
             </div>
 
             {/* Photo Upload Section */}
-            {renderPhotoUpload()}
+            <div>
+              <div className="field-label">
+                <label className="block text-sm font-medium text-gray-200">
+                  Photos
+                </label>
+                <span className="field-required">At least one required</span>
+              </div>
+              <div className={`photo-upload-container ${fieldErrors.photos ? 'error' : ''}`}>
+                {renderPhotoUpload()}
+              </div>
+              {renderFieldError('photos')}
+            </div>
 
             {/* Location Input */}
-            <AddressInput />
+            <div>
+              <div className="field-label">
+                <label className="block text-sm font-medium text-gray-200">
+                  Location
+                </label>
+              </div>
+              <AddressInput errorMessage={fieldErrors.location} />
+            </div>
 
             {/* Tags Input */}
             <div>
@@ -467,11 +565,11 @@ export const AddEntry: React.FC = () => {
               </div>
               <input
                 type="text"
-                placeholder="Add tags..."
+                placeholder="Add tags (press Enter after each tag)"
                 value={tagInput}
                 onChange={(e) => handleTagInputChange(e.target.value)}
                 onKeyDown={handleTagKeyDown}
-                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input"
               />
             </div>
           </div>
@@ -479,6 +577,21 @@ export const AddEntry: React.FC = () => {
       case 'loobricate':
         return (
           <>
+            {/* Error summary at the top if there are errors */}
+            {Object.keys(fieldErrors).length > 0 && (
+              <div className="error-summary">
+                <div className="error-summary-title">
+                  <FaExclamationCircle />
+                  <span>Please fix the following issues:</span>
+                </div>
+                <ul className="error-summary-list">
+                  {Object.values(fieldErrors).map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            
             <p className="info-text">Provide all required information for Loobricate setup.</p>
             
             <div className="profile-photo-section mb-6">
@@ -511,44 +624,81 @@ export const AddEntry: React.FC = () => {
                 accept="image/*"
                 onChange={handleProfilePhotoUpload}
                 className="hidden"
+                data-testid="profile-photo-upload"
               />
               <p className="text-sm text-gray-400 mt-2">
                 Upload a square photo (max 5MB)
               </p>
             </div>
 
+            <div className="field-label">
+              <label htmlFor="name" className="block text-sm font-medium text-gray-200">
+                Loobricate Name
+              </label>
+              <span className="field-required">Required</span>
+            </div>
             <input
               type="text"
               name="name"
+              id="name"
               placeholder="Loobricate Name"
               value={formData.name || ''}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${fieldErrors.name ? 'error' : ''}`}
             />
+            {renderFieldError('name')}
+            
+            <div className="field-label">
+              <label htmlFor="description" className="block text-sm font-medium text-gray-200">
+                Description
+              </label>
+              <span className="field-required">Required</span>
+            </div>
             <textarea
               name="description"
+              id="description"
               placeholder="Describe the Loobricate."
               value={formData.description || ''}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${fieldErrors.description ? 'error' : ''}`}
             />
-            <AddressInput />
+            {renderFieldError('description')}
+            
+            <AddressInput errorMessage={fieldErrors.location} />
+            
+            <div className="field-label">
+              <label htmlFor="adminUsername" className="block text-sm font-medium text-gray-200">
+                Admin Username
+              </label>
+              <span className="field-required">Required</span>
+            </div>
             <input
               type="text"
               name="adminUsername"
+              id="adminUsername"
               placeholder="Admin Username"
               value={formData.adminUsername || ''}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${fieldErrors.adminUsername ? 'error' : ''}`}
             />
+            {renderFieldError('adminUsername')}
+            
+            <div className="field-label">
+              <label htmlFor="adminPassword" className="block text-sm font-medium text-gray-200">
+                Admin Password
+              </label>
+              <span className="field-required">Required (min 8 characters)</span>
+            </div>
             <input
               type="password"
               name="adminPassword"
+              id="adminPassword"
               placeholder="Admin Password"
               value={formData.adminPassword || ''}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${fieldErrors.adminPassword ? 'error' : ''}`}
             />
+            {renderFieldError('adminPassword')}
           </>
         );
       default:
@@ -559,31 +709,51 @@ export const AddEntry: React.FC = () => {
   // Add these validation functions
   const validateForm = (): string[] => {
     const errors: string[] = [];
+    const newFieldErrors: Record<string, string> = {};
 
     if (selectedType === 'Loobricate') {
       if (!formData.location || (!formData.latitude && !formData.longitude)) {
         errors.push('Please select a valid address from the suggestions');
+        newFieldErrors.location = 'Please select a valid address from the suggestions';
       }
-      if (!formData.name?.trim()) errors.push('Loobricate name is required');
-      if (!formData.adminUsername?.trim()) errors.push('Admin username is required');
-      if (!formData.adminPassword?.trim()) errors.push('Admin password is required');
-      if (formData.adminPassword?.length < 8) {
+      if (!formData.name?.trim()) {
+        errors.push('Loobricate name is required');
+        newFieldErrors.name = 'Loobricate name is required';
+      }
+      if (!formData.adminUsername?.trim()) {
+        errors.push('Admin username is required');
+        newFieldErrors.adminUsername = 'Admin username is required';
+      }
+      if (!formData.adminPassword?.trim()) {
+        errors.push('Admin password is required');
+        newFieldErrors.adminPassword = 'Admin password is required';
+      } else if (formData.adminPassword?.length < 8) {
         errors.push('Password must be at least 8 characters long');
+        newFieldErrors.adminPassword = 'Password must be at least 8 characters long';
       }
     } else {
-      if (!formData.loobricateId) errors.push('Please select a Loobricate community');
-      if (!formData.title?.trim()) errors.push(`${selectedType} name is required`);
+      if (!formData.loobricateId) {
+        errors.push('Please select a Loobricate community');
+        newFieldErrors.loobricateId = 'Please select a Loobricate community';
+      }
+      if (!formData.title?.trim()) {
+        errors.push(`${selectedType} name is required`);
+        newFieldErrors.title = `${selectedType} name is required`;
+      }
     }
 
     if (!formData.description?.trim()) {
       errors.push('Description is required');
+      newFieldErrors.description = 'Description is required';
     }
 
     // Add photo validation if needed
     if (formData.offeringType !== 'loobricate' && formData.photoUrls.length === 0) {
       errors.push('Please add at least one photo');
+      newFieldErrors.photos = 'Please add at least one photo';
     }
 
+    setFieldErrors(newFieldErrors);
     return errors;
   };
 
@@ -639,7 +809,7 @@ export const AddEntry: React.FC = () => {
     }
   };
 
-  const removePhoto = (index: number) => {
+  const handleRemovePhoto = (index: number) => {
     setFormData(prev => ({
       ...prev,
       photos: prev.photos.filter((_, i) => i !== index),
@@ -679,11 +849,17 @@ export const AddEntry: React.FC = () => {
     const errors = validateForm();
     if (errors.length > 0) {
       setError(errors.join('\n'));
+      // Scroll to the first error field
+      const firstErrorField = document.querySelector('.form-input.error');
+      if (firstErrorField) {
+        firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
     setIsSubmitting(true);
     setError(null);
+    setFieldErrors({});
 
     try {
       const entryData = {
@@ -752,56 +928,63 @@ export const AddEntry: React.FC = () => {
     setSubmissionSuccess(false);
   };
 
-  // Add renderPhotoUpload function
-  const renderPhotoUpload = () => (
-    <div className="space-y-4">
-      <label className="block text-sm font-medium text-gray-200">
-        Photos (up to 4)
-      </label>
-      
-      <div className="grid grid-cols-2 gap-4">
-        {formData.photoUrls.map((url, index) => (
-          <div key={index} className="relative group">
-            <img
-              src={url}
-              alt={`Entry photo ${index + 1}`}
-              className="w-full h-48 object-cover rounded-lg"
-            />
-            <button
-              type="button"
-              onClick={() => removePhoto(index)}
-              className="absolute top-2 right-2 p-1 bg-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              <FaTimes className="text-white" />
-            </button>
-          </div>
-        ))}
-        
-        {formData.photoUrls.length < 4 && (
-          <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer hover:border-gray-400 transition-colors">
-            <div className="flex flex-col items-center justify-center pt-5 pb-6">
-              <FaImage className="text-3xl text-gray-400 mb-2" />
-              <p className="text-sm text-gray-400">
-                {isUploading ? 'Uploading...' : 'Click to add photos'}
-              </p>
+  // Update the renderPhotoUpload function to include error state
+  const renderPhotoUpload = () => {
+    return (
+      <div className="photo-upload-section">
+        <div className="photo-grid">
+          {formData.photoUrls.map((url, index) => (
+            <div key={index} className="photo-item">
+              <img src={url} alt={`Upload ${index + 1}`} />
+              <button
+                type="button"
+                onClick={() => handleRemovePhoto(index)}
+                className="remove-photo"
+              >
+                <FaTimes />
+              </button>
             </div>
-            <input
-              type="file"
-              multiple
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhotoUpload}
-              disabled={isUploading}
-            />
-          </label>
-        )}
+          ))}
+          
+          {formData.photoUrls.length < 4 && (
+            <div 
+              className="photo-upload-placeholder"
+              onClick={() => document.getElementById('photo-upload')?.click()}
+            >
+              <FaImage className="upload-icon" />
+              <span>Add Photo</span>
+            </div>
+          )}
+        </div>
+        
+        <input
+          id="photo-upload"
+          type="file"
+          accept="image/*"
+          onChange={handlePhotoUpload}
+          multiple={formData.photoUrls.length < 3}
+          className="hidden"
+          data-testid="photo-upload"
+        />
+        
+        <p className="text-xs text-gray-400 mt-2">
+          Upload up to 4 photos (max 5MB each)
+        </p>
       </div>
-      
-      <p className="text-sm text-gray-400">
-        {4 - formData.photoUrls.length} slots remaining
-      </p>
-    </div>
-  );
+    );
+  };
+
+  // Add a helper function to render field error messages
+  const renderFieldError = (fieldName: string) => {
+    if (!fieldErrors[fieldName]) return null;
+    
+    return (
+      <div className="input-error-message">
+        <FaExclamationCircle />
+        <span>{fieldErrors[fieldName]}</span>
+      </div>
+    );
+  };
 
   return (
     <div className="add-entry-container relative min-h-[600px]">
@@ -865,22 +1048,25 @@ export const AddEntry: React.FC = () => {
                     required
                   >
                     <option value="">Select a Loobricate...</option>
-                    {connectedLoobricates
-                      .filter(l => 
-                        typeof l === 'object' && 
-                        l !== null && 
-                        l.id && 
-                        typeof l.name === 'string' && 
-                        l.name.trim() !== ''
-                      )
-                      .map(loobricate => (
-                        <option 
-                          key={loobricate.id} 
-                          value={loobricate.id}
-                        >
-                          {loobricate.name}
-                        </option>
-                      ))}
+                    {connectedLoobricates && Array.isArray(connectedLoobricates) ? 
+                      connectedLoobricates
+                        .filter(loobricate => 
+                          typeof loobricate === 'object' && 
+                          loobricate !== null && 
+                          loobricate.id && 
+                          typeof loobricate.name === 'string' && 
+                          loobricate.name.trim() !== ''
+                        )
+                        .map(loobricate => (
+                          <option 
+                            key={loobricate.id} 
+                            value={loobricate.id}
+                          >
+                            {loobricate.name}
+                          </option>
+                        ))
+                      : null
+                    }
                   </select>
                   <p className="field-description">
                     All entries must be associated with a Loobricate community

@@ -126,6 +126,14 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
 
+  // Add state for client-side rendering
+  const [isClient, setIsClient] = useState(false);
+
+  // Use useEffect to mark when component is mounted on client
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   // Add function to refresh entries
   const refreshEntries = useCallback(async () => {
     if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
@@ -298,16 +306,21 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
   // Update the handleLoobricateClick function
   const handleLoobricateClick = useCallback((loobricate: Loobricate) => {
     console.log('Loobricate clicked:', loobricate);
-    if (toggleView) {
-      // Navigate to the loobricate profile
-      if (setActiveLoobricate) {
-        setActiveLoobricate(loobricate);
-      } else if (globalSetActiveLoobricate) {
-        globalSetActiveLoobricate(loobricate);
-      }
+    const enrichedLoobricate = {
+      ...loobricate,
+      dataType: 'loobricate' as const,
+      isLoobricate: true,
+      role: loobricate.admins?.includes(userId || '') ? 'admin' as const : 'member' as const
+    };
+    
+    if (toggleView && setActiveLoobricate) {
+      setActiveLoobricate(enrichedLoobricate);
       toggleView('LoobricateProfile');
+    } else if (globalSetActiveLoobricate) {
+      globalSetActiveLoobricate(enrichedLoobricate);
+      setView('LoobricateProfile');
     }
-  }, [toggleView, setActiveLoobricate, globalSetActiveLoobricate]);
+  }, [toggleView, setActiveLoobricate, globalSetActiveLoobricate, setView, userId]);
 
   // Add effect to load entries when view becomes active
   useEffect(() => {
@@ -455,6 +468,21 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
     }
   };
 
+  if (!isClient) {
+    return (
+      <div className="profile-root">
+        <div className="profile-container">
+          <div className="profile-content">
+            <div className="loading-container">
+              <div className="loading-spinner"></div>
+              <p className="loading-text">Loading profile...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="profile-root">
       <div className="profile-container">
@@ -476,6 +504,11 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
                   onClick={() => handleLoobricateClick(loobricate)}
                   role="button"
                   tabIndex={0}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      handleLoobricateClick(loobricate);
+                    }
+                  }}
                   aria-label={`View ${loobricate.name} profile`}
                 >
                   <div className="badge-avatar">
@@ -486,19 +519,17 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
                         loading="lazy"
                       />
                     ) : (
-                      loobricate.name.charAt(0).toUpperCase()
+                      <span>{loobricate.name.charAt(0).toUpperCase()}</span>
                     )}
                   </div>
                   <div className="badge-name">{loobricate.name}</div>
-                  {loobricate.admins && Array.isArray(loobricate.admins) && userId && 
-                    loobricate.admins.some(adminId => adminId === userId) && (
+                  {userId && loobricate.admins?.includes(userId) && (
                     <div className="admin-indicator">Admin</div>
                   )}
                 </div>
               ))}
-              {/* Add Loobricate button */}
               <button
-                className="add-loobricate-button btn-gradient"
+                className="btn-primary add-loobricate-button"
                 onClick={() => setView('AddEntry')}
                 aria-label="Add new loobricate"
               >
@@ -509,26 +540,33 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
 
           {/* Daily Actions */}
           <div className="daily-actions">
-            <button 
-              className="daily-dump-button"
-              onClick={() => setShowDailyDumpModal(true)}
-            >
-              Daily Dump
-            </button>
-            <p className="helper-text">
-              Share thoughts and goals to help Loob understand you better.
-            </p>
+            <div className="companion-share-section">
+              <h3 className="gradient-title text-xl mb-2">Share With Your Companions</h3>
+              <p className="helper-text mb-4">
+                Help your companions understand you better by sharing your thoughts, experiences, and feelings.
+              </p>
+              <button 
+                className="btn-secondary"
+                onClick={() => setShowDailyDumpModal(true)}
+              >
+                Unload Your Mind
+              </button>
+            </div>
 
-            <button 
-              className={`daily-quest-button ${!hasDumpedToday ? 'locked' : ''}`}
-              onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
-              disabled={!hasDumpedToday}
-            >
-              Daily Quest
-            </button>
-            <p className="helper-text">
-              Complete a Daily Dump first to unlock your quest.
-            </p>
+            <div className="quest-section mt-6">
+              <button 
+                className="btn-tertiary"
+                onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
+                disabled={!hasDumpedToday}
+              >
+                Daily Quest
+              </button>
+              {!hasDumpedToday && (
+                <p className="helper-text">
+                  Share your thoughts first to unlock today's quest.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Recent Discoveries */}
@@ -603,9 +641,8 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
                         <h3 className="entry-title">{entry.title}</h3>
                         <span className="entry-type">{entry.offeringType}</span>
                         <button
-                          className="edit-button btn-gradient"
+                          className="btn-accent edit-button"
                           onClick={() => {
-                            console.log('Setting editing entry:', entry);
                             setEditingEntry(entry);
                             setIsEditModalOpen(true);
                           }}
@@ -662,7 +699,7 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
       )}
 
       {editingEntry && isEditModalOpen && (
-        <div className="modal-overlay visible">
+        <div className="modal-overlay visible" role="dialog">
           <EditEntryModal
             entry={editingEntry}
             onClose={() => {

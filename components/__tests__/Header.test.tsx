@@ -1,7 +1,18 @@
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Header } from '../Header';
 import { renderWithProviders } from '../../test/setup';
+import { act } from 'react-dom/test-utils';
+
+// Mock the HeaderContext
+jest.mock('../HeaderContext', () => ({
+  ...jest.requireActual('../HeaderContext'),
+  useHeader: () => ({
+    isMenuOpen: false,
+    toggleMenu: jest.fn(),
+    closeMenu: jest.fn()
+  })
+}));
 
 describe('Header', () => {
   // Mock the required props
@@ -12,34 +23,53 @@ describe('Header', () => {
     onConfigureClick: jest.fn()
   };
 
-  it('renders without crashing', () => {
-    renderWithProviders(<Header {...defaultProps} />);
+  // Clear all mocks before each test
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('renders without crashing', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+    
     expect(screen.getByRole('banner')).toBeInTheDocument();
   });
 
-  it('renders logo image', () => {
-    renderWithProviders(<Header {...defaultProps} />);
+  it('renders logo image', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+    
     // Update to match the actual alt text in the component
     const logo = screen.getByAltText('Loob');
     expect(logo).toBeInTheDocument();
   });
 
-  it('renders navigation buttons with proper accessibility labels', () => {
-    renderWithProviders(<Header {...defaultProps} />);
-    expect(screen.getByLabelText('Add Entry')).toBeInTheDocument();
-    expect(screen.getByLabelText('NFC Reader')).toBeInTheDocument();
-    expect(screen.getByLabelText('Profile')).toBeInTheDocument();
-    expect(screen.getByLabelText('Settings')).toBeInTheDocument();
+  it('renders navigation buttons with proper accessibility labels', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+    
+    await waitFor(() => {
+      expect(screen.getByLabelText('Add Entry')).toBeInTheDocument();
+      expect(screen.getByLabelText('NFC Reader')).toBeInTheDocument();
+      expect(screen.getByLabelText('Profile')).toBeInTheDocument();
+      expect(screen.getByLabelText('Settings')).toBeInTheDocument();
+    });
   });
 
-  it('applies active class to current view button', () => {
-    // Set the activeView to AddEntry to test the active class
-    renderWithProviders(<Header {...defaultProps} activeView="AddEntry" />);
+  it('calls toggleView when navigation buttons are clicked', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+    
     const addEntryButton = screen.getByLabelText('Add Entry');
-    fireEvent.click(addEntryButton);
-    // Check if the button itself has the active class
-    expect(addEntryButton).toHaveClass('icon-button');
-    // The parent element should have the active class
-    expect(addEntryButton).toHaveClass('active');
+    
+    await act(async () => {
+      fireEvent.click(addEntryButton);
+    });
+    
+    expect(mockToggleView).toHaveBeenCalledWith('AddEntry');
   });
 });

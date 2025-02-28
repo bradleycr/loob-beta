@@ -101,11 +101,23 @@
   font-size: 1rem;
   font-family: 'Modulus Pro', sans-serif;
   font-weight: 700;
-  color: var(--text-primary, #ffffff);
+  color: white;
   cursor: pointer;
   line-height: 2rem;
   width: 50%;
   text-align: center;
+}
+
+/* Active button - dark text for better contrast on gradient */
+.slider-button.active {
+  color: white;
+  transition: color 0.3s ease;
+}
+
+/* Inactive button - light text */
+.slider-button:not(.active) {
+  color: #fff; /* Light text for inactive button */
+  transition: color 0.3s ease;
 }
 
 /* Responsive Adjustments */

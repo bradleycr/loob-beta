@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">8.82% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>12/136</span>
+                <span class='fraction'>0/136</span>
             </div>
         
             
@@ -37,16 +37,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">3.57% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>1/28</span>
+                <span class='fraction'>0/28</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">7.81% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>10/128</span>
+                <span class='fraction'>0/128</span>
             </div>
         
             
@@ -466,12 +466,12 @@
 <a name='L401'></a><a href='#L401'>401</a>
 <a name='L402'></a><a href='#L402'>402</a>
 <a name='L403'></a><a href='#L403'>403</a>
-<a name='L404'></a><a href='#L404'>404</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">5x</span>
+<a name='L404'></a><a href='#L404'>404</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -489,7 +489,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -575,8 +575,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -622,7 +622,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -645,10 +645,10 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -869,12 +869,12 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import * as tf from '@tensorflow/tfjs';
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import * as tf from <span class="cstat-no" title="statement not covered" >'@tensorflow/tfjs';</span>
 import { v4 as uuidv4 } from 'uuid';
-import * as cocoSsd from '@tensorflow-models/coco-ssd';
-import * as mediapipe from '@mediapipe/tasks-vision';
+import * as cocoSsd from <span class="cstat-no" title="statement not covered" >'@tensorflow-models/coco-ssd';</span>
+import * as mediapipe from <span class="cstat-no" title="statement not covered" >'@mediapipe/tasks-vision';</span>
 import { Prediction } from '@/types/detection';
-import { prepareData } from './prepareData';
+import { prepareData } from <span class="cstat-no" title="statement not covered" >'./prepareData';</span>
 &nbsp;
 // Custom error classes for better error handling
 export class <span class="cstat-no" title="statement not covered" >ModelError </span>extends Error {
@@ -892,7 +892,7 @@ export class <span class="cstat-no" title="statement not covered" >StorageError 
 }
 &nbsp;
 // Update model configuration
-export const MODEL_CONFIG = {
+export const <span class="cstat-no" title="statement not covered" >MODEL_CONFIG </span>= <span class="cstat-no" title="statement not covered" >{</span>
   inputShape: [128, 128, 3] as [number, number, number],
   outputShape: 4,  // x, y, width, height
   batchSize: 32,
@@ -978,8 +978,8 @@ interface Model {
 }
 &nbsp;
 class ModelManager {
-  private models: Map&lt;string, Model&gt; = new Map();
-  private currentModel: Model | null = null;
+  private <span class="cstat-no" title="statement not covered" >models: Map&lt;string, Model&gt; = new Map();</span>
+  private <span class="cstat-no" title="statement not covered" >currentModel: Model | null = null;</span>
 &nbsp;
 <span class="fstat-no" title="function not covered" >  async l</span>oadModel(modelPath: string): Promise&lt;tf.LayersModel&gt; {
 <span class="cstat-no" title="statement not covered" >    try {</span>
@@ -1024,8 +1024,8 @@ class ModelManager {
 <span class="cstat-no" title="statement not covered" >    return this.currentModel.model;</span>
   }
 &nbsp;
-  listModels(): Model[] {
-    return Array.from(this.models.values());
+<span class="fstat-no" title="function not covered" >  listModels(): Model[] {</span>
+<span class="cstat-no" title="statement not covered" >    return Array.from(this.models.values());</span>
   }
 &nbsp;
 <span class="fstat-no" title="function not covered" >  getCurrentModel(): Model | null {</span>
@@ -1048,10 +1048,10 @@ class ModelManager {
   }
 }
 &nbsp;
-export const modelManager = new ModelManager();
+export const <span class="cstat-no" title="statement not covered" >modelManager </span>= <span class="cstat-no" title="statement not covered" >new ModelManager();</span>
 &nbsp;
 // Export the predictImage function
-export const <span class="cstat-no" title="statement not covered" >predictImage </span>= <span class="fstat-no" title="function not covered" >async (i</span>mage: HTMLImageElement | HTMLVideoElement) =&gt; {
+export const <span class="cstat-no" title="statement not covered" >predictImage </span>= <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (i</span>mage: HTMLImageElement | HTMLVideoElement) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >  return modelManager.predictImage(image);</span>
 };
 &nbsp;
@@ -1279,7 +1279,7 @@ async function <span class="fstat-no" title="function not covered" >prepareTestD
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

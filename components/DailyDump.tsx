@@ -81,17 +81,38 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
     setError(null);
 
     try {
-      const response = await fetch("/api/dumps", {
+      // First save the dump
+      const dumpResponse = await fetch("/api/daily-dumps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: dumpText,
           userId,
           pseudonym,
+          timestamp: new Date().toISOString()
         }),
       });
 
-      if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+      if (!dumpResponse.ok) throw new Error(`Server responded with ${dumpResponse.status}`);
+
+      // Then send to companions for processing
+      const companionResponse = await fetch("/api/companions/process-thought", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: dumpText,
+          userId,
+          pseudonym,
+          timestamp: new Date().toISOString(),
+          source: 'daily-dump',
+          type: 'thought'
+        }),
+      });
+
+      if (!companionResponse.ok) {
+        console.warn('Companion processing warning:', await companionResponse.text());
+        // Don't throw error here - we still want to count the dump as successful
+      }
 
       setSaveSuccess(true);
       setDumpText("");
@@ -101,6 +122,7 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
       }
     } catch (err) {
       setError("Failed to save your thoughts. Please try again.");
+      console.error('Error saving dump:', err);
     } finally {
       setIsSaving(false);
     }
@@ -111,32 +133,46 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
       role="dialog"
       aria-modal="true"
       aria-labelledby="daily-dump-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+      className="modal-overlay visible"
     >
-      <div className="relative w-full max-w-2xl p-6 bg-white rounded-lg shadow-xl">
-        <h2 id="daily-dump-title" className="mb-4 text-2xl font-bold">
-          Daily Dump
-        </h2>
-        <button
-          aria-label="close"
-          className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
-          onClick={onClose}
-        >
-          ×
-        </button>
-        <button
-          aria-label="view archive"
-          className="mb-4 text-blue-600 hover:text-blue-800"
-          onClick={() => setShowArchive(true)}
-        >
-          View Archive
-        </button>
-        <div className="space-y-4">
+      <div className="modal-content">
+        <div className="modal-header">
+          <h2 id="daily-dump-title" className="gradient-title text-2xl">
+            Your Thought Space
+          </h2>
+          <div className="header-buttons">
+            <button
+              aria-label="view archive"
+              className="btn-secondary"
+              onClick={() => setShowArchive(true)}
+            >
+              View Archive
+            </button>
+            <button
+              aria-label="close"
+              className="close-button"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+        <div className="settings-content">
+          <div className="welcome-message mb-6 text-gray-200">
+            <p className="mb-2">
+              Welcome to your personal thought space! This is a safe place designed for you to unload whatever's on your mind today.
+            </p>
+            <p>
+              Think of it as your digital journal - a place to capture your thoughts, feelings, and experiences. 
+              By sharing, you help your companions understand you better, enabling them to grow and evolve alongside you.
+            </p>
+          </div>
+
           {isRecording && (
             <div 
               role="status" 
               aria-label="recording status"
-              className="text-red-500 font-medium"
+              className="processing-message"
             >
               Recording in progress...
             </div>
@@ -145,37 +181,39 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
             <div 
               role="status" 
               aria-label="processing status"
-              className="text-blue-500 font-medium"
+              className="processing-message"
             >
               Processing audio...
             </div>
           )}
-          <div className="flex justify-center py-4">
+          <div className="audio-section">
             <AudioRecorder
               onRecordingComplete={handleRecordingComplete}
               onError={(err) => setError(err)}
             />
           </div>
-          <textarea
-            aria-label="dump text"
-            className="w-full h-40 p-3 border rounded resize-none"
-            placeholder="What's on your mind?"
-            value={dumpText}
-            onChange={(e) => setDumpText(e.target.value)}
-            maxLength={2000}
-          />
-          <div role="status" className="text-sm text-gray-500" aria-live="polite">
-            {dumpText.length}/2000 characters
+          <div className="form-group">
+            <textarea
+              aria-label="dump text"
+              className="form-control"
+              placeholder="What's on your mind?"
+              value={dumpText}
+              onChange={(e) => setDumpText(e.target.value)}
+              maxLength={2000}
+            />
+            <div role="status" className="character-count" aria-live="polite">
+              {dumpText.length}/2000 characters
+            </div>
           </div>
           {error && (
-            <div role="alert" className="text-red-500">
+            <div role="alert" className="error-message">
               {error}
             </div>
           )}
-          <div className="flex justify-end space-x-4">
+          <div className="button-group">
             <button
               aria-label="save dump"
-              className="btn-gradient"
+              className="btn-accent"
               onClick={handleSave}
               disabled={isSaving || !dumpText.trim()}
             >

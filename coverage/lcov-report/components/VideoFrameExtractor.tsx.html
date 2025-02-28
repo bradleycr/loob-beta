@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">21.56% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>11/51</span>
+                <span class='fraction'>0/51</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">60% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>3/5</span>
+                <span class='fraction'>0/5</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">10% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>1/10</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">20.83% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>10/48</span>
+                <span class='fraction'>0/48</span>
             </div>
         
             
@@ -189,29 +189,15 @@
 <a name='L124'></a><a href='#L124'>124</a>
 <a name='L125'></a><a href='#L125'>125</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -223,6 +209,20 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -242,14 +242,14 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -313,16 +313,16 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">'use client';
 &nbsp;
-import React, { useState, useRef } from 'react';
-import './VideoFrameExtractor.css';
+import React, { useState, useRef } from <span class="cstat-no" title="statement not covered" >'react';</span>
+import <span class="cstat-no" title="statement not covered" >'./VideoFrameExtractor.css';</span>
 &nbsp;
-export const VideoFrameExtractor: React.FC = () =&gt; {
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [frames, setFrames] = useState&lt;string[]&gt;([]);
-  const [progress, setProgress] = useState(0);
-  const videoRef = useRef&lt;HTMLVideoElement&gt;(null);
+export const <span class="cstat-no" title="statement not covered" >VideoFrameExtractor: React.FC = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>) =&gt; {</span></span>
+  const [isProcessing, setIsProcessing] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
+  const [frames, setFrames] = <span class="cstat-no" title="statement not covered" >useState&lt;string[]&gt;([]);</span>
+  const [progress, setProgress] = <span class="cstat-no" title="statement not covered" >useState(0);</span>
+  const videoRef = <span class="cstat-no" title="statement not covered" >useRef&lt;HTMLVideoElement&gt;(null);</span>
 &nbsp;
-  const extractFrames = <span class="fstat-no" title="function not covered" >async (f</span>ile: File) =&gt; {
+  const extractFrames = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (f</span>ile: File) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >    setIsProcessing(true);</span>
 <span class="cstat-no" title="statement not covered" >    setFrames([]);</span>
 <span class="cstat-no" title="statement not covered" >    setProgress(0);</span>
@@ -366,14 +366,14 @@ export const VideoFrameExtractor: React.FC = () =&gt; {
 <span class="cstat-no" title="statement not covered" >    URL.revokeObjectURL(url);</span>
   };
 &nbsp;
-  const handleFileUpload = <span class="fstat-no" title="function not covered" >(e</span>vent: React.ChangeEvent&lt;HTMLInputElement&gt;) =&gt; {
+  const handleFileUpload = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(e</span>vent: React.ChangeEvent&lt;HTMLInputElement&gt;) =&gt; {</span>
     const file = <span class="cstat-no" title="statement not covered" >event.target.files?.[0];</span>
 <span class="cstat-no" title="statement not covered" >    <span class="missing-if-branch" title="if path not taken" >I</span>if (file) {</span>
 <span class="cstat-no" title="statement not covered" >      extractFrames(file);</span>
     }
   };
 &nbsp;
-  const downloadFrames = <span class="fstat-no" title="function not covered" >() =&gt; {</span>
+  const downloadFrames = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
 <span class="cstat-no" title="statement not covered" >    frames.forEach(<span class="fstat-no" title="function not covered" >(f</span>rame, index) =&gt; {</span>
       const link = <span class="cstat-no" title="statement not covered" >document.createElement('a');</span>
 <span class="cstat-no" title="statement not covered" >      link.href = frame;</span>
@@ -395,11 +395,11 @@ export const VideoFrameExtractor: React.FC = () =&gt; {
           id="video-upload"
         /&gt;
         &lt;label htmlFor="video-upload" className="upload-button"&gt;
-          {isProcessing ? <span class="branch-0 cbranch-no" title="branch not covered" >'Processing...' : '</span>Upload Video'}
+          {isProcessing ? 'Processing...' : 'Upload Video'}
         &lt;/label&gt;
       &lt;/div&gt;
 &nbsp;
-      {isProcessing &amp;&amp; (
+      {<span class="branch-0 cbranch-no" title="branch not covered" >isProcessing &amp;&amp; (</span>
         &lt;div className="progress-bar"&gt;
           &lt;div 
             className="progress-fill"
@@ -409,7 +409,7 @@ export const VideoFrameExtractor: React.FC = () =&gt; {
         &lt;/div&gt;
       )}
 &nbsp;
-      {frames.length &gt; 0 &amp;&amp; (
+      {<span class="branch-0 cbranch-no" title="branch not covered" >frames.length &gt; 0 &amp;&amp; (</span>
         &lt;div className="results-section"&gt;
           &lt;h3&gt;Extracted Frames: {frames.length}&lt;/h3&gt;
           &lt;button 
@@ -442,7 +442,7 @@ export const VideoFrameExtractor: React.FC = () =&gt; {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

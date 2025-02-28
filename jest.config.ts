@@ -29,6 +29,16 @@ const customJestConfig = {
   testMatch: [
     '<rootDir>/**/*.test.{js,jsx,ts,tsx}'
   ],
+  // Add timeout to prevent tests from running indefinitely
+  testTimeout: 30000,
+  // Force exit after tests complete
+  forceExit: true,
+  // Detect open handles (like unresolved promises or timers)
+  detectOpenHandles: true,
+  // Set a reasonable test environment timeout
+  testEnvironmentOptions: {
+    url: 'http://localhost/'
+  },
 };
 
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async

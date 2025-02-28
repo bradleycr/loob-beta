@@ -179,7 +179,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 width={48}
                 height={48}
                 className="introLogo"
-                priority
+                priority="true"
               />
             </div>
           </motion.div>

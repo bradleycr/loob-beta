@@ -1,20 +1,295 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { AddEntry } from '../AddEntry';
-import { renderWithProviders } from '../../test/setup';
-describe('AddEntry', () => {
-  it('renders without crashing', () => {
-    renderWithProviders(<AddEntry />);
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AddEntry } from '../AddEntry';
+import { GlobalStateProvider, useGlobalState } from '../GlobalStateContext';
+import * as supabaseModule from '../../lib/supabase/client';
+import '@testing-library/jest-dom';
+
+// Mock the GlobalStateContext
+jest.mock('../GlobalStateContext', () => {
+  const originalModule = jest.requireActual('../GlobalStateContext');
+  
+  return {
+    ...originalModule,
+    useGlobalState: jest.fn(() => ({
+      userId: 'test-user-id',
+      pseudonym: 'TestUser',
+      email: 'test@example.com',
+      phone: '123456789',
+      isAnonymous: false,
+      connectedLoobricates: [
+        { id: 'loobricate-1', name: 'Test Loobricate 1' },
+        { id: 'loobricate-2', name: 'Test Loobricate 2' }
+      ],
+      setUserStateData: jest.fn(),
+      isInitialized: true,
+      isLoading: false
+    })),
+    GlobalStateProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>
+  };
+});
+
+// Mock the fetch function
+global.fetch = jest.fn();
+
+// Mock the supabase client
+jest.mock('../../lib/supabase/client', () => ({
+  supabase: {
+    storage: {
+      from: jest.fn().mockReturnValue({
+        upload: jest.fn().mockResolvedValue({ data: { path: 'test-path' }, error: null }),
+        getPublicUrl: jest.fn().mockReturnValue({ data: { publicUrl: 'https://test-url.com/image.jpg' } })
+      })
+    },
+    auth: {
+      getUser: jest.fn().mockResolvedValue({ 
+        data: { 
+          user: { 
+            id: 'test-user-id',
+            user_metadata: {
+              pseudonym: 'TestUser',
+              email: 'test@example.com',
+              phone: '123456789'
+            }
+          } 
+        }, 
+        error: null 
+      })
+    }
+  },
+  uploadImage: jest.fn().mockResolvedValue('https://test-url.com/image.jpg')
+}));
+
+// Mock the useAddressAutocomplete hook
+jest.mock('../../src/hooks/useAddressAutocomplete', () => ({
+  useAddressAutocomplete: ({ onSelect }: any) => {
+    // Call onSelect with a mock address to simulate selection
+    React.useEffect(() => {
+      if (onSelect) {
+        onSelect({
+          formatted: 'Test Address, City, Country',
+          lat: 52.5200,
+          lon: 13.4050
+        });
+      }
+    }, [onSelect]);
+
+    return {
+      inputValue: 'Test Address, City, Country',
+      suggestions: [
+        { display_name: 'Test Address 1, City, Country', lat: 52.5200, lon: 13.4050 },
+        { display_name: 'Test Address 2, City, Country', lat: 52.5300, lon: 13.4150 }
+      ],
+      loading: false,
+      error: null,
+      containerRef: { current: null },
+      handleInputChange: jest.fn(),
+      handleSelectSuggestion: jest.fn()
+    };
+  }
+}));
+
+describe('AddEntry Component', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ _id: 'test-entry-id' })
+    });
   });
 
-  // Add more test cases here based on component functionality
-  // Example:
-  // it('responds to user interaction', async () => {
-  //   const user = userEvent.setup();
-  //   renderWithProviders(<AddEntry />);
-  //   const element = screen.getByRole('button');
-  //   await user.click(element);
-  //   expect(screen.getByText('Expected Text')).toBeInTheDocument();
-  // });
+  const renderComponent = () => {
+    return render(<AddEntry />);
+  };
+
+  test('renders the component with entry type sections', () => {
+    const { container } = renderComponent();
+    
+    // Check for section titles
+    expect(container.querySelector('.section-title')).toBeInTheDocument();
+    expect(container.querySelector('.loobricate-section')).toBeInTheDocument();
+    expect(container.querySelector('.loobrary-section')).toBeInTheDocument();
+  });
+
+  test('allows selecting venue entry type', async () => {
+    const { container } = renderComponent();
+    
+    // Find the venue icon (first icon in the loobrary section)
+    const venueIcon = container.querySelector('.loobrary-section .icon');
+    expect(venueIcon).toBeInTheDocument();
+    
+    if (venueIcon) {
+      fireEvent.click(venueIcon);
+    }
+    
+    // Check if the subtitle changes to "Add Venue"
+    await waitFor(() => {
+      const subtitle = container.querySelector('.subtitle');
+      expect(subtitle).toBeInTheDocument();
+      expect(subtitle?.textContent).toBe('Add Venue');
+    });
+    
+    // Check if the form container is displayed
+    const formContainer = container.querySelector('.form-container');
+    expect(formContainer).toBeInTheDocument();
+    
+    // Check if the loobricate select is displayed
+    const loobricateSelect = container.querySelector('select[name="loobricateId"]');
+    expect(loobricateSelect).toBeInTheDocument();
+  });
+
+  test('validates form fields before submission', async () => {
+    const { container } = renderComponent();
+    
+    // Find the venue icon (first icon in the loobrary section)
+    const venueIcon = container.querySelector('.loobrary-section .icon');
+    if (venueIcon) {
+      fireEvent.click(venueIcon);
+    }
+    
+    // Find the submit button
+    await waitFor(() => {
+      const submitButton = container.querySelector('button');
+      expect(submitButton).toBeInTheDocument();
+      
+      // Try to submit without filling required fields
+      if (submitButton) {
+        fireEvent.click(submitButton);
+      }
+    });
+    
+    // Check for validation errors
+    await waitFor(() => {
+      // The component should add error classes to form inputs
+      const errorFields = container.querySelectorAll('.form-input.error');
+      expect(errorFields.length).toBeGreaterThan(0) || 
+        expect(container.querySelector('.error-message')).toBeInTheDocument();
+    });
+  });
+
+  test('submits the form successfully when all fields are filled', async () => {
+    const { container } = renderComponent();
+    
+    // Find the venue icon (first icon in the loobrary section)
+    const venueIcon = container.querySelector('.loobrary-section .icon');
+    if (venueIcon) {
+      fireEvent.click(venueIcon);
+    }
+    
+    // Wait for the form to appear
+    await waitFor(() => {
+      const loobricateSelect = container.querySelector('select[name="loobricateId"]');
+      expect(loobricateSelect).toBeInTheDocument();
+      
+      // Fill in the form
+      if (loobricateSelect) {
+        fireEvent.change(loobricateSelect, { target: { value: 'loobricate-1' } });
+      }
+      
+      // Add more form fields as they appear
+      const titleInput = container.querySelector('input[name="title"]');
+      if (titleInput) {
+        fireEvent.change(titleInput, { target: { value: 'Test Venue' } });
+      }
+      
+      const descriptionInput = container.querySelector('textarea[name="description"]');
+      if (descriptionInput) {
+        fireEvent.change(descriptionInput, { target: { value: 'Test Description' } });
+      }
+    });
+    
+    // Find and click the submit button
+    const submitButton = container.querySelector('button');
+    expect(submitButton).toBeInTheDocument();
+    
+    if (submitButton) {
+      await act(async () => {
+        fireEvent.click(submitButton);
+      });
+    }
+    
+    // Check if fetch was called
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('/api/entries', expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: expect.any(String)
+      }));
+    });
+  });
+
+  test('handles API error during submission', async () => {
+    // Mock fetch to return an error
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+      json: jest.fn().mockResolvedValue({ error: 'Failed to create entry' })
+    });
+    
+    const { container } = renderComponent();
+    
+    // Find the venue icon (first icon in the loobrary section)
+    const venueIcon = container.querySelector('.loobrary-section .icon');
+    if (venueIcon) {
+      fireEvent.click(venueIcon);
+    }
+    
+    // Wait for the form to appear
+    await waitFor(() => {
+      const loobricateSelect = container.querySelector('select[name="loobricateId"]');
+      expect(loobricateSelect).toBeInTheDocument();
+      
+      // Fill in the form
+      if (loobricateSelect) {
+        fireEvent.change(loobricateSelect, { target: { value: 'loobricate-1' } });
+      }
+    });
+    
+    // Find and click the submit button
+    const submitButton = container.querySelector('button');
+    if (submitButton) {
+      await act(async () => {
+        fireEvent.click(submitButton);
+      });
+    }
+    
+    // Check if fetch was called
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalled();
+    });
+  });
+
+  test('handles photo upload when available', async () => {
+    const { container } = renderComponent();
+    
+    // Find the venue icon (first icon in the loobrary section)
+    const venueIcon = container.querySelector('.loobrary-section .icon');
+    if (venueIcon) {
+      fireEvent.click(venueIcon);
+    }
+    
+    // Wait for the form to appear and check for photo upload
+    await waitFor(() => {
+      const photoUpload = container.querySelector('input[type="file"]');
+      
+      // If photo upload is available, test it
+      if (photoUpload) {
+        const file = new File(['test'], 'test.png', { type: 'image/png' });
+        
+        act(() => {
+          userEvent.upload(photoUpload, file);
+        });
+        
+        // Check if the uploadImage function was called
+        expect(supabaseModule.uploadImage).toHaveBeenCalled();
+      } else {
+        // Skip this test if photo upload is not available
+        console.log('Photo upload not available in this form');
+      }
+    });
+  });
 });

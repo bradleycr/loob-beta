@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">27.27% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>9/33</span>
+                <span class='fraction'>0/33</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">40% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>6/15</span>
+                <span class='fraction'>0/15</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">10% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>1/10</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">29.03% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>9/31</span>
+                <span class='fraction'>0/31</span>
             </div>
         
             
@@ -245,8 +245,8 @@
 <a name='L180'></a><a href='#L180'>180</a>
 <a name='L181'></a><a href='#L181'>181</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -264,12 +264,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -280,7 +280,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -425,8 +425,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">'use client';
 &nbsp;
-import React, { useState } from 'react';
-import { trainModel, modelManager, MODEL_CONFIG } from '@/lib/model';
+import React, { useState } from <span class="cstat-no" title="statement not covered" >'react';</span>
+import { trainModel, modelManager, MODEL_CONFIG } from <span class="cstat-no" title="statement not covered" >'@/lib/model';</span>
 &nbsp;
 interface TrainingDetails {
   currentEpoch: number;
@@ -444,12 +444,12 @@ interface TrainingMetrics {
   val_loss: number[];
 }
 &nbsp;
-export default function ModelTrainer() {
-  const [trainingStatus, setTrainingStatus] = useState&lt;'idle' | 'initializing' | 'training' | 'success' | 'error'&gt;('initializing');
-  const [errorMessage, setErrorMessage] = useState&lt;string | null&gt;(null);
-  const [progress, setProgress] = useState&lt;number&gt;(0);
-  const [metrics, setMetrics] = useState&lt;TrainingMetrics&gt;({ loss: [], val_loss: [] });
-  const [trainingDetails, setTrainingDetails] = useState&lt;TrainingDetails&gt;({
+export default function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >ModelTrainer() {</span></span>
+  const [trainingStatus, setTrainingStatus] = <span class="cstat-no" title="statement not covered" >useState&lt;'idle' | 'initializing' | 'training' | 'success' | 'error'&gt;('initializing');</span>
+  const [errorMessage, setErrorMessage] = <span class="cstat-no" title="statement not covered" >useState&lt;string | null&gt;(null);</span>
+  const [progress, setProgress] = <span class="cstat-no" title="statement not covered" >useState&lt;number&gt;(0);</span>
+  const [metrics, setMetrics] = <span class="cstat-no" title="statement not covered" >useState&lt;TrainingMetrics&gt;({ loss: [], val_loss: [] });</span>
+  const [trainingDetails, setTrainingDetails] = <span class="cstat-no" title="statement not covered" >useState&lt;TrainingDetails&gt;({</span>
     currentEpoch: 0,
     totalEpochs: MODEL_CONFIG.epochs,
     batchesComplete: 0,
@@ -460,7 +460,7 @@ export default function ModelTrainer() {
     estimatedTimeRemaining: null
   });
 &nbsp;
-  const handleTrain = <span class="fstat-no" title="function not covered" >async () =&gt; {</span>
+  const handleTrain = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async () =&gt; {</span></span>
 <span class="cstat-no" title="statement not covered" >    setTrainingStatus('training');</span>
 <span class="cstat-no" title="statement not covered" >    setProgress(0);</span>
 <span class="cstat-no" title="statement not covered" >    setMetrics({ loss: [], val_loss: [] });</span>
@@ -532,12 +532,12 @@ export default function ModelTrainer() {
           disabled={trainingStatus === 'training'}
           className="base-button w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800"
         &gt;
-          {trainingStatus === 'training' ? <span class="branch-0 cbranch-no" title="branch not covered" >'Training in Progress...' :</span>
-           trainingStatus === 'success' ? <span class="branch-0 cbranch-no" title="branch not covered" >'Retrain Model' : '</span>Start Training'}
+          {trainingStatus === 'training' ? 'Training in Progress...' :
+           trainingStatus === 'success' ? 'Retrain Model' : 'Start Training'}
         &lt;/button&gt;
 &nbsp;
         {/* Training Progress */}
-        {trainingStatus === 'training' &amp;&amp; (
+        {<span class="branch-0 cbranch-no" title="branch not covered" >trainingStatus === 'training' &amp;&amp; (</span>
           &lt;div className="space-y-4"&gt;
             &lt;div className="bg-gray-900/50 p-4 rounded-lg space-y-2"&gt;
               &lt;h3 className="text-sm font-semibold"&gt;Training Progress&lt;/h3&gt;
@@ -563,7 +563,7 @@ export default function ModelTrainer() {
         )}
 &nbsp;
         {/* Success Message */}
-        {trainingStatus === 'success' &amp;&amp; (
+        {<span class="branch-0 cbranch-no" title="branch not covered" >trainingStatus === 'success' &amp;&amp; (</span>
           &lt;div className="bg-green-900/20 border border-green-500/30 rounded-lg p-4"&gt;
             &lt;p className="text-green-400"&gt;✓ Model trained successfully!&lt;/p&gt;
             &lt;div className="mt-4"&gt;
@@ -581,7 +581,7 @@ export default function ModelTrainer() {
         )}
 &nbsp;
         {/* Error Message */}
-        {trainingStatus === 'error' &amp;&amp; (
+        {<span class="branch-0 cbranch-no" title="branch not covered" >trainingStatus === 'error' &amp;&amp; (</span>
           &lt;div className="bg-red-900/20 border border-red-500/30 rounded-lg p-4"&gt;
             &lt;p className="text-red-400"&gt;✕ Training failed&lt;/p&gt;
             {<span class="branch-0 cbranch-no" title="branch not covered" >errorMessage &amp;&amp; (</span>
@@ -591,7 +591,7 @@ export default function ModelTrainer() {
         )}
 &nbsp;
         {/* Training Metrics */}
-        {metrics.loss.length &gt; 0 &amp;&amp; (
+        {<span class="branch-0 cbranch-no" title="branch not covered" >metrics.loss.length &gt; 0 &amp;&amp; (</span>
           &lt;div className="bg-gray-900/50 p-4 rounded-lg"&gt;
             &lt;h3 className="text-sm font-semibold mb-2"&gt;Latest Metrics&lt;/h3&gt;
             &lt;div className="text-xs space-y-1"&gt;
@@ -610,7 +610,7 @@ export default function ModelTrainer() {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-27T01:21:09.813Z
+                at 2025-02-28T01:54:15.922Z
             </div>
         <script src="../prettify.js"></script>
         <script>

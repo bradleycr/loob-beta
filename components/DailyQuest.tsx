@@ -22,6 +22,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   const { userId } = useGlobalState();
   const [quest, setQuest] = useState<Quest | null>(null);
   const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false });
 
   const checkQuestExpiry = (questCreatedAt: string) => {
     const createdDate = new Date(questCreatedAt);
@@ -90,26 +91,39 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   };
 
   const handleComplete = async () => {
-    if (!quest) return;
+    // Show toast message
+    setToast({ message: '✨ Feature coming soon!', visible: true });
     
-    try {
-      // Mark quest as completed in the database
-      const response = await fetch(`/api/daily-quest/complete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userId,
-          questId: quest.createdAt // Using createdAt as a unique identifier
-        }),
-      });
+    // Hide toast after 3 seconds
+    setTimeout(() => {
+      setToast(prev => ({ ...prev, visible: false }));
+    }, 3000);
+  };
 
-      if (response.ok) {
-        setQuest(prev => prev ? { ...prev, completed: true } : null);
+  const handleShare = async () => {
+    if (!quest) return;
+
+    const shareText = `Loob gave me this quest today. Want to help me complete it?\n\n"${quest.text}"\n\n${
+      quest.cheatCode 
+        ? `Inspired by Cheat Code #${quest.cheatCode.number}: ${quest.cheatCode.description}`
+        : ''
+    }`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'My Daily Quest from Loob',
+          text: shareText,
+          url: window.location.origin
+        });
+      } else {
+        // Fallback for browsers that don't support Web Share API
+        await navigator.clipboard.writeText(shareText);
+        // You might want to show a toast notification here
+        console.log('Copied to clipboard!');
       }
     } catch (error) {
-      console.error('Error completing quest:', error);
+      console.error('Error sharing:', error);
     }
   };
 
@@ -158,6 +172,12 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="w-full max-w-xl bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800 space-y-4">
+        {toast.visible && (
+          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full text-white text-sm animate-fade-in-out">
+            {toast.message}
+          </div>
+        )}
+        
         <div className="flex justify-between items-start mb-4">
           <h2 className="text-xl font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
             Today's Quest
@@ -185,9 +205,15 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
             </div>
 
             {quest.cheatCode && (
-              <div className="text-xs text-gray-500 bg-white/5 rounded-lg p-3 border border-white/10">
-                <span className="block mb-1">Inspired by Cheat Code #{quest.cheatCode.number}:</span>
-                <span className="italic">{quest.cheatCode.description}</span>
+              <div className="text-sm bg-white/5 rounded-lg p-4 border border-white/10 space-y-2 overflow-hidden">
+                <div className="flex items-center gap-2 text-gray-400">
+                  <span className="gradient-text font-semibold">
+                    Cheat Code {quest.cheatCode.number}
+                  </span>
+                </div>
+                <p className="text-gray-500 italic leading-relaxed overflow-y-auto max-h-24">
+                  {quest.cheatCode.description}
+                </p>
               </div>
             )}
 
@@ -195,20 +221,33 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
               <button
                 onClick={handleComplete}
                 disabled={quest.completed}
-                className={`px-4 py-2 rounded-xl transition-all ${
+                className={`btn-gradient flex-1 ${
                   quest.completed
-                    ? 'bg-green-900/30 text-green-400 border border-green-500/30 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600 shadow-lg hover:shadow-xl hover:-translate-y-0.5'
+                    ? 'opacity-60 cursor-not-allowed'
+                    : ''
                 }`}
               >
                 {quest.completed ? '✓ Completed' : 'Mark Complete'}
               </button>
               
               <button
-                onClick={handleRefresh}
-                className="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700 hover:border-gray-600"
+                onClick={handleShare}
+                className="btn-fleshy flex items-center gap-2"
               >
-                Try Another
+                <svg 
+                  className="w-5 h-5" 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24"
+                >
+                  <path 
+                    strokeLinecap="round" 
+                    strokeLinejoin="round" 
+                    strokeWidth={2} 
+                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                  />
+                </svg>
+                Share Quest
               </button>
             </div>
           </div>

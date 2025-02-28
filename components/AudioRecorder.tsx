@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import styles from "./AudioRecorder.module.css";
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
 import { useGlobalState } from './GlobalStateContext';
+import debounce from 'lodash/debounce';
 
 interface AudioRecorderProps {
   onRecordingComplete: (audioBlob: Blob) => void;
@@ -152,6 +153,11 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     }
   };
 
+  const handleCancelRecording = () => {
+    cleanupRecording();
+    onCancel?.();
+  };
+
   /**
    * Sets up audio analysis for visualization
    * Includes automatic cleanup of audio context resources
@@ -161,23 +167,23 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       const analyser = audioContext.createAnalyser();
       const microphone = audioContext.createMediaStreamSource(stream);
       
-      // Enhanced settings for more responsive visualization
-      analyser.fftSize = 256;
-      analyser.minDecibels = -90;
+      // Enhanced settings for better visualization
+      analyser.fftSize = 128; // Reduced for smoother performance
+      analyser.minDecibels = -85;
       analyser.maxDecibels = -10;
-      analyser.smoothingTimeConstant = 0.65; // Adjusted for better responsiveness
+      analyser.smoothingTimeConstant = 0.75;
 
       microphone.connect(analyser);
       analyserRef.current = analyser;
 
       const updateWaveform = () => {
-        if (!analyserRef.current) return;
+        if (!analyserRef.current || !isRecording) return;
 
         const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
         analyserRef.current.getByteFrequencyData(dataArray);
 
         const bars: number[] = [];
-        const barCount = Math.min(64, Math.max(32, Math.floor(window.innerWidth / 12)));
+        const barCount = 20; // Fixed number of bars for consistency
         const segmentLength = Math.floor(dataArray.length / barCount);
 
         for (let i = 0; i < barCount; i++) {
@@ -188,17 +194,20 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
           const endIdx = Math.min(startIdx + segmentLength, dataArray.length);
           
           for (let j = startIdx; j < endIdx; j++) {
-            // Enhanced frequency weighting for better visualization
-            const weight = j < dataArray.length / 4 ? 2.0 : // Bass boost
-                         j < dataArray.length / 2 ? 1.5 : // Mid boost
-                         0.8; // High frequencies
+            // Simplified frequency weighting focused on voice frequencies
+            const frequency = (j / dataArray.length) * 24000;
+            const weight = frequency < 300 ? 2.0 : // Focus on voice frequencies
+                         frequency < 1000 ? 1.5 : 
+                         frequency < 2000 ? 1.0 : 
+                         0.5;
             sum += dataArray[j] * weight;
             count++;
           }
 
-          // Improved normalization and scaling
-          const normalizedValue = Math.pow((sum / count) / 255, 0.8) * 100;
-          const smoothedValue = Math.max(15, Math.min(98, normalizedValue * 1.2));
+          // More responsive normalization
+          const normalizedValue = Math.pow((sum / count) / 255, 0.6) * 100;
+          // Ensure good visibility with reasonable range
+          const smoothedValue = Math.max(10, Math.min(85, normalizedValue));
           bars.push(smoothedValue);
         }
 
@@ -396,7 +405,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     return error.message || 'An unexpected error occurred while accessing the microphone.';
   };
 
-  // Replace the useEffect for waveform visualization with this updated version
+  // Update useEffect for waveform visualization
   useEffect(() => {
     if (isRecording && analyserRef.current) {
       const updateWaveform = () => {
@@ -439,16 +448,32 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
           bars.push(smoothedValue);
         }
 
-        setWaveformBars(bars);
-        animationFrameRef.current = requestAnimationFrame(updateWaveform);
+        // Debounce window resize event
+        const debouncedResize = debounce(() => {
+          const barCount = Math.min(64, Math.max(32, Math.floor(window.innerWidth / 12)));
+          const segmentLength = Math.floor(dataArray.length / barCount);
+          // ... update bar rendering ...
+        }, 100);
+
+        window.addEventListener('resize', debouncedResize);
+
+        // Use requestAnimationFrame for efficient animation
+        const animateWaveform = () => {
+          // ... update waveform bars ...
+          animationFrameRef.current = requestAnimationFrame(animateWaveform);
+        };
+
+        animateWaveform();
+
+        return () => {
+          window.removeEventListener('resize', debouncedResize);
+          if (animationFrameRef.current !== null) {
+            cancelAnimationFrame(animationFrameRef.current);
+          }
+        };
       };
 
       updateWaveform();
-      return () => {
-        if (animationFrameRef.current) {
-          cancelAnimationFrame(animationFrameRef.current);
-        }
-      };
     } else {
       setWaveformBars([]); // Clear waveform when not recording
     }
@@ -461,63 +486,129 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     };
   }, []);
 
+  // Instrument iOS-specific code paths with logging
   const initializeRecording = async () => {
-    if (isRecording) {
-      console.warn('Recording already in progress');
-      return;
-    }
-
-    // Check browser support
-    if (!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport) {
-      throw new Error('Your browser does not support audio recording');
-    }
-
-    // Request microphone permission
-    const permissionState = await checkPermission('microphone');
-    if (permissionState === 'denied') {
-      throw new Error(getPermissionInstructions('microphone'));
-    }
-
-    // Get audio stream
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    streamRef.current = stream;
-
-    // Create audio context and analyzer
-    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    analyzeAudio(audioContext, stream);
-
-    // Set up MediaRecorder with supported format
-    const mimeType = getSupportedMimeType();
-    if (!mimeType) {
-      throw new Error('No supported audio format found');
-    }
-
-    const recorder = new MediaRecorder(stream, { mimeType });
-    mediaRecorderRef.current = recorder;
-    setRecordingFormat(mimeType);
-
-    // Set up recording handlers
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        chunksRef.current.push(event.data);
+    try {
+      if (isRecording) {
+        console.warn('Recording already in progress');
+        return;
       }
-    };
 
-    // Start recording
-    recorder.start();
-    recordingStartTimeRef.current = Date.now();
+      // Check browser support
+      if (!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport) {
+        throw new Error('Your browser does not support audio recording');
+      }
 
-    // Set up duration tracking
-    recordingIntervalRef.current = setInterval(() => {
-      if (recordingStartTimeRef.current) {
-        const duration = Date.now() - recordingStartTimeRef.current;
-        setRecordingDuration(duration);
+      // Request microphone permission
+      const permissionState = await checkPermission('microphone');
+      if (permissionState === 'denied') {
+        throw new Error(getPermissionInstructions('microphone'));
+      }
 
-        if (duration >= MAX_RECORDING_DURATION) {
-          finalizeRecording();
+      // Get audio stream
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      // Create audio context and analyzer
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyzeAudio(audioContext, stream);
+
+      // Set up MediaRecorder with supported format
+      const mimeType = getSupportedMimeType();
+      if (!mimeType) {
+        throw new Error('No supported audio format found');
+      }
+
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+        console.log('Initializing recording on iOS');
+        console.log('Supported audio formats:', browserSupport.supportedMimeTypes);
+        console.log('Selected audio format:', mimeType);
+        // ... iOS-specific setup ...
+      }
+
+      const recorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = recorder;
+      setRecordingFormat(mimeType);
+
+      // Enhanced waveform analysis settings
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048; // Increased for better frequency resolution
+      analyser.minDecibels = -90;
+      analyser.maxDecibels = -10;
+      analyser.smoothingTimeConstant = 0.85;
+
+      const microphone = audioContext.createMediaStreamSource(stream);
+      microphone.connect(analyser);
+      analyserRef.current = analyser;
+
+      const updateWaveform = () => {
+        if (!analyserRef.current) return;
+
+        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteFrequencyData(dataArray);
+
+        const bars: number[] = [];
+        const barCount = Math.min(128, Math.max(64, Math.floor(window.innerWidth / 8)));
+        const segmentLength = Math.floor(dataArray.length / barCount);
+
+        for (let i = 0; i < barCount; i++) {
+          let sum = 0;
+          let count = 0;
+          
+          const startIdx = Math.floor(i * segmentLength);
+          const endIdx = Math.min(startIdx + segmentLength, dataArray.length);
+          
+          for (let j = startIdx; j < endIdx; j++) {
+            // Enhanced frequency weighting for more natural visualization
+            const frequency = (j / dataArray.length) * 24000; // Assuming 48kHz sample rate
+            const weight = frequency < 60 ? 2.5 : // Sub-bass boost
+                         frequency < 250 ? 2.0 : // Bass boost
+                         frequency < 2000 ? 1.5 : // Mid boost
+                         frequency < 6000 ? 1.2 : // High-mid
+                         0.8; // High frequencies
+            sum += dataArray[j] * weight;
+            count++;
+          }
+
+          // Improved normalization with logarithmic scaling for better dynamics
+          const normalizedValue = Math.pow((sum / count) / 255, 0.7) * 100;
+          // Ensure minimum height for better visibility
+          const smoothedValue = Math.max(15, Math.min(95, normalizedValue * 1.3));
+          bars.push(smoothedValue);
         }
-      }
-    }, 1000);
+
+        setWaveformBars(bars);
+        animationFrameRef.current = requestAnimationFrame(updateWaveform);
+      };
+
+      updateWaveform();
+
+      // Set up recording handlers
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      // Start recording
+      recorder.start();
+      recordingStartTimeRef.current = Date.now();
+
+      // Set up duration tracking
+      recordingIntervalRef.current = setInterval(() => {
+        if (recordingStartTimeRef.current) {
+          const duration = Date.now() - recordingStartTimeRef.current;
+          setRecordingDuration(duration);
+
+          if (duration >= MAX_RECORDING_DURATION) {
+            finalizeRecording();
+          }
+        }
+      }, 1000);
+    } catch (error) {
+      console.error('Error initializing recording:', error);
+      // ... handle error ...
+    }
   };
 
   const finalizeRecording = async (): Promise<Blob | null> => {
@@ -541,6 +632,28 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     });
   };
 
+  // Expand iOS error handling
+  const handleIOSError = (error: Error) => {
+    if (error.name === 'NotAllowedError') {
+      setError('Microphone access denied. Please grant permission in iOS settings.');
+    } else if (error.name === 'AbortError') {
+      setError('Recording interrupted. Please try again.');
+    } else {
+      setError('An error occurred while recording on iOS. Please try again.');
+    }
+  };
+
+  // Refactor promises to async/await
+  const startRecording = async () => {
+    try {
+      await initializeRecording();
+      // ... start recording ...
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      handleIOSError(error);
+    }
+  };
+
   return (
     <div className={`${styles.container} ${isRecording ? styles.recording : ''}`}>
       {/* Simplified error message */}
@@ -560,15 +673,17 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       )}
 
       <div className={styles.recordingContainer}>
-        <div className={styles.waveformContainer}>
+        <div className={styles.waveformContainer} data-testid="waveform-container">
           <div className={styles.waveform}>
             {waveformBars.map((height, index) => (
               <div
                 key={index}
+                data-testid="waveform-bar"
                 className={styles.waveformBar}
                 style={{
-                  height: `${height}%`,
-                  opacity: Math.max(0.4, height / 100)
+                  transform: `scaleY(${height / 100})`,
+                  opacity: Math.max(0.4, height / 100),
+                  backgroundColor: `rgb(248, ${180 + (height/2)}, ${180 + (height/2)})` // Dynamic color based on amplitude
                 }}
               />
             ))}
@@ -583,7 +698,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         {isRecording && (
           <button
             className={styles.cancelButton}
-            onClick={handleStopRecording}
+            onClick={handleCancelRecording}
             aria-label="Cancel recording"
           >
             <CloseIcon />
@@ -596,7 +711,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
           disabled={!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport || error !== null}
         >
           {isRecording ? (
-            <StopIcon className="w-6 h-6" />
+            <CheckIcon className="w-6 h-6" />
           ) : (
             <MicrophoneIcon className="w-6 h-6" />
           )}

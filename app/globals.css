@@ -1,10 +1,10 @@
-/* ==========================================================
-   Global CSS - Refactored and Maintained for Consistency
-   ========================================================== */
-
 /* ============= Import Fonts ============= */
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600&display=swap');
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
+
+/* ==========================================================
+   Global CSS - Refactored and Maintained for Consistency
+   ========================================================== */
 
 /* ============= Root Variables ============= */
 :root {
@@ -18,8 +18,13 @@
   --border-primary: #3a3a3a;
   
   /* Gradients */
-  --gradient-primary: linear-gradient(to right, #fed7aa, #fcd1d1);
-  --gradient-user: linear-gradient(to right, #fcd1d1, #fed7aa);
+  --gradient-primary: linear-gradient(to right, #ffb4b4, #b4d4ff);
+  --gradient-user: linear-gradient(to right, #ffc1d1, #a5e0ff);
+  --gradient-title: linear-gradient(to right, #ff9f7f, #ffb48f);
+  --gradient-button-1: linear-gradient(to right, #ffb4b4, #ffd6a5);
+  --gradient-button-2: linear-gradient(to right, #ffd6a5, #ffb4d9);
+  --gradient-button-3: linear-gradient(to right, #ffb4d9, #ffb4b4);
+  --gradient-button-4: linear-gradient(to right, #ffc1d1, #ffb4b4);
   
   /* Shadows */
   --shadow-primary: 0px 6px 16px 0px #00000050, 
@@ -684,4 +689,121 @@ button {
 /* Add this JavaScript to dynamically set the viewport height */
 @media (max-width: 767px), .mobile-view {
   /* Other mobile styles remain the same */
+}
+
+/* Update button styling */
+.btn-primary,
+.btn-secondary,
+.btn-tertiary,
+.btn-accent {
+  padding: 0.75rem 1.5rem;
+  color: #1a1a1a;
+  border: none;
+  border-radius: 9999px; /* Make buttons pill-shaped */
+  font-weight: 600;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Dynamic gradient animations for buttons */
+.btn-primary {
+  background: linear-gradient(-45deg, #ffb4b4, #ffd6a5, #ffb4d9, #ffb4b4);
+}
+
+.btn-secondary {
+  background: linear-gradient(-45deg, #ffd6a5, #ffb4d9, #ffb4b4, #ffd6a5);
+}
+
+.btn-tertiary {
+  background: linear-gradient(-45deg, #ffb4d9, #ffb4b4, #ffd6a5, #ffb4d9);
+}
+
+.btn-accent {
+  background: linear-gradient(-45deg, #ffc1d1, #ffb4b4, #ffd6a5, #ffc1d1);
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-tertiary:hover,
+.btn-accent:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 8px -2px rgba(0, 0, 0, 0.2);
+  filter: brightness(1.05);
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-tertiary:active,
+.btn-accent:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-tertiary:disabled,
+.btn-accent:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  animation: none;
+  background-size: 100%;
+  background-position: 0;
+}
+
+/* Add hover effect with pseudo-element for shine */
+.btn-primary::after,
+.btn-secondary::after,
+.btn-tertiary::after,
+.btn-accent::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    to bottom right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: rotate(45deg);
+  transition: all 0.3s ease;
+  opacity: 0;
+}
+
+.btn-primary:hover::after,
+.btn-secondary:hover::after,
+.btn-tertiary:hover::after,
+.btn-accent:hover::after {
+  opacity: 1;
+  transform: rotate(45deg) translate(50%, 50%);
+}
+
+/* Gradient title */
+.gradient-title {
+  background: var(--gradient-title);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
 }
