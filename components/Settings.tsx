@@ -5,13 +5,27 @@ import React, { useState, useEffect, useContext, useCallback } from "react";
 import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import StickDashboard from "./StickDashboard";
-import { GameOfLife } from "./GameOfLife";
-import { LLMTester } from "./LLMTester";
+import dynamic from 'next/dynamic';
 import { POAPMinting } from "./POAPMinting";
 import "./Settings.css";
 import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic } from 'react-icons/fa';
 import { SmorgasbordModal } from './SmorgasbordModal';
-import { SimeticWisp } from './SimeticWisp';
+
+// Dynamic imports to reduce initial bundle size
+const GameOfLife = dynamic(() => import('./GameOfLife').then(mod => ({ default: mod.GameOfLife })), {
+  ssr: false,
+  loading: () => <div className="loading-placeholder">Loading Game of Life...</div>
+});
+
+const LLMTester = dynamic(() => import('./LLMTester').then(mod => ({ default: mod.LLMTester })), {
+  ssr: false,
+  loading: () => <div className="loading-placeholder">Loading LLM Tester...</div>
+});
+
+const SimeticWisp = dynamic(() => import('./SimeticWisp').then(mod => ({ default: mod.SimeticWisp })), {
+  ssr: false,
+  loading: () => <div className="loading-placeholder">Loading Simetic Wisp...</div>
+});
 
 interface Props {
   isOpen: boolean;

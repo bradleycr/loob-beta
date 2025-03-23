@@ -78,7 +78,7 @@ After the thinking content.`
       // Also update localStorage directly for debugging
       localStorage.setItem('llm', deepSeekModel);
     }
-  }, []);
+  }, [llm, setConfiguration, showThinking]);
 
   return (
     <div className="container mx-auto p-4">
@@ -100,14 +100,12 @@ After the thinking content.`
               <h3 className="text-md font-medium mb-2">Rendered with Bubble:</h3>
               <div className="border border-gray-300 rounded-lg p-2">
                 <Bubble
-                  message={{
-                    id: `test-${test.id}`,
-                    role: 'assistant',
+                  content={{
+                    role: 'assistant', // Ensure role is always provided
                     content: test.content,
                     createdAt: new Date().toISOString(),
                   }}
-                  isStreaming={false}
-                  showFeedback={false}
+                  icon="🤖"
                 />
               </div>
             </div>
@@ -124,5 +122,12 @@ After the thinking content.`
     </div>
   );
 };
+
+// Define getStaticProps to ensure proper SSR handling
+export async function getStaticProps() {
+  return {
+    props: {}, // will be passed to the page component as props
+  };
+}
 
 export default TestDeepSeekThinking; 

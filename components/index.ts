@@ -8,4 +8,6 @@ export type { Listing } from './ListingCard';
 
 // Other components
 export { LoobricateProfile } from './LoobricateProfile';
-export * from './CampCard'; 
+export * from './CampCard';
+
+// Note: ExampleComponent and PlayaMapButton have been removed to reduce bundle size 

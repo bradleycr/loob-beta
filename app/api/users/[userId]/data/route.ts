@@ -20,7 +20,7 @@ export async function GET(
     }
 
     try {
-      // Direct collection access with optimized getCollection helper
+      // Get the collection directly - this will create a connection if needed
       const libraryCollection = await getCollection('usersandloobricates');
       
       // Find user data using _id

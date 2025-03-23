@@ -5,34 +5,63 @@ import { useGlobalState } from '../components/GlobalStateContext';
 import { ModalProvider, useModal } from '../components/ModalContext';
 import dynamic from 'next/dynamic';
 
-// Dynamically import components that might cause hydration issues
+// Loading component for better UX
+const LoadingComponent = ({ name }: { name: string }) => (
+  <div className="w-full h-full flex items-center justify-center">
+    <div className="text-center p-4 bg-opacity-80 rounded-lg bg-background-secondary">
+      <div className="animate-pulse mb-2">
+        <div className="h-2 w-20 bg-accent-primary rounded mx-auto mb-1"></div>
+        <div className="h-2 w-16 bg-accent-primary rounded mx-auto"></div>
+      </div>
+      <p className="text-sm text-text-secondary">Loading {name}...</p>
+    </div>
+  </div>
+);
+
+// Dynamically import components with appropriate loading states
 const Profile = dynamic(() => import('../components/Profile').then(mod => ({ default: mod.Profile })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Profile" />
 });
-// Use BurningManToggle instead of Map directly
+
 const BurningManToggle = dynamic(() => import('../components/BurningManToggle').then(mod => ({ default: mod.BurningManToggle })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Map" />
 });
+
 const Chat = dynamic(() => import('../components/Chat').then(mod => ({ default: mod.Chat })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Chat" />
 });
+
 const NFCReader = dynamic(() => import('../components/NFCReader').then(mod => ({ default: mod.NFCReader })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="NFC Reader" />
 });
+
 const AddEntry = dynamic(() => import('../components/AddEntry').then(mod => ({ default: mod.AddEntry })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Entry Form" />
 });
+
 const LoobricateProfile = dynamic(() => import('../components/LoobricateProfile').then(mod => ({ default: mod.LoobricateProfile })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Loobricate Profile" />
 });
+
 const CompanionSelection = dynamic(() => import('../components/CompanionSelection').then(mod => ({ default: mod.CompanionSelection })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Companion Selection" />
 });
+
 const Navigation = dynamic(() => import('../components/Navigation').then(mod => ({ default: mod.Navigation })), {
-  ssr: false
+  ssr: false,
+  loading: () => <div className="h-16 bg-background-secondary animate-pulse"></div>
 });
+
 const VenueProfile = dynamic(() => import('../components/VenueProfile').then(mod => ({ default: mod.VenueProfile })), {
-  ssr: false
+  ssr: false,
+  loading: () => <LoadingComponent name="Venue Profile" />
 });
 
 export type ViewType = 'Profile' | 'Map' | 'Chat' | 'NFCReader' | 'AddEntry' | 'LoobricateProfile' | 'EditEntry';

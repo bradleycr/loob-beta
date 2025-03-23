@@ -1,5 +1,9 @@
 // next.config.js
 /** @type {import('next').NextConfig} */
+const withBundleAnalyzer = process.env.ANALYZE === 'true' 
+  ? require('@next/bundle-analyzer')({ enabled: true })
+  : (config) => config;
+
 const nextConfig = {
   eslint: {
     // Don't run ESLint during production builds
@@ -14,8 +18,20 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
       allowedOrigins: ['localhost:3000']
-    }
-    // Removed disableOptimizedLoading to improve performance
+    },
+    // Enable optimizeCss for production builds
+    optimizeCss: true,
+    // Improve code splitting for faster loading
+    optimizePackageImports: [
+      '@mui/material',
+      '@mui/icons-material',
+      'framer-motion',
+      'react-icons',
+      '@babylonjs/core',
+      'three',
+      'p5',
+      'leaflet'
+    ]
   },
   // External packages for serverless environment (moved from experimental.serverComponentsExternalPackages)
   serverExternalPackages: ['sharp', 'canvas'],
@@ -60,6 +76,48 @@ const nextConfig = {
         name: cacheName,
         version: `${cacheName}-${process.env.NODE_ENV}`,
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
+      };
+    }
+
+    // For production builds, optimize further
+    if (!dev) {
+      // Use SplitChunksPlugin for better code splitting
+      config.optimization.splitChunks = {
+        chunks: 'all',
+        maxInitialRequests: 25,
+        minSize: 20000,
+        cacheGroups: {
+          default: false, // Disable the default cache group
+          vendors: false, // Disable the vendors cache group
+          framework: {
+            name: 'framework',
+            chunks: 'all',
+            test: /[\\/]node_modules[\\/](react|react-dom|scheduler|prop-types)[\\/]/,
+            priority: 40,
+            enforce: true
+          },
+          commons: {
+            name: 'commons',
+            chunks: 'all',
+            minChunks: 2,
+            priority: 20,
+            reuseExistingChunk: true
+          },
+          lib: {
+            test: /[\\/]node_modules[\\/]/,
+            chunks: 'all',
+            priority: 10,
+            reuseExistingChunk: true,
+            name(module) {
+              // Safely extract package name
+              const packageNameMatch = module.context ? 
+                module.context.match(/[\\/]node_modules[\\/](.*?)([\\/]|$)/) : null;
+              return packageNameMatch ? 
+                `npm.${packageNameMatch[1].replace('@', '')}` : 
+                'npm.vendor';
+            }
+          }
+        }
       };
     }
 
@@ -117,7 +175,9 @@ const nextConfig = {
     maxInactiveAge: 25 * 1000,
     pagesBufferLength: 2,
   },
+  // Add compression for text-based assets
+  compress: true,
 }
 
-module.exports = nextConfig
+module.exports = withBundleAnalyzer(nextConfig);
   

@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && npm run seed",
+    "optimize": "node scripts/optimize-build.js",
+    "build:optimized": "npm run optimize && next build && npm run seed",
     "start": "node .next/standalone/server.js",
     "seed": "ts-node ./scripts/populateMemory.ts",
     "lint": "next lint",

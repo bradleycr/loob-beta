@@ -8,18 +8,58 @@ import { usePathname } from 'next/navigation';
 import { SplashScreen } from "../components/SplashScreen";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
-import { Profile } from "../components/Profile";
-import { Map } from "../components/Map";
-import { ConfigureModal } from "../components/ConfigureModal";
-import { ChatModal } from "../components/ChatModal";
-import { NFCReader } from "../components/NFCReader";
-import { AddEntry } from "../components/AddEntry";
-import { LoobricateProfile } from "../components/LoobricateProfile";
+import dynamic from 'next/dynamic';
+// Remove static imports for heavy components that can be lazy-loaded
+// import { Profile } from "../components/Profile";
+// import { Map } from "../components/Map";
+// import { ConfigureModal } from "../components/ConfigureModal";
+// import { ChatModal } from "../components/ChatModal";
+// import { NFCReader } from "../components/NFCReader";
+// import { AddEntry } from "../components/AddEntry";
+// import { LoobricateProfile } from "../components/LoobricateProfile";
 import "./globals.css";
 import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
 import Head from 'next/head';
-import { CompanionSelection } from "../components/CompanionSelection";
+// import { CompanionSelection } from "../components/CompanionSelection";
 import { cn } from "../lib/utils";
+
+// Dynamic imports for heavy components
+const Profile = dynamic(() => import("../components/Profile").then(mod => ({ default: mod.Profile })), {
+  ssr: false,
+  loading: () => <div className="loading-component">Loading profile...</div>
+});
+
+const Map = dynamic(() => import("../components/Map").then(mod => ({ default: mod.Map })), {
+  ssr: false,
+  loading: () => <div className="loading-component">Loading map...</div>
+});
+
+const ConfigureModal = dynamic(() => import("../components/ConfigureModal").then(mod => ({ default: mod.ConfigureModal })), {
+  ssr: false
+});
+
+const ChatModal = dynamic(() => import("../components/ChatModal").then(mod => ({ default: mod.ChatModal })), {
+  ssr: false,
+  loading: () => <div className="loading-component">Loading chat...</div>
+});
+
+const NFCReader = dynamic(() => import("../components/NFCReader").then(mod => ({ default: mod.NFCReader })), {
+  ssr: false
+});
+
+const AddEntry = dynamic(() => import("../components/AddEntry").then(mod => ({ default: mod.AddEntry })), {
+  ssr: false,
+  loading: () => <div className="loading-component">Loading entry form...</div>
+});
+
+const LoobricateProfile = dynamic(() => import("../components/LoobricateProfile").then(mod => ({ default: mod.LoobricateProfile })), {
+  ssr: false,
+  loading: () => <div className="loading-component">Loading profile...</div>
+});
+
+const CompanionSelection = dynamic(() => import("../components/CompanionSelection").then(mod => ({ default: mod.CompanionSelection })), {
+  ssr: false
+});
 
 const inter = Inter({ subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ 
