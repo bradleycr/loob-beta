@@ -16,13 +16,20 @@ function getFileExtension(mimeType: string): string {
     'audio/aac': 'aac',
     'audio/webm;codecs=opus': 'webm',
     'audio/ogg': 'ogg',
-    'audio/ogg;codecs=opus': 'ogg'
+    'audio/ogg;codecs=opus': 'ogg',
+    'video/mp4': 'm4a', // iOS sometimes sends this for audio
+    'audio/mp4a-latm': 'm4a', // Another iOS format
+    'audio/x-wav': 'wav',
+    '': 'm4a' // For cases when iOS doesn't provide a MIME type
   };
 
-  // Default to webm for unknown types
+  // Default to m4a for unknown types on iOS, webm otherwise
   const ext = mimeToExt[mimeType];
   if (!ext) {
-    console.log(`⚠️ Unknown MIME type: ${mimeType}, defaulting to webm`);
+    console.log(`⚠️ Unknown MIME type: ${mimeType}, attempting to infer format`);
+    // If it contains "mp4" anywhere in the string, it's likely an mp4/m4a
+    if (mimeType.includes('mp4')) return 'm4a';
+    // Default to webm
     return 'webm';
   }
   return ext;
@@ -64,12 +71,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Enhanced file logging
+    // Enhanced file logging with detailed device information
+    const userAgent = request.headers.get('user-agent') || 'unknown';
+    const isIOS = /iPhone|iPad|iPod/.test(userAgent);
+    
     const fileDetails = {
       name: audioFile.name || 'unnamed',
       size: audioFile.size,
-      type: audioFile.type || 'audio/webm',
-      lastModified: new Date(audioFile.lastModified).toISOString()
+      type: audioFile.type || (isIOS ? 'audio/mp4' : 'audio/webm'), // Default based on device
+      lastModified: new Date(audioFile.lastModified).toISOString(),
+      userAgent,
+      isIOS
     };
     
     console.log('📦 Received audio file:', fileDetails);
@@ -102,21 +114,35 @@ export async function POST(request: NextRequest) {
         throw new Error('Audio file is too small to be valid');
       }
 
-      // Ensure proper MIME type based on file extension and content
-      let mimeType = 'audio/webm'; // Default to webm
-      if (audioFile.name.endsWith('.webm')) {
-        mimeType = 'audio/webm';
-      } else if (audioFile.name.endsWith('.m4a') || audioFile.type === 'audio/mp4') {
+      // Determine MIME type based on file extension, content, and device
+      let mimeType = audioFile.type || 'audio/webm';
+      
+      // For iOS devices, default to audio/mp4 if not specified
+      if (isIOS && (!audioFile.type || audioFile.type === '')) {
         mimeType = 'audio/mp4';
-      } else if (audioFile.name.endsWith('.mp3')) {
-        mimeType = 'audio/mpeg';
-      } else if (audioFile.name.endsWith('.wav')) {
-        mimeType = 'audio/wav';
+        console.log('📱 iOS device detected, defaulting to audio/mp4');
+      }
+      
+      // Override based on filename extension
+      if (audioFile.name) {
+        if (audioFile.name.endsWith('.webm')) {
+          mimeType = 'audio/webm';
+        } else if (audioFile.name.endsWith('.m4a') || audioFile.name.endsWith('.mp4')) {
+          mimeType = 'audio/mp4';
+        } else if (audioFile.name.endsWith('.mp3')) {
+          mimeType = 'audio/mpeg';
+        } else if (audioFile.name.endsWith('.wav')) {
+          mimeType = 'audio/wav';
+        } else if (isIOS && !audioFile.type) {
+          // For iOS with no extension, assume m4a
+          mimeType = 'audio/mp4';
+        }
       }
       
       // Create a temporary file path
       const tempDir = tmpdir();
-      const tempPath = join(tempDir, `audio-${Date.now()}.${getFileExtension(mimeType)}`);
+      const fileExtension = getFileExtension(mimeType);
+      const tempPath = join(tempDir, `audio-${Date.now()}.${fileExtension}`);
       
       // Write the buffer to a temporary file
       await writeFile(tempPath, Buffer.from(arrayBuffer));
@@ -125,7 +151,9 @@ export async function POST(request: NextRequest) {
       console.log('Prepared file for OpenAI:', {
         path: tempPath,
         type: mimeType,
-        size: arrayBuffer.byteLength
+        extension: fileExtension,
+        size: arrayBuffer.byteLength,
+        isIOS
       });
 
       // Send the file from disk to OpenAI

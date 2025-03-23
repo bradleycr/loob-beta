@@ -33,15 +33,20 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   // Reset component when closed
   useEffect(() => {
     if (!isOpen) {
-      setPhase('options');
-      setSelectedOption(null);
-      setShowRecorder(false);
-      setTranscription('');
-      setIsProcessing(false);
-      setError(null);
-      setMemoryData(null);
+      resetComponentState();
     }
   }, [isOpen]);
+
+  // Clean up function to reset all state
+  const resetComponentState = () => {
+    setPhase('options');
+    setSelectedOption(null);
+    setShowRecorder(false);
+    setTranscription('');
+    setIsProcessing(false);
+    setError(null);
+    setMemoryData(null);
+  };
   
   // Handle option selection
   const handleOptionSelect = (option: IntentType) => {
@@ -52,8 +57,7 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   
   // Handle recorder close
   const handleRecorderClose = () => {
-    setShowRecorder(false);
-    setPhase('options');
+    resetComponentState();
     onClose();
   };
   
@@ -72,9 +76,31 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
     setIsProcessing(true);
     
     try {
+      // Create a properly typed blob for iOS compatibility
+      // Safari/iOS often doesn't set the correct MIME type
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      
+      // Create a new blob with the correct MIME type if needed
+      let processedBlob = audioBlob;
+      if (!audioBlob.type || audioBlob.type === '' || isIOS) {
+        const mimeType = isIOS ? 'audio/mp4' : 'audio/webm';
+        processedBlob = new Blob([audioBlob], { type: mimeType });
+        console.log(`Repackaged audio blob with MIME type: ${mimeType}`);
+      }
+
+      console.log('Audio recording complete:', { 
+        originalType: audioBlob.type,
+        processedType: processedBlob.type,
+        size: processedBlob.size,
+        isIOS 
+      });
+      
       // Create form data for the audio
       const formData = new FormData();
-      formData.append('audio', audioBlob, 'audio.webm');
+      
+      // Add a file extension to help the server identify the format
+      const extension = isIOS ? '.m4a' : '.webm';
+      formData.append('audio', processedBlob, `recording${extension}`);
       
       // Send audio for transcription
       const response = await fetch('/api/transcribe', {
@@ -146,7 +172,7 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   
   // Handle final completion and close
   const handleComplete = () => {
-    setPhase('options');
+    resetComponentState();
     onClose();
   };
   
@@ -201,7 +227,8 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
         <button 
           className="close-overlay-button recording-close"
           onClick={() => {
-            setPhase('options');
+            resetComponentState();
+            onClose();
           }}
           aria-label="Cancel recording"
         >
@@ -211,8 +238,8 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
         <ImmersiveAudioRecorder 
           isOpen={true}
           onClose={() => {
-            setShowRecorder(false);
-            setPhase('options');
+            resetComponentState();
+            onClose();
           }}
           onRecordingComplete={handleRecordingComplete}
           className="enhanced-recorder-integration"
@@ -282,7 +309,10 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
               
               <button 
                 className="action-button retry"
-                onClick={() => setPhase('options')}
+                onClick={() => {
+                  resetComponentState();
+                  setPhase('options');
+                }}
               >
                 No, try again
               </button>
@@ -302,7 +332,7 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
             <h2>Error</h2>
             <button 
               className="close-overlay-button small" 
-              onClick={onClose}
+              onClick={handleComplete}
               aria-label="Close"
             >
               <span>×</span>

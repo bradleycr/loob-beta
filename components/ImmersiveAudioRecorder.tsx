@@ -97,22 +97,53 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
 
   // Helper to get supported audio format
   const getSupportedMimeType = (): string => {
+    // iOS special case - needs special handling
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (isIOS) {
+      console.log('iOS device detected, prioritizing compatible formats');
+      
+      // Try mp4 first for iOS
+      if (MediaRecorder.isTypeSupported('audio/mp4')) {
+        console.log('Using audio/mp4 for iOS device');
+        return 'audio/mp4';
+      }
+      
+      // Fallbacks for iOS
+      if (MediaRecorder.isTypeSupported('audio/aac')) {
+        console.log('Using audio/aac for iOS device');
+        return 'audio/aac';
+      }
+      
+      if (MediaRecorder.isTypeSupported('video/mp4')) {
+        console.log('Using video/mp4 for iOS device (common iOS format)');
+        return 'video/mp4';
+      }
+      
+      console.log('iOS device with no explicitly supported formats, using default');
+    }
+    
+    // For non-iOS, try a prioritized list of formats
     const types = [
       'audio/webm',
       'audio/webm;codecs=opus',
       'audio/mp4',
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
       'audio/aac',
       'audio/wav'
     ];
     
-    // iOS special case
-    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        return 'audio/mp4';
+    // Find first supported type
+    for (const type of types) {
+      if (MediaRecorder.isTypeSupported(type)) {
+        console.log(`Using supported format: ${type}`);
+        return type;
       }
     }
     
-    return types.find(type => MediaRecorder.isTypeSupported(type)) || 'audio/webm';
+    // Last resort fallback
+    console.log('No explicitly supported formats found, using default audio/webm');
+    return 'audio/webm';
   };
 
   // Stop recording and process audio
@@ -126,9 +157,23 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
         if (!mediaRecorderRef.current) return;
         
         mediaRecorderRef.current.onstop = () => {
-          const audioBlob = new Blob(chunksRef.current, { 
-            type: mediaRecorderRef.current?.mimeType || 'audio/webm' 
+          // Detect iOS for proper blob handling
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+          const mimeType = mediaRecorderRef.current?.mimeType || 
+                           (isIOS ? 'audio/mp4' : 'audio/webm');
+          
+          console.log('Recording stopped with mime type:', mimeType);
+          console.log('Recorded chunks:', chunksRef.current.length);
+          
+          // Create the audio blob with proper type
+          const audioBlob = new Blob(chunksRef.current, { type: mimeType });
+          
+          console.log('Created audio blob:', {
+            type: audioBlob.type,
+            size: audioBlob.size,
+            isIOS: isIOS
           });
+          
           resolve(audioBlob);
         };
         
@@ -136,6 +181,12 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
       });
       
       const audioBlob = await finalizeRecording;
+      
+      // Log blob details for debugging
+      console.log('Finalized recording:', {
+        type: audioBlob.type,
+        size: audioBlob.size
+      });
       
       // Add a brief delay for UX feedback before completing
       setTimeout(() => {
@@ -716,15 +767,39 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
           return;
         }
         
-        // Get audio stream with improved settings
+        // Get audio stream with improved settings for iOS compatibility
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        const audioConstraints: MediaTrackConstraints = {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        };
+        
+        // iOS-specific constraints if needed
+        if (isIOS) {
+          // Some iOS devices perform better with these specific settings
+          audioConstraints.sampleRate = 44100;
+          audioConstraints.channelCount = 1;
+        }
+        
+        console.log('Getting user media with constraints:', audioConstraints);
+        
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
+          audio: audioConstraints
         });
         streamRef.current = stream;
+        
+        // Log stream tracks for debugging
+        console.log('Audio stream obtained:', {
+          tracks: stream.getAudioTracks().map(track => ({
+            id: track.id,
+            kind: track.kind,
+            label: track.label,
+            enabled: track.enabled,
+            muted: track.muted,
+            settings: track.getSettings()
+          }))
+        });
         
         // Set up audio context and analyzer
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -745,19 +820,54 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
         const bufferLength = analyser.frequencyBinCount;
         dataArrayRef.current = new Uint8Array(bufferLength);
         
-        // Set up media recorder
+        // Get optimal supported MIME type
         const mimeType = getSupportedMimeType();
-        const recorder = new MediaRecorder(stream, { mimeType });
-        mediaRecorderRef.current = recorder;
+        console.log(`Using MIME type: ${mimeType} for recording`);
         
-        recorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
+        // Create recorder with explicit options
+        let recorderOptions: MediaRecorderOptions = { 
+          mimeType: mimeType,
+          audioBitsPerSecond: 128000 // 128kbps for good quality but reasonable file size
+        };
+        
+        // Special handling for iOS
+        if (isIOS) {
+          console.log('Setting up iOS-specific recorder options');
+          // For iOS, sometimes simpler options work better
+          recorderOptions = { mimeType }; 
+        }
+        
+        try {
+          const recorder = new MediaRecorder(stream, recorderOptions);
+          mediaRecorderRef.current = recorder;
+          console.log('MediaRecorder created successfully with options:', recorderOptions);
+        } catch (e) {
+          console.warn('Failed to create MediaRecorder with options:', recorderOptions, e);
+          // Fallback to default options
+          console.log('Trying MediaRecorder with default options');
+          const recorder = new MediaRecorder(stream);
+          mediaRecorderRef.current = recorder;
+        }
+        
+        if (!mediaRecorderRef.current) {
+          throw new Error('Failed to initialize MediaRecorder');
+        }
+        
+        // Set up data handling
+        chunksRef.current = [];
+        mediaRecorderRef.current.ondataavailable = (event) => {
+          console.log('Data available event:', {
+            size: event.data?.size,
+            type: event.data?.type
+          });
+          
+          if (event.data && event.data.size > 0) {
             chunksRef.current.push(event.data);
           }
         };
         
         // Start recording
-        recorder.start();
+        mediaRecorderRef.current.start(1000); // Collect data every second for more reliable recording
         recordingStartTimeRef.current = Date.now();
         setIsRecording(true);
         

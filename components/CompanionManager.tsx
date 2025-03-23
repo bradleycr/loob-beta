@@ -147,7 +147,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   if (!isOpen) return null;
 
-  // For anonymous users, only show base Loob
+  // For anonymous users, only show base Loob and Ash
   if (isAnonymous) {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
@@ -165,49 +165,152 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             <h2 className="text-xl md:text-2xl font-semibold text-white mb-4">
               Your Active Companion
             </h2>
-            <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-6 rounded-lg relative">
-              <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
-                Active
+            {activeCompanion && activeCompanion.id === 'base-loob' && (
+              <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-6 rounded-lg relative">
+                <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
+                  Active
+                </div>
+                <div className="w-16 h-16 mx-auto mb-4 relative flex items-center justify-center">
+                  <img 
+                    src="/favicon.ico" 
+                    alt="Loob"
+                    className="w-full h-full object-contain transform transition-transform duration-300 hover:scale-110"
+                  />
+                </div>
+                <h3 className="text-lg font-medium text-white mb-2">{baseLoobCompanion.name}</h3>
+                <p className="text-gray-400 mb-4">{baseLoobCompanion.description}</p>
+                <div className="flex flex-wrap gap-1.5 justify-center">
+                  {baseLoobCompanion.traits?.map((trait, index) => (
+                    <span 
+                      key={index}
+                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
+                    >
+                      {trait}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="w-16 h-16 mx-auto mb-4 relative flex items-center justify-center">
-                <img 
-                  src="/favicon.ico" 
-                  alt="Loob"
-                  className="w-full h-full object-contain transform transition-transform duration-300 hover:scale-110"
-                />
+            )}
+            {activeCompanion && activeCompanion.id === 'ash' && (
+              <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-6 rounded-lg relative">
+                <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
+                  Active
+                </div>
+                <div className="w-16 h-16 mx-auto mb-4 relative flex items-center justify-center text-4xl">
+                  {defaultCompanions.find(c => c.id === 'ash')?.icon}
+                </div>
+                <h3 className="text-lg font-medium text-white mb-2">Ash</h3>
+                <p className="text-gray-400 mb-4">The Burner's Companion - Dusty guide for navigating burns and finding community</p>
+                <div className="flex flex-wrap gap-1.5 justify-center">
+                  {defaultCompanions.find(c => c.id === 'ash')?.traits?.map((trait, index) => (
+                    <span 
+                      key={index}
+                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
+                    >
+                      {trait}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <h3 className="text-lg font-medium text-white mb-2">{baseLoobCompanion.name}</h3>
-              <p className="text-gray-400 mb-4">{baseLoobCompanion.description}</p>
-              <div className="flex flex-wrap gap-1.5 justify-center">
-                {baseLoobCompanion.traits?.map((trait, index) => (
-                  <span 
-                    key={index}
-                    className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
-                  >
-                    {trait}
-                  </span>
-                ))}
+            )}
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+              {/* Base Loob Card */}
+              <div 
+                className={`companion-option-card cursor-pointer p-4 rounded-lg border-2 
+                  ${selectedCompanion?.id === 'base-loob' ? 'border-[#ff9494]' : 'border-gray-700'} 
+                  hover:border-[#ff9494]/70 transition-colors duration-200`}
+                onClick={() => handleCompanionSelect(baseLoobCompanion)}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex-shrink-0 w-12 h-12 flex items-center justify-center">
+                    <img 
+                      src="/favicon.ico" 
+                      alt="Loob"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="flex-grow">
+                    <h3 className="text-white font-medium">{baseLoobCompanion.name}</h3>
+                    <p className="text-gray-400 text-sm">LOOB Guide</p>
+                  </div>
+                  {activeCompanion?.id === 'base-loob' && (
+                    <div className="flex-shrink-0 text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
+                      Active
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              {/* Ash Card */}
+              <div 
+                className={`companion-option-card cursor-pointer p-4 rounded-lg border-2 
+                  ${selectedCompanion?.id === 'ash' ? 'border-[#ff9494]' : 'border-gray-700'} 
+                  hover:border-[#ff9494]/70 transition-colors duration-200`}
+                onClick={() => handleCompanionSelect(defaultCompanions.find(c => c.id === 'ash')!)}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex-shrink-0 w-12 h-12 flex items-center justify-center text-3xl">
+                    {defaultCompanions.find(c => c.id === 'ash')?.icon}
+                  </div>
+                  <div className="flex-grow">
+                    <h3 className="text-white font-medium">Ash</h3>
+                    <p className="text-gray-400 text-sm">Burner's Companion</p>
+                  </div>
+                  {activeCompanion?.id === 'ash' && (
+                    <div className="flex-shrink-0 text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
+                      Active
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-            <p className="text-gray-400 mb-6">
-              Log in to unlock more companions with unique abilities!
-            </p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494] rounded-lg transition-colors"
-            >
-              Log In →
-            </button>
+            
+            <div className="flex justify-center gap-4">
+              <button
+                onClick={onClose}
+                className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmSelection}
+                disabled={!selectedCompanion || isLoading}
+                className={`px-4 py-2 ${selectedCompanion ? 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]' : 'bg-gray-700 text-gray-400 cursor-not-allowed'} rounded-lg transition-colors flex items-center justify-center gap-2`}
+              >
+                {isLoading ? (
+                  <>
+                    <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-[#ff9494]"></span>
+                    <span>Selecting...</span>
+                  </>
+                ) : 'Select Companion'}
+              </button>
+            </div>
+            
+            <div className="mt-6 text-gray-400">
+              <p>Log in to unlock more companions with unique abilities!</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="mt-2 text-[#ff9494] hover:underline"
+              >
+                Log In →
+              </button>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // For logged-in users, show base Loob and discovered companions
+  // Add Ash to available companions even if not explicitly discovered
+  // For logged-in users, show base Loob, Ash, and any other discovered companions
   const availableCompanions: Companion[] = [
     baseLoobCompanion,
+    defaultCompanions.find(c => c.id === 'ash')!,  // Always include Ash
     ...defaultCompanions.filter(companion => {
+      // Don't duplicate Ash in the list
+      if (companion.id === 'ash') return false;
+      
       // Handle both cases: discoveredCompanions as array of strings (IDs) or array of objects
       if (!Array.isArray(discoveredCompanions) || discoveredCompanions.length === 0) {
         return false;

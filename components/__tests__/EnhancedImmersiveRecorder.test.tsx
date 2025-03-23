@@ -85,6 +85,9 @@ beforeAll(() => {
   });
 });
 
+// Mock for MediaRecorder
+let chunksRef: Blob[] = [];
+
 describe('EnhancedImmersiveRecorder', () => {
   const mockProps = {
     isOpen: true,
@@ -92,9 +95,35 @@ describe('EnhancedImmersiveRecorder', () => {
     onMemoryCreated: jest.fn()
   };
 
+  // Mock navigator.userAgent for testing iOS behavior
+  const originalUserAgent = navigator.userAgent;
+  
   beforeEach(() => {
     jest.clearAllMocks();
+    chunksRef = [];
+    
+    // Reset the userAgent to default
+    Object.defineProperty(navigator, 'userAgent', {
+      value: originalUserAgent,
+      configurable: true
+    });
   });
+  
+  afterEach(() => {
+    // Reset to original value
+    Object.defineProperty(navigator, 'userAgent', {
+      value: originalUserAgent,
+      configurable: true
+    });
+  });
+  
+  // Mock for simulating iOS devices
+  const mockIosUserAgent = () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Mobile/15E148 Safari/604.1',
+      configurable: true
+    });
+  };
 
   it('renders initial phase with horizontal option layout correctly', () => {
     renderWithProviders(<EnhancedImmersiveRecorder {...mockProps} />);
@@ -119,6 +148,53 @@ describe('EnhancedImmersiveRecorder', () => {
     
     // Check for recording type indicator
     expect(screen.getByText('💭 I want you to know...')).toBeInTheDocument();
+  });
+
+  it('handles recording data for different device types', async () => {
+    // Test with both default and iOS user agents
+    const testCases = [
+      { name: 'Default browser', setupMock: () => {} },
+      { name: 'iOS device', setupMock: mockIosUserAgent }
+    ];
+    
+    for (const testCase of testCases) {
+      // Set up the appropriate user agent
+      testCase.setupMock();
+      
+      renderWithProviders(<EnhancedImmersiveRecorder {...mockProps} />);
+      
+      // Start recording
+      const wantToKnowButton = screen.getByRole('button', { name: /I want you to know/i });
+      await act(async () => {
+        fireEvent.click(wantToKnowButton);
+      });
+      
+      // Create a blob with the appropriate type
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const mockBlob = new Blob(['test audio data'], { 
+        type: isIOS ? 'audio/mp4' : 'audio/webm' 
+      });
+      const mockRecordingEvent = { data: mockBlob };
+      
+      // Simulate recording completion
+      await act(async () => {
+        const mediaRecorder = (global.MediaRecorder as jest.Mock).mock.results[0].value;
+        mediaRecorder.ondataavailable(mockRecordingEvent);
+        
+        // Find and click stop recording through the ImmersiveAudioRecorder
+        const stopButton = screen.getByRole('button', { name: /stop recording/i });
+        fireEvent.click(stopButton);
+        
+        // Simulate the onStop event
+        mediaRecorder.onstop();
+      });
+      
+      // Check for processing text
+      expect(screen.getByText('Processing your audio')).toBeInTheDocument();
+      
+      // Clean up
+      cleanup();
+    }
   });
 
   it('displays processing spinner during processing phase', async () => {
