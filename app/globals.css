@@ -9,48 +9,85 @@
 /* ============= Root Variables ============= */
 :root {
   /* Colors */
-  --text-primary: #ffffff;
-  --text-secondary: #a6aaae;
-  --text-tertiary: #6b6f73;
-  --background-primary: #1a1b26;
-  --background-secondary: #232323;
-  --background-soft: #1e1e1e;
-  --border-primary: #3a3a3a;
+  --background-primary: #0F0F0F;
+  --background-secondary: #1A1A1A;
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(255, 255, 255, 0.7);
   
-  /* Gradients */
-  --gradient-primary: linear-gradient(to right, #ffb4b4, #b4d4ff);
-  --gradient-user: linear-gradient(to right, #ffc1d1, #a5e0ff);
-  --gradient-title: linear-gradient(to right, #ff9f7f, #ffb48f);
-  --gradient-button-1: linear-gradient(to right, #ffb4b4, #ffd6a5);
-  --gradient-button-2: linear-gradient(to right, #ffd6a5, #ffb4d9);
-  --gradient-button-3: linear-gradient(to right, #ffb4d9, #ffb4b4);
-  --gradient-button-4: linear-gradient(to right, #ffc1d1, #ffb4b4);
+  /* Brand Colors */
+  --primary-color: #FF4D4D;
+  --primary-color-dark: #CC3D3D;
+  --accent-color: #4DFFFF;
+  --error-color: #FF4D4D;
   
-  /* Shadows */
-  --shadow-primary: 0px 6px 16px 0px #00000050, 
-                   0px 4px 14px 0px #00000040, 
-                   0px 8px 10px 0px #00000030;
+  /* RGB Values for opacity operations */
+  --primary-rgb: 255, 77, 77;
+  --accent-rgb: 77, 255, 255;
   
   /* Spacing */
   --spacing-xs: 0.25rem;
   --spacing-sm: 0.5rem;
-  --spacing-md: 0.75rem;
-  --spacing-lg: 1rem;
-  --spacing-xl: 1.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 2.5rem;
   
   /* Border Radius */
-  --border-radius-sm: 4px;
-  --border-radius-md: 8px;
-  --border-radius-lg: 12px;
-  --border-radius-full: 9999px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  
+  /* Transitions */
+  --transition-fast: 0.2s ease;
+  --transition-normal: 0.3s ease;
+  --transition-slow: 0.5s ease;
+  
+  /* Shadows */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.3);
   
   /* Typography */
-  --font-family-primary: 'Nunito', 'Varela Round', sans-serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.25rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 2rem;
+  --font-size-3xl: 2.5rem;
+  
+  /* Font Weights */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  
+  /* Z-index layers */
+  --z-modal: 1000;
+  --z-overlay: 900;
+  --z-dropdown: 800;
+  --z-header: 700;
+  --z-footer: 600;
+  
+  /* Gradients */
+  --gradient-primary: linear-gradient(to right, #E8B4B8, #F5E6E8);
+  --gradient-user: linear-gradient(to right, #FFE4E1, #D8B4BE);
+  --gradient-title: linear-gradient(to right, #D4A5A5, #C7989F);
+  --gradient-button-1: linear-gradient(to right, #E8B4B8, #FFE4E1);
+  --gradient-button-2: linear-gradient(to right, #F5E6E8, #D8B4BE);
+  --gradient-button-3: linear-gradient(to right, #D8B4BE, #D4A5A5);
+  --gradient-button-4: linear-gradient(to right, #FFE4E1, #E8B4B8);
+  
+  /* Shadows */
+  --shadow-primary: 0px 6px 16px 0px rgba(232, 180, 184, 0.15), 
+                   0px 4px 14px 0px rgba(232, 180, 184, 0.1), 
+                   0px 8px 10px 0px rgba(232, 180, 184, 0.05);
+  
+  /* Typography */
+  --font-family-primary: 'Nunito', 'Varela Round', sans-serif;
+  --font-size-default: 16px;
   
   /* Z-index */
   --z-index-modal: 1000;
@@ -58,11 +95,7 @@
   --z-index-dropdown: 800;
   --z-index-header: 700;
   
-  /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-normal: 250ms ease;
-  --transition-slow: 350ms ease;
-  
+  /* Layout */
   --header-height: 4rem;
   --footer-height: 3rem;
   --max-content-width: 1200px;
@@ -79,6 +112,7 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
@@ -87,9 +121,9 @@ html, body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-family: 'Nunito', 'Varela Round', sans-serif;
-  background-color: #121212;
-  color: #ffffff;
+  font-family: var(--font-family-primary);
+  background-color: var(--background-primary);
+  color: var(--text-primary);
 }
 
 /* ============= Global Styles ============= */
@@ -100,26 +134,25 @@ body {
 }
 
 input,
-textarea {
-  background-color: var(--background-soft) !important;
-  color: var(--text-primary) !important;
-  border: 1px solid var(--border-primary) !important;
-  border-radius: var(--border-radius-md);
-  padding: var(--spacing-md);
+textarea,
+select,
+button {
   font-family: inherit;
-  font-size: 1rem;
+  font-size: var(--font-size-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: var(--spacing-md);
   transition: var(--transition-normal);
-  backdrop-filter: blur(8px);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  box-shadow: 
-    0 0 0 2px rgba(255, 255, 255, 0.1),
-    0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  border-color: var(--primary-color);
   outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.2);
 }
 
 /* Remove default tap highlight color */
@@ -154,6 +187,9 @@ button {
   z-index: 10;
   background-color: var(--background-secondary);
   box-shadow: var(--shadow-primary);
+  margin: 0; /* Ensure no margin */
+  padding: 0.5rem var(--side-padding); /* Standardize padding */
+  height: var(--header-height); /* Ensure consistent height */
 }
 
 .footer-container {
@@ -382,6 +418,8 @@ body {
   width: 100%;
   height: 100%;
   overscroll-behavior-y: none;
+  padding: 0; /* Remove top padding */
+  margin: 0; /* Ensure no margin */
 }
 
 /* Add these new utility classes */
@@ -427,76 +465,216 @@ body {
 }
 
 /* Update your existing button styles */
-.base-button {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-  min-height: 44px;
-  padding: 8px 16px;
+.btn-primary,
+.btn-secondary,
+.btn-tertiary,
+.btn-accent {
+  padding: 0.75rem 1.5rem;
+  color: #1a1a1a;
+  border: none;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+  transition: var(--transition-normal);
+  cursor: pointer;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  background-size: 200% auto;
 }
 
-/* Disable highlight on tap for interactive elements */
-a, button, input, select, textarea {
-  -webkit-tap-highlight-color: transparent;
+.btn-primary {
+  background: var(--gradient-button-1);
 }
 
-/* Add these utility classes */
-.glass-effect {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+.btn-secondary {
+  background: var(--gradient-button-2);
 }
 
-.hover-lift {
+.btn-tertiary {
+  background: var(--gradient-button-3);
+}
+
+.btn-accent {
+  background: var(--gradient-button-4);
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-tertiary:hover,
+.btn-accent:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  background-position: right center;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-tertiary:disabled,
+.btn-accent:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Add hover effect with pseudo-element for shine */
+.btn-primary::after,
+.btn-secondary::after,
+.btn-tertiary::after,
+.btn-accent::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    to bottom right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: rotate(45deg);
+  transition: all 0.3s ease;
+  opacity: 0;
+}
+
+.btn-primary:hover::after,
+.btn-secondary:hover::after,
+.btn-tertiary:hover::after,
+.btn-accent:hover::after {
+  opacity: 1;
+  transform: rotate(45deg) translate(50%, 50%);
+}
+
+/* Gradient title */
+.gradient-title {
+  background: var(--gradient-title);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Error Boundary Styles */
+.error-boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  padding: var(--spacing-xl);
+}
+
+.error-boundary__content {
+  text-align: center;
+  max-width: 400px;
+}
+
+.error-boundary__icon {
+  width: 48px;
+  height: 48px;
+  color: var(--error-color);
+  margin-bottom: var(--spacing-md);
+}
+
+.error-boundary__title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--spacing-sm);
+  color: var(--text-primary);
+}
+
+.error-boundary__message {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin-bottom: var(--spacing-lg);
+}
+
+.error-boundary__button {
+  padding: var(--spacing-sm) var(--spacing-lg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: white;
+  background: var(--error-color);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
   transition: var(--transition-normal);
 }
 
-.hover-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 
-    0 8px 12px -3px rgba(0, 0, 0, 0.2),
-    0 4px 6px -2px rgba(0, 0, 0, 0.1);
+.error-boundary__button:hover {
+  filter: brightness(1.1);
 }
 
-/* Component-specific styles */
-.example-component {
-  @apply bg-white p-4 rounded-lg;
+/* Modern Minimal Styles */
+body {
+  background-color: var(--background-primary);
+  color: var(--text-primary);
+  font-family: var(--font-family-primary), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-.example-title {
-  @apply text-xl font-bold text-gray-800 mb-2;
+/* Glass Effect */
+.glass-effect {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-@layer components {
-  .custom-card {
-    @apply bg-white rounded-xl shadow-md p-6 border border-gray-200;
-  }
-  
-  .primary-button {
-    @apply px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors;
-  }
-}
-
-/* Scoped to specific component using unique class */
-.stick-dashboard-panel {
-  @apply p-4 bg-white rounded-lg shadow-sm border border-gray-100;
-}
-
-/* Global utility classes */
-.text-gradient {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Ensure the app takes full height */
-html, body {
-  height: 100%;
-  margin: 0;
+/* Modern Button Reset */
+button {
+  background: none;
+  border: none;
   padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+/* Smooth Scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Modern Form Elements */
+input,
+select,
+textarea {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: var(--spacing-md);
+  font-size: var(--font-size-sm);
+  transition: var(--transition-normal);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary-color);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.2);
+}
+
+/* Modern Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* Main layout container */
@@ -512,7 +690,7 @@ html, body {
   width: 100%;
   max-width: var(--max-content-width);
   margin: 0 auto;
-  padding: var(--header-height) var(--side-padding) var(--footer-height);
+  padding: var(--spacing-xl);
   position: relative;
   overflow-y: auto;
 }
@@ -523,7 +701,7 @@ html, body {
   }
   
   .main-content {
-    padding: calc(var(--header-height) + 0.5rem) var(--side-padding) var(--footer-height);
+    padding: var(--spacing-md);
   }
 }
 
@@ -535,6 +713,11 @@ html, body {
   overflow: hidden;
   position: relative;
   background: var(--background-primary);
+  margin: 0;
+  padding: 0;
+  transform: translateZ(0); /* Force hardware acceleration */
+  backface-visibility: hidden; /* Performance optimization */
+  -webkit-font-smoothing: antialiased;
 }
 
 .app-content {
@@ -545,6 +728,9 @@ html, body {
   -webkit-overflow-scrolling: touch;
   padding-top: 0;
   padding-bottom: 0;
+  margin: 0;
+  transform: translateZ(0); /* Force hardware acceleration */
+  z-index: 1;
 }
 
 .content-container {
@@ -552,6 +738,9 @@ html, body {
   width: 100%;
   height: 100%;
   overflow-y: auto;
+  padding: 0;
+  margin: 0;
+  z-index: 1;
 }
 
 /* Full-screen component handling */
@@ -616,7 +805,7 @@ button {
 }
 
 /* Mobile-specific styles - Enhanced version */
-@media (max-width: 767px), .mobile-view {
+@media (max-width: 767px) {
   .hidden-on-mobile {
     display: none !important;
   }
@@ -625,6 +814,8 @@ button {
   main {
     padding-top: 1rem !important;
     padding-bottom: calc(var(--footer-height) + 1rem) !important;
+    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
+    height: auto !important;
   }
   
   /* Force header to bottom on mobile */
@@ -637,12 +828,17 @@ button {
     height: var(--footer-height, 4rem) !important;
     padding: 0.5rem var(--side-padding) !important;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
+    width: 100% !important;
+    z-index: var(--z-index-header) !important;
   }
   
   /* Adjust body padding for bottom header instead of top */
   body {
     padding-top: 0 !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    padding-bottom: var(--footer-height, 4rem) !important;
+    min-height: 100% !important;
+    height: auto !important;
+    overflow-x: hidden !important;
   }
   
   /* Adjust main container spacing */
@@ -651,9 +847,53 @@ button {
   .app-content,
   .content-container {
     margin-top: 0 !important;
-    margin-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    margin-bottom: var(--footer-height, 4rem) !important;
+    padding-bottom: var(--footer-height, 4rem) !important;
+    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
   }
+}
+
+/* Mobile view class styles (for testing) */
+.mobile-view .hidden-on-mobile {
+  display: none !important;
+}
+
+.mobile-view main {
+  padding-top: 1rem !important;
+  padding-bottom: calc(var(--footer-height) + 1rem) !important;
+  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
+  height: auto !important;
+}
+
+.mobile-view .header-container {
+  position: fixed !important;
+  top: auto !important;
+  bottom: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: none !important;
+  height: var(--footer-height, 4rem) !important;
+  padding: 0.5rem var(--side-padding) !important;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
+  width: 100% !important;
+  z-index: var(--z-index-header) !important;
+}
+
+.mobile-view body {
+  padding-top: 0 !important;
+  padding-bottom: var(--footer-height, 4rem) !important;
+  min-height: 100% !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+}
+
+.mobile-view .main-container,
+.mobile-view .modal,
+.mobile-view .app-content,
+.mobile-view .content-container {
+  margin-top: 0 !important;
+  margin-bottom: var(--footer-height, 4rem) !important;
+  padding-bottom: var(--footer-height, 4rem) !important;
+  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
 }
 
 /* Mobile layout class for forced testing */
@@ -674,136 +914,49 @@ button {
 }
 
 /* Mobile adjustments for app content */
-@media (max-width: 767px), .mobile-view {
+@media (max-width: 767px) {
   .app-content {
-    height: calc(100vh - var(--footer-height));
+    height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
   }
   
   .content-container {
     padding-bottom: var(--footer-height) !important;
+    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
   }
 }
 
-/* Add this JavaScript to dynamically set the viewport height */
-@media (max-width: 767px), .mobile-view {
-  /* Other mobile styles remain the same */
+/* Mobile view class adjustments for app content */
+.mobile-view .app-content {
+  height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
 }
 
-/* Update button styling */
-.btn-primary,
-.btn-secondary,
-.btn-tertiary,
-.btn-accent {
-  padding: 0.75rem 1.5rem;
-  color: #1a1a1a;
-  border: none;
-  border-radius: 9999px; /* Make buttons pill-shaped */
-  font-weight: 600;
-  transition: all 0.2s ease;
-  cursor: pointer;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  background-size: 400% 400%;
-  animation: gradient-shift 15s ease infinite;
-  position: relative;
-  overflow: hidden;
+.mobile-view .content-container {
+  padding-bottom: var(--footer-height) !important;
+  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
 }
 
-/* Dynamic gradient animations for buttons */
-.btn-primary {
-  background: linear-gradient(-45deg, #ffb4b4, #ffd6a5, #ffb4d9, #ffb4b4);
+/* Add this to the end of your CSS file to handle mobile viewport height */
+:root {
+  --vh: 1vh;
 }
 
-.btn-secondary {
-  background: linear-gradient(-45deg, #ffd6a5, #ffb4d9, #ffb4b4, #ffd6a5);
-}
+/* This should be accompanied by JavaScript to set the correct viewport height:
+   document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+   window.addEventListener('resize', () => {
+     document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+   });
+*/
 
-.btn-tertiary {
-  background: linear-gradient(-45deg, #ffb4d9, #ffb4b4, #ffd6a5, #ffb4d9);
-}
-
-.btn-accent {
-  background: linear-gradient(-45deg, #ffc1d1, #ffb4b4, #ffd6a5, #ffc1d1);
-}
-
-@keyframes gradient-shift {
-  0% {
-    background-position: 0% 50%;
+/* Dark Mode Optimizations */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background-primary: #0F0F0F;
+    --background-secondary: #1A1A1A;
+    --text-primary: #FFFFFF;
+    --text-secondary: rgba(255, 255, 255, 0.7);
   }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.btn-primary:hover,
-.btn-secondary:hover,
-.btn-tertiary:hover,
-.btn-accent:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 8px -2px rgba(0, 0, 0, 0.2);
-  filter: brightness(1.05);
-}
-
-.btn-primary:active,
-.btn-secondary:active,
-.btn-tertiary:active,
-.btn-accent:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled,
-.btn-tertiary:disabled,
-.btn-accent:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-  animation: none;
-  background-size: 100%;
-  background-position: 0;
-}
-
-/* Add hover effect with pseudo-element for shine */
-.btn-primary::after,
-.btn-secondary::after,
-.btn-tertiary::after,
-.btn-accent::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    to bottom right,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.1) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: rotate(45deg);
-  transition: all 0.3s ease;
-  opacity: 0;
-}
-
-.btn-primary:hover::after,
-.btn-secondary:hover::after,
-.btn-tertiary:hover::after,
-.btn-accent:hover::after {
-  opacity: 1;
-  transform: rotate(45deg) translate(50%, 50%);
-}
-
-/* Gradient title */
-.gradient-title {
-  background: var(--gradient-title);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-weight: 600;
 }

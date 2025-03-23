@@ -277,10 +277,28 @@ try {
         "3. Click 'Link Telegram'\n" +
         "4. Copy the code shown\n" +
         "5. Send the code here\n\n" +
-        "The code will expire in 10 minutes."
+        "The code will expire in 10 minutes.",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '❌ Cancel', callback_data: 'cancel_link' }]
+            ]
+          }
+        }
       );
     } catch (error) {
       console.error('Error in link_with_code:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
+  // Handle cancel link
+  bot.action('cancel_link', async (ctx) => {
+    try {
+      await ctx.reply("Account linking cancelled. You can try again later.");
+      await showMainMenu(ctx, await getUserSession(ctx.from!.id));
+    } catch (error) {
+      console.error('Error cancelling link:', error);
       await ctx.reply("Sorry, I encountered an error. Please try again later.");
     }
   });
@@ -401,6 +419,17 @@ try {
     try {
       // Check if this is a link code (6 uppercase characters)
       if (/^[A-Z0-9]{6}$/.test(ctx.message.text)) {
+        await ctx.reply(
+          "I received your code. Verifying...",
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '❌ Cancel', callback_data: 'cancel_link' }]
+              ]
+            }
+          }
+        );
+
         const verification = await verifyLinkCode(ctx.message.text);
         
         if (verification) {
@@ -413,7 +442,14 @@ try {
               "• Your personal AI companion\n" +
               "• Resource management\n" +
               "• Cross-platform sync\n\n" +
-              "What would you like to do?"
+              "What would you like to do?",
+              {
+                reply_markup: {
+                  inline_keyboard: [
+                    [{ text: '💭 Start Chatting', callback_data: 'chat' }]
+                  ]
+                }
+              }
             );
             
             // Create authenticated session
@@ -430,13 +466,27 @@ try {
             return;
           } else {
             await ctx.reply(
-              "❌ Sorry, there was an error linking your account. Please try again or contact support."
+              "❌ Sorry, there was an error linking your account. Please try again or contact support.",
+              {
+                reply_markup: {
+                  inline_keyboard: [
+                    [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
+                  ]
+                }
+              }
             );
             return;
           }
         } else {
           await ctx.reply(
-            "❌ Invalid or expired code. Please generate a new code in the Loob web app."
+            "❌ Invalid or expired code. Please generate a new code in the Loob web app.",
+            {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
+                ]
+              }
+            }
           );
           return;
         }

@@ -202,14 +202,16 @@
 }
 
 /* Global Rule to Prevent Cramped Layout */
+/* Removing this rule as it causes layout gaps
 body {
-  padding-top: calc(var(--header-height, 20px) + 1rem); /* Adjust padding dynamically if needed */
+  padding-top: calc(var(--header-height, 20px) + 1rem);
 }
+*/
 
 /* Ensure Modals and Containers Respect the Header Space */
 .main-container,
 .modal {
-  margin-top: calc(var(--header-height, 20px) + 1rem); /* Adds space relative to the header */
+  margin-top: 0; /* Remove margin-top that creates gap */
 }
 
 /* Optional: Add Default Padding for Directly Below the Header */

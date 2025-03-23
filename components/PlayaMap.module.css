@@ -1,0 +1,524 @@
+.playa-map-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #e5d8c0; /* Desert-like color */
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: #FF8C00;
+  z-index: 1000;
+  font-size: 1.5rem;
+}
+
+.loading-overlay::after {
+  content: "";
+  width: 40px;
+  height: 40px;
+  border: 4px solid #FF8C00;
+  border-top-color: transparent;
+  border-radius: 50%;
+  margin-top: 20px;
+  animation: spinner 1s linear infinite;
+}
+
+.error-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: #FF5959;
+  z-index: 1000;
+  padding: 2rem;
+  text-align: center;
+}
+
+.error-overlay button {
+  margin-top: 20px;
+  padding: 8px 16px;
+  background-color: #FF8C00;
+  color: black;
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.error-overlay button:hover {
+  background-color: #FFA333;
+}
+
+@keyframes spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.playaMapModal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.playaMapContainer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #e5d8c0; /* Playa-colored background */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+.mapContainer {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background-color: #e5d8c0; /* Playa-colored background */
+  border-radius: 0;
+}
+
+/* Add a subtle sand texture to the map background */
+.mapContainer:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: url("data:image/png;base64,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");
+  opacity: 0.1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Search Bar */
+.searchBar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  z-index: 1001;
+  gap: 8px;
+}
+
+.searchInput {
+  display: flex;
+  align-items: center;
+  background-color: white;
+  border-radius: 8px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  flex: 1;
+}
+
+.searchInput input {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 16px;
+  margin-left: 8px;
+  background: transparent;
+}
+
+.searchIcon {
+  color: #666;
+  font-size: 16px;
+}
+
+.filterDropdown {
+  position: relative;
+  min-width: 90px;
+}
+
+.filterDropdown select {
+  appearance: none;
+  background-color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 28px 10px 12px;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  width: 100%;
+}
+
+.filterIcon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  color: #666;
+  pointer-events: none;
+}
+
+/* Close Button */
+.closeButton {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background-color: white;
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 1002;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.closeButton:hover {
+  background-color: #f5f5f5;
+}
+
+/* Center Button */
+.centerButton {
+  position: absolute;
+  bottom: 210px;
+  right: 16px;
+  background-color: white;
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 1001;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  color: #333;
+}
+
+.centerButton:hover {
+  background-color: #f5f5f5;
+}
+
+/* Camp Count Badge */
+.campCountBadge {
+  position: absolute;
+  top: 70px;
+  right: 16px;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: bold;
+  z-index: 1001;
+}
+
+/* Camp Popup */
+.campPopup {
+  padding: 4px;
+  text-align: center;
+}
+
+.campPopup h3 {
+  margin: 0 0 5px 0;
+  font-size: 14px;
+}
+
+.locationText {
+  margin: 0;
+  font-size: 12px;
+  color: #666;
+}
+
+/* Loading and Error Overlays */
+.loadingOverlay,
+.errorOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  z-index: 1002;
+}
+
+.errorIcon {
+  font-size: 32px;
+  margin-bottom: 16px;
+  color: #ff5c5c;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: white;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.errorOverlay button {
+  margin-top: 16px;
+  padding: 8px 16px;
+  background-color: #ff5c5c;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  cursor: pointer;
+}
+
+/* Bottom Drawer Styles */
+.drawer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: white;
+  border-radius: 16px 16px 0 0;
+  transform: translateY(calc(100% - 48px));
+  transition: transform 0.3s ease-in-out;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
+  z-index: 1001;
+}
+
+.drawerOpen {
+  transform: translateY(0);
+}
+
+.drawerHandle {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+}
+
+.drawerHandle svg {
+  color: #666;
+}
+
+.drawerContent {
+  padding: 16px;
+  max-height: calc(70vh - 48px);
+  overflow-y: auto;
+}
+
+/* Camp Details */
+.campDetail h2 {
+  margin: 0 0 16px 0;
+  font-size: 22px;
+  color: #333;
+}
+
+.campLocation {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background-color: #f5f5f5;
+  border-radius: 8px;
+}
+
+.locationIcon {
+  color: #666;
+  margin-right: 10px;
+  font-size: 18px;
+}
+
+.campLocation p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.campLandmark {
+  margin-bottom: 16px;
+  padding: 12px;
+  background-color: #fff9e6;
+  border-radius: 8px;
+  border-left: 4px solid #f0c14b;
+}
+
+.campDescription {
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.campMetadata {
+  padding-top: 16px;
+  border-top: 1px solid #eee;
+}
+
+.metadataItem {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+}
+
+.metadataItem strong {
+  margin-bottom: 4px;
+  color: #666;
+}
+
+.metadataItem a {
+  color: #0066cc;
+  text-decoration: none;
+}
+
+.metadataItem a:hover {
+  text-decoration: underline;
+}
+
+/* Default Drawer Content */
+.drawerDefault h3 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+}
+
+.drawerDefault p {
+  margin: 0 0 16px 0;
+  color: #666;
+}
+
+.campsList {
+  margin-top: 20px;
+}
+
+.campsList h4 {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  color: #333;
+}
+
+.campsList ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.campsList li {
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.campListItem {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: #f5f5f5;
+  transition: background-color 0.2s;
+}
+
+.campListItem:hover {
+  background-color: #ebebeb;
+}
+
+.campColorDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 10px;
+}
+
+.campListInfo {
+  display: flex;
+  flex-direction: column;
+}
+
+.campName {
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.campAddr {
+  font-size: 12px;
+  color: #666;
+}
+
+.noCampsMessage {
+  padding: 20px;
+  text-align: center;
+  color: #666;
+  font-style: italic;
+}
+
+/* Animation */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Media Queries for larger screens */
+@media (min-width: 768px) {
+  .searchBar {
+    top: 24px;
+    left: 24px;
+    right: auto;
+    width: 320px;
+  }
+  
+  .closeButton {
+    top: 24px;
+    right: 24px;
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+  
+  .centerButton {
+    bottom: 240px;
+    right: 24px;
+    width: 48px;
+    height: 48px;
+  }
+  
+  .drawer {
+    max-width: 400px;
+    left: 24px;
+    right: auto;
+    border-radius: 16px;
+    transform: translateY(calc(100% - 48px));
+  }
+  
+  .drawerOpen {
+    transform: translateY(0);
+  }
+} 

@@ -10,6 +10,7 @@ import Image from 'next/image';
 
 export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { setUserState, setSessionId } = useGlobalState();
+  const [mounted, setMounted] = useState(false);
   const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "companionPhase" | "closing">("introPhase");
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -18,10 +19,10 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [selectedCompanion, setSelectedCompanion] = useState(null);
 
   useEffect(() => {
-    console.log('[SplashScreen] Initializing with phase:', phase);
+    setMounted(true);
+    
     if (phase === "introPhase") {
       const timer = setTimeout(() => {
-        console.log('[SplashScreen] Moving from intro to login phase');
         setPhase("loginPhase");
       }, 2000);
       return () => clearTimeout(timer);
@@ -148,10 +149,28 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   };
 
   const generateSessionId = () => {
-    const sessionId = `session-${Math.random().toString(36).substr(2, 12)}`;
-    console.log('[SplashScreen] Generated new session ID:', sessionId);
-    return sessionId;
+    return `session-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   };
+
+  if (!mounted) {
+    return (
+      <div className="splashScreen">
+        <div className="gridBackground" />
+        <div className="content intro">
+          <div className="centeredLogo">
+            <Image 
+              src="/favicon.ico"
+              alt="Loob Logo"
+              width={48}
+              height={48}
+              className="introLogo"
+              priority={true}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <motion.div 

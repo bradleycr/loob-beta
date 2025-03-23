@@ -14,15 +14,27 @@ import "./Map.css";
 import { checkPermission, requestLocationPermission, getPermissionInstructions } from '../utils/permissions';
 import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaUserCircle } from 'react-icons/fa';
 import { GlobalStateContext, Loobricate, GlobalState } from './GlobalStateContext';
+import { Toggle } from './Toggle';
+import dynamic from 'next/dynamic';
 
 // Child components with their prop types
 import { VibeEntity } from "./VibeEntity";
 import { OfferingProfile } from "./OfferingProfile";
-import { MapSidebar } from "./MapSidebar";
+import { MapOverlay } from "./MapOverlay";
 import { AddVenueModal } from "./AddVenueModal";
 import { LoobCache } from './LoobCache';
 import { LoobricateProfile } from './LoobricateProfile';
 import { SurveyModal } from './SurveyModal';
+import { LoobricateVisual } from './LoobricateVisual';
+import { PlayaMapManager } from './PlayaMapManager';
+
+// Dynamically import PlayaMap to avoid SSR issues
+const DynamicPlayaMap = dynamic(
+  () => import('./PlayaMap').then((mod) => ({ 
+    default: (props: any) => <mod.PlayaMap {...props} /> 
+  })),
+  { ssr: false }
+);
 
 // Types
 export type VisualView = "Today";
@@ -34,8 +46,18 @@ export interface Node {
   label: string;     // e.g. "Berghain"
   type: string;      // e.g. "Venue", "Gear", etc.
   details: string;   // e.g. description or details
-  contact: string;   // e.g. "mailto:someone@example.com"
-  visualType: VisualView; // "Today"
+  contact?: string;   // e.g. "mailto:someone@example.com"
+  visualType?: VisualView | string; // "Today" or other string values
+  description?: string;
+  photos?: string[];
+  author?: {
+    id: string;
+    name: string;
+  };
+  metadata?: {
+    createdAt: string;
+    updatedAt: string;
+  };
   createdAt?: string;  // Add these as optional
   updatedAt?: string;  // Add these as optional
   location?: string;
@@ -125,6 +147,60 @@ const INITIAL_MAP_STATE = {
   minZoom: 4,
   maxZoom: 19,
   fadeDuration: 0
+};
+
+// Add this after the INITIAL_MAP_STATE declaration and before the smoothlyUpdatePosition function
+const destroyMapAndCleanup = (map: maplibregl.Map | null): void => {
+  if (!map) return;
+  
+  try {
+    // First remove all markers from the map
+    const markers = document.querySelectorAll('.maplibregl-marker');
+    markers.forEach(marker => {
+      if (marker.parentNode) {
+        marker.parentNode.removeChild(marker);
+      }
+    });
+    
+    // Remove controls if the map still has a container
+    try {
+      const container = map.getContainer();
+      container.querySelectorAll('.maplibregl-ctrl').forEach(ctrl => {
+        if (ctrl.parentNode) {
+          ctrl.parentNode.removeChild(ctrl);
+        }
+      });
+    } catch (e) {
+      // Container might already be gone
+    }
+    
+    // Remove the map
+    try {
+      map.remove();
+    } catch (e) {
+      console.error('Error removing map:', e);
+      // Manual cleanup if remove function fails
+      try {
+        const container = map.getContainer();
+        if (container && container.parentNode) {
+          container.innerHTML = '';
+          container.classList.remove('maplibregl-map');
+          container.parentNode.removeChild(container);
+        }
+      } catch (innerError) {
+        console.error('Error during manual map cleanup:', innerError);
+      }
+    }
+    
+    // Remove any remaining map-related elements from the DOM
+    document.querySelectorAll('.maplibregl-canary, .maplibregl-canvas-container').forEach(el => {
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    });
+  } catch (e) {
+    console.error('Error during map cleanup:', e);
+  }
 };
 
 // Add this function to calculate smooth movement
@@ -291,9 +367,10 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<Marker[]>([]);
+  const markersRef = useRef<{ [id: string]: maplibregl.Marker }>({});
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
 
   // State declarations
   const [nodes, setNodes] = useState<MapNode[]>([]);
@@ -325,6 +402,30 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
 
   // Add state for randomized nodes
   const [randomizedNodes, setRandomizedNodes] = useState<MapNode[]>([]);
+
+  // Add state for Burning Man mode toggle
+  const [isBurningManMode, setIsBurningManMode] = useState(false);
+
+  const availableSurveys = [
+    {
+      id: 'survey-1',
+      title: 'Community Feedback Survey',
+      description: 'Help us improve the Loob platform',
+      type: 'public' as const,
+      duration: '10 min',
+      reward: '50 LOOB',
+      url: '/surveys/community-feedback'
+    },
+    {
+      id: 'survey-2',
+      title: 'Research Study',
+      description: 'Participate in our latest research initiative',
+      type: 'private' as const,
+      duration: '15 min',
+      reward: '100 LOOB',
+      url: '/surveys/research-study'
+    }
+  ];
 
   // Add debug logging for photo data
   useEffect(() => {
@@ -431,18 +532,22 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
 
   // Add effect to randomize coordinates after initial render
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    
-    function getRandomCoordsNearBerlin(): [number, number] {
-      const lon = 13.2 + Math.random() * 0.5;
-      const lat = 52.4 + Math.random() * 0.4;
+    function getRandomCoordsNearBerlin(seed: number): [number, number] {
+      // Use deterministic random based on seed
+      const rng = (seed: number) => {
+        const x = Math.sin(seed++) * 10000;
+        return x - Math.floor(x);
+      };
+      
+      const lon = 13.2 + rng(seed) * 0.5;
+      const lat = 52.4 + rng(seed + 1) * 0.4;
       return [lon, lat];
     }
 
-    // Only randomize coordinates on the client side
-    const randomizedNodes = nodes.map(node => ({
+    // Use node.id or index for deterministic randomization
+    const randomizedNodes = nodes.map((node, index) => ({
       ...node,
-      ...getRandomCoordsNearBerlin()
+      ...getRandomCoordsNearBerlin(node.id ? parseInt(node.id.replace(/\D/g, '')) : index)
     }));
 
     setRandomizedNodes(randomizedNodes);
@@ -464,52 +569,111 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstance.current) return;
-
-    const initialCenter = calculateCenterFromNodes(nodes);
     
-    mapInstance.current = new maplibregl.Map({
-      container: mapContainerRef.current,
-      ...INITIAL_MAP_STATE,
-      style: MAP_STYLE,
-      center: initialCenter,
-      interactive: true,
-      dragRotate: false,
-      touchZoomRotate: true,
-      dragPan: true,
-      touchPitch: false,
-      maxTileCacheSize: 50,
-      preserveDrawingBuffer: false,
-      attributionControl: false,
-      antialias: true
-    });
+    // Set a flag on window to let other components know a map is being initialized
+    (window as any).mapInitInProgress = true;
+    
+    // Wait a small amount of time before initializing the map
+    // This helps prevent race conditions with other map instances being destroyed
+    setTimeout(() => {
+      if (!mapContainerRef.current || mapInstance.current) {
+        (window as any).mapInitInProgress = false;
+        return;
+      }
+      
+      // Check if there are any existing maplibre elements in the DOM
+      const existingMapElements = document.querySelectorAll('.maplibregl-canvas');
+      if (existingMapElements.length > 0) {
+        console.log('Found existing maplibre elements, cleaning up first');
+        existingMapElements.forEach(el => {
+          if (el.parentNode) {
+            // Check if parent exists and is an Element
+            const parentElement = el.parentNode;
+            const grandparentElement = parentElement.parentNode;
+            if (grandparentElement && grandparentElement instanceof HTMLElement) {
+              grandparentElement.innerHTML = '';
+            }
+          }
+        });
+      }
 
-    const map = mapInstance.current;
+      const initialCenter = calculateCenterFromNodes(nodes);
+      
+      try {
+        // Create a new map instance
+        const map = new maplibregl.Map({
+          container: mapContainerRef.current,
+          ...INITIAL_MAP_STATE,
+          style: MAP_STYLE,
+          center: initialCenter,
+          interactive: true,
+          dragRotate: false,
+          touchZoomRotate: true,
+          dragPan: true,
+          touchPitch: false,
+          maxTileCacheSize: 50,
+          preserveDrawingBuffer: false,
+          attributionControl: false,
+          antialias: true
+        });
+        
+        // Store reference to map instance
+        mapInstance.current = map;
+    
+        map.addControl(new maplibregl.NavigationControl({
+          showCompass: false,
+          showZoom: true,
+          visualizePitch: false
+        }), 'top-right');
+    
+        map.dragPan.enable();
+        map.touchZoomRotate.enable();
+    
+        // Only start loading animation after map is created
+        setIsMapLoading(true);
+    
+        map.once('load', () => {
+          setIsMapLoading(false);
+          startWatchingLocation(map);
+        });
+        
+        // Store the time this map was created
+        (window as any).mainMapCreatedAt = Date.now();
+        (window as any).mapInitInProgress = false;
+      } catch (error) {
+        console.error("Error initializing map:", error);
+        (window as any).mapInitInProgress = false;
+        setIsMapLoading(false);
+      }
+    }, 150); // Slightly longer delay to ensure DOM is ready
 
-    map.addControl(new maplibregl.NavigationControl({
-      showCompass: false,
-      showZoom: true,
-      visualizePitch: false
-    }), 'top-right');
-
-    map.dragPan.enable();
-    map.touchZoomRotate.enable();
-
-    // Only start loading animation after map is created
-    setIsMapLoading(true);
-
-    map.once('load', () => {
-      setIsMapLoading(false);
-      startWatchingLocation(map);
-    });
-
+    // Cleanup function to properly remove the map instance
     return () => {
+      // Store timestamp when map was closed for coordination with other map components
+      (window as any).MAIN_MAP_CLOSED_AT = Date.now();
+      
       if (watchIdRef.current) {
         navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
       }
-      if (mapInstance.current) {
-        mapInstance.current.remove();
-        mapInstance.current = null;
+      
+      // Clear markers
+      Object.values(markersRef.current).forEach((marker) => {
+        if (marker) {
+          marker.remove();
+        }
+      });
+      markersRef.current = {};
+      
+      // Clear user marker
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
       }
+      
+      // Use the improved cleanup function
+      destroyMapAndCleanup(mapInstance.current);
+      mapInstance.current = null;
     };
   }, []); // Empty dependency array since we're using refs
 
@@ -524,8 +688,8 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     if (!map || !randomizedNodes.length) return;
 
     // Remove existing markers
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
+    Object.values(markersRef.current).forEach((marker) => marker.remove());
+    markersRef.current = {};
 
     // Process nodes into clusters using randomizedNodes instead of nodes
     const { loobricates, orphanedNodes } = processNodesIntoClusters(randomizedNodes);
@@ -546,7 +710,7 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
         .setLngLat([cluster.lon, cluster.lat])
         .addTo(map);
 
-      markersRef.current.push(marker);
+      markersRef.current[cluster.id] = marker;
 
       // Add orbital markers for children
       if (cluster.children.length > 0) {
@@ -574,7 +738,7 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
             .setLngLat([lon, lat])
             .addTo(map);
 
-          markersRef.current.push(childMarker);
+          markersRef.current[child.id] = childMarker;
 
           childMarkerEl.addEventListener("click", () => {
             selectNode(map, child);
@@ -591,8 +755,8 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     // The markers will stay properly anchored to their geographic coordinates
 
     return () => {
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
+      Object.values(markersRef.current).forEach((marker) => marker.remove());
+      markersRef.current = {};
     };
   }, [randomizedNodes]);
 
@@ -708,7 +872,14 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
    * 7) Render sphere by visualType
    */
   const renderSphereForNode = (node: Node) => {
-    return <VibeEntity entityId={node.id} />;
+    if (node.isLoobricate) {
+      return <LoobricateVisual 
+        loobricate={node} 
+        onSelect={() => handleShowOfferingProfile(node)}
+      />;
+    } else {
+      return <VibeEntity entityId={node.id} />;
+    }
   };
 
   /**
@@ -840,10 +1011,10 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     if (mapInstanceRef.current && currentLocation) {
       mapInstanceRef.current.flyTo({
         center: currentLocation,
-        pitch: 60, // Higher pitch for more dramatic street-level view
+        pitch: 60,
         bearing: 0,
-        zoom: 18, // Much closer zoom for street level
-        duration: 1500, // Longer duration for smoother transition
+        zoom: 18,
+        duration: 1500,
         essential: true
       });
     }
@@ -891,228 +1062,288 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     setShowSurveyModal(false);
   };
 
+  // Add toggle handler
+  const handleBurningManToggle = () => {
+    // If toggling to BRC mode, ensure main map is cleaned up first
+    if (!isBurningManMode) {
+      // Clean up the main map before transitioning
+      destroyMapAndCleanup(mapInstanceRef.current);
+      mapInstanceRef.current = null;
+      
+      // Clear any other map-related state
+      Object.values(markersRef.current).forEach((marker) => {
+        if (marker) marker.remove();
+      });
+      markersRef.current = {};
+      
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
+      
+      // Force DOM garbage collection by setting innerHTML
+      if (mapContainerRef.current) {
+        mapContainerRef.current.innerHTML = '';
+      }
+      
+      // Store timestamp when map was toggled for coordination
+      (window as any).MAIN_MAP_CLOSED_AT = Date.now();
+    } else {
+      // If toggling back to the main map, ensure Playa map is cleaned up
+      // PlayaMap will handle its own cleanup, but we'll add a short delay
+      // before showing the main map again to give it time to clean up
+      setTimeout(() => {
+        setIsBurningManMode(false);
+      }, 100);
+      return;
+    }
+    
+    // Toggle state after cleanup
+    setIsBurningManMode(prev => !prev);
+  };
+
+  // Add useEffect for isMountedRef
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   return (
-    <div className="map-container">
-      <div ref={mapContainerRef} className="map-layer" />
-
-      <MapSidebar
-        nodes={nodes}
-        sidebarActive={sidebarActive}
-        toggleSidebar={toggleSidebar}
-        onNodeSelect={(node) => {
-          const map = mapInstanceRef.current;
-          if (map) {
-            selectNode(map, node);
-          }
-        }}
-        onMoreInfo={handleShowOfferingProfile}
-        selectedType={selectedType}
-        selectedLoobricate={selectedLoobricate}
-      />
-
-      {/* Toggle sidebar tab */}
-      {!sidebarActive && (
-        <button
-          className="toggle-sidebar"
-          onClick={() => toggleSidebar(true)}
-          aria-label="Open sidebar"
-        >
-          →
-        </button>
-      )}
-
-      {/* Map Controls */}
-      <div className="map-controls">
-        <div className="tilt-controller">
-          <button
-            className="tilt-button"
-            onClick={() => {
-              const newPitch = Math.min(mapPitch + 10, 80);
-              setMapPitch(newPitch);
-              mapInstanceRef.current?.setPitch(newPitch);
-            }}
-            aria-label="Increase tilt"
-          >
-            ↑
-          </button>
-          <button
-            className="tilt-button"
-            onClick={() => {
-              const newPitch = Math.max(mapPitch - 10, 0);
-              setMapPitch(newPitch);
-              mapInstanceRef.current?.setPitch(newPitch);
-            }}
-            aria-label="Decrease tilt"
-          >
-            ↓
-          </button>
-        </div>
-
-        <button
-          className={`recenter-button ${
-            currentLocation && 
-            mapInstanceRef.current?.getCenter().toString() !== currentLocation.toString()
-            ? 'not-centered' 
-            : ''
-          }`}
-          onClick={handleRecenter}
-          aria-label="Center on my location"
-        >
-          <div className="recenter-icon" />
-        </button>
+    <div className="map-container" data-testid="map-container">
+      {/* Toggle button */}
+      <div className="burning-man-toggle-container">
+        <Toggle 
+          enabled={isBurningManMode}
+          label="BRC Mode"
+          onChange={handleBurningManToggle}
+        />
       </div>
+      
+      {/* Playa Map Button Container with absolute positioning */}
+      <div className="playa-map-button-container">
+        <PlayaMapManager />
+      </div>
+      
+      {/* Conditionally render map based on toggle state */}
+      {isBurningManMode ? (
+        <DynamicPlayaMap 
+          isOpen={true}
+          onClose={() => setIsBurningManMode(false)}
+        />
+      ) : (
+        <>
+          <div ref={mapContainerRef} className="map-layer" />
 
-      {isMapLoading && (
-        <div className="map-loading-overlay">
-          <div className="map-spinner" />
-        </div>
-      )}
+          <MapOverlay
+            nodes={nodes}
+            overlayActive={sidebarActive}
+            toggleOverlay={toggleSidebar}
+            onNodeSelect={(node) => {
+              const map = mapInstanceRef.current;
+              if (map) {
+                selectNode(map, node);
+              }
+            }}
+            onMoreInfo={handleShowOfferingProfile}
+            selectedType={selectedType}
+            selectedLoobricate={selectedLoobricate}
+          />
 
-      {showPreviewPopup && previewNode && popupPosition && (
-        <div
-          className="small-popup"
-          style={{
-            position: "absolute",
-            top: popupPosition.y,
-            left: popupPosition.x,
-            zIndex: 2000,
-          }}
-        >
-          <div className="small-popup-inner">
-            <button
-              className="close-popup-btn"
-              onClick={() => setShowPreviewPopup(false)}
-              aria-label="Close preview popup"
-            >
-              ×
-            </button>
-            <div className="sphere-preview">
-              {renderSphereForNode(previewNode)}
-              <div className="popup-profile-photo">
-                {(() => {
-                  // Debug log to show available image data
-                  console.log('Preview node image data:', {
-                    profilePhoto: previewNode.profilePhoto,
-                    profilePhotoPath: previewNode.profilePhotoPath,
-                    coverPhotoPath: previewNode.coverPhotoPath,
-                    photoUrls: previewNode.photoUrls
-                  });
-
-                  // Check all possible image sources in priority order
-                  const photoSrc = [
-                    previewNode.profilePhoto, // Full URL if available
-                    previewNode.profilePhotoPath 
-                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.profilePhotoPath}`
-                      : null,
-                    previewNode.coverPhotoPath 
-                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.coverPhotoPath}`
-                      : null,
-                    ...(previewNode.photoUrls || [])
-                  ].find(url => url?.startsWith('http'));
-
-                  console.log('Resolved photo URL:', photoSrc);
-
-                  return photoSrc ? (
-                    <img 
-                      src={photoSrc} 
-                      alt={`${previewNode.label} profile`}
-                      loading="lazy"
-                      className="profile-photo-img"
-                      onError={(e) => {
-                        console.error("Image load error:", e);
-                        e.currentTarget.style.display = 'none';
-                        e.currentTarget.parentElement?.classList.add("error");
-                      }}
-                      onLoad={() => console.log('Image loaded successfully')}
-                    />
-                  ) : (
-                    <div className="popup-profile-photo-placeholder">
-                      <FaUserCircle />
-                    </div>
-                  );
-                })()}
-              </div>
+          {/* Map Controls */}
+          <div className="map-controls">
+            <div className="tilt-controller">
+              <button
+                className="tilt-button"
+                onClick={() => {
+                  const newPitch = Math.min(mapPitch + 10, 80);
+                  setMapPitch(newPitch);
+                  mapInstanceRef.current?.setPitch(newPitch);
+                }}
+                aria-label="Increase tilt"
+              >
+                ↑
+              </button>
+              <button
+                className="tilt-button"
+                onClick={() => {
+                  const newPitch = Math.max(mapPitch - 10, 0);
+                  setMapPitch(newPitch);
+                  mapInstanceRef.current?.setPitch(newPitch);
+                }}
+                aria-label="Decrease tilt"
+              >
+                ↓
+              </button>
             </div>
-            <div className="popup-title">
-              <h3>{previewNode.label}</h3>
-            </div>
+
             <button
-              className="more-info-btn"
-              onClick={() => {
-                handleShowOfferingProfile(previewNode);
-                setShowPreviewPopup(false);
-              }}
-              aria-label="Show more info"
+              className={`recenter-button ${
+                currentLocation && 
+                mapInstanceRef.current?.getCenter().toString() !== currentLocation.toString()
+                ? 'not-centered' 
+                : ''
+              }`}
+              onClick={handleRecenter}
+              aria-label="Center on my location"
             >
-              More Info
+              <div className="recenter-icon" />
             </button>
           </div>
-        </div>
-      )}
 
-      {showOfferingProfile && activeNode && (
-        <OfferingProfile
-          offering={{
-            _id: activeNode.id,
-            title: activeNode.label,
-            description: activeNode.details,
-            offeringType: (activeNode.type.toLowerCase() as 'venue' | 'gear' | 'talent'),
-            createdAt: activeNode.createdAt || new Date().toISOString(),
-            location: activeNode.location ? {
-              address: activeNode.location,
-              coordinates: [activeNode.lon, activeNode.lat]
-            } : undefined,
-            pseudonym: activeNode.pseudonym,
-            email: activeNode.email,
-            phone: activeNode.phone,
-            tags: activeNode.tags,
-            images: activeNode.photoUrls || [],
-            contact: {
-              whatsapp: undefined,
-              telegram: undefined
-            }
-          }}
-          onClose={() => setShowOfferingProfile(false)}
-        />
-      )}
+          {isMapLoading && (
+            <div className="map-loading-overlay">
+              <div className="map-spinner" />
+            </div>
+          )}
 
-      {showLoobricateProfile && state.activeLoobricate && (
-        <div className="modal-overlay visible">
-          <LoobricateProfile
-            loobricate={state.activeLoobricate}
-            onClose={() => {
-              setShowLoobricateProfile(false);
-              state.setActiveLoobricate(null);
+          {showPreviewPopup && previewNode && popupPosition && (
+            <div
+              className="small-popup"
+              style={{
+                position: "absolute",
+                top: popupPosition.y,
+                left: popupPosition.x,
+                zIndex: 2000,
+              }}
+            >
+              <div className="small-popup-inner">
+                <button
+                  className="close-popup-btn"
+                  onClick={() => setShowPreviewPopup(false)}
+                  aria-label="Close preview popup"
+                >
+                  ×
+                </button>
+                <div className="sphere-preview">
+                  {previewNode && renderSphereForNode(previewNode)}
+                  <div className="popup-profile-photo">
+                    {(() => {
+                      // Debug log to show available image data
+                      console.log('Preview node image data:', {
+                        profilePhoto: previewNode.profilePhoto,
+                        profilePhotoPath: previewNode.profilePhotoPath,
+                        coverPhotoPath: previewNode.coverPhotoPath,
+                        photoUrls: previewNode.photoUrls
+                      });
+
+                      // Check all possible image sources in priority order
+                      const photoSrc = [
+                        previewNode.profilePhoto, // Full URL if available
+                        previewNode.profilePhotoPath 
+                          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.profilePhotoPath}`
+                          : null,
+                        previewNode.coverPhotoPath 
+                          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.coverPhotoPath}`
+                          : null,
+                        ...(previewNode.photoUrls || [])
+                      ].find(url => url?.startsWith('http'));
+
+                      console.log('Resolved photo URL:', photoSrc);
+
+                      return photoSrc ? (
+                        <img 
+                          src={photoSrc} 
+                          alt={`${previewNode.label} profile`}
+                          loading="lazy"
+                          className="profile-photo-img"
+                          onError={(e) => {
+                            console.error("Image load error:", e);
+                            e.currentTarget.style.display = 'none';
+                            e.currentTarget.parentElement?.classList.add("error");
+                          }}
+                          onLoad={() => console.log('Image loaded successfully')}
+                        />
+                      ) : (
+                        <div className="popup-profile-photo-placeholder">
+                          <FaUserCircle />
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+                <div className="popup-title">
+                  <h3>{previewNode.label}</h3>
+                </div>
+                <button
+                  className="more-info-btn"
+                  onClick={() => {
+                    handleShowOfferingProfile(previewNode);
+                    setShowPreviewPopup(false);
+                  }}
+                  aria-label="Show more info"
+                >
+                  More Info
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showOfferingProfile && activeNode && (
+            <OfferingProfile
+              offering={{
+                _id: activeNode.id,
+                title: activeNode.label,
+                description: activeNode.details,
+                offeringType: (activeNode.type.toLowerCase() as 'venue' | 'gear' | 'talent'),
+                createdAt: activeNode.createdAt || new Date().toISOString(),
+                location: activeNode.location ? {
+                  address: activeNode.location,
+                  coordinates: [activeNode.lon, activeNode.lat]
+                } : undefined,
+                pseudonym: activeNode.pseudonym,
+                email: activeNode.email,
+                phone: activeNode.phone,
+                tags: activeNode.tags,
+                images: activeNode.photoUrls || [],
+                contact: {
+                  whatsapp: undefined,
+                  telegram: undefined
+                }
+              }}
+              onClose={() => setShowOfferingProfile(false)}
+            />
+          )}
+
+          {showLoobricateProfile && state.activeLoobricate && (
+            <div className="modal-overlay visible">
+              <LoobricateProfile
+                loobricate={state.activeLoobricate}
+                onClose={() => {
+                  setShowLoobricateProfile(false);
+                  state.setActiveLoobricate(null);
+                }}
+              />
+            </div>
+          )}
+
+          {showAddVenueModal && (
+            <AddVenueModal
+              onClose={() => setShowAddVenueModal(false)}
+              onConfirm={handleConfirmAddVenue}
+            />
+          )}
+
+          <LoobCache
+            currentLocation={currentLocation}
+            onLoobFound={(amount) => {
+              // Show celebration animation
+              // Update user's LOOB balance
+              console.log(`Found ${amount} LOOB!`);
             }}
           />
-        </div>
+
+          <SurveyModal
+            isOpen={showSurveyModal}
+            onClose={() => setShowSurveyModal(false)}
+            onSelect={handleSurveySelect}
+            surveys={availableSurveys}
+          />
+        </>
       )}
-
-      {showAddVenueModal && (
-        <AddVenueModal
-          onClose={() => setShowAddVenueModal(false)}
-          onConfirm={handleConfirmAddVenue}
-        />
-      )}
-
-      <LoobCache
-        currentLocation={currentLocation}
-        onLoobFound={(amount) => {
-          // Show celebration animation
-          // Update user's LOOB balance
-          console.log(`Found ${amount} LOOB!`);
-        }}
-      />
-
-      <SurveyModal
-        isOpen={showSurveyModal}
-        onClose={() => setShowSurveyModal(false)}
-        onSelectSurvey={handleSurveySelect}
-        onViewPsyDAO={() => {
-          setShowSurveyModal(false);
-          showPsyDAOTripKits();
-        }}
-      />
     </div>
   );
 };
+
+export default Map;

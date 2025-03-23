@@ -47,7 +47,7 @@ interface StructuredContent {
 interface BubbleProps {
   content: {
     role: string;
-    content: string;
+    content: string | React.ReactNode;
     url?: string;
     processing?: boolean;
   };
@@ -169,9 +169,18 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   };
 
   const renderContent = () => {
+    // If content is already a ReactNode, just return it
+    if (typeof content.content !== 'string') {
+      return (
+        <div className="message-content">
+          {content.content}
+        </div>
+      );
+    }
+    
     if (role === 'assistant') {
       try {
-        const structuredContent: StructuredContent = JSON.parse(content.content);
+        const structuredContent: StructuredContent = JSON.parse(content.content as string);
         
         if (structuredContent.text) {
           const parts = structuredContent.text.split(/<resource-card.*?<\/resource-card>/g);
@@ -267,14 +276,30 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
             </motion.div>
           );
         }
-      } catch (e) {
-        // If parsing fails, render as plain text
-        return <div className="bubble-content">{content.content}</div>;
+      } catch (error) {
+        // This is a regular text message, render with markdown
+        return (
+          <div className="message-content">
+            <div className="markdown-content">
+              <Markdown remarkPlugins={[remarkGfm]}>
+                {content.content as string}
+              </Markdown>
+            </div>
+          </div>
+        );
       }
     }
     
     // For user messages or fallback
-    return <div className="bubble-content">{content.content}</div>;
+    return (
+      <div className="message-content">
+        <div className="markdown-content">
+          <Markdown remarkPlugins={[remarkGfm]}>
+            {content.content as string}
+          </Markdown>
+        </div>
+      </div>
+    );
   };
 
   return (

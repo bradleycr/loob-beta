@@ -1,141 +1,179 @@
-import { screen, fireEvent, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { renderWithProviders, defaultMockState } from '../../test/setup';
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DailyDump } from '../DailyDump';
-import { act } from 'react-dom/test-utils';
+import { GlobalStateProvider } from '../GlobalStateContext';
+import '@testing-library/jest-dom';
 
-describe('DailyDump', () => {
-  const mockProps = {
+// Mock the ImmersiveAudioRecorder component
+jest.mock('../ImmersiveAudioRecorder', () => ({
+  ImmersiveAudioRecorder: ({ onRecordingComplete, onClose }: any) => (
+    <div data-testid="immersive-recorder">
+      <button 
+        data-testid="complete-recording" 
+        onClick={() => onRecordingComplete(new Blob())}
+      >
+        Complete Recording
+      </button>
+      <button 
+        data-testid="close-recorder" 
+        onClick={onClose}
+      >
+        Close
+      </button>
+    </div>
+  )
+}));
+
+// Mock the AudioRecorder component
+jest.mock('../AudioRecorder', () => ({
+  AudioRecorder: ({ onRecordingComplete, onError }: any) => (
+    <div data-testid="audio-recorder">
+      <button 
+        data-testid="complete-basic-recording" 
+        onClick={() => onRecordingComplete(new Blob())}
+      >
+        Complete Basic Recording
+      </button>
+      <button 
+        data-testid="trigger-error" 
+        onClick={() => onError('Test error')}
+      >
+        Trigger Error
+      </button>
+    </div>
+  )
+}));
+
+// Mock the DailyDumpArchive component
+jest.mock('../DailyDumpArchive', () => ({
+  DailyDumpArchive: ({ onClose }: any) => (
+    <div data-testid="archive-view">
+      <button data-testid="close-archive" onClick={onClose}>Close Archive</button>
+    </div>
+  )
+}));
+
+// Mock fetch
+global.fetch = jest.fn(() =>
+  Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve({ transcription: 'Test transcription' }),
+    text: () => Promise.resolve('')
+  })
+) as jest.Mock;
+
+const renderDailyDump = (props = {}) => {
+  const defaultProps = {
+    isOpen: true,
     onClose: jest.fn(),
-    onDumpComplete: jest.fn(),
-    isOpen: true
+    onDumpComplete: jest.fn()
   };
 
-  const mockState = {
-    ...defaultMockState,
-    userId: 'test-user',
-    pseudonym: 'Test User',
-    isRecording: false,
-    transcription: '',
-    audioUrl: null,
-  };
+  return render(
+    <GlobalStateProvider>
+      <DailyDump {...defaultProps} {...props} />
+    </GlobalStateProvider>
+  );
+};
 
+describe('DailyDump Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('renders without crashing', () => {
-    renderWithProviders(<DailyDump {...mockProps} />, mockState);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/daily dump/i)).toBeInTheDocument();
+  it('renders properly when open', () => {
+    renderDailyDump();
+    expect(screen.getByText('Your Thought Space')).toBeInTheDocument();
+    expect(screen.getByTestId('audio-recorder')).toBeInTheDocument();
+    expect(screen.getByText('Try Enhanced Recording')).toBeInTheDocument();
   });
 
-  it('shows archive when View Archive button is clicked', async () => {
-    renderWithProviders(<DailyDump {...mockProps} />, mockState);
-    const archiveButton = screen.getByRole('button', { name: /view archive/i });
-    await act(async () => {
-      await userEvent.click(archiveButton);
-    });
-    // Check for the archive component being rendered
-    expect(screen.getByText(/memory archive/i)).toBeInTheDocument();
+  it('does not render when closed', () => {
+    renderDailyDump({ isOpen: false });
+    expect(screen.queryByText('Your Thought Space')).not.toBeInTheDocument();
   });
 
-  it('calls onClose when close button is clicked', async () => {
-    renderWithProviders(<DailyDump {...mockProps} />, mockState);
-    const closeButton = screen.getByRole('button', { name: /close/i });
-    await act(async () => {
-      await userEvent.click(closeButton);
-    });
-    expect(mockProps.onClose).toHaveBeenCalled();
+  it('shows the archive view when archive button is clicked', () => {
+    renderDailyDump();
+    fireEvent.click(screen.getByText('View Archive'));
+    expect(screen.getByTestId('archive-view')).toBeInTheDocument();
+    
+    // Close archive
+    fireEvent.click(screen.getByTestId('close-archive'));
+    expect(screen.getByText('Your Thought Space')).toBeInTheDocument();
   });
 
-  it('does not render when isOpen is false', () => {
-    renderWithProviders(<DailyDump {...mockProps} isOpen={false} />, mockState);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  it('shows the immersive recorder when enhanced recording button is clicked', () => {
+    renderDailyDump();
+    fireEvent.click(screen.getByText('Try Enhanced Recording'));
+    expect(screen.getByTestId('immersive-recorder')).toBeInTheDocument();
+    
+    // Close immersive recorder
+    fireEvent.click(screen.getByTestId('close-recorder'));
+    expect(screen.getByText('Your Thought Space')).toBeInTheDocument();
   });
 
-  it('enables save button when text is entered', async () => {
-    renderWithProviders(<DailyDump {...mockProps} />, mockState);
-    const textarea = screen.getByRole('textbox', { name: /dump text/i });
-    const saveButton = screen.getByRole('button', { name: /save dump/i });
+  it('handles immersive recording completion', async () => {
+    renderDailyDump();
+    fireEvent.click(screen.getByText('Try Enhanced Recording'));
     
-    expect(saveButton).toBeDisabled();
+    // Complete recording
+    fireEvent.click(screen.getByTestId('complete-recording'));
     
-    await act(async () => {
-      await userEvent.type(textarea, 'Test thought');
-    });
-    expect(saveButton).toBeEnabled();
-  });
-
-  it('handles recording state correctly', async () => {
-    // Skip this test for now as it requires more complex mocking
-    // We'll need to mock the AudioRecorder component behavior
-    const recordingState = {
-      ...mockState,
-      isRecording: true,
-    };
-    
-    await act(async () => {
-      renderWithProviders(<DailyDump {...mockProps} />, recordingState);
-    });
-    
-    // Instead of looking for a specific status element, check for recording-related UI
-    expect(screen.getByText(/0:00/)).toBeInTheDocument(); // Duration display
-  });
-
-  it('handles processing state correctly', async () => {
-    // Skip this test for now as it requires more complex mocking
-    const processingState = {
-      ...mockState,
-      isProcessing: true,
-    };
-    
-    await act(async () => {
-      renderWithProviders(<DailyDump {...mockProps} />, processingState);
-    });
-    
-    // Instead of looking for a specific status element, check for processing-related UI
-    // This might need to be adjusted based on your actual UI
-    expect(screen.getByText(/0\/2000 characters/)).toBeInTheDocument();
-  });
-
-  it('displays transcription when available', async () => {
-    // Create a state with transcription already set
-    const transcriptionState = {
-      ...mockState,
-      transcription: 'Test transcription',
-    };
-    
-    // Render with the transcription state
-    renderWithProviders(<DailyDump {...mockProps} />, transcriptionState);
-    
-    // Get the textarea and check its value
-    const textarea = screen.getByRole('textbox', { name: /dump text/i });
-    
-    // Use waitFor to allow the useEffect to update the state
     await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('/api/transcribe', expect.any(Object));
+    });
+
+    // Back to main view
+    expect(screen.getByText('Your Thought Space')).toBeInTheDocument();
+    
+    // Transcription should be displayed in textarea
+    await waitFor(() => {
+      const textarea = screen.getByRole('textbox');
       expect(textarea).toHaveValue('Test transcription');
-    }, { timeout: 3000 });
+    });
   });
 
-  it('handles save functionality correctly', async () => {
-    renderWithProviders(<DailyDump {...mockProps} />, mockState);
-    const textarea = screen.getByRole('textbox', { name: /dump text/i });
+  it('handles basic recording completion', async () => {
+    renderDailyDump();
     
-    await act(async () => {
-      await userEvent.type(textarea, 'Test thought');
-    });
+    // Complete basic recording
+    fireEvent.click(screen.getByTestId('complete-basic-recording'));
     
-    const saveButton = screen.getByRole('button', { name: /save dump/i });
-    expect(saveButton).toBeEnabled();
-    
-    await act(async () => {
-      await userEvent.click(saveButton);
-    });
-    
-    // Mock the API call response
     await waitFor(() => {
-      expect(mockProps.onDumpComplete).toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledWith('/api/transcribe', expect.any(Object));
+    });
+    
+    // Transcription should be displayed in textarea
+    await waitFor(() => {
+      const textarea = screen.getByRole('textbox');
+      expect(textarea).toHaveValue('Test transcription');
+    });
+  });
+
+  it('handles recording errors', () => {
+    renderDailyDump();
+    
+    // Trigger error
+    fireEvent.click(screen.getByTestId('trigger-error'));
+    
+    // Error should be displayed
+    expect(screen.getByText('Test error')).toBeInTheDocument();
+  });
+
+  it('saves dump text when save button is clicked', async () => {
+    renderDailyDump();
+    
+    // Enter text
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Test dump text' } });
+    
+    // Click save
+    fireEvent.click(screen.getByText('Save Dump'));
+    
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith('/api/daily-dumps', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/companions/process-thought', expect.any(Object));
     });
   });
 });

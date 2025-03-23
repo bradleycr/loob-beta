@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { poapService } from '@/lib/services/poapService';
-import { getPOAPMintLinks } from '@/lib/supabase';
+import { getPOAPMintLinks } from '@/lib/supabase/client';
 
 /**
  * GET /api/poap/event/[id]

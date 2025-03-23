@@ -100,7 +100,12 @@ export default function RootLayout({
   const renderAppContent = () => {
     switch (view) {
       case "Profile":
-        return <Profile />;
+        return (
+          <Profile 
+            toggleView={handleToggleView}
+            setActiveLoobricate={setActiveLoobricate}
+          />
+        );
       case "Map":
         return <Map onShowLoobricate={navigateToLoobricate} />;
       case "NFCReader":
@@ -131,46 +136,32 @@ export default function RootLayout({
     }
   };
 
-  const renderMainContent = () => {
-    if (isAdminRoute) {
-      return children;
-    }
-
-    if (showSplash) {
-      return <SplashScreen onClose={handleSplashComplete} />;
-    }
-
-    return (
-      <div className={`app-layout ${isMobile ? 'mobile-layout' : ''}`}>
-        <Header 
-          toggleView={handleToggleView}
-          onConfigureClick={handleConfigureClick}
-          activeView={view}
-        />
-        <div className="app-content">
-          <div className="content-container">
-            {renderAppContent()}
-            {configureOpen && <ConfigureModal isOpen={configureOpen} onClose={handleCloseConfigure} />}
-          </div>
-        </div>
-        <Footer />
-      </div>
-    );
-  };
-
   return (
     <html lang="en">
       <Head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <script dangerouslySetInnerHTML={{
+          __html: `
+            // Set the viewport height variable for mobile devices
+            function setViewportHeight() {
+              requestAnimationFrame(() => {
+                document.documentElement.style.setProperty('--vh', \`\${window.innerHeight * 0.01}px\`);
+              });
+            }
+            // Run on initial load
+            setViewportHeight();
+            // Add event listener for resize with debounce to avoid excessive calculations
+            let resizeTimer;
+            window.addEventListener('resize', function() {
+              clearTimeout(resizeTimer);
+              resizeTimer = setTimeout(setViewportHeight, 100);
+            });
+          `
+        }} />
       </Head>
-      <body className={cn(
-        inter.className,
-        spaceGrotesk.variable,
-        'bg-background-primary',
-        isMobile && 'mobile-view'
-      )}>
+      <body className={`${inter.className} bg-background-primary`}>
         <GlobalStateProvider>
           <ModalProvider>
             {isAdminRoute ? children : (

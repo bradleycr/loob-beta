@@ -6,8 +6,7 @@ import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
 import { supabase, uploadImage } from '../lib/supabase/client';
-import { getModalClasses, getButtonClasses } from '../utils/styles';
-import { componentStyles } from '../styles/theme';
+// Styles are managed via AddEntry.css and Tailwind classes
 
 // Add this new type for tag keywords
 type TagKeyword = string;

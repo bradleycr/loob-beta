@@ -1,8 +1,18 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { Companion } from './CompanionManager';
 import type { ViewType } from '../app/page';
+
+export interface Companion {
+  id: string;
+  name: string;
+  type?: string;
+  description?: string;
+  systemPrompt?: string;
+  icon?: string;
+  isBaseCompanion?: boolean;
+  contextPath?: string;
+}
 
 export type Loobricate = {
   id: string;
@@ -41,28 +51,24 @@ export interface Entry {
   location?: string | { lat: number; lon: number };
 }
 
-interface UserState {
-  userId: string | null;
-  pseudonym: string | null;
-  email: string | null;
-  phone: string | null;
+export interface User {
+  userId: string;
+  pseudonym: string;
+  email: string;
+  phone: string;
   isAnonymous: boolean;
   connectedLoobricates: Loobricate[];
-  loobricates: Loobricate[];
-  activeLoobricate: Loobricate | null;
   activeCompanion: Companion | null;
+  activeLoobricate: Loobricate | null;
   hasChosenCompanion: boolean;
   discoveredCompanions: Companion[];
-  editingEntry: Entry | null;
-  isRecording: boolean;
-  isProcessing: boolean;
-  transcription: string | null;
 }
 
-export interface GlobalState extends UserState {
+export interface GlobalState extends User {
   sessionId: string | null;
+  isRecording: boolean;
   setSessionId: (id: string | null) => void;
-  setUserState: (state: Partial<UserState>) => void;
+  setUserState: (state: Partial<User>) => void;
   clearUserState: () => void;
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
   setConnectedLoobricates: (loobricates: Loobricate[]) => void;
@@ -73,6 +79,8 @@ export interface GlobalState extends UserState {
   setIsRecording: (isRecording: boolean) => void;
   setIsProcessing: (isProcessing: boolean) => void;
   setTranscription: (transcription: string | null) => void;
+  user: User;
+  setUser: (user: User) => void;
 }
 
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
@@ -160,22 +168,18 @@ export const GlobalStateProvider: React.FC<{
   const [sessionId, setSessionIdState] = useState<string | null>(initialState?.sessionId ?? null);
   const [isInitialized, setIsInitialized] = useState(!!initialState);
   const [isLoading, setIsLoading] = useState(!initialState);
-  const [userState, setUserStateData] = useState<UserState>({
-    userId: initialState?.userId ?? null,
-    pseudonym: initialState?.pseudonym ?? null,
-    email: initialState?.email ?? null,
-    phone: initialState?.phone ?? null,
+  const [isRecording, setIsRecordingState] = useState(initialState?.isRecording ?? false);
+  const [userState, setUserStateData] = useState<User>({
+    userId: initialState?.userId ?? '',
+    pseudonym: initialState?.pseudonym ?? '',
+    email: initialState?.email ?? '',
+    phone: initialState?.phone ?? '',
     isAnonymous: initialState?.isAnonymous ?? true,
     connectedLoobricates: initialState?.connectedLoobricates ?? [],
-    loobricates: initialState?.loobricates ?? [],
-    activeLoobricate: initialState?.activeLoobricate ?? null,
     activeCompanion: initialState?.activeCompanion ?? null,
+    activeLoobricate: initialState?.activeLoobricate ?? null,
     hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
     discoveredCompanions: initialState?.discoveredCompanions ?? [],
-    editingEntry: initialState?.editingEntry ?? null,
-    isRecording: initialState?.isRecording ?? false,
-    isProcessing: initialState?.isProcessing ?? false,
-    transcription: initialState?.transcription ?? null
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
 
@@ -192,11 +196,11 @@ export const GlobalStateProvider: React.FC<{
       try {
         const storedState = localStorage.getItem('userState');
         const isLoggedIn = localStorage.getItem('isLoggedIn');
-        let parsedState: Partial<UserState> | null = null;
+        let parsedState: Partial<User> | null = null;
 
         if (storedState && isLoggedIn === 'true') {
           try {
-            parsedState = JSON.parse(storedState) as Partial<UserState>;
+            parsedState = JSON.parse(storedState) as Partial<User>;
           } catch (e) {
             console.error('Failed to parse stored state:', e);
             parsedState = null;
@@ -206,7 +210,7 @@ export const GlobalStateProvider: React.FC<{
             // First set the basic user state
             setUserStateData(prev => ({
               ...prev,
-              ...parsedState as UserState,
+              ...parsedState as User,
               isAnonymous: false
             }));
 
@@ -223,6 +227,7 @@ export const GlobalStateProvider: React.FC<{
                   email: data.user.email || prev.email,
                   phone: data.user.phone || prev.phone,
                   activeCompanion: data.user.activeCompanion || prev.activeCompanion,
+                  activeLoobricate: data.user.activeLoobricate || prev.activeLoobricate,
                   hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
                   discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions,
                   isAnonymous: false
@@ -250,9 +255,10 @@ export const GlobalStateProvider: React.FC<{
             localStorage.removeItem('isLoggedIn');
             setUserStateData(prev => ({
               ...prev,
-              userId: null,
+              userId: '',
               isAnonymous: true,
               activeCompanion: null,
+              activeLoobricate: null,
               hasChosenCompanion: false,
               discoveredCompanions: [],
               editingEntry: null,
@@ -265,9 +271,10 @@ export const GlobalStateProvider: React.FC<{
           console.log('No stored user state found or user not logged in');
           setUserStateData(prev => ({
             ...prev,
-            userId: null,
+            userId: '',
             isAnonymous: true,
             activeCompanion: null,
+            activeLoobricate: null,
             hasChosenCompanion: false,
             discoveredCompanions: [],
             editingEntry: null,
@@ -319,7 +326,7 @@ export const GlobalStateProvider: React.FC<{
     }
   };
 
-  const setUserState = (newState: Partial<UserState>) => {
+  const setUserState = (newState: Partial<User>) => {
     console.log('Setting new user state:', newState);
     setUserStateData(prev => {
       const updated = { ...prev, ...newState };
@@ -335,21 +342,16 @@ export const GlobalStateProvider: React.FC<{
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('sessionId');
     setUserStateData({
-      userId: null,
-      pseudonym: null,
-      email: null,
-      phone: null,
+      userId: '',
+      pseudonym: '',
+      email: '',
+      phone: '',
       isAnonymous: true,
       connectedLoobricates: [],
-      loobricates: [],
-      activeLoobricate: null,
       activeCompanion: null,
+      activeLoobricate: null,
       hasChosenCompanion: false,
       discoveredCompanions: [],
-      editingEntry: null,
-      isRecording: false,
-      isProcessing: false,
-      transcription: null
     });
     console.log('User state cleared');
   };
@@ -387,10 +389,7 @@ export const GlobalStateProvider: React.FC<{
   };
 
   const setIsRecording = (isRecording: boolean) => {
-    setUserStateData(prev => ({
-      ...prev,
-      isRecording: isRecording
-    }));
+    setIsRecordingState(isRecording);
   };
 
   const setIsProcessing = (isProcessing: boolean) => {
@@ -410,6 +409,8 @@ export const GlobalStateProvider: React.FC<{
   const value = {
     ...userState,
     sessionId,
+    isRecording,
+    setIsRecording,
     setSessionId,
     setUserState,
     clearUserState,
@@ -419,9 +420,10 @@ export const GlobalStateProvider: React.FC<{
     view: currentView,
     setView: handleViewChange,
     setEditingEntry,
-    setIsRecording,
     setIsProcessing,
-    setTranscription
+    setTranscription,
+    user: userState,
+    setUser: setUserState
   };
 
   return (

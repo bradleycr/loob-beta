@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Bubble } from './Bubble';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
 import { PromptSuggestionsRow } from "./PromptSuggestions/PromptSuggestionsRow";
 import { AudioRecorder } from "./AudioRecorder";
+import { ImmersiveAudioRecorder } from "./ImmersiveAudioRecorder";
 import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
 import useConfiguration from '../app/hooks/useConfiguration';
 import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
+import { EnhancedImmersiveRecorder } from './EnhancedImmersiveRecorder';
+import { GenUICard, CardAction } from './GenUICard';
 
 interface ChatModalProps {
   onConfigureOpen?: () => void;
@@ -38,6 +41,30 @@ interface ResourceUploadState {
   };
 }
 
+// Interface for custom UI elements in chat messages
+interface MessageUIElements {
+  type?: string;
+  elements?: React.ReactNode[];
+  memoryData?: MemoryData;
+}
+
+// Extended message interface to include UI elements
+interface ExtendedChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  id?: string;
+  ui?: MessageUIElements;
+}
+
+// Add this interface after the ExtendedChatMessage interface
+interface MemoryData {
+  id: string;
+  type: 'want-to-know' | 'looking-for' | 'something-else';
+  content: string;
+  keywords: string[];
+  createdAt: string;
+}
+
 const TypingIndicator = () => (
   <div className="flex items-center space-x-2 p-4 bg-gray-100/5 backdrop-blur-sm rounded-lg mx-4 mb-2">
     <div className="flex space-x-2">
@@ -48,35 +75,83 @@ const TypingIndicator = () => (
   </div>
 );
 
-const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean) => {
-  if (activeCompanion?.isBaseCompanion) {
-    return "Hey there! I'm loob, your base companion. I specialize in two things:\n\n" +
-           "1. Teaching you how to use LOOB's core features\n" +
-           "2. Helping you add resources to the LOOBRARY\n\n" +
-           "Need guidance? Just ask about features or say 'Add to LOOBRARY' to start contributing!";
+const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
+  // Check if this is a returning user with localStorage
+  const isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
+  // Use the pseudonym provided as prop rather than parsing from localStorage
+  const username = pseudonym || '';
+  
+  // If no active companion, return empty string
+  if (!activeCompanion) return '';
+  
+  // First-time user messages
+  if (!isReturningUser) {
+    switch (activeCompanion.id) {
+      case 'logis':
+        return "Greetings, I am Logis. I'm designed to be analytical and help you develop clear, structured thinking. How can I assist you today?";
+      case 'harmoni':
+        return "Hey there, I'm Harmoni! I'm here to help you explore emotions and relationships. What's on your mind today?";
+      case 'nexus':
+        return "Hello, I'm Nexus. I specialize in finding connections between ideas and concepts. What would you like to explore today?";
+      case 'ash':
+        return "Howdy, I'm Ash. I focus on practical problem-solving and getting things done. What challenge can I help you tackle today?";
+      default:
+        return "Hello, I'm your companion. How can I assist you today?";
+    }
+  } 
+  // Returning user messages - construct the greeting first
+  else {
+    const greeting = username ? `Welcome back, ${username}! ` : 'Welcome back! ';
+    
+    switch (activeCompanion.id) {
+      case 'logis':
+        return `${greeting}It's good to see you again. I'm ready to continue our analytical discussions. What topic shall we explore today?`;
+      case 'harmoni':
+        return `${greeting}I've been looking forward to our next chat! What emotional landscape would you like to explore today?`;
+      case 'nexus':
+        return `${greeting}I'm excited to continue our journey of connecting ideas. What new connections shall we discover today?`;
+      case 'ash':
+        return `${greeting}Ready to get back to work? What practical challenge are we tackling today?`;
+      default:
+        return `${greeting}How can I assist you in our session today?`;
+    }
   }
-
-  if (isAnonymous) {
-    return "Hi there! I'm Loob. I can help you explore the **LOOBRARY** and learn about our features. Sign in to unlock full resource management capabilities!";
-  }
-
-  if (!activeCompanion) {
-    return "Welcome back! Select a companion to get started.";
-  }
-
-  return `Hi! I'm ${activeCompanion.name}, ${activeCompanion.description}. I'm excited to assist you!`;
 };
 
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
-  const { activeLoobricate, userId, activeCompanion, setActiveCompanion, isAnonymous, pseudonym, email, phone, loobricates } = useGlobalState();
+  const { 
+    activeLoobricate, 
+    userId, 
+    activeCompanion, 
+    setActiveCompanion, 
+    isAnonymous, 
+    pseudonym, 
+    email, 
+    phone, 
+    connectedLoobricates 
+  } = useGlobalState();
   const { llm } = useConfiguration();
-  const [showServitorManager, setShowServitorManager] = useState(false);
+  const [showCompanionManager, setShowCompanionManager] = useState(false);
   const [showResourceTooltip, setShowResourceTooltip] = useState(false);
   const [showResourceModal, setShowResourceModal] = useState(false);
   const [resourceData, setResourceData] = useState<ResourceData | null>(null);
+  const [showImmersiveRecorder, setShowImmersiveRecorder] = useState(false);
   const audioButtonRef = useRef<HTMLDivElement>(null);
   
-  const { append, messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat({
+  // Add these new state variables
+  const [showEnhancedRecorder, setShowEnhancedRecorder] = useState(false);
+  const [memoryCreated, setMemoryCreated] = useState<MemoryData | null>(null);
+  
+  // Cast the useChat return value to handle our custom message type
+  const { 
+    append: originalAppend, 
+    messages: originalMessages, 
+    input, 
+    handleInputChange, 
+    handleSubmit, 
+    isLoading, 
+    setMessages 
+  } = useChat({
     body: {
       userId: userId || undefined,
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
@@ -86,6 +161,14 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     },
     id: activeCompanion?.id
   });
+  
+  // Create a typed wrapper for append function
+  const append = useCallback((message: ExtendedChatMessage) => {
+    originalAppend(message as any);
+  }, [originalAppend]);
+  
+  // Cast messages to our extended type
+  const messages = originalMessages as ExtendedChatMessage[];
   
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const latestMessageRef = useRef<HTMLDivElement>(null);
@@ -99,10 +182,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     collectedData: {}
   });
 
+  const [retryTranscription, setRetryTranscription] = useState<{
+    messageId: string;
+    retry: () => void;
+  } | null>(null);
+
   // Add no-scroll class to body when component mounts
   useEffect(() => {
     // Add classes to prevent scrolling
-    document.body.classList.add('in-chat-view');
+    const bodyElement = document.body;
+    bodyElement.classList.add('in-chat-view');
     
     // Find the app layout element and add the chat-active class
     const appLayout = document.querySelector('.app-layout');
@@ -112,7 +201,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     
     // Clean up when component unmounts
     return () => {
-      document.body.classList.remove('in-chat-view');
+      bodyElement.classList.remove('in-chat-view');
       if (appLayout) {
         appLayout.classList.remove('chat-active');
       }
@@ -163,33 +252,38 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     // }
   };
 
-  const scrollToBottom = () => {
+  // Use a more efficient scrollToBottom implementation
+  const scrollToBottom = useCallback(() => {
     if (messagesContainerRef.current) {
       const container = messagesContainerRef.current;
-      container.scrollTop = container.scrollHeight;
-      setShowScrollButton(false);
+      // Use requestAnimationFrame for smoother scrolling
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+        setShowScrollButton(false);
+      });
     }
-  };
+  }, []);
 
-  const handleScroll = () => {
+  // Use a memoized version of handleScroll
+  const handleScroll = useCallback(() => {
     if (messagesContainerRef.current) {
       const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
       const isScrolledUp = scrollHeight - scrollTop - clientHeight > 100;
       setShowScrollButton(isScrolledUp);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (messages.length > 0) {
       setTimeout(scrollToBottom, 100);
     }
-  }, [messages]);
+  }, [messages, scrollToBottom]);
 
   useEffect(() => {
     if (isProcessing) {
       setTimeout(scrollToBottom, 100);
     }
-  }, [isProcessing]);
+  }, [isProcessing, scrollToBottom]);
 
   useEffect(() => {
     if (isProcessing) {
@@ -205,10 +299,12 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (container) {
-      container.addEventListener('scroll', handleScroll);
-      return () => container.removeEventListener('scroll', handleScroll);
+      // Memoize the scroll handler to prevent unnecessary re-renders
+      const handleScrollEvent = () => handleScroll();
+      container.addEventListener('scroll', handleScrollEvent);
+      return () => container.removeEventListener('scroll', handleScrollEvent);
     }
-  }, []);
+  }, [handleScroll]);
 
   // Monitor chat messages for resource upload trigger
   useEffect(() => {
@@ -557,31 +653,51 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   };
 
-  const handleAudioUpload = async (audioBlob: Blob) => {
+  // Helper to get a user-friendly error message
+  const getTranscriptionErrorMessage = (errorMessage: string, retryCount: number): string => {
+    if (errorMessage.includes('404')) {
+      return `I couldn't reach the transcription service at the moment${retryCount > 0 ? ` (attempt ${retryCount + 1})` : ''}.`;
+    } else if (errorMessage.includes('413')) {
+      return 'The recording was too long for me to process.';
+    } else if (errorMessage.includes('format')) {
+      return 'I couldn\'t process this audio format.';
+    } else if (errorMessage.includes('timeout') || errorMessage.includes('time out')) {
+      return 'The transcription timed out. Please try recording a shorter message.';
+    } else if (errorMessage.includes('No transcription')) {
+      return 'I wasn\'t able to transcribe any speech from the recording.';
+    }
+    
+    return 'Sorry, I couldn\'t process your recording.';
+  };
+
+  // Function to handle the retry action when clicked
+  const handleTranscriptionRetry = (messageId: string) => {
+    if (retryTranscription && retryTranscription.messageId === messageId) {
+      retryTranscription.retry();
+      setRetryTranscription(null);
+    }
+  };
+
+  // Handle audio upload with retry logic
+  const handleAudioUpload = async (audioBlob: Blob, retryCount = 0) => {
     setIsProcessing(true);
+    
+    // Create a filename with date for better tracking
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const filename = `audio_${timestamp}.${audioBlob.type.split('/')[1] || 'webm'}`;
+    
     const formData = new FormData();
     
-    // Create a proper filename with timestamp and extension based on mime type
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const extension = audioBlob.type === 'audio/webm' ? 'webm' : 
-                     audioBlob.type === 'audio/mp4' ? 'm4a' :
-                     audioBlob.type === 'audio/wav' ? 'wav' :
-                     audioBlob.type === 'audio/ogg' ? 'ogg' : 'webm';
-                     
-    const filename = `audio-${timestamp}.${extension}`;
-    
-    // Log the audio details for debugging
-    console.log('Uploading audio:', {
-      size: audioBlob.size,
-      type: audioBlob.type,
-      filename
-    });
-
     // Ensure the blob has the correct type
     const processedBlob = new Blob([audioBlob], { type: audioBlob.type || 'audio/webm' });
     formData.append("audio", processedBlob, filename);
 
+    // Store the original audio blob in case we need to retry
+    const originalBlob = audioBlob;
+    
     try {
+      const MAX_RETRIES = 2;
+      
       const response = await fetch("/api/transcribe", {
         method: "POST",
         body: formData,
@@ -589,6 +705,21 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        
+        // If we get a 404 and haven't maxed out retries, try again
+        if (response.status === 404 && retryCount < MAX_RETRIES) {
+          console.log(`Transcription failed with 404, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
+          
+          // Wait a short delay before retrying
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
+          // Clear processing state before retry
+          setIsProcessing(false);
+          
+          // Retry with incremented retry count
+          return handleAudioUpload(originalBlob, retryCount + 1);
+        }
+        
         throw new Error(
           errorData.error || 
           errorData.details || 
@@ -605,27 +736,172 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       handlePrompt(data.transcription);
     } catch (error: any) {
       console.error("Error uploading audio:", error);
-      // Show error to user using append instead of setMessages
+      
+      // Get a user-friendly error message based on the error
+      const errorMessage = getTranscriptionErrorMessage(error.message, retryCount);
+      
+      // Show error to user
       append({
         role: "assistant",
-        content: `Sorry, I couldn't process the audio. ${
-          error.message.includes('413') ? 'The recording was too long.' :
-          error.message.includes('format') ? 'The audio format is not supported.' :
-          'Please try again.'
-        }`
+        content: errorMessage
       });
+      
+      // If this was our last retry attempt, offer a manual retry button
+      if (retryCount >= 2 && originalBlob) {
+        // Add a small delay so the error message appears first
+        setTimeout(() => {
+          // Create a unique message id for this retry message
+          const retryMessageId = `retry-${Date.now()}`;
+          
+          // Store the retry function with the message ID
+          setRetryTranscription({
+            messageId: retryMessageId,
+            retry: () => handleAudioUpload(originalBlob, 0)
+          });
+          
+          // Append the message with the retry button text
+          append({
+            role: "assistant",
+            content: `Would you like to try transcribing your message again? If so, click the retry button below.\n\n<retry-button id="${retryMessageId}">Retry Transcription</retry-button>`
+          });
+        }, 500);
+      }
     } finally {
       setIsProcessing(false);
     }
   };
 
+  // Add this function after handleAudioUpload
+  const handleMemoryCreated = (memory: MemoryData) => {
+    setMemoryCreated(memory);
+    
+    // Close the recorder
+    setShowEnhancedRecorder(false);
+    
+    // Determine what type of message to add based on memory type
+    let assistantMessage = '';
+    
+    switch (memory.type) {
+      case 'want-to-know':
+        assistantMessage = `Thanks for letting me know. I've saved this to your memory archive: "${memory.content}"`;
+        // Add a GenUI card for the memory later in the renderMessageContent function
+        break;
+      case 'looking-for':
+        assistantMessage = `I'll help you find: "${memory.content}"`;
+        // The search functionality would happen asynchronously and appear in the next message
+        break;
+      case 'something-else':
+        assistantMessage = `I've noted: "${memory.content}"`;
+        break;
+      default:
+        assistantMessage = `I've saved your memory: "${memory.content}"`;
+    }
+    
+    // Add the user's memory to the chat
+    append({
+      role: 'user',
+      content: `${memory.type === 'want-to-know' ? 'I want you to know: ' : 
+               memory.type === 'looking-for' ? 'I\'m looking for: ' : 
+               'Something else: '}${memory.content}`
+    });
+    
+    // Add the assistant's response
+    append({
+      role: 'assistant',
+      content: assistantMessage,
+      // Add custom UI data for this message
+      ui: {
+        type: 'memory-created',
+        memoryData: memory
+      }
+    });
+  };
+  
+  // Add this to open the enhanced recorder
+  const handleOpenEnhancedRecorder = () => {
+    setShowEnhancedRecorder(true);
+  };
+  
+  // Modify the existing renderMessageContent function to handle memory cards
+  const renderMessageContent = (message: any) => {
+    // Existing rendering logic
+    if (message.role === 'assistant') {
+      try {
+        // Check if this message is a memory creation confirmation
+        if (message.ui?.type === 'memory-created' && message.ui.memoryData) {
+          const memory = message.ui.memoryData;
+          
+          // Create actions based on memory type
+          const actions: CardAction[] = [];
+          
+          // For memory type "want-to-know" - usually just an acknowledgment
+          if (memory.type === 'want-to-know') {
+            actions.push({
+              label: 'Got it',
+              action: () => {},
+              type: 'secondary'
+            });
+          }
+          
+          // For memory type "looking-for" - option to search or remind later
+          if (memory.type === 'looking-for') {
+            actions.push({
+              label: 'Search Now',
+              action: () => {
+                // Trigger a search with the content
+                handlePrompt(`Find: ${memory.content}`);
+              },
+              type: 'primary'
+            });
+            
+            actions.push({
+              label: 'Remind Later',
+              action: () => {
+                // This would set up a reminder in a real implementation
+                append({
+                  role: 'assistant',
+                  content: `I'll remind you about "${memory.content}" later.`
+                });
+              },
+              type: 'secondary'
+            });
+          }
+          
+          // Return text content with the card below it
+          return (
+            <>
+              <div className="message-text">{message.content}</div>
+              <GenUICard
+                title={memory.type === 'want-to-know' ? 'Memory Saved' : 
+                       memory.type === 'looking-for' ? 'Search Request' : 
+                       'Note Saved'}
+                type="memory"
+                data={{
+                  content: memory.content,
+                  keywords: memory.keywords,
+                  createdAt: memory.createdAt
+                }}
+                actions={actions}
+              />
+            </>
+          );
+        }
+      } catch (error) {
+        console.error('Error rendering enhanced message content:', error);
+      }
+    }
+    
+    // Default rendering for normal messages
+    return <div className="message-text">{message.content}</div>;
+  };
+
   return (
     <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto h-full md:h-[90vh] rounded-lg shadow-lg p-2 overflow-hidden">
-      {/* Chat Header with Servitor Button */}
-      <div className="flex items-center gap-2 mb-4">
+      {/* Chat Header with Companion Button */}
+      <div className="flex items-center justify-between mb-4 px-1">
         <button
-          onClick={() => isAnonymous ? setShowServitorManager(true) : setShowServitorManager(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-all duration-300 group relative"
+          onClick={() => setShowCompanionManager(true)}
+          className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
         >
           <div className="flex items-center gap-2">
             {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
@@ -642,20 +918,20 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
               </span>
             )}
             <div className="flex flex-col items-start">
-              <span className="text-sm text-gray-400">
+              <span className="text-xs text-gray-400">
                 Active Companion
               </span>
-              <span className="text-base text-gray-200 font-medium">
+              <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
                 {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
               </span>
             </div>
           </div>
-          {!isAnonymous && (
-            <span className="ml-3 text-pink-300/70 text-sm group-hover:text-pink-300 transition-colors duration-300">
-              Change →
-            </span>
-          )}
+          <span className="ml-2 text-pink-300/70 text-xs group-hover:text-pink-300 transition-colors duration-300">
+            {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
+          </span>
         </button>
+        
+        {/* Additional header actions can go here */}
       </div>
 
       {/* Chat Messages Section */}
@@ -671,20 +947,23 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                 key="intro-message"
                 content={{
                   role: "system",
-                  content: getIntroMessage(activeCompanion, isAnonymous),
+                  content: getIntroMessage(activeCompanion as any, isAnonymous, pseudonym),
                 }}
                 icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
               />
             </div>
           )}
           {messages.map((message, index) => (
-            <div 
-              key={`message-${index}`}
-              ref={index === messages.length - 1 ? latestMessageRef : undefined}
-            >
-              <Bubble 
-                content={message} 
-                icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
+            <div ref={index === messages.length - 1 ? latestMessageRef : null} key={`message-${index}`}>
+              <Bubble
+                content={{
+                  role: message.role,
+                  content: renderMessageContent(message)
+                }}
+                icon={message.role === 'user' ? undefined : (
+                  (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? 
+                    '/favicon.ico' : activeCompanion?.icon || '🤖'
+                )}
               />
             </div>
           ))}
@@ -752,40 +1031,71 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         onSubmit={handleResourceSubmit}
       />
 
-      {/* Audio Recorder - Updated with ref and resource handling */}
+      {/* Audio Recorder - Updated to use Enhanced Immersive Recorder */}
       <div className="flex justify-center mb-2 audio-recorder-wrapper">
         <div ref={audioButtonRef}>
-          <AudioRecorder
-            onRecordingComplete={showResourceTooltip ? handleResourceAudioUpload : handleAudioUpload}
-            startRecording={() => {
+          <button 
+            className="audio-recorder-button relative group"
+            onClick={() => {
               setShowIntroMessage(false);
-              setIsRecording(true);
-              scrollToBottom();
+              
+              // Check if resource tooltip is visible
+              if (showResourceTooltip) {
+                // Use the regular ImmersiveAudioRecorder for resources
+                setShowImmersiveRecorder(true);
+              } else {
+                // Use our enhanced recorder for normal recording
+                setShowEnhancedRecorder(true);
+              }
             }}
-            stopRecording={() => {
-              setIsRecording(false);
-              setIsProcessing(true);
-            }}
-            onCancel={() => {
-              setIsRecording(false);
-              setIsProcessing(false);
-              setShowResourceTooltip(false);
-            }}
-            className="audio-recorder-mobile"
-            autoStart={false}
-          />
+            aria-label="Record audio message"
+          >
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              viewBox="0 0 24 24" 
+              fill="currentColor" 
+              className="w-6 h-6"
+            >
+              <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+              <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
+            </svg>
+            
+            {/* Tooltip to show enhanced recording is available */}
+            <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
+              Enhanced Recording Available
+            </div>
+          </button>
         </div>
       </div>
 
-      {/* ServitorManager Modal */}
+      {/* Keep the original ImmersiveAudioRecorder for resource recording */}
+      <ImmersiveAudioRecorder
+        isOpen={showImmersiveRecorder}
+        onClose={() => {
+          setShowImmersiveRecorder(false);
+          setIsRecording(false);
+          setIsProcessing(false);
+          setShowResourceTooltip(false);
+        }}
+        onRecordingComplete={(audioBlob) => {
+          setShowImmersiveRecorder(false);
+          setIsProcessing(true);
+          if (showResourceTooltip) {
+            handleResourceAudioUpload(audioBlob);
+          } else {
+            handleAudioUpload(audioBlob);
+          }
+        }}
+      />
+
+      {/* CompanionManager Modal */}
       <CompanionManager
-        isOpen={showServitorManager}
-        onClose={() => setShowServitorManager(false)}
+        isOpen={showCompanionManager}
+        onClose={() => setShowCompanionManager(false)}
         onSelect={(companion) => {
-          setActiveCompanion(companion);
-          // Clear messages when switching Companions
+          setActiveCompanion(companion as any);
           setMessages([]);
-          setShowServitorManager(false);
+          setShowCompanionManager(false);
         }}
       />
 
@@ -813,6 +1123,15 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           </button>
         </form>
       </div>
+
+      {/* Render the enhanced recorder when needed */}
+      {showEnhancedRecorder && (
+        <EnhancedImmersiveRecorder
+          isOpen={showEnhancedRecorder}
+          onClose={() => setShowEnhancedRecorder(false)}
+          onMemoryCreated={handleMemoryCreated}
+        />
+      )}
     </section>
   );
 }

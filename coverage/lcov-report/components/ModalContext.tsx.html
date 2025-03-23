@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">30.76% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>4/13</span>
+                <span class='fraction'>0/13</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">40% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>4/10</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
@@ -98,7 +98,7 @@
 <a name='L33'></a><a href='#L33'>33</a>
 <a name='L34'></a><a href='#L34'>34</a>
 <a name='L35'></a><a href='#L35'>35</a>
-<a name='L36'></a><a href='#L36'>36</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<a name='L36'></a><a href='#L36'>36</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -109,9 +109,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -127,13 +127,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { createContext, useContext, useState } from 'react';
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { createContext, useContext, useState } from <span class="cstat-no" title="statement not covered" >'react';</span>
 import type { Offering } from './OfferingProfile';
 import type { Loobricate } from './GlobalStateContext';
 &nbsp;
@@ -144,9 +144,9 @@ interface ModalContextType {
   setIsOfferingModalOpen: (isOpen: boolean) =&gt; void;
 }
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >ModalContext </span>= createContext&lt;ModalContextType | undefined&gt;(undefined);
+export const <span class="cstat-no" title="statement not covered" >ModalContext </span>= <span class="cstat-no" title="statement not covered" >createContext&lt;ModalContextType | undefined&gt;(undefined);</span>
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >ModalProvider:</span> React.FC&lt;{ children: React.ReactNode }&gt; = <span class="fstat-no" title="function not covered" >({</span> children }) =&gt; {
+export const <span class="cstat-no" title="statement not covered" >ModalProvider:</span> React.FC&lt;{ children: React.ReactNode }&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({</span> children }) =&gt; {</span>
   const [activeOffering, setActiveOffering] = <span class="cstat-no" title="statement not covered" >useState&lt;Offering | null&gt;(null);</span>
   const [isOfferingModalOpen, setIsOfferingModalOpen] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
 &nbsp;
@@ -162,7 +162,7 @@ export const <span class="cstat-no" title="statement not covered" >ModalProvider
   );
 };
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >useModal </span>= <span class="fstat-no" title="function not covered" >() =&gt; {</span>
+export const <span class="cstat-no" title="statement not covered" >useModal </span>= <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
   const context = <span class="cstat-no" title="statement not covered" >useContext(ModalContext);</span>
 <span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (!context) {</span>
 <span class="cstat-no" title="statement not covered" >    throw new Error('useModal must be used within a ModalProvider');</span>
@@ -175,7 +175,7 @@ export const <span class="cstat-no" title="statement not covered" >useModal </sp
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-02-28T14:27:48.031Z
+                at 2025-03-02T11:03:49.658Z
             </div>
         <script src="../prettify.js"></script>
         <script>

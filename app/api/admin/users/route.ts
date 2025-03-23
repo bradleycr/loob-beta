@@ -29,4 +29,8 @@ export async function GET(request: NextRequest) {
       { status: error instanceof Error && error.message === 'Unauthorized' ? 401 : 500 }
     )
   }
+}
+
+export async function POST() {
+  return NextResponse.json({ message: 'Not implemented' }, { status: 501 });
 } 

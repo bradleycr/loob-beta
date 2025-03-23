@@ -24,6 +24,10 @@ async function getUsersCollection() {
   }
 }
 
+export async function GET() {
+  return NextResponse.json({ message: 'Not implemented' }, { status: 501 });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { username, password } = await request.json()

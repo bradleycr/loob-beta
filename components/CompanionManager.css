@@ -6,20 +6,36 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
+    transform: scale(1);
   }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out forwards;
 }
 
 /* Companion card hover effects */
 button {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   transform-origin: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button:hover {
-  transform: translateY(-2px) scale(1.02);
+/* Disable hover transform on mobile devices to avoid stuck hover states */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+/* Active state for buttons to provide feedback on tap */
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 /* Level badge glow effect */
@@ -29,20 +45,22 @@ button:hover {
 
 @keyframes glow {
   from {
-    box-shadow: 0 0 5px rgba(236, 72, 153, 0.3);
+    box-shadow: 0 0 3px rgba(255, 148, 148, 0.3);
   }
   to {
-    box-shadow: 0 0 15px rgba(236, 72, 153, 0.5);
+    box-shadow: 0 0 10px rgba(255, 148, 148, 0.4);
   }
 }
 
 /* Icon hover animation */
-.text-5xl {
+.text-5xl, img.transform {
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.text-5xl:hover {
-  transform: scale(1.2) rotate(5deg);
+@media (hover: hover) {
+  .group:hover .text-5xl, .group:hover img.transform {
+    transform: scale(1.15) rotate(5deg);
+  }
 }
 
 /* Trait tags hover effect */
@@ -58,21 +76,25 @@ button:hover {
 /* Custom scrollbar */
 .overflow-y-auto {
   scrollbar-width: thin;
-  scrollbar-color: rgba(236, 72, 153, 0.5) rgba(17, 24, 39, 0.1);
+  scrollbar-color: rgba(255, 148, 148, 0.3) rgba(26, 27, 38, 0.5);
 }
 
 .overflow-y-auto::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(17, 24, 39, 0.1);
+  background: rgba(26, 27, 38, 0.5);
   border-radius: 3px;
 }
 
 .overflow-y-auto::-webkit-scrollbar-thumb {
-  background-color: rgba(236, 72, 153, 0.5);
+  background-color: rgba(255, 148, 148, 0.3);
   border-radius: 3px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 148, 148, 0.5);
 }
 
 /* Selection confirmation button pulse */
@@ -159,6 +181,38 @@ div[class*="servitor-traits"] {
   div[class*="servitor-traits"] {
     padding: 0.25rem;
   }
+  
+  /* Optimize modal size for mobile */
+  .fixed > div {
+    height: 90vh !important;
+    margin: 0;
+  }
+  
+  /* Make text more readable on smaller screens */
+  .text-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  
+  /* Ensure buttons are easier to tap */
+  button {
+    min-height: 44px;
+  }
+  
+  /* More compact design for mobile */
+  .p-4 {
+    padding: 0.75rem;
+  }
+  
+  /* Ensure trait tags don't overflow */
+  .flex-wrap {
+    margin-top: 0.25rem;
+  }
+  
+  /* Optimize card spacing */
+  .grid {
+    gap: 0.5rem !important;
+  }
 }
 
 .companion-card.mystery {
@@ -214,20 +268,20 @@ div[class*="servitor-traits"] {
   inset: 0;
   background: 
     repeating-linear-gradient(90deg, 
-      rgba(255, 148, 148, 0.15) 0 8px, 
+      rgba(255, 148, 148, 0.1) 0 8px, 
       transparent 8px 16px) 0 0,
     repeating-linear-gradient(180deg, 
-      rgba(255, 148, 148, 0.15) 0 8px, 
+      rgba(255, 148, 148, 0.1) 0 8px, 
       transparent 8px 16px) 0 0;
   background-size: 100% 2px, 2px 100%;
   background-repeat: no-repeat;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.3;
   transition: opacity 0.3s ease;
 }
 
 .mystery-card:hover::before {
-  opacity: 1;
+  opacity: 0.6;
 }
 
 .mystery-glow {
@@ -239,7 +293,7 @@ div[class*="servitor-traits"] {
     transparent 70%
   );
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.5s ease;
 }
 
 .mystery-card:hover .mystery-glow {
@@ -248,17 +302,113 @@ div[class*="servitor-traits"] {
 
 .mystery-icon {
   color: rgba(255, 148, 148, 0.5);
-  filter: drop-shadow(0 0 8px rgba(255, 148, 148, 0.3));
   animation: float 3s ease-in-out infinite;
 }
 
 @keyframes float {
-  0%, 100% { 
-    transform: translateY(0) scale(1); 
-    opacity: 0.5;
+  0% {
+    transform: translateY(0px);
   }
-  50% { 
-    transform: translateY(-5px) scale(1.05); 
-    opacity: 0.7;
+  50% {
+    transform: translateY(-10px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+/* Responsive fixes for Safari and iOS */
+@supports (-webkit-touch-callout: none) {
+  .fixed > div {
+    max-height: -webkit-fill-available;
+  }
+  
+  /* Fix for buttons on iOS */
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Animation for card entries */
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Individual card animations */
+button.animate-fadeIn {
+  animation: cardFadeIn 0.3s ease-out forwards;
+  opacity: 0;
+}
+
+/* Selection indicator pulse */
+.absolute.top-2.left-2 {
+  animation: selectionPulse 2s infinite;
+}
+
+@keyframes selectionPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 148, 148, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0);
+  }
+}
+
+/* Trait tag hover animations */
+.group-hover\:bg-\[#ff9494\]\/10 {
+  transition: all 0.2s ease;
+}
+
+/* Improved responsive design for better mobile experience */
+@media (max-width: 480px) {
+  button.animate-fadeIn {
+    animation-duration: 0.2s; /* Faster animations on mobile */
+  }
+  
+  .fixed > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 10px !important;
+    height: 85vh !important;
+  }
+  
+  .p-4 {
+    padding: 0.75rem !important;
+  }
+  
+  .text-base {
+    font-size: 0.9rem !important;
+  }
+  
+  .text-xs {
+    font-size: 0.7rem !important;
+  }
+  
+  /* Improve tappability */
+  button {
+    min-height: 44px !important;
+  }
+}
+
+/* Optimal styling for iPhone */
+@supports (-webkit-touch-callout: none) {
+  .fixed > div {
+    height: -webkit-fill-available !important;
+    max-height: 85vh !important;
+  }
+  
+  /* Fix for rounded corners on iOS */
+  .rounded-xl {
+    border-radius: 12px !important;
   }
 } 

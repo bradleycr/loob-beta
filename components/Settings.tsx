@@ -9,8 +9,9 @@ import { GameOfLife } from "./GameOfLife";
 import { LLMTester } from "./LLMTester";
 import { POAPMinting } from "./POAPMinting";
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic } from 'react-icons/fa';
 import { SmorgasbordModal } from './SmorgasbordModal';
+import { SimeticWisp } from './SimeticWisp';
 
 interface Props {
   isOpen: boolean;
@@ -206,6 +207,7 @@ export const Settings: React.FC<Props> = ({
   const [linkCodeError, setLinkCodeError] = useState<string | null>(null);
   const [showPOAPMinting, setShowPOAPMinting] = useState(false);
   const [showSmorgasbordModal, setShowSmorgasbordModal] = useState(false);
+  const [showSimeticWisp, setShowSimeticWisp] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -264,7 +266,14 @@ export const Settings: React.FC<Props> = ({
       description: 'Mint POAPs with real-time snapshots from a live stream',
       icon: <FaBroadcastTower />,
       onClick: () => setShowPOAPMinting(true),
-    }
+    },
+    {
+      id: 'simetic-wisp',
+      title: 'Simetic Wisp',
+      description: 'Customize an audio-reactive 3D wisp',
+      icon: <FaMagic />,
+      onClick: () => setShowSimeticWisp(true),
+    },
   ];
 
   const handleSignIn = () => {
@@ -1268,6 +1277,12 @@ export const Settings: React.FC<Props> = ({
         {showPOAPMinting && (
           <div className="modal-overlay visible">
             <POAPMinting onClose={() => setShowPOAPMinting(false)} />
+          </div>
+        )}
+
+        {showSimeticWisp && (
+          <div className="modal-overlay visible">
+            <SimeticWisp onClose={() => setShowSimeticWisp(false)} />
           </div>
         )}
       </div>

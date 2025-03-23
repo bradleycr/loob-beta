@@ -3,52 +3,74 @@
 import React, { useState, useEffect } from "react";
 import { useGlobalState } from '../components/GlobalStateContext';
 import { ModalProvider, useModal } from '../components/ModalContext';
-import { Profile } from '../components/Profile';
-import { Map } from '../components/Map';
-import { NFCReader } from '../components/NFCReader';
-import { AddEntry } from '../components/AddEntry';
-import { LoobricateProfile } from '../components/LoobricateProfile';
-import { CompanionSelection } from '../components/CompanionSelection';
-import { Chat } from '../components/Chat';
-import { Navigation } from '../components/Navigation';
-import { VenueProfile as OfferingProfile } from '../components/VenueProfile';
-import '../styles/modal.css';
-import { Offering } from '../types/offering';
+import dynamic from 'next/dynamic';
+
+// Dynamically import components that might cause hydration issues
+const Profile = dynamic(() => import('../components/Profile').then(mod => ({ default: mod.Profile })), {
+  ssr: false
+});
+// Use BurningManToggle instead of Map directly
+const BurningManToggle = dynamic(() => import('../components/BurningManToggle').then(mod => ({ default: mod.BurningManToggle })), {
+  ssr: false
+});
+const Chat = dynamic(() => import('../components/Chat').then(mod => ({ default: mod.Chat })), {
+  ssr: false
+});
+const NFCReader = dynamic(() => import('../components/NFCReader').then(mod => ({ default: mod.NFCReader })), {
+  ssr: false
+});
+const AddEntry = dynamic(() => import('../components/AddEntry').then(mod => ({ default: mod.AddEntry })), {
+  ssr: false
+});
+const LoobricateProfile = dynamic(() => import('../components/LoobricateProfile').then(mod => ({ default: mod.LoobricateProfile })), {
+  ssr: false
+});
+const CompanionSelection = dynamic(() => import('../components/CompanionSelection').then(mod => ({ default: mod.CompanionSelection })), {
+  ssr: false
+});
+const Navigation = dynamic(() => import('../components/Navigation').then(mod => ({ default: mod.Navigation })), {
+  ssr: false
+});
+const VenueProfile = dynamic(() => import('../components/VenueProfile').then(mod => ({ default: mod.VenueProfile })), {
+  ssr: false
+});
 
 export type ViewType = 'Profile' | 'Map' | 'Chat' | 'NFCReader' | 'AddEntry' | 'LoobricateProfile' | 'EditEntry';
 
 const PageContent = () => {
+  const [mounted, setMounted] = useState(false);
   const { 
     hasChosenCompanion, 
     setUserState, 
+    view, 
+    setView, 
+    activeLoobricate, 
+    setActiveLoobricate,
     activeCompanion,
-    isAnonymous,
-    view,
-    setView,
-    activeLoobricate,
-    setActiveLoobricate
+    isAnonymous
   } = useGlobalState();
-
+  
   const { activeOffering, setActiveOffering, isOfferingModalOpen, setIsOfferingModalOpen } = useModal();
-
-  // Show companion selection for logged-in users without a companion
   const [showCompanionSelection, setShowCompanionSelection] = useState(false);
 
-  // Make sure the offering has the required createdAt field
   useEffect(() => {
-    if (activeOffering && !activeOffering.createdAt) {
-      setActiveOffering({
-        ...activeOffering,
-        createdAt: new Date().toISOString(),
-        images: activeOffering.images || []
-      });
-    }
-  }, [activeOffering, setActiveOffering]);
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
-    const shouldShowSelection = !isAnonymous && !hasChosenCompanion && !activeCompanion;
-    setShowCompanionSelection(shouldShowSelection);
-  }, [isAnonymous, hasChosenCompanion, activeCompanion]);
+    if (mounted) {
+      if (activeOffering && !activeOffering.createdAt) {
+        setActiveOffering({
+          ...activeOffering,
+          createdAt: new Date().toISOString(),
+          images: activeOffering.images || []
+        });
+      }
+
+      const shouldShowSelection = !isAnonymous && !hasChosenCompanion && !activeCompanion;
+      setShowCompanionSelection(shouldShowSelection);
+    }
+  }, [mounted, activeOffering, setActiveOffering, isAnonymous, hasChosenCompanion, activeCompanion]);
 
   const handleCompanionSelect = (servitor: any) => {
     setUserState({ 
@@ -58,13 +80,36 @@ const PageContent = () => {
     setShowCompanionSelection(false);
   };
 
-  // Render the current view as a full-screen component
+  // Handle navigation to loobricate profile
+  const navigateToLoobricate = (loobricate: any) => {
+    console.log('Navigating to loobricate profile:', loobricate.name);
+    setActiveLoobricate({
+      ...loobricate,
+      dataType: 'loobricate',
+      type: (loobricate.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
+      description: loobricate.description || '',
+      address: loobricate.addressLine1 ? 
+        `${loobricate.addressLine1}, ${loobricate.city || 'Berlin'}` : '',
+      adminUsername: loobricate.adminUsername || '',
+      tags: loobricate.tags || [],
+      members: loobricate.members || [],
+      admins: loobricate.admins || []
+    });
+    setView('LoobricateProfile');
+  };
+
+  // If not mounted yet, don't render anything (prevents hydration issues)
+  if (!mounted) {
+    return null;
+  }
+
   const renderView = () => {
     switch (view) {
       case 'Profile':
-        return <Profile />;
+        return <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />;
       case 'Map':
-        return <Map />;
+        // Use BurningManToggle instead of Map
+        return <BurningManToggle onShowLoobricate={navigateToLoobricate} />;
       case 'Chat':
         return <Chat />;
       case 'NFCReader':
@@ -96,23 +141,20 @@ const PageContent = () => {
           />
         ) : null;
       default:
-        return <Profile />;
+        return <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />;
     }
   };
 
   return (
-    <div className="w-full h-full flex flex-col">
+    <div className="w-full h-full flex flex-col bg-background-primary">
       {/* Main content area */}
       <main className="flex-1 relative">
         {renderView()}
       </main>
-
+      
       {/* Bottom navigation */}
-      <Navigation 
-        currentView={view} 
-        onViewChange={setView}
-      />
-
+      <Navigation currentView={view} onViewChange={setView} />
+      
       {/* Companion selection overlay */}
       {showCompanionSelection && (
         <CompanionSelection 
@@ -124,7 +166,7 @@ const PageContent = () => {
 
       {/* Offering Profile Modal */}
       {activeOffering && (
-        <OfferingProfile
+        <VenueProfile
           offering={activeOffering}
           onClose={() => {
             setActiveOffering(null);
@@ -136,7 +178,7 @@ const PageContent = () => {
   );
 };
 
-export default function Page() {
+export default function HomePage() {
   return (
     <ModalProvider>
       <PageContent />

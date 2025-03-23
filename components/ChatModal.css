@@ -376,3 +376,82 @@ body.in-chat-view {
     max-height: calc(100vh - var(--header-height) - 7rem);
   }
 }
+
+/* Add styles for the new audio recorder button */
+.audio-recorder-button {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+  background: var(--gradient-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  padding: 0;
+  margin: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  color: white;
+}
+
+.audio-recorder-button:hover {
+  transform: scale(1.05);
+  background: var(--gradient-user);
+}
+
+.audio-recorder-button:active {
+  transform: scale(0.95);
+}
+
+.audio-recorder-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Make sure the button doesn't get stuck in active/hover states on mobile */
+@media (hover: none) {
+  .audio-recorder-button:hover {
+    transform: none;
+    background: var(--gradient-primary);
+  }
+}
+
+/* Mobile optimizations */
+@media (max-width: 640px) {
+  .audio-recorder-button {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  
+  .audio-recorder-button svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Add subtle pulse animation for the button */
+.audio-recorder-button {
+  animation: subtle-pulse 3s infinite;
+}
+
+@keyframes subtle-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 148, 148, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0);
+  }
+}

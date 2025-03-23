@@ -1,4 +1,22 @@
-const designTokens = require('./styles/design-tokens').default;
+// Define default design tokens directly in the config
+const defaultDesignTokens = {
+  colors: {
+    primary: '#a2577f',
+    secondary: '#985d6f',
+    accent: '#674265',
+    background: '#ffffff',
+    text: '#333333',
+  },
+  spacing: {},
+  typography: {
+    fontFamily: {
+      sans: ['Inter', 'system-ui', 'sans-serif'],
+    },
+    fontSize: {},
+  },
+  shadows: {},
+  borderRadius: {},
+};
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -9,12 +27,12 @@ module.exports = {
   ],
   theme: {
     extend: {
-      colors: designTokens.colors,
-      spacing: designTokens.spacing,
-      fontFamily: designTokens.typography.fontFamily,
-      fontSize: designTokens.typography.fontSize,
-      boxShadow: designTokens.shadows,
-      borderRadius: designTokens.borderRadius,
+      colors: defaultDesignTokens.colors,
+      spacing: defaultDesignTokens.spacing,
+      fontFamily: defaultDesignTokens.typography.fontFamily,
+      fontSize: defaultDesignTokens.typography.fontSize,
+      boxShadow: defaultDesignTokens.shadows,
+      borderRadius: defaultDesignTokens.borderRadius,
       transitionProperty: {
         'DEFAULT': 'color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter',
       },

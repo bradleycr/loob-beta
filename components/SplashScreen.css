@@ -108,27 +108,22 @@
 
 /* Primary Button Styling */
 .splashScreen .actionButton {
+  composes: base-button;
   padding: 0.75rem;
   font-size: 1rem;
   font-weight: 600;
-  background: linear-gradient(45deg, rgba(255, 159, 127, 0.9), rgba(255, 126, 121, 0.9));
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.3s ease;
   max-width: 200px;
   width: 100%;
-  backdrop-filter: blur(5px);
   margin: 0.25rem auto;
   display: block;
 }
 
 /* Secondary Button */
 .splashScreen .actionButton.secondary {
+  composes: base-button;
   background: transparent;
-  border: 1px solid #444;
-  color: #ccc;
+  border: 1px solid var(--text-secondary);
+  color: var(--text-secondary);
   margin: 0.25rem auto;
   display: block;
   max-width: 200px;
@@ -136,8 +131,8 @@
 }
 
 .splashScreen .actionButton.secondary:hover {
-  background: #444;
-  color: white;
+  background: var(--background-secondary);
+  color: var(--text-primary);
 }
 
 /* Background */

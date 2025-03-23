@@ -106,6 +106,58 @@
   padding: 1rem 0;
 }
 
+.audio-controls-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.immersive-record-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: linear-gradient(to right, #ffb48f, #ff9f7f);
+  color: #1a1a1a;
+  border: none;
+  border-radius: 2rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(255, 159, 127, 0.3);
+}
+
+.immersive-record-button:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(to right, #ff9f7f, #ff8b6b);
+  box-shadow: 0 4px 12px rgba(255, 159, 127, 0.4);
+}
+
+.immersive-record-button:active {
+  transform: translateY(0);
+}
+
+.immersive-icon {
+  font-size: 1.25rem;
+}
+
+.immersive-text {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .audio-controls-wrapper {
+    flex-direction: column;
+  }
+  
+  .immersive-record-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .form-group {
   display: flex;
   flex-direction: column;

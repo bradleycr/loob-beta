@@ -655,11 +655,16 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   };
 
   return (
-    <div className={`${styles.container} ${isRecording ? styles.recording : ''}`}>
+    <div className={`${styles.container} ${isRecording ? styles.recording : ''} ${className}`} data-testid="audio-recorder">
       {/* Simplified error message */}
       {error && (
         <div className={styles.errorMessage} role="alert">
           {error.includes('permission') ? 'Microphone access needed' : 'Recording failed'}
+          {permissionState === 'denied' && (
+            <div className="mt-1 text-xs text-red-700">
+              {getPermissionInstructions('microphone')}
+            </div>
+          )}
         </div>
       )}
 
@@ -705,15 +710,15 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
           </button>
         )}
         <button
-          className="confirmButton"
+          className={styles.confirmButton}
           aria-label={isRecording ? "Stop recording" : "Start recording"}
-          onClick={isRecording ? handleStopRecording : handleStartRecording}
+          onClick={isRecording ? handleStopRecording : startRecording}
           disabled={!browserSupport.hasMediaRecorder || !browserSupport.hasAudioSupport || error !== null}
         >
           {isRecording ? (
-            <CheckIcon className="w-6 h-6" />
+            <StopIcon className="w-5 h-5" />
           ) : (
-            <MicrophoneIcon className="w-6 h-6" />
+            <MicIcon className="w-5 h-5" />
           )}
         </button>
       </div>
@@ -729,27 +734,47 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 };
 
 const MicIcon = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
-    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    viewBox="0 0 24 24" 
+    fill="currentColor" 
+    className={className}
+  >
+    <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+    <path d="M20.5 12c0 4.42-3.58 8-8 8s-8-3.58-8-8h-2c0 5.52 4.48 10 10 10 2.76 0 5.26-1.12 7.07-2.93L21.9 20.4c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41l-2.33-2.33A9.94 9.94 0 0022.5 12h-2z"/>
   </svg>
 );
 
 const StopIcon = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M6 6h12v12H6z" />
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    viewBox="0 0 24 24" 
+    fill="currentColor" 
+    className={className}
+  >
+    <path d="M6 6h12v12H6z"/>
   </svg>
 );
 
 const CloseIcon = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    viewBox="0 0 24 24" 
+    fill="currentColor" 
+    className={className}
+  >
+    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
   </svg>
 );
 
 const CheckIcon = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+  <svg 
+    xmlns="http://www.w3.org/2000/svg" 
+    viewBox="0 0 24 24" 
+    fill="currentColor" 
+    className={className}
+  >
+    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
   </svg>
 );
 

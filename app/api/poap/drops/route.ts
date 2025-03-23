@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPOAPEvents } from '@/lib/supabase';
+import { getPOAPEvents } from '@/lib/supabase/client';
 import { poapService } from '@/lib/services/poapService';
 import fs from 'fs';
 import path from 'path';

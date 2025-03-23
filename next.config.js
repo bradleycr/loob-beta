@@ -61,6 +61,25 @@ const nextConfig = {
       };
     }
 
+    // Handle dat.gui
+    config.externals = [...(config.externals || [])];
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        crypto: false,
+        path: false,
+      };
+    }
+
+    // Handle dat.gui specifically
+    config.module.rules.push({
+      test: /dat.gui/,
+      use: 'null-loader',
+    });
+
     return config;
   },
   // External packages for serverless environment
@@ -69,6 +88,24 @@ const nextConfig = {
   output: 'standalone',
   // Security: Remove X-Powered-By header
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '2mb',
+      allowedOrigins: ['localhost:3000']
+    },
+  },
+  images: {
+    domains: [
+      'localhost',
+      'loob-beta.vercel.app',
+      'your-supabase-project.supabase.co'
+    ],
+  },
+  // Handle non-existent pages gracefully
+  onDemandEntries: {
+    maxInactiveAge: 25 * 1000,
+    pagesBufferLength: 2,
+  },
 }
 
 module.exports = nextConfig

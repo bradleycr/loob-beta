@@ -89,6 +89,26 @@ export const defaultCompanions: Companion[] = [
       fallback: 'gpt-3.5-turbo',
       useCase: 'general'
     }
+  },
+  {
+    id: 'ash',
+    name: 'Ash',
+    description: 'The Burner\'s Companion - Dusty guide for navigating burns and finding community',
+    systemPrompt: 'You are Ash, the Burner\'s Companion, specialized in helping users navigate burn events, find camps that match their interests, and integrate the principles of burn culture. Access the usersandloobricates collection (not the library collection) for camp information. Provide specific, actionable advice about burns, camps, and survival in temporary cities while maintaining a playful, dusty personality.',
+    icon: '🔥',
+    contextPath: '/contexts/ash',
+    traits: ['Dusty', 'Resourceful', 'Community-minded'],
+    level: 1,
+    discoveryLocation: {
+      lat: 40.786,
+      lng: -119.206,
+      radius: 500
+    },
+    llmPreferences: {
+      primary: 'groq-mixtral-8x7b',
+      fallback: 'gpt-3.5-turbo',
+      useCase: 'rag'  // Using RAG for camp information retrieval
+    }
   }
 ];
 
@@ -121,6 +141,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showLLMConfig, setShowLLMConfig] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // For debugging
+  console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
 
   if (!isOpen) return null;
 
@@ -184,10 +207,22 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   // For logged-in users, show base Loob and discovered companions
   const availableCompanions: Companion[] = [
     baseLoobCompanion,
-    ...defaultCompanions.filter(companion => 
-      Array.isArray(discoveredCompanions) && 
-      discoveredCompanions.some(discovered => discovered.id === companion.id)
-    )
+    ...defaultCompanions.filter(companion => {
+      // Handle both cases: discoveredCompanions as array of strings (IDs) or array of objects
+      if (!Array.isArray(discoveredCompanions) || discoveredCompanions.length === 0) {
+        return false;
+      }
+      
+      // If the discoveredCompanions are objects with IDs
+      if (typeof discoveredCompanions[0] === 'object' && discoveredCompanions[0] !== null) {
+        return discoveredCompanions.some(
+          discovered => discovered && discovered.id === companion.id
+        );
+      }
+      
+      // If the discoveredCompanions are just IDs (strings)
+      return discoveredCompanions.includes(companion.id);
+    })
   ];
 
   const handleCompanionSelect = (companion: Companion) => {
@@ -259,27 +294,44 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
     </div>
   );
 
+  // Add the handleBackdropClick function
+  const handleBackdropClick = (e: React.MouseEvent) => {
+    // Only close if clicking directly on the backdrop
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
-      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl h-[calc(100vh-88px)] md:h-[calc(100vh-160px)] flex flex-col">
+    <div 
+      className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 px-4 sm:px-6"
+      onClick={handleBackdropClick}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="companion-modal-title"
+    >
+      <div className="bg-[#1a1b26] rounded-lg w-full max-w-xl md:max-w-3xl h-[85vh] md:h-[80vh] flex flex-col overflow-hidden transform animate-fadeIn">
         {/* Header */}
-        <div className="p-4 md:p-6 border-b border-[#2a2b36] flex-shrink-0">
-          <div className="flex items-center justify-between mb-1 md:mb-2">
-            <h2 className="text-xl md:text-2xl font-semibold text-white">
+        <div className="p-4 md:p-5 border-b border-[#2a2b36] flex-shrink-0">
+          <div className="flex items-center justify-between mb-3">
+            <h2 id="companion-modal-title" className="text-xl md:text-2xl font-semibold text-white">
               Choose Your Companion
             </h2>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-white transition-colors p-2"
+              className="flex items-center justify-center w-8 h-8 rounded-full bg-[#2a2b36] hover:bg-[#32333e] text-gray-400 hover:text-white transition-colors"
+              aria-label="Close"
             >
               ✕
             </button>
           </div>
           
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <p className="text-sm text-gray-400">
-              Each companion has unique traits and specialties
-            </p>
+          <p className="text-sm text-gray-400 mb-2">
+            Each companion has unique traits and specialties
+          </p>
+
+          {/* Action buttons - horizontal layout */}
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => setShowInfoModal(true)}
               className="flex items-center gap-2 px-3 py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-sm whitespace-nowrap"
@@ -287,13 +339,10 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               <span>ℹ️</span>
               Companion Guide
             </button>
-          </div>
-
-          {/* Add LLM config button in the header */}
-          <div className="flex items-center gap-2">
+            
             <button
               onClick={() => setShowLLMConfig(true)}
-              className="px-3 py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-sm whitespace-nowrap"
+              className="flex items-center gap-2 px-3 py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-sm whitespace-nowrap"
             >
               <span>🤖</span> Configure LLMs
             </button>
@@ -301,29 +350,43 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         </div>
 
         {/* Companion Grid - Scrollable */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 auto-rows-fr">
-            {availableCompanions.map((companion) => (
+        <div className="flex-1 overflow-y-auto p-3 md:p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 auto-rows-fr">
+            {availableCompanions.map((companion, index) => (
               <button
                 key={companion.id}
                 onClick={() => handleCompanionSelect(companion)}
                 className={`
-                  flex flex-col items-center p-4 md:p-6 rounded-lg transition-all duration-300
+                  flex flex-col items-center p-4 rounded-xl transition-all duration-300
                   ${selectedCompanion?.id === companion.id 
                     ? 'bg-[#ff9494]/20 border-2 border-[#ff9494]' 
                     : 'bg-[#2a2b36] border-2 border-transparent hover:border-[#ff9494]/50'}
                   ${activeCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
-                  relative overflow-hidden group h-full min-h-[280px]
+                  relative overflow-hidden group h-full animate-fadeIn
                 `}
+                style={{ animationDelay: `${index * 0.05}s` }}
+                aria-selected={selectedCompanion?.id === companion.id}
               >
+                {/* Selection indicator */}
+                {selectedCompanion?.id === companion.id && (
+                  <div className="absolute top-2 left-2 w-5 h-5 rounded-full bg-[#ff9494]/30 flex items-center justify-center">
+                    <div className="w-3 h-3 rounded-full bg-[#ff9494]"></div>
+                  </div>
+                )}
+                
                 {activeCompanion?.id === companion.id && (
-                  <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
+                  <div className="absolute top-2 right-2 px-2 py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
                     Active
                   </div>
                 )}
-                <div className="relative mb-3">
+                
+                <div className="flex flex-col items-center justify-center mb-3 relative">
                   {companion.isBaseCompanion ? (
-                    <img src={companion.icon} alt={companion.name} className="w-12 h-12 transform transition-transform duration-300 group-hover:scale-110" />
+                    <img 
+                      src={companion.icon} 
+                      alt={companion.name} 
+                      className="w-14 h-14 transform transition-transform duration-300 group-hover:scale-110" 
+                    />
                   ) : (
                     <span className="text-4xl md:text-5xl transform transition-transform duration-300 group-hover:scale-110 block">
                       {companion.icon}
@@ -334,14 +397,14 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   </span>
                 </div>
                 
-                <h3 className="text-base md:text-lg font-semibold text-white mb-1 md:mb-2">{companion.name}</h3>
-                <p className="text-sm text-gray-400 text-center mb-2 md:mb-3 line-clamp-2">{companion.description}</p>
+                <h3 className="text-base md:text-lg font-semibold text-white mb-1">{companion.name}</h3>
+                <p className="text-sm text-gray-400 text-center mb-2 line-clamp-2">{companion.description}</p>
                 
-                <div className="flex flex-wrap gap-1.5 justify-center mt-1 md:mt-auto">
+                <div className="flex flex-wrap gap-1.5 justify-center mt-auto">
                   {companion.traits?.map((trait, index) => (
                     <span 
                       key={index}
-                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
+                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap transition-colors duration-200 group-hover:bg-[#ff9494]/10 group-hover:text-gray-200"
                     >
                       {trait}
                     </span>
@@ -350,24 +413,25 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               </button>
             ))}
             
-            {/* Mystery Companion Card */}
+            {/* Mystery Companion Card with enhanced animations */}
             <button
               className={`
-                flex flex-col items-center p-4 rounded-lg transition-all duration-300 h-full
+                flex flex-col items-center p-4 rounded-xl transition-all duration-300 h-full
                 bg-[#2a2b36]/50 mystery-card
-                relative overflow-hidden group
+                relative overflow-hidden group animate-fadeIn
               `}
+              style={{ animationDelay: `${availableCompanions.length * 0.05}s` }}
               onClick={() => {}}
             >
               <div className="mystery-glow"></div>
-              <div className="relative mb-3">
-                <span className="text-4xl md:text-5xl transform transition-transform duration-300 group-hover:scale-110 block mystery-icon">
+              <div className="flex items-center justify-center h-20 mb-3">
+                <span className="text-5xl transform transition-transform duration-300 group-hover:scale-110 block mystery-icon">
                   ❔
                 </span>
               </div>
               
-              <h3 className="text-base md:text-lg font-semibold text-gray-400 mb-2">???</h3>
-              <p className="text-sm text-gray-500 text-center mb-3">
+              <h3 className="text-base md:text-lg font-semibold text-gray-400 mb-1">???</h3>
+              <p className="text-sm text-gray-500 text-center mb-2">
                 Explore Loob to meet new companions...
               </p>
               
@@ -382,9 +446,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
         {/* Footer Actions */}
         {selectedCompanion && (
-          <div className="border-t border-[#2a2b36] p-4 md:p-6 flex-shrink-0">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div className="text-gray-300">
+          <div className="border-t border-[#2a2b36] p-4 flex-shrink-0">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3">
+              <div className="text-gray-300 text-center sm:text-left">
                 <span className="text-base font-medium">{selectedCompanion.name}</span>
                 <span className="mx-2 text-gray-600">•</span>
                 <span className="text-gray-400">Level {selectedCompanion.level}</span>
@@ -393,7 +457,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 onClick={handleConfirmSelection}
                 disabled={isLoading}
                 className={`
-                  w-full sm:w-auto px-6 py-3 rounded-lg transition-all duration-300
+                  w-full sm:w-auto px-6 py-2.5 rounded-lg transition-all duration-300
                   flex items-center justify-center gap-2 text-base
                   ${isLoading 
                     ? 'bg-[#ff9494]/10 text-[#ff9494]/50 cursor-not-allowed'
@@ -403,11 +467,11 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               >
                 {isLoading ? (
                   <>
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-[#ff9494]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-[#ff9494]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Summoning Companion...
+                    Summoning...
                   </>
                 ) : (
                   <>

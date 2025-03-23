@@ -5,15 +5,18 @@ import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import { useGlobalState } from './GlobalStateContext';
+import type { GlobalState, User } from './GlobalStateContext';
 import type { Loobricate } from './GlobalStateContext';
 import type { LoobricateData } from '../types/loobricate';
 import { DailyDump } from './DailyDump';
 import { DailyQuest } from './DailyQuest';
 import { VibeEntity } from './VibeEntity';
-import { FaImage, FaMapMarkerAlt } from 'react-icons/fa';
+import { FaImage, FaMapMarkerAlt, FaSort, FaFilter, FaPlus, FaEdit } from 'react-icons/fa';
 import { uploadImage } from '../lib/supabase/client';
 import { EditEntryModal } from './EditEntryModal';
 import { ViewType } from '../app/page';
+import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
+import { LoadingState } from './LoadingState';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -75,32 +78,16 @@ interface Entry {
   createdBy: string;
   creatorPseudonym: string;
   location?: string | { lat: number; lon: number };
+  loobricateCount?: number;
 }
 
 interface ProfileProps {
-  toggleView?: (view: ViewType) => void;
-  setActiveLoobricate?: (loobricate: Loobricate) => void;
+  toggleView: (view: ViewType) => void;
+  setActiveLoobricate: (loobricate: Loobricate | null) => void;
 }
 
 export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
-  const { 
-    userId, 
-    pseudonym,
-    email,
-    phone, 
-    isAnonymous, 
-    clearUserState,
-    connectedLoobricates: rawConnectedLoobricates,
-    setConnectedLoobricates: setRawConnectedLoobricates,
-    setUserState,
-    activeCompanion,
-    hasChosenCompanion,
-    discoveredCompanions,
-    setView,
-    setActiveLoobricate: globalSetActiveLoobricate
-  } = useGlobalState();
-
-  // Initialize state with empty arrays and proper types
+  const { user, setUser, setView } = useGlobalState() as GlobalState;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [recentDiscoveries, setRecentDiscoveries] = useState<any[]>([]);
   const [routeMessage, setRouteMessage] = useState<string>('');
@@ -127,13 +114,22 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
 
+  const { error, isLoading, handleError } = useErrorHandler(async () => {
+    const response = await fetch('/api/entries');
+    if (!response.ok) {
+      throw new Error('Failed to fetch entries');
+    }
+    const data = await response.json();
+    setEntries(data.entries);
+  });
+
   // Add function to refresh entries
   const refreshEntries = useCallback(async () => {
-    if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
+    if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
     
     try {
       setIsEntriesLoading(true);
-      const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(pseudonym)}`);
+      const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`);
       if (!response.ok) throw new Error('Failed to fetch user entries');
       
       const data = await response.json();
@@ -146,11 +142,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     } finally {
       setIsEntriesLoading(false);
     }
-  }, [userId, isAnonymous, pseudonym]);
+  }, [user.isAnonymous, user.userId, user.pseudonym]);
 
   // Add effect to refresh entries periodically
   useEffect(() => {
-    if (isAnonymous || !userId || userId.startsWith('anon-') || !pseudonym) return;
+    if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
 
     // Initial refresh
     refreshEntries();
@@ -159,11 +155,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     const refreshInterval = setInterval(refreshEntries, 30000);
 
     return () => clearInterval(refreshInterval);
-  }, [refreshEntries, userId, isAnonymous, pseudonym]);
+  }, [refreshEntries, user.isAnonymous, user.userId, user.pseudonym]);
 
   // Transform raw loobricates into normalized form, handling potential invalid data
   const connectedLoobricates = React.useMemo(() => 
-    (rawConnectedLoobricates || [])
+    (user.connectedLoobricates || [])
       .map(loobricate => {
         // Handle string IDs (temporary data) silently
         if (typeof loobricate === 'string') return null;
@@ -189,7 +185,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           location: undefined,
           dataType: 'loobricate' as const,
           isLoobricate: true,
-          role: loobricate.admins?.includes(userId || '') ? 'admin' : 'member',
+          role: loobricate.admins?.includes(user.userId || '') ? 'admin' : 'member',
           profilePhoto: loobricate.profilePhoto,
           profilePhotoPath: loobricate.profilePhotoPath,
           coverPhoto: loobricate.coverPhoto,
@@ -197,7 +193,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         } as Loobricate;
       })
       .filter((l): l is NonNullable<typeof l> => l !== null)
-  , [rawConnectedLoobricates, userId]);
+  , [user.connectedLoobricates, user.userId]);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -205,7 +201,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       if (hasLoadedInitialData) return;
 
       // Handle anonymous users
-      if (isAnonymous || !userId || userId.startsWith('anon-')) {
+      if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-')) {
         setRouteMessage('You are browsing anonymously. Sign in to access more features.');
         setLoadingState('success');
         setHasLoadedInitialData(true);
@@ -214,8 +210,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
       try {
         setLoadingState('loading');
-        console.log('Fetching data for user:', userId);
-        const response = await fetch(`/api/profile?uid=${encodeURIComponent(userId)}`);
+        console.log('Fetching data for user:', user.userId);
+        const response = await fetch(`/api/profile?uid=${encodeURIComponent(user.userId)}`);
         
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -229,22 +225,23 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           // Only update if we have valid data
           if (data.user) {
             const shouldUpdateGlobal = 
-              data.user.pseudonym !== pseudonym ||
-              data.user.email !== email ||
-              data.user.phone !== phone ||
-              JSON.stringify(data.connectedLoobricates) !== JSON.stringify(rawConnectedLoobricates);
+              data.user.pseudonym !== user.pseudonym ||
+              data.user.email !== user.email ||
+              data.user.phone !== user.phone ||
+              JSON.stringify(data.connectedLoobricates) !== JSON.stringify(user.connectedLoobricates);
 
             if (shouldUpdateGlobal) {
-              setUserState({
-                userId: userId,
+              setUser({
+                userId: user.userId,
                 pseudonym: data.user.pseudonym,
                 email: data.user.email,
                 phone: data.user.phone,
                 isAnonymous: false,
                 connectedLoobricates: data.connectedLoobricates || [],
-                activeCompanion: data.user.activeCompanion || activeCompanion,
-                hasChosenCompanion: data.user.hasChosenCompanion ?? hasChosenCompanion,
-                discoveredCompanions: data.user.discoveredCompanions || discoveredCompanions || []
+                activeCompanion: data.user.activeCompanion || user.activeCompanion,
+                activeLoobricate: data.user.activeLoobricate || null,
+                hasChosenCompanion: data.user.hasChosenCompanion ?? user.hasChosenCompanion,
+                discoveredCompanions: data.user.discoveredCompanions || user.discoveredCompanions || []
               });
             }
           }
@@ -274,13 +271,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     };
 
     fetchUserData();
-  }, [userId, isAnonymous, hasLoadedInitialData, pseudonym, email, phone, rawConnectedLoobricates, setUserState]);
+  }, [user.userId, user.isAnonymous, hasLoadedInitialData, user.pseudonym, user.email, user.phone, user.connectedLoobricates, setUser]);
 
   // Add effect to check if user has dumped today
   const checkDumpStatus = useCallback(async () => {
-    if (!userId) return;
+    if (!user.userId) return;
     try {
-      const response = await fetch(`/api/daily-dumps/today?userId=${encodeURIComponent(userId)}`);
+      const response = await fetch(`/api/daily-dumps/today?userId=${encodeURIComponent(user.userId)}`);
       if (!response.ok) {
         throw new Error('Failed to check dump status');
       }
@@ -290,7 +287,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       console.error('Error checking dump status:', error);
       setHasDumpedToday(false);
     }
-  }, [userId]);
+  }, [user.userId]);
 
   useEffect(() => {
     checkDumpStatus();
@@ -298,7 +295,19 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
   // Log Out Button Handler
   const handleLogOut = () => {
-    clearUserState();
+    const emptyUser: User = {
+      userId: '',
+      pseudonym: '',
+      email: '',
+      phone: '',
+      isAnonymous: true,
+      connectedLoobricates: [],
+      activeCompanion: null,
+      activeLoobricate: null,
+      hasChosenCompanion: false,
+      discoveredCompanions: []
+    };
+    setUser(emptyUser);
     window.location.reload();
   };
 
@@ -330,8 +339,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       const data = await response.json();
       setSelectedLoobricate(data);
       setShowLoobricateModal(true);
-      if (globalSetActiveLoobricate) {
-        globalSetActiveLoobricate(data);
+      if (setActiveLoobricate) {
+        setActiveLoobricate(data);
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to authenticate with loobricate';
@@ -345,7 +354,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   // Add effect to load entries when view becomes active
   useEffect(() => {
     // Force refresh entries when component mounts
-    if (!isAnonymous && userId && !userId.startsWith('anon-') && pseudonym) {
+    if (!user.isAnonymous && user.userId && !user.userId.startsWith('anon-') && user.pseudonym) {
       refreshEntries();
     }
   }, []); // Empty dependency array to run only on mount
@@ -361,7 +370,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     if (!selectedLoobricate) return;
 
     // Update the loobricate in the global state
-    const updatedLoobricates = rawConnectedLoobricates.map(l => {
+    const updatedLoobricates = user.connectedLoobricates.map(l => {
       if (typeof l === 'string') return l;
       return l.id === updatedData.id ? {
         ...l,
@@ -380,7 +389,10 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       } : l;
     });
 
-    setRawConnectedLoobricates(updatedLoobricates);
+    setUser({
+      ...user,
+      connectedLoobricates: updatedLoobricates
+    });
     setSelectedLoobricate(prevState => 
       prevState ? {
         ...prevState,
@@ -505,24 +517,25 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     loadEntries();
   }, []);
 
-  return (
-    <div className="profile-root">
-      <div className="profile-container">
-        <div className="profile-content">
-          <div className="pseudonym-section">
-            <div className="text-center mb-4">
-              <h2 className="pseudonym-label">Pseudonym:</h2>
-              <h1 className="pseudonym-value">{pseudonym || 'Anonymous'}</h1>
-            </div>
-          </div>
+  if (isLoading) {
+    return <LoadingState type="full" message="Loading profile..." isLoading={true} />;
+  }
 
+  return (
+    <div className="profile-container">
+      {/* User Profile Header */}
+      <section className="profile-header">
+        <div className="profile-header-content">
+          <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
+          
           {/* Connected Loobricates */}
-          <div className="connected-loobricates">
-            <div className="badges-container">
+          <div className="connected-loobricates-container">
+            <h2 className="section-title">Connected Loobricates</h2>
+            <div className="loobricates-grid">
               {connectedLoobricates.map((loobricate) => (
                 <div
                   key={loobricate.id}
-                  className="loobricate-badge"
+                  className="loobricate-card"
                   onClick={() => handleLoobricateClick(loobricate)}
                   role="button"
                   tabIndex={0}
@@ -533,7 +546,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   }}
                   aria-label={`View ${loobricate.name} profile`}
                 >
-                  <div className="badge-avatar">
+                  <div className="loobricate-avatar">
                     {loobricate.profilePhoto ? (
                       <img 
                         src={loobricate.profilePhoto} 
@@ -541,210 +554,240 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                         loading="lazy"
                       />
                     ) : (
-                      loobricate.name.charAt(0).toUpperCase()
+                      <div className="loobricate-avatar-placeholder">
+                        {loobricate.name.charAt(0).toUpperCase()}
+                      </div>
                     )}
                   </div>
-                  <div className="badge-name">{loobricate.name}</div>
-                  {loobricate.admins && Array.isArray(loobricate.admins) && userId && 
-                    loobricate.admins.some(adminId => adminId === userId) && (
-                    <div className="admin-indicator">Admin</div>
-                  )}
+                  <div className="loobricate-name">
+                    {loobricate.name}
+                    {loobricate.admins && 
+                     Array.isArray(loobricate.admins) && 
+                     user.userId && 
+                     loobricate.admins.some(adminId => adminId === user.userId) && (
+                      <span className="admin-badge">Admin</span>
+                    )}
+                  </div>
                 </div>
               ))}
-              {/* Add Loobricate button */}
-              <button
-                className="btn-primary add-loobricate-button"
-                onClick={() => setView('AddEntry')}
-                aria-label="Add new loobricate"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          {/* Daily Actions */}
-          <div className="daily-actions">
-            <div className="companion-share-section">
-              <h3 className="gradient-title text-xl mb-2">Share With Your Companions</h3>
-              <p className="helper-text mb-4">
-                Help your companions understand you better by sharing your thoughts, experiences, and feelings.
-              </p>
-              <button 
-                className="btn-secondary"
-                onClick={() => setShowDailyDumpModal(true)}
-              >
-                Unload Your Mind
-              </button>
-            </div>
-
-            <div className="quest-section mt-6">
-              <button 
-                className="btn-tertiary"
-                onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
-                disabled={!hasDumpedToday}
-              >
-                Daily Quest
-              </button>
-              {!hasDumpedToday && (
-                <p className="helper-text">
-                  Share your thoughts first to unlock today's quest.
-                </p>
+              {connectedLoobricates.length === 0 && (
+                <div className="empty-loobricates">
+                  <p>No connected loobricates yet</p>
+                  <button 
+                    className="add-loobricate-btn"
+                    onClick={() => setView('AddEntry')}
+                  >
+                    <FaPlus /> Add Your First Loobricate
+                  </button>
+                </div>
               )}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Recent Discoveries */}
-          <div className="recent-discoveries">
-            <h2>Recent Discoveries</h2>
-            {recentDiscoveries.length > 0 ? (
-              <ul className="list">
-                {recentDiscoveries.map((r) => (
-                  <li key={r.id} className="list-item">
-                    <div className="list-item-content">
-                      <span>{r.title}</span>
-                      <p>Visited on: {new Date(r.dateVisited).toLocaleDateString()}</p>
-                    </div>
-                    <div className="button-group">
-                      <button 
-                        className="inline-button"
-                        onClick={() => toggleView && toggleView("Map")}
-                      >
-                        View on Map
-                      </button>
-                      <button className="inline-button" onClick={handlePlaceholderClick}>
-                        Share
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
+      {/* Main Content Area */}
+      <div className="profile-content-container">
+        <section className="recent-discoveries-section">
+          <h2 className="section-title">Recent Discoveries</h2>
+          {recentDiscoveries.length > 0 ? (
+            <div className="discoveries-list">
+              {recentDiscoveries.map((discovery) => (
+                <div key={discovery.id} className="discovery-card">
+                  <div className="discovery-content">
+                    <h3>{discovery.title}</h3>
+                    <p className="discovery-date">
+                      {new Date(discovery.dateVisited).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="discovery-actions">
+                    <button 
+                      className="action-btn map-btn"
+                      onClick={() => toggleView && toggleView("Map")}
+                      aria-label="View on map"
+                    >
+                      <FaMapMarkerAlt /> Map
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
               <p>You have no recent discoveries yet.</p>
-            )}
-          </div>
+              <button 
+                className="explore-btn"
+                onClick={() => toggleView && toggleView("Map")}
+              >
+                Explore Map
+              </button>
+            </div>
+          )}
+        </section>
 
-          {/* Recent Entries */}
-          <div className="recent-entries">
-            <div className="section-header">
-              <h2>Recent Entries</h2>
-              <div className="entry-controls">
+        {/* Entries Section */}
+        <section className="entries-section">
+          <div className="section-header">
+            <h2 className="section-title">Your Entries</h2>
+            <div className="filter-controls">
+              <button
+                onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
+                className="sort-control"
+                aria-label="Toggle sort order"
+              >
+                <FaSort /> {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
+              </button>
+              <div className="filter-dropdown">
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
                   className="filter-select"
+                  aria-label="Filter by type"
                 >
                   <option value="all">All Types</option>
                   <option value="venue">Venues</option>
                   <option value="talent">Talent</option>
                   <option value="gear">Gear</option>
                 </select>
-                <button
-                  onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-                  className="sort-button"
-                >
-                  {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
-                </button>
+                <FaFilter className="filter-icon" />
               </div>
             </div>
-            <div className="entries-grid" data-testid="entries-grid">
-              {isEntriesLoading ? (
-                <div className="loading-container">
-                  <div className="loading-spinner"></div>
-                  <p className="loading-text">Loading entries...</p>
-                </div>
-              ) : (
-                getFilteredAndSortedEntries().map((entry) => (
-                  <div key={entry.id} className="entry-card">
-                    {entry.photos && entry.photos.length > 0 && (
-                      <div className="entry-photo">
-                        <img src={entry.photos[0]} alt={entry.title} />
+          </div>
+
+          {isEntriesLoading ? (
+            <div className="loading-state">
+              <div className="loading-spinner"></div>
+              <p>Loading entries...</p>
+            </div>
+          ) : getFilteredAndSortedEntries().length > 0 ? (
+            <div className="entries-grid">
+              {getFilteredAndSortedEntries().map((entry) => (
+                <div key={entry.id} className="entry-card">
+                  <div className="entry-header">
+                    <div className="entry-type-badge">{entry.offeringType}</div>
+                    <button
+                      className="edit-btn"
+                      onClick={() => {
+                        setEditingEntry(entry);
+                        setIsEditModalOpen(true);
+                      }}
+                      aria-label={`Edit ${entry.title}`}
+                    >
+                      <FaEdit />
+                    </button>
+                  </div>
+                  
+                  {entry.photos && entry.photos.length > 0 ? (
+                    <div className="entry-image">
+                      <img src={entry.photos[0]} alt={entry.title} />
+                    </div>
+                  ) : (
+                    <div className="entry-image-placeholder">
+                      <FaImage />
+                    </div>
+                  )}
+                  
+                  <div className="entry-details">
+                    <h3 className="entry-title">{entry.title}</h3>
+                    <p className="entry-description">{entry.description}</p>
+                    
+                    {entry.location && (
+                      <div className="entry-location">
+                        <FaMapMarkerAlt />
+                        <span>
+                          {typeof entry.location === 'string' 
+                            ? entry.location 
+                            : `${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
+                        </span>
                       </div>
                     )}
-                    <div className="entry-content">
-                      <div className="entry-header">
-                        <h3 className="entry-title">{entry.title}</h3>
-                        <span className="entry-type">{entry.offeringType}</span>
-                        <button
-                          className="btn-accent edit-button"
-                          onClick={() => {
-                            setEditingEntry(entry);
-                            setIsEditModalOpen(true);
-                          }}
-                          aria-label={`Edit ${entry.title}`}
-                        >
-                          Edit
-                        </button>
-                      </div>
-                      <p className="entry-description">{entry.description}</p>
-                      {entry.location && typeof entry.location === 'string' ? (
-                        <div className="entry-location">
-                          <FaMapMarkerAlt />
-                          <span>{entry.location}</span>
-                        </div>
-                      ) : entry.location && typeof entry.location === 'object' ? (
-                        <div className="entry-location">
-                          <FaMapMarkerAlt />
-                          <span>
-                            {`${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
                   </div>
-                ))
-              )}
+                </div>
+              ))}
             </div>
+          ) : (
+            <div className="empty-state">
+              <p>You haven't created any entries yet.</p>
+              <button 
+                className="add-entry-btn"
+                onClick={() => setView('AddEntry')}
+              >
+                <FaPlus /> Create Your First Entry
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Floating Companion Interaction Bar */}
+      <div className="companion-interaction-bar" role="complementary" aria-label="Companion interaction">
+        <div className="companion-interaction-content">
+          <div className="interaction-info">
+            <h3>Share With Your Companions</h3>
+            <p>Help your companions understand you better</p>
+          </div>
+          <div className="interaction-actions">
+            <button 
+              className="dump-btn"
+              onClick={() => setShowDailyDumpModal(true)}
+              aria-label="Share thoughts with companions"
+            >
+              Unload Your Mind
+            </button>
+            
+            <button 
+              className={`quest-btn ${!hasDumpedToday ? 'disabled' : ''}`}
+              onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
+              disabled={!hasDumpedToday}
+              aria-label="View daily quest"
+              title={!hasDumpedToday ? "You need to share your thoughts first" : "View your daily quest"}
+            >
+              Daily Quest
+              {!hasDumpedToday && <span className="quest-tooltip">Share thoughts first</span>}
+            </button>
           </div>
         </div>
       </div>
 
       {/* Modals */}
       {showDailyDumpModal && (
-        <div className="modal-overlay visible">
-          <DailyDump 
-            isOpen={showDailyDumpModal}
-            onClose={() => setShowDailyDumpModal(false)}
-            onDumpComplete={() => {
-              setHasDumpedToday(true);
-              setShowDailyDumpModal(false);
-            }}
-          />
-        </div>
+        <DailyDump 
+          isOpen={showDailyDumpModal}
+          onClose={() => setShowDailyDumpModal(false)}
+          onDumpComplete={() => {
+            setHasDumpedToday(true);
+            setShowDailyDumpModal(false);
+          }}
+        />
       )}
 
       {showDailyQuestModal && (
-        <div className="modal-overlay visible">
-          <DailyQuest 
-            hasDumpedToday={hasDumpedToday}
-            onOpenDump={() => setShowDailyDumpModal(true)}
-            onClose={() => setShowDailyQuestModal(false)}
-          />
-        </div>
+        <DailyQuest 
+          hasDumpedToday={hasDumpedToday}
+          onOpenDump={() => setShowDailyDumpModal(true)}
+          onClose={() => setShowDailyQuestModal(false)}
+        />
       )}
 
       {isEditModalOpen && editingEntry && (
-        <div role="dialog" aria-modal="true" aria-labelledby="edit-entry-title">
-          <EditEntryModal
-            entry={editingEntry}
-            onClose={() => {
-              setIsEditModalOpen(false);
-              setEditingEntry(null);
-            }}
-            onSubmit={handleEditSubmit}
-            isUpdating={isUpdating}
-          />
-        </div>
+        <EditEntryModal
+          entry={editingEntry}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            setEditingEntry(null);
+          }}
+          onSubmit={handleEditSubmit}
+          isUpdating={isUpdating}
+        />
       )}
 
       {showLoobricateModal && selectedLoobricate && (
-        <div className="modal-overlay visible">
-          <LoobricateProfile
-            loobricate={selectedLoobricate}
-            onClose={handleModalClose}
-            isAdmin={selectedLoobricate.admins?.includes(userId || '')}
-            onUpdate={handleLoobricateUpdate}
-          />
-        </div>
+        <LoobricateProfile
+          loobricate={selectedLoobricate}
+          onClose={handleModalClose}
+          isAdmin={selectedLoobricate.admins?.includes(user.userId || '')}
+          onUpdate={handleLoobricateUpdate}
+        />
       )}
     </div>
   );

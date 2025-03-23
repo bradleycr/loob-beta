@@ -118,8 +118,7 @@ A peer-to-peer database connecting communities with:
 - `recharts`
 - `recorder-js`
 - `remark-gfm`
-- `rimraf`
-- `static-ffmpeg`
+- `rimraf`- `static-ffmpeg`
 - `three`
 - `touch`
 - `tree`
@@ -249,3 +248,4 @@ Built with 💜 for underground communities worldwide
 ## 🛡️ License
 Loob will be potentially licensed under the **GNU Affero General Public License (AGPL-3.0)**. Any modifications or forks **must also be open-source** and released under the same license.  NOTE: License TBA!
 Read the full license [here](LICENSE). 
+
