@@ -1222,9 +1222,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   };
 
   return (
-    <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto h-full rounded-lg shadow-lg p-2 overflow-hidden">
+    <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto rounded-lg shadow-lg overflow-hidden">
       {/* Chat Header with Companion Button */}
-      <div className="flex items-center justify-between mb-3 px-1">
+      <div className="flex items-center justify-between mb-1 px-1 relative z-10">
         <button
           onClick={() => setShowCompanionManager(true)}
           className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
@@ -1256,8 +1256,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
             {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
           </span>
         </button>
-        
-        {/* Additional header actions can go here */}
       </div>
 
       {/* Chat Messages Section */}
@@ -1266,10 +1264,10 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         className="native-scroll-container flex-1"
         onScroll={debouncedScroll}
         onTouchMove={preventScrollPropagation}
-        tabIndex={-1} // Make it focusable for better keyboard accessibility
+        tabIndex={-1} 
         data-testid="chat-messages-container"
       >
-        <div className="w-full flex flex-col px-1 py-1">
+        <div className="w-full flex flex-col px-0">
           {showIntroMessage && (
             <div ref={latestMessageRef}>
               <Bubble
@@ -1314,32 +1312,76 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         </div>
       </div>
 
-      {/* Scroll to bottom button - improved position for mobile */}
-      {showScrollButton && (
-        <button
-          onClick={scrollToBottom}
-          className="fixed bottom-20 right-4 md:absolute md:bottom-4 md:right-4 gradient-button shadow-lg rounded-full p-2.5 
-            hover:opacity-90 transition-all duration-200 
-            flex items-center justify-center z-10"
-          aria-label="Scroll to bottom"
-        >
-          <svg 
-            className="w-5 h-5 text-gray-800" 
-            fill="none" 
-            strokeWidth="2" 
-            viewBox="0 0 24 24" 
-            stroke="currentColor"
-          >
-            <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-          </svg>
-        </button>
-      )}
+      {/* Bottom Controls Section - Fixed Position on Mobile */}
+      <div className="mobile-controls-wrapper">
+        {/* Prompt Suggestions */}
+        <PromptSuggestionsRow 
+          onPromptClick={handlePrompt} 
+          hasMessages={messages.length > 0}
+        />
 
-      {/* Prompt Suggestions */}
-      <PromptSuggestionsRow 
-        onPromptClick={handlePrompt} 
-        hasMessages={messages.length > 0}
-      />
+        {/* Audio Recorder Button */}
+        <div className="audio-recorder-wrapper">
+          <div ref={audioButtonRef}>
+            <button 
+              className="audio-recorder-button relative group"
+              onClick={() => {
+                setShowIntroMessage(false);
+                
+                // Check if resource tooltip is visible
+                if (showResourceTooltip) {
+                  // Use the regular ImmersiveAudioRecorder for resources
+                  setShowImmersiveRecorder(true);
+                } else {
+                  // Use our enhanced recorder for normal recording
+                  setShowEnhancedRecorder(true);
+                }
+              }}
+              aria-label="Record audio message"
+            >
+              <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                viewBox="0 0 24 24"
+                fill="currentColor" 
+                className="w-6 h-6"
+              >
+                <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+                <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
+              </svg>
+              
+              {/* Tooltip to show enhanced recording is available */}
+              <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
+                Enhanced Recording Available
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Input and Send Button */}
+        <div className="chatbot-input-container">
+          <form className="flex w-full gap-0.5" onSubmit={handleSend}>
+            <input
+              onChange={handleInputChange}
+              value={input}
+              disabled={inputDisabled}
+              className={`chatbot-input flex-1 text-base md:text-base outline-none bg-gray-100 rounded-md p-3 
+                ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
+                no-zoom-fix`}
+              placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck="false"
+            />
+            <button 
+              type="submit" 
+              disabled={!input.trim() || inputDisabled}
+              className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
+            >
+              {isLoading ? 'Sending...' : 'Send'}
+            </button>
+          </form>
+        </div>
+      </div>
 
       {/* Resource Upload Components */}
       <ResourceUploadTooltip
@@ -1359,43 +1401,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         }}
         onSubmit={handleResourceSubmit}
       />
-
-      {/* Audio Recorder - Updated to use Enhanced Immersive Recorder */}
-      <div className="flex justify-center mb-2 audio-recorder-wrapper">
-        <div ref={audioButtonRef}>
-          <button 
-            className="audio-recorder-button relative group"
-            onClick={() => {
-              setShowIntroMessage(false);
-              
-              // Check if resource tooltip is visible
-              if (showResourceTooltip) {
-                // Use the regular ImmersiveAudioRecorder for resources
-                setShowImmersiveRecorder(true);
-              } else {
-                // Use our enhanced recorder for normal recording
-                setShowEnhancedRecorder(true);
-              }
-            }}
-            aria-label="Record audio message"
-          >
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              viewBox="0 0 24 24"
-              fill="currentColor" 
-              className="w-6 h-6"
-            >
-              <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-              <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-            </svg>
-            
-            {/* Tooltip to show enhanced recording is available */}
-            <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
-              Enhanced Recording Available
-            </div>
-          </button>
-        </div>
-      </div>
 
       {/* Keep the original ImmersiveAudioRecorder for resource recording */}
       <ImmersiveAudioRecorder
@@ -1428,31 +1433,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         }}
       />
 
-      {/* Input, Send Button, and Loobricate Selector */}
-      <div className="flex flex-col gap-2 mt-auto pb-1">
-        <form className="flex w-full gap-2" onSubmit={handleSend}>
-          <input
-            onChange={handleInputChange}
-            value={input}
-            disabled={inputDisabled}
-            className={`chatbot-input flex-1 text-base md:text-base outline-none bg-gray-100 rounded-md p-3 
-              ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
-              no-zoom-fix`}
-            placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck="false"
-          />
-          <button 
-            type="submit" 
-            disabled={!input.trim() || inputDisabled}
-            className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
-          >
-            {isLoading ? 'Sending...' : 'Send'}
-          </button>
-        </form>
-      </div>
-
       {/* Render the enhanced recorder when needed */}
       {showEnhancedRecorder && (
         <EnhancedImmersiveRecorder
@@ -1460,6 +1440,27 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           onClose={() => setShowEnhancedRecorder(false)}
           onMemoryCreated={handleMemoryCreated}
         />
+      )}
+
+      {/* Scroll to bottom button - improved position for mobile */}
+      {showScrollButton && (
+        <button
+          onClick={scrollToBottom}
+          className="fixed bottom-20 right-4 md:absolute md:bottom-4 md:right-4 gradient-button shadow-lg rounded-full p-2.5 
+            hover:opacity-90 transition-all duration-200 
+            flex items-center justify-center z-10"
+          aria-label="Scroll to bottom"
+        >
+          <svg 
+            className="w-5 h-5 text-gray-800" 
+            fill="none" 
+            strokeWidth="2" 
+            viewBox="0 0 24 24" 
+            stroke="currentColor"
+          >
+            <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+          </svg>
+        </button>
       )}
     </section>
   );

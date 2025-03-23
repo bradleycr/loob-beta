@@ -135,10 +135,10 @@ export default function RootLayout({
               'right: 0; ' +
               'bottom: 0; ' +
               'display: flex; ' +
-              'align-items: center; ' +
+              'align-items: flex-start; ' +
               'justify-content: center; ' +
-              'padding-top: calc(var(--header-height) + 0.5rem); ' +
-              'padding-bottom: var(--footer-height); ' +
+              'padding-top: var(--header-height); ' +
+              'padding-bottom: 0; ' +
               'overflow: hidden; ' +
               'overscroll-behavior: none; ' +
               '-webkit-overflow-scrolling: auto;'
@@ -173,7 +173,9 @@ export default function RootLayout({
             'display: flex; ' +
             'align-items: center; ' +
             'justify-content: center; ' +
-            'overflow: hidden;'
+            'overflow: hidden; ' +
+            'padding-top: var(--header-height); ' +
+            'box-sizing: border-box;'
           );
         } else if (contentContainer) {
           contentContainer.removeAttribute('style');
@@ -276,10 +278,10 @@ export default function RootLayout({
                         'right: 0; ' +
                         'bottom: 0; ' +
                         'display: flex; ' +
-                        'align-items: center; ' +
+                        'align-items: flex-start; ' +
                         'justify-content: center; ' +
-                        'padding-top: calc(var(--header-height) + 0.5rem); ' +
-                        'padding-bottom: var(--footer-height); ' +
+                        'padding-top: var(--header-height); ' +
+                        'padding-bottom: 0; ' +
                         'overflow: hidden; ' +
                         'overscroll-behavior: none; ' +
                         '-webkit-overflow-scrolling: auto;'
@@ -314,7 +316,9 @@ export default function RootLayout({
                       'display: flex; ' +
                       'align-items: center; ' +
                       'justify-content: center; ' +
-                      'overflow: hidden;'
+                      'overflow: hidden; ' +
+                      'padding-top: var(--header-height); ' +
+                      'box-sizing: border-box;'
                     );
                   } else if (contentContainer) {
                     contentContainer.removeAttribute('style');
@@ -404,6 +408,10 @@ export default function RootLayout({
           .app-content {
             flex: 1;
             position: relative;
+            padding-top: var(--header-height);
+            padding-bottom: calc(var(--footer-height) - 1rem);
+            display: flex;
+            flex-direction: column;
           }
           
           .content-container {
@@ -415,9 +423,10 @@ export default function RootLayout({
             display: flex;
             align-items: center;
             justify-content: center;
-            padding-top: 0.5rem;
-            padding-bottom: 0.5rem;
+            padding-top: 1.5rem;
+            margin-top: 2rem;
             overflow: hidden;
+            box-sizing: border-box;
           }
           
           /* Mobile specific styles */
@@ -427,12 +436,45 @@ export default function RootLayout({
               overscroll-behavior: none;
               -webkit-overflow-scrolling: auto;
               touch-action: manipulation;
+              position: fixed;
+              top: 0;
+              left: 0;
+              right: 0;
+              bottom: 0;
             }
             
             .content-container.chat-container {
-              /* Adjust to center chat modal properly */
-              padding-top: calc(var(--header-height) - 1rem);
-              padding-bottom: calc(var(--footer-height) - 1rem);
+              padding-top: 0;
+              padding-bottom: 0;
+              margin-top: 0;
+              align-items: flex-start;
+              overflow: hidden;
+              position: fixed;
+              top: 0;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              height: 100%;
+            }
+            
+            .app-content {
+              padding-bottom: calc(var(--footer-height) - 1.75rem);
+              padding-top: calc(var(--header-height));
+              overflow: hidden;
+            }
+          }
+          
+          /* Desktop specific styles */
+          @media (min-width: 768px) {
+            .content-container.chat-container {
+              padding-top: var(--header-height);
+              padding-bottom: 0;
+            }
+            
+            /* Add rounded corners for desktop chat container */
+            .chatbot-section {
+              border-radius: 16px;
+              overflow: hidden;
             }
           }
           
@@ -445,7 +487,20 @@ export default function RootLayout({
             
             .content-container.chat-container {
               /* Additional padding for iOS safe areas */
-              padding-bottom: calc(var(--footer-height) + env(safe-area-inset-bottom, 0px));
+              padding-bottom: calc(env(safe-area-inset-bottom, 0px));
+            }
+            
+            /* iOS specific no-scroll fix */
+            @media (max-width: 767px) {
+              .app-layout.mobile-layout.chat-view,
+              .content-container.chat-container,
+              .app-content {
+                overflow: hidden;
+                position: fixed;
+                touch-action: none;
+                -webkit-overflow-scrolling: auto;
+                overscroll-behavior: none;
+              }
             }
           }
         `}</style>

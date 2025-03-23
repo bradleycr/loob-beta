@@ -49,15 +49,12 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 0.75rem 1rem 5rem; /* Adjusted padding */
+  padding: 0.5rem 0.75rem 3rem; /* Reduced bottom padding from 4.5rem to 3rem */
   width: 100%; 
   max-width: 100%;
   /* Updated height calculation */
-  height: calc(100vh - var(--header-height) - var(--footer-height) - 1rem);
-  max-height: calc(100vh - var(--header-height) - var(--footer-height) - 1rem);
-  /* Alternative height using CSS variable for mobile browsers */
-  height: calc(calc(var(--vh, 1vh) * 100) - var(--header-height) - var(--footer-height) - 1rem);
-  max-height: calc(calc(var(--vh, 1vh) * 100) - var(--header-height) - var(--footer-height) - 1rem);
+  height: 100%;
+  max-height: 100%;
   position: relative;
   z-index: 1;
   overflow: hidden; /* Prevent scrolling at container level */
@@ -69,6 +66,20 @@ html, body {
   margin: 0 auto; /* Center horizontally */
 }
 
+/* Desktop styles */
+@media (min-width: 768px) {
+  .chatbot-section {
+    height: calc(100vh - var(--header-height) - var(--footer-height) - 2rem);
+    max-height: calc(100vh - var(--header-height) - var(--footer-height) - 2rem);
+    width: 90%;
+    max-width: 800px;
+    margin-top: 1.5rem; /* Add margin to move component down */
+    margin-bottom: 0.5rem; /* Reduce bottom margin */
+    border-radius: 16px; /* Increased border radius for desktop */
+    overflow: hidden;
+  }
+}
+
 /* New native-like scrolling container styles */
 .native-scroll-container {
   flex: 1;
@@ -77,7 +88,7 @@ html, body {
   overscroll-behavior: none; /* Prevent scroll chaining */
   -webkit-overflow-scrolling: touch; /* Enable momentum scrolling on iOS but controlled */
   scroll-behavior: smooth;
-  margin-bottom: 0.5rem; 
+  margin-bottom: 0.25rem; 
   /* Disable elastic scrolling (bounce) on WebKit browsers */
   -webkit-overscroll-behavior: none;
   /* Improve touch behavior */
@@ -172,23 +183,17 @@ html, body {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem;
-  background-color: var(--background-soft);
+  background-color: transparent; /* Make container background transparent */
   border-radius: var(--border-radius-default);
-  position: fixed;
-  bottom: 3.5rem;
-  left: 1rem;
-  right: 1rem;
   box-sizing: border-box;
   z-index: 50;
-  /* Add subtle shadow for depth */
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
 }
 
 .chatbot-input {
   flex: 1;
   color: var(--text-primary);
   border: 1px solid var(--border-primary);
-  background-color: var(--background-secondary);
+  background-color: rgba(33, 33, 33, 0.9); /* Darker background to match the rest of the component */
   font-size: var(--font-size-default);
   padding: var(--padding-default);
   border-radius: var(--border-radius-default);
@@ -206,7 +211,7 @@ html, body {
   z-index: 10;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  margin-bottom: 0.5rem;
+  /* Remove margin-bottom here as it's controlled in media queries */
 }
 
 .audio-recorder-mobile {
@@ -265,27 +270,71 @@ body.in-chat-view {
 /* Specific mobile optimizations */
 @media (max-width: 768px) {
   .chatbot-section {
-    padding: 0.5rem 0.5rem 4.5rem; /* Reduced bottom padding */
-    height: calc(100% - 1rem);
-    max-height: calc(100% - 1rem);
-    /* Use the dynamic viewport height variable */
-    height: calc(var(--vh, 1vh) * 100 - 1rem);
-    max-height: calc(var(--vh, 1vh) * 100 - 1rem);
-    margin-top: 0;
+    padding: 0.25rem 0.5rem 1rem; /* Further reduce padding */
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    background-color: transparent; /* Remove background on mobile */
+    box-shadow: none; /* Remove shadow on mobile */
     border-radius: 0; /* Full-width on mobile */
-    box-shadow: none;
-    /* Fix iOS 100vh issue */
-    height: -webkit-fill-available;
+    position: fixed; /* Fix position on mobile */
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overscroll-behavior: none; /* Prevent scroll chaining */
+    touch-action: pan-y; /* Only allow vertical scrolling */
+    display: flex;
+    flex-direction: column;
   }
   
+  /* Improved chat message spacing on mobile */
   .native-scroll-container {
-    /* Fix iOS overscroll */
-    padding-bottom: env(safe-area-inset-bottom, 0);
-    /* Use hardware acceleration */
-    transform: translateZ(0);
-    /* Safari-specific optimizations */
-    -webkit-backface-visibility: hidden;
-    -webkit-perspective: 1000;
+    margin-top: 0.25rem; /* Reduce top margin */
+    position: absolute; /* Fix position to prevent scrolling */
+    left: 0;
+    right: 0;
+    top: 3.5rem; /* Account for header */
+    bottom: 9rem; /* Account for input area, prompt suggestions and buttons */
+    height: auto; /* Let the position determine height */
+  }
+  
+  /* Position prompt suggestions at the bottom */
+  .prompt-suggestions-row {
+    margin-bottom: 0.25rem;
+    position: absolute;
+    bottom: 5.5rem;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 5;
+  }
+  
+  /* Position audio recorder wrapper at the bottom */
+  .audio-recorder-wrapper {
+    margin-bottom: 0.25rem;
+    position: absolute;
+    bottom: 3.5rem;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Position the input container properly */
+  .chatbot-input-container {
+    position: absolute;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    z-index: 5;
+  }
+  
+  /* Make the input form more compact */
+  .chatbot-input {
+    padding: 0.5rem 0.75rem;
   }
   
   /* Specific styles for iOS to prevent rubber-banding */
@@ -302,24 +351,34 @@ body.in-chat-view {
     
     /* Ensure the chat container itself doesn't scroll on iOS */
     .chatbot-section {
-      position: absolute;
+      position: fixed;
       top: 0;
       left: 0;
       right: 0;
       bottom: 0;
-      height: auto;
-      margin: 0;
+      height: 100%;
+      max-height: 100%;
     }
     
     /* Adjust input position for iOS safe areas */
     .chatbot-input-container {
-      bottom: calc(4.5rem + env(safe-area-inset-bottom, 0));
+      bottom: calc(0.5rem + env(safe-area-inset-bottom, 0));
       padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    
+    /* Adjust audio recorder position for iOS safe areas */
+    .audio-recorder-wrapper {
+      bottom: calc(3.5rem + env(safe-area-inset-bottom, 0));
+    }
+    
+    /* Adjust prompt suggestions position for iOS safe areas */
+    .prompt-suggestions-row {
+      bottom: calc(5.5rem + env(safe-area-inset-bottom, 0));
     }
   }
   
   .chat-messages {
-    padding-bottom: 1rem;
+    padding-bottom: 0.5rem;
     height: auto;
     max-height: none;
   }
@@ -462,8 +521,8 @@ body.in-chat-view {
 /* Mobile-specific adjustments for chat messages */
 @media (max-width: 768px) {
   .chat-messages {
-    height: calc(100vh - var(--header-height) - 7rem); /* Adjust for mobile layout */
-    max-height: calc(100vh - var(--header-height) - 7rem);
+    height: auto; /* Let the positioning determine height */
+    max-height: none;
   }
 }
 
@@ -604,5 +663,106 @@ body.in-chat-view {
   }
   100% {
     background-position: 0% 50%;
+  }
+}
+
+/* Add this new wrapper for mobile controls */
+.mobile-controls-wrapper {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-top: auto; /* Push controls to the bottom */
+}
+
+/* Desktop styles for mobile-controls-wrapper */
+@media (min-width: 769px) {
+  .mobile-controls-wrapper {
+    padding-bottom: 1rem;
+  }
+  
+  /* Center the audio recorder on desktop */
+  .audio-recorder-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+  }
+  
+  /* Ensure prompt suggestions are properly aligned */
+  .prompt-suggestions-row {
+    margin-bottom: 0.75rem;
+  }
+  
+  /* Position the input container properly on desktop */
+  .chatbot-input-container {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    margin: 0 auto;
+    max-width: 95%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .mobile-controls-wrapper {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    height: auto; /* Let content determine height, not fixed 9rem */
+    padding-bottom: 0.5rem; /* Add padding at the bottom */
+    background-color: transparent; /* Make background transparent to match the rest of the UI */
+    backdrop-filter: none; /* Remove blur effect */
+  }
+  
+  /* Position prompt suggestions correctly */
+  .prompt-suggestions-row {
+    margin-bottom: 0.5rem;
+    position: relative; /* Change from absolute to relative */
+    bottom: auto; 
+    left: auto;
+    right: auto;
+    width: 100%;
+    z-index: 5;
+  }
+  
+  /* Position audio recorder wrapper correctly */
+  .audio-recorder-wrapper {
+    margin-bottom: 0.5rem;
+    position: relative; /* Change from absolute to relative */
+    bottom: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Position the input container properly */
+  .chatbot-input-container {
+    position: relative; /* Change from absolute to relative */
+    bottom: auto;
+    left: auto;
+    right: auto;
+    margin: 0 0.5rem; /* Add margins on the sides */
+    z-index: 5;
+    box-shadow: none; /* Remove shadow */
+  }
+  
+  /* Update native scroll container to accommodate the mobile controls */
+  .native-scroll-container {
+    margin-top: 0.25rem;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3.5rem;
+    bottom: auto; /* Let the height be calculated based on content */
+    height: calc(100% - 12rem); /* Adjust height to leave space for controls */
+    max-height: calc(100% - 12rem);
   }
 }
