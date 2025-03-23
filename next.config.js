@@ -9,6 +9,16 @@ const nextConfig = {
     // Don't run type checking during production builds
     ignoreBuildErrors: true,
   },
+  // Configure experimental features
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '2mb',
+      allowedOrigins: ['localhost:3000']
+    }
+    // Removed disableOptimizedLoading to improve performance
+  },
+  // External packages for serverless environment (moved from experimental.serverComponentsExternalPackages)
+  serverExternalPackages: ['sharp', 'canvas'],
   async headers() {
     return [
       {
@@ -82,23 +92,24 @@ const nextConfig = {
 
     return config;
   },
-  // External packages for serverless environment
-  serverExternalPackages: ['sharp', 'canvas'],
   // Optimize output for production
   output: 'standalone',
   // Security: Remove X-Powered-By header
   poweredByHeader: false,
-  experimental: {
-    serverActions: {
-      bodySizeLimit: '2mb',
-      allowedOrigins: ['localhost:3000']
-    },
-  },
   images: {
-    domains: [
-      'localhost',
-      'loob-beta.vercel.app',
-      'your-supabase-project.supabase.co'
+    remotePatterns: [
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+      },
+      {
+        protocol: 'https',
+        hostname: 'loob-beta.vercel.app',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.supabase.co',
+      }
     ],
   },
   // Handle non-existent pages gracefully

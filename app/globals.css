@@ -1,6 +1,7 @@
 /* ============= Import Fonts ============= */
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600&display=swap');
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
+@import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap');
 
 /* ==========================================================
    Global CSS - Refactored and Maintained for Consistency
@@ -86,7 +87,7 @@
                    0px 8px 10px 0px rgba(232, 180, 184, 0.05);
   
   /* Typography */
-  --font-family-primary: 'Nunito', 'Varela Round', sans-serif;
+  --font-family-primary: var(--font-loob, 'Comfortaa'), 'Nunito', 'Varela Round', sans-serif;
   --font-size-default: 16px;
   
   /* Z-index */

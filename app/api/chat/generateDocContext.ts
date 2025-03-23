@@ -5,12 +5,15 @@ import BaseContextGenerator from "@/lib/companions/contextGenerators/baseContext
 import HarmoniContextGenerator from "@/lib/companions/contextGenerators/harmoniContext";
 import LogisContextGenerator from "@/lib/companions/contextGenerators/logisContext";
 import NexusContextGenerator from "@/lib/companions/contextGenerators/nexusContext";
+import AshContextGenerator from "@/lib/companions/contextGenerators/ashContext";
+import { generateEmbeddingsWithFallback } from './route';
 
 const COMPANION_TYPES = {
   'base-loob': BaseContextGenerator,
   'harmoni': HarmoniContextGenerator,
   'logis': LogisContextGenerator,
-  'nexus': NexusContextGenerator
+  'nexus': NexusContextGenerator,
+  'ash': AshContextGenerator
 };
 
 type UseCase = 'general' | 'genui' | 'rag';
@@ -30,6 +33,8 @@ const getLLMProvider = (model: string, useCase: UseCase = 'general'): LLMProvide
     };
   } else if (model.startsWith('gpt-')) {
     return { type: 'openai', model, useCase };
+  } else if (model.includes('deepseek-ai/')) {
+    return { type: 'together', model, useCase };
   }
   return { type: 'together', model, useCase };
 };
@@ -49,98 +54,146 @@ const GENUI_SYSTEM_PROMPTS = {
 const DEFAULT_MODEL = 'groq-mixtral-8x7b';
 
 export default async function generateDocContext(
-  latestMessage: string,
-  astraDb: AstraDB,
-  openai: OpenAI,
-  contextPath?: string,
+  embeddingOrMessage: number[] | string,
+  contextPath: string,
   companionType: string = 'base-loob',
-  selectedModel: string = DEFAULT_MODEL,
-  useCase: UseCase = 'general'
+  contextGenerator?: any,
+  groqClient?: GroqClient,
 ): Promise<string> {
   try {
     console.log("=== Starting Context Generation ===");
     console.log(`Companion Type: ${companionType}`);
-    console.log(`Context Path: ${contextPath || '/contexts/base'}`);
-    console.log(`Selected Model: ${selectedModel}`);
-    console.log(`Use Case: ${useCase}`);
-    console.log(`Message: "${latestMessage.substring(0, 100)}..."`);
+    console.log(`Context Path: ${contextPath}`);
 
-    // Validate the companion type
-    if (!COMPANION_TYPES[companionType]) {
-      console.warn(`Unknown companion type: ${companionType}, falling back to base-loob`);
-      companionType = 'base-loob';
-    }
+    // Convert string message to embedding if needed
+    let embedding: number[] = [];
+    let message = '';
     
-    // Get the appropriate context generator class
-    const ContextGeneratorClass = COMPANION_TYPES[companionType];
-    
-    // Create an instance of the context generator
-    const contextGenerator = new ContextGeneratorClass(astraDb, openai);
-    
-    // Verify database connection and check library collection
-    try {
-      const collection = await astraDb.collection("library");
-      const count = await collection.count({});
-      console.log(`Total documents in library: ${count}`);
-    } catch (dbError) {
-      console.error("Database connection error:", dbError);
-      throw new Error("Failed to connect to database");
-    }
-
-    // Try primary model first (Groq)
-    try {
-      const provider = getLLMProvider(selectedModel, useCase);
+    if (typeof embeddingOrMessage === 'string') {
+      message = embeddingOrMessage;
+      console.log(`Converting message to embedding: "${message.substring(0, 100)}..."`);
       
-      if (provider.type === 'groq') {
-        const groqClient = createGroqClient({
-          apiKey: process.env.GROQ_API_KEY!,
-          model: provider.model
-        });
-
-        // Add GenUI-specific context for resource uploads
-        let enhancedContext = '';
-        if (useCase === 'genui' && latestMessage.toLowerCase().includes('add to loobrary')) {
-          enhancedContext = GENUI_SYSTEM_PROMPTS['resource-upload'] + '\n\n';
+      try {
+        // Use the centralized embedding function
+        embedding = await generateEmbeddingsWithFallback(message);
+        console.log(`Generated embedding with ${embedding.length} dimensions`);
+      } catch (error) {
+        console.error("Error generating embedding:", error);
+        
+        // If we can't generate an embedding but have a contextGenerator with the old interface,
+        // we can still try to use it
+        if (contextGenerator && typeof contextGenerator.generateContext === 'function') {
+          console.log("Falling back to legacy string-based context generation");
+          try {
+            const context = await contextGenerator.generateContext(
+              message,
+              contextPath,
+              groqClient
+            );
+            
+            if (context) {
+              console.log(`Successfully generated context using legacy method`);
+              return context;
+            }
+          } catch (legacyError) {
+            console.error("Legacy context generation failed:", legacyError);
+          }
         }
-
-        // Generate context using Groq
-        const context = await contextGenerator.generateContext(
-          latestMessage,
-          contextPath || '/contexts/base',
-          groqClient,
-          enhancedContext
-        );
-
-        if (context) {
-          console.log("Successfully generated context using Groq");
-          return context;
-        }
+        
+        // If we reached here, we failed to generate context
+        return "";
       }
-    } catch (error) {
-      console.warn("Primary model (Groq) failed:", error);
-      console.log("Falling back to OpenAI...");
+    } else {
+      embedding = embeddingOrMessage;
+      console.log(`Using provided embedding with ${embedding.length} dimensions`);
     }
 
-    // Fallback to OpenAI
-    console.log("Using OpenAI fallback...");
-    const context = await contextGenerator.generateContext(
-      latestMessage,
-      contextPath || '/contexts/base'
-    );
-    
-    if (!context) {
-      console.log("No context generated - this might indicate a data issue");
-      return `Note: I should only discuss features and capabilities that I can verify in the available data. Currently, I don't have specific information about ${companionType === 'base-loob' ? 'the app' : 'this topic'}.`;
+    // Special handling for Ash companion
+    if (companionType === 'ash') {
+      console.log(`Using specialized Ash context generator for Burning Man camp data`);
+      
+      try {
+        // Check if contextGenerator has the vector-based interface
+        if (contextGenerator && contextGenerator.findRelevantDocuments) {
+          // Get the relevant documents using the vector embedding
+          console.log("Finding relevant camp documents using vector embedding");
+          const relevantDocs = await contextGenerator.findRelevantDocuments(embedding, contextPath);
+          
+          if (relevantDocs && relevantDocs.length > 0) {
+            console.log(`Found ${relevantDocs.length} relevant camp documents`);
+            
+            // Format the camp data using the formatter if available
+            if (contextGenerator.formatCampResults) {
+              const context = contextGenerator.formatCampResults(relevantDocs);
+              console.log("Formatted camp results with custom formatter");
+              return context;
+            } else {
+              // Basic formatting if formatter not available
+              const context = `Found ${relevantDocs.length} relevant camps:\n\n` + 
+                relevantDocs.map(doc => 
+                  `CAMP: ${doc.name || doc.title || 'Unknown'}\n` +
+                  `LOCATION: ${doc.location || 'Unknown'}\n` +
+                  `DESCRIPTION: ${doc.description?.substring(0, 100) || 'No description'}\n`
+                ).join('\n---\n');
+              
+              return context;
+            }
+          } else {
+            console.log("No relevant camp documents found");
+            return "No specific Burning Man camps matching this query were found in the database.";
+          }
+        }
+      } catch (error) {
+        console.error("Error in Ash context generation:", error);
+        return "";
+      }
     }
-
-    console.log("=== Context Generation Complete ===");
-    console.log(`Generated context length: ${context.length} characters`);
     
-    return context;
-
+    // Handle other companion types with the vector-based approach
+    if (contextGenerator) {
+      try {
+        // Prefer the vector-based interface
+        if (contextGenerator.findRelevantDocuments) {
+          // New interface with vector embeddings
+          const relevantDocs = await contextGenerator.findRelevantDocuments(embedding, contextPath);
+          
+          if (relevantDocs && relevantDocs.length > 0) {
+            console.log(`Found ${relevantDocs.length} relevant documents`);
+            
+            // Format documents if formatter available
+            if (contextGenerator.formatDocuments) {
+              const context = contextGenerator.formatDocuments(relevantDocs);
+              console.log(`Successfully generated context for ${companionType}`);
+              console.log(`Context length: ${context.length} characters`);
+              return context;
+            } else {
+              // Basic formatting
+              const context = relevantDocs.map(doc => {
+                const title = doc.title || doc.name || 'Unnamed Document';
+                const description = doc.description || doc.content || 'No content';
+                return `${title}:\n${description.substring(0, 300)}...\n`;
+              }).join('\n---\n');
+              
+              console.log(`Successfully generated context for ${companionType}`);
+              return context;
+            }
+          } else {
+            console.log("No relevant documents found");
+            return "";
+          }
+        }
+      } catch (error) {
+        console.error(`Error in context generation for ${companionType}:`, error);
+      }
+    }
+    
+    // Fallback
+    console.warn("Context generation methods failed, returning empty context");
+    return "";
+    
   } catch (error) {
-    console.error("Error in generateDocContext:", error);
-    return "I apologize, but I'm having trouble accessing the necessary information. I should only make statements about features and capabilities that I can verify.";
+    console.error("Error generating document context:", error);
+    return "";
   }
-};
+}
   

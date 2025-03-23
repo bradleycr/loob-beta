@@ -6,25 +6,27 @@ const companionPrompts = {
   'logis': [
     "Help me plan an event layout",
     "Track equipment inventory",
-    "Create a budget breakdown",
-    "Optimize event schedule"
+    "Create a budget breakdown"
   ],
   'harmoni': [
     "Guide me through a vibe check",
     "Suggest music for the mood",
-    "Safety guidelines for the space",
-    "Integration practices"
+    "Safety guidelines for the space"
   ],
   'nexus': [
     "Find collaboration opportunities",
     "Connect with similar projects",
-    "Map community connections",
-    "Build decentralized networks"
+    "Map community connections"
   ],
   'base-loob': [
     "How do I use LOOB?",
     "Tell me about LOOBRARY",
     "Add to LOOBRARY"
+  ],
+  'ash': [
+    "Help me find camps at Burning Man",
+    "Playa survival guide tips",
+    "Explain the 10 principles"
   ]
 };
 

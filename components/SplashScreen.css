@@ -1,8 +1,10 @@
 /* ============= Import Fonts ============= */
-@import url('https://fonts.cdnfonts.com/css/modulus-pro');
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
+@import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap');
 
 /* SPLASH SCREEN CSS */
 
@@ -53,12 +55,12 @@
 
 /* Secondary Title (Main Title) */
 .splashScreen .mainTitle {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
   font-size: 3.5rem;
   color: var(--text-primary, #FFFFFF);
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.7), 0 0 3px rgba(255, 255, 255, 0.3);
   margin: 0;
-  font-weight: 700;
+  font-weight: 900;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
   background-size: 400% 400%;
   animation: gradient-shift 15s ease infinite;
@@ -68,6 +70,8 @@
   letter-spacing: 1px;
   line-height: 1.2;
   margin-bottom: 0.5rem;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Animation for gradient shift */
@@ -85,10 +89,12 @@
 
 /* Subtitle Styling */
 .splashScreen .superSubtitle {
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Nunito', sans-serif;
   font-size: 1.25rem;
   color: var(--text-secondary, rgba(255, 255, 255, 0.7));
   margin: 0;
   font-style: italic;
+  font-weight: 700;
   opacity: 0.9;
 }
 
@@ -334,9 +340,9 @@
 
 /* Title */
 .title {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
   font-size: 1.75rem;
-  font-weight: 600;
+  font-weight: 800;
   margin-bottom: 1.5rem;
   text-align: center;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
@@ -345,6 +351,9 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.7), 0 0 2px rgba(255, 255, 255, 0.3);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Description Text */
@@ -358,9 +367,9 @@
 
 /* Main Title (Variant for Final Phase) */
 .finalPhase .mainTitle {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
   font-size: 2.5rem;
-  font-weight: 700;
+  font-weight: 900;
   margin-bottom: 1rem;
   text-align: center;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
@@ -369,6 +378,9 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.7), 0 0 2px rgba(255, 255, 255, 0.3);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Animations */

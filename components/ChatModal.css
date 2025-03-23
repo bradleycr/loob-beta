@@ -234,6 +234,25 @@ html, body {
   -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
+  /* Make pulse animation stronger and more visible */
+  animation: subtle-pulse 2s infinite !important;
+  background-size: 400% 400%;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  position: relative;
+}
+
+.audio-recorder-mobile::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  background: var(--gradient-primary);
+  background-size: 400% 400%;
+  z-index: -1;
+  animation: gradient-shift 15s ease infinite;
 }
 
 /* Ensure the button doesn't get stuck in active state on mobile */
@@ -497,6 +516,9 @@ body.in-chat-view {
   .audio-recorder-mobile {
     /* Add padding for iOS touch targets */
     padding: 12px;
+    /* Ensure animation works well on iOS */
+    -webkit-animation: subtle-pulse 2s infinite !important;
+    animation: subtle-pulse 2s infinite !important;
   }
 
   /* Fix iOS sticky hover states */
@@ -597,13 +619,20 @@ body.in-chat-view {
 
 @keyframes subtle-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0.4);
+    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0.6);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(255, 148, 148, 0.2);
+    transform: scale(1.05);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(255, 148, 148, 0);
+    box-shadow: 0 0 0 15px rgba(255, 148, 148, 0);
+    transform: scale(1.02);
   }
   100% {
     box-shadow: 0 0 0 0 rgba(255, 148, 148, 0);
+    transform: scale(1);
   }
 }
 
@@ -644,7 +673,7 @@ body.in-chat-view {
 }
 
 /* Add animation for the gradients */
-.gradient-button, .send-button, .audio-recorder-button {
+.gradient-button, .send-button, .audio-recorder-button, .audio-recorder-mobile {
   background-size: 400% 400%;
   animation: gradient-shift 15s ease infinite;
 }
@@ -764,5 +793,34 @@ body.in-chat-view {
     bottom: auto; /* Let the height be calculated based on content */
     height: calc(100% - 12rem); /* Adjust height to leave space for controls */
     max-height: calc(100% - 12rem);
+  }
+}
+
+/* Add a ripple effect to the audio recorder button */
+.audio-recorder-mobile::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  right: -8px;
+  bottom: -8px;
+  border-radius: 50%;
+  background: rgba(255, 148, 148, 0.3);
+  z-index: -2;
+  animation: ripple-pulse 2s infinite;
+}
+
+@keyframes ripple-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(0.8);
+    opacity: 0.7;
   }
 }

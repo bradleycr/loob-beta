@@ -384,4 +384,174 @@
     padding: 5px 10px;
     font-size: 0.8rem;
   }
+}
+
+/* Camp Card Specific Styles */
+.camp-card {
+  background: rgba(25, 25, 35, 0.85);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 148, 148, 0.2);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  max-width: 100%;
+  transition: all 0.3s ease;
+}
+
+.camp-card:hover {
+  border-color: rgba(255, 148, 148, 0.4);
+  transform: translateY(-2px);
+}
+
+.camp-card .card-summary {
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.camp-card .card-location {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.camp-card .location-icon {
+  margin-right: 8px;
+  font-size: 1rem;
+}
+
+.camp-card .location-text {
+  color: #f1f1f1;
+  font-size: 0.9rem;
+}
+
+.camp-card .card-detail-offerings {
+  display: flex;
+  margin: 12px 0;
+}
+
+.camp-card .offerings-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.camp-card .offering-tag {
+  background: rgba(255, 148, 148, 0.15);
+  color: rgba(255, 148, 148, 0.9);
+  font-size: 0.8rem;
+  padding: 3px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.camp-card .events-list {
+  list-style-type: none;
+  padding-left: 24px;
+  margin-top: 8px;
+}
+
+.camp-card .events-list li {
+  margin-bottom: 6px;
+  position: relative;
+  font-size: 0.9rem;
+}
+
+.camp-card .events-list li:before {
+  content: "•";
+  position: absolute;
+  left: -12px;
+  color: rgba(255, 148, 148, 0.8);
+}
+
+.camp-card .card-header {
+  background: linear-gradient(to right, rgba(255, 148, 148, 0.2), transparent);
+}
+
+.camp-cards-container {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Mobile styles */
+@media (max-width: 640px) {
+  .camp-card {
+    margin-bottom: 12px;
+  }
+  
+  .camp-card .card-title {
+    font-size: 1rem;
+  }
+  
+  .camp-card .card-description p {
+    font-size: 0.85rem;
+  }
+  
+  .camp-card .offering-tag {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+  }
+  
+  .camp-card .card-action-button {
+    font-size: 0.8rem;
+    padding: 6px 12px;
+  }
+}
+
+/* Add styles for the card summary offerings preview */
+.camp-card .card-summary-offerings {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.camp-card .offerings-icon {
+  margin-right: 8px;
+  font-size: 1rem;
+}
+
+.camp-card .offerings-preview {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 24px);
+  color: rgba(255, 148, 148, 0.9);
+}
+
+/* Improve the offering tags styling */
+.camp-card .offering-tag {
+  background: rgba(255, 148, 148, 0.15);
+  color: rgba(255, 148, 148, 0.9);
+  font-size: 0.8rem;
+  padding: 3px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+  margin: 2px;
+  display: inline-block;
+  transition: all 0.2s ease;
+}
+
+.camp-card .offering-tag:hover {
+  background: rgba(255, 148, 148, 0.25);
+  transform: translateY(-1px);
+}
+
+/* Enhance mobile styles */
+@media (max-width: 640px) {
+  .camp-card .card-summary {
+    padding: 6px 12px;
+  }
+  
+  .camp-card .offerings-preview {
+    font-size: 0.8rem;
+  }
+  
+  .camp-card .card-summary-offerings {
+    margin-top: 2px;
+  }
 } 

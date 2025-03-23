@@ -17,7 +17,8 @@ export const LLMTester: React.FC<Props> = ({ onClose }) => {
     'groq-gemma-7b',
     'mistralai/Mixtral-8x7B-Instruct-v0.1',
     'zero-one-ai/Yi-34B-Chat',
-    'togethercomputer/llama-2-13b-chat'
+    'togethercomputer/llama-2-13b-chat',
+    'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free'
   ];
 
   const runTests = async () => {

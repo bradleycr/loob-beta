@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { astraDb } from '@/lib/astraDB';
+import { getCollection } from '@/lib/astraDB';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,13 +8,10 @@ export async function GET(
   context: { params: { userId: string } }
 ) {
   try {
-    // Properly await and destructure the userId
-    const params = await Promise.resolve(context.params);
-    const { userId } = params;
+    // Get userId from params
+    const { userId } = context.params;
     
-    console.log('Fetching user data for:', userId);
-    
-    // Ensure userId is available before using it
+    // Basic validation of userId
     if (!userId) {
       return NextResponse.json(
         { error: 'User ID is required' },
@@ -22,57 +19,68 @@ export async function GET(
       );
     }
 
-    const libraryCollection = await astraDb.collection('usersandloobricates');
-    
-    // Find user data using _id
-    const userData = await libraryCollection.findOne({
-      _id: userId,
-      dataType: 'userAccount'
-    });
+    try {
+      // Direct collection access with optimized getCollection helper
+      const libraryCollection = await getCollection('usersandloobricates');
+      
+      // Find user data using _id
+      const userData = await libraryCollection.findOne({
+        _id: userId,
+        dataType: 'userAccount'
+      });
 
-    if (!userData) {
-      console.log('User not found:', userId);
+      if (!userData) {
+        return NextResponse.json(
+          { error: 'User not found' },
+          { status: 404 }
+        );
+      }
+
+      // Initialize discoveredCompanions if it doesn't exist
+      if (!userData.discoveredCompanions) {
+        await libraryCollection.updateOne(
+          { _id: userId, dataType: 'userAccount' },
+          { 
+            $set: { 
+              discoveredCompanions: [],
+              updatedAt: new Date().toISOString()
+            } 
+          }
+        );
+        userData.discoveredCompanions = [];
+      }
+
+      // Find connected loobricates where user is either a member or admin
+      const loobricates = await libraryCollection.find({
+        dataType: 'loobricate',
+        $or: [
+          { members: userId },
+          { admins: userId }
+        ]
+      }).toArray();
+
+      // Return both user data and loobricates
+      return NextResponse.json({
+        user: userData,
+        connectedLoobricates: loobricates || []
+      });
+    } catch (dbError) {
+      console.error('Database error:', dbError);
       return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      );
-    }
-
-    // Initialize discoveredCompanions if it doesn't exist
-    if (!userData.discoveredCompanions) {
-      await libraryCollection.updateOne(
-        { _id: userId, dataType: 'userAccount' },
         { 
-          $set: { 
-            discoveredCompanions: [],
-            updatedAt: new Date().toISOString()
-          } 
-        }
+          error: 'Database error', 
+          details: dbError instanceof Error ? dbError.message : 'Unknown database error' 
+        },
+        { status: 500 }
       );
-      userData.discoveredCompanions = [];
     }
-
-    // Find connected loobricates where user is either a member or admin
-    const loobricates = await libraryCollection.find({
-      dataType: 'loobricate',
-      $or: [
-        { members: userId },
-        { admins: userId }
-      ]
-    }).toArray();
-
-    console.log('Found loobricates:', loobricates);
-
-    // Return both user data and loobricates
-    return NextResponse.json({
-      user: userData,
-      connectedLoobricates: loobricates || []
-    });
-
   } catch (error) {
     console.error('Error fetching user data:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch user data' },
+      { 
+        error: 'Failed to fetch user data',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      },
       { status: 500 }
     );
   }

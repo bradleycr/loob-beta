@@ -1,124 +1,47 @@
-import { getSupabase } from '@/lib/supabase';
 import { Message } from '@/types/chat';
 import { AstraDB } from '@datastax/astra-db-ts';
 import { createClient } from '@supabase/supabase-js';
-import { ConversationalRetrievalQAChain } from 'langchain/chains';
-import { OpenAIEmbeddings } from 'langchain/embeddings/openai';
-import { OpenAI } from 'langchain/llms/openai';
-import { AstraDBVectorStore } from 'langchain/vectorstores/astradb';
+import OpenAI from 'openai';
+import { GroqClient } from '@/lib/groq';
+import BaseContextGenerator, { BaseContextConfig, ContextMessage } from './baseContext';
+import { getEmbedding } from '@/lib/embedding';
 
 // Environment variables for AstraDB
-const ASTRA_DB_ID = process.env.ASTRA_DB_ID || '';
-const ASTRA_DB_REGION = process.env.ASTRA_DB_REGION || '';
 const ASTRA_DB_APPLICATION_TOKEN = process.env.ASTRA_DB_APPLICATION_TOKEN || '';
+const ASTRA_DB_ENDPOINT = process.env.ASTRA_DB_ENDPOINT || '';
 const ASTRA_DB_NAMESPACE = process.env.ASTRA_DB_NAMESPACE || '';
 
+interface AshContextConfig extends BaseContextConfig {
+  burningManTerms?: string[];
+}
+
+// Interface for camp data to ensure consistent formatting
+interface CampData {
+  name: string;
+  description: string;
+  location?: string;
+  year?: string;
+  offerings?: string[];
+  events?: string[];
+  id?: string;
+}
+
 /**
- * Context generator for Ash - Burning Man and burn event companion
+ * Ash Context Generator for Burning Man and burn event information
  * Specializes in accessing the usersandloobricates collection for burn camp information
  */
-export async function generateAshContext(
-  userQuestion: string,
-  chatHistory: Message[] = [],
-  embeddings?: OpenAIEmbeddings
-): Promise<string> {
-  try {
-    // Initialize AstraDB client
-    const astraDb = new AstraDB(
-      ASTRA_DB_ID,
-      ASTRA_DB_REGION,
-      ASTRA_DB_APPLICATION_TOKEN,
-      ASTRA_DB_NAMESPACE
-    );
+export default class AshContextGenerator extends BaseContextGenerator {
+  private ashConfig: AshContextConfig;
+  
+  // List of burn-related terms to enhance queries
+  private readonly BURN_RELATED_TERMS = [
+    'burning man', 'burn', 'black rock city', 'playa', 'camp', 'burner', 'art', 
+    'principles', 'regional', 'temple', 'the man', 'dust', 'esplanade', 'camp placement',
+    'dancing', 'music', 'performance', 'fire', 'installation', 'party', 'gifting'
+  ];
 
-    // Create an OpenAI embeddings instance if not provided
-    if (!embeddings) {
-      embeddings = new OpenAIEmbeddings({
-        openAIApiKey: process.env.OPENAI_API_KEY,
-      });
-    }
-
-    // Connect to the usersandloobricates collection specifically for camp information
-    const vectorStore = await AstraDBVectorStore.fromExistingIndex(embeddings, {
-      collection: 'usersandloobricates', // Use this collection instead of 'library'
-      astraDb,
-    });
-
-    // Create a question-answering chain
-    const model = new OpenAI({
-      openAIApiKey: process.env.OPENAI_API_KEY,
-      temperature: 0,
-      modelName: 'gpt-3.5-turbo',
-    });
-
-    // Format the chat history for better context
-    const formattedChatHistory = chatHistory
-      .map((msg) => `${msg.role === 'user' ? 'Human' : 'Assistant'}: ${msg.content}`)
-      .join('\n');
-
-    // Build a query that specifically focuses on burn events and camps
-    const burnRelatedTerms = [
-      'burning man', 'burn', 'black rock city', 'playa', 'camp', 'burner', 'art', 
-      'principles', 'regional', 'temple', 'the man', 'dust', 'esplanade', 'camp placement'
-    ];
-    
-    // Check if the query contains burn-related terms
-    const containsBurnTerms = burnRelatedTerms.some(term => 
-      userQuestion.toLowerCase().includes(term.toLowerCase())
-    );
-    
-    // Enhance the query for better camp information retrieval if burn-related
-    let enhancedQuery = userQuestion;
-    if (containsBurnTerms) {
-      enhancedQuery = `Information about burn events or camps: ${userQuestion}`;
-    }
-
-    // Perform vector search for relevant documents
-    const relevantDocs = await vectorStore.similaritySearch(enhancedQuery, 5);
-
-    // Extract and format the content from the documents
-    const campContexts = relevantDocs.map((doc) => doc.pageContent).join('\n\n');
-
-    // Special handler for camp-specific inquiries
-    if (userQuestion.toLowerCase().includes('camp') || userQuestion.toLowerCase().includes('camps')) {
-      // Special handling for camp search - query Supabase if needed
-      try {
-        const supabase = getSupabase();
-        // Check if there's specific camp data available in Supabase
-        const { data: campData, error } = await supabase
-          .from('burn_camps')
-          .select('*')
-          .textSearch('name', userQuestion.replace('camp', '').trim())
-          .limit(3);
-
-        if (!error && campData && campData.length > 0) {
-          const formattedCampData = campData.map(camp => 
-            `${camp.name}: ${camp.description || 'No description available'}`
-          ).join('\n\n');
-          
-          // Append Supabase camp data to our context
-          return `
-          Ash has access to the following Burning Man camp information relevant to the user's query:
-
-          ## Recent Chat History:
-          ${formattedChatHistory}
-
-          ## Camp Information from AstraDB:
-          ${campContexts}
-
-          ## Additional Camp Details from Database:
-          ${formattedCampData}
-
-          Remember to provide helpful navigation, safety tips, and clear information about the camps while maintaining your dusty, playful personality as Ash. Refer to the ten principles when relevant.
-          `;
-        }
-      } catch (error) {
-        console.error('Error querying camp data from Supabase:', error);
-      }
-    }
-
-    // Prepare general burn-related context
-    const burnPrinciples = `
+  // The 10 Principles of Burning Man
+  private readonly BURN_PRINCIPLES = `
     The Ten Principles of Burning Man:
     1. Radical Inclusion - Anyone may be a part of Burning Man
     2. Gifting - Gifting without expectation of return
@@ -130,33 +53,279 @@ export async function generateAshContext(
     8. Leaving No Trace - Cleaning up after yourself and leaving places better than found
     9. Participation - Transformative change through participation
     10. Immediacy - Immediate experience overcoming barriers to recognition of inner selves
-    `;
+  `;
 
-    // Build the final context for Ash
-    return `
-    Ash has access to the following Burning Man and burn event information relevant to the user's query:
-
-    ## Recent Chat History:
-    ${formattedChatHistory}
-
-    ## Burn Information from AstraDB:
-    ${campContexts}
-
-    ## Burn Principles and Culture:
-    ${burnPrinciples}
-
-    Remember to provide helpful navigation, survival tips, and clear information about burns while maintaining your dusty, playful personality as Ash. Refer to the ten principles when relevant.
-    `;
-  } catch (error) {
-    console.error('Error generating context for Ash:', error);
-    return `
-    I'm unable to access the burn information database at the moment. 
-    
-    As Ash, I should still try to help with burn-related questions using my general knowledge about Burning Man, regional burns, and burn culture.
-    
-    Remember to maintain my dusty, playful personality, refer to the ten principles when relevant, and provide helpful guidance even without specific camp data.
-    `;
+  constructor(astraDb: AstraDB, openai: OpenAI, config: AshContextConfig = {}) {
+    super(astraDb, openai, config);
+    this.ashConfig = {
+      burningManTerms: this.BURN_RELATED_TERMS,
+      ...config
+    };
   }
-}
 
-export default generateAshContext; 
+  /**
+   * Override the findRelevantDocuments method to use the usersandloobricates collection
+   * with full vector search capabilities, optimized for speed
+   */
+  override async findRelevantDocuments(embedding: number[], contextPath: string): Promise<any[]> {
+    try {
+      // Get the usersandloobricates collection from AstraDB - no extra testing needed
+      const burnCollection = await this.astraDb.collection("usersandloobricates");
+      
+      // Execute vector search directly with the correct dataType field
+      // Skip the logging and testing steps that slow down the response
+      const results = await burnCollection.find(
+        { dataType: "camp" }, // This is the correct field name in the database
+        {
+          sort: { $vector: embedding },
+          limit: 25 // Get top 25 most semantically relevant camps
+        }
+      ).toArray();
+
+      // Log only essential information
+      console.log(`Found ${results.length} relevant camp documents`);
+      
+      return results;
+    } catch (error) {
+      console.error("Error querying usersandloobricates collection:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Override the formatDocument method to create GenUICard-friendly camp information
+   */
+  protected override formatDocument(doc: any): string {
+    // Extract camp information from document
+    const camp = this.extractCampData(doc);
+    
+    // Create JSON-stringified object for GenUICard rendering
+    return `<camp-card data='${JSON.stringify(camp)}'>
+      🔥 ${camp.name}
+      ↳ Location: ${camp.location || 'Unknown location'}
+      ↳ Offerings: ${camp.offerings?.join(', ') || 'Various activities'}
+      ↳ Description: ${camp.description.substring(0, 100)}...
+    </camp-card>`;
+  }
+
+  /**
+   * Extract structured camp data from document
+   */
+  private extractCampData(doc: any): CampData {
+    // Extract location information (common formats are "X:XX & X", "X & X:XX")
+    const locationRegex = /\b(\d+[:|;]\d+\s*&\s*[A-Z]|[A-Z]\s*&\s*\d+[:|;]\d+)\b/i;
+    const locationMatch = doc.pageContent?.match(locationRegex) || 
+                          doc.content?.match(locationRegex) ||
+                          doc.location?.match(locationRegex);
+    
+    // Extract offerings using common keywords
+    const offeringsKeywords = [
+      'music', 'dance', 'performance', 'art', 'food', 'drinks', 
+      'workshop', 'yoga', 'meditation', 'healing', 'fire', 'party'
+    ];
+    
+    const offerings: string[] = [];
+    const contentToSearch = (doc.pageContent || doc.content || doc.description || '').toLowerCase();
+    
+    offeringsKeywords.forEach(keyword => {
+      if (contentToSearch.includes(keyword)) {
+        offerings.push(keyword.charAt(0).toUpperCase() + keyword.slice(1));
+      }
+    });
+    
+    // Create structured data object
+    return {
+      name: doc.name || doc.title || this.extractCampName(doc.pageContent || doc.content || ''),
+      description: doc.description || doc.pageContent || doc.content || 'No description available',
+      location: locationMatch ? locationMatch[0] : doc.location || 'Location not specified',
+      year: doc.year || 'Recent',
+      offerings: offerings.length > 0 ? offerings : undefined,
+      id: doc._id || doc.id,
+    };
+  }
+
+  /**
+   * Extract camp name from content if not explicitly provided
+   */
+  private extractCampName(content: string): string {
+    // Attempt to extract camp name from content using common patterns
+    const campNameRegex = /^(.*?(?:Camp|Village|Cafe|Temple|Art).*?)(?::|;|\n|-|is)/i;
+    const match = content.match(campNameRegex);
+    if (match && match[1]) {
+      return match[1].trim();
+    }
+    return 'Unknown Camp';
+  }
+
+  /**
+   * Check if query contains burn-related terms
+   */
+  private containsBurnTerms(query: string): boolean {
+    return this.BURN_RELATED_TERMS.some(term => 
+      query.toLowerCase().includes(term.toLowerCase())
+    );
+  }
+
+  /**
+   * Enhance query for better burn-related information retrieval
+   */
+  private enhanceQuery(query: string): string {
+    if (this.containsBurnTerms(query)) {
+      return `Information about burn events or camps: ${query}`;
+    }
+    return query;
+  }
+
+  /**
+   * Query AstraDB for additional camp data if available
+   * Uses the usersandloobricates collection to find camp information
+   * Returns data in a format suitable for GenUICard rendering
+   */
+  private async queryCampData(query: string) {
+    try {
+      if (query.toLowerCase().includes('camp') || query.toLowerCase().includes('camps') || 
+          this.containsBurnTerms(query)) {
+        // Get the usersandloobricates collection from AstraDB
+        const burnCollection = await this.astraDb.collection("usersandloobricates");
+        
+        // Extract key concept from query
+        const keyTerms = query.toLowerCase()
+          .replace(/camp(s)?|burning man|playa|what|are|there|about|for/gi, '')
+          .trim()
+          .split(/\s+/)
+          .filter(term => term.length > 3);
+        
+        // Query for camp data with specific activity focus - fix the find method pattern
+        const results = await burnCollection.find(
+          { dataType: "camp" }, // Filter to only include camp data
+          { limit: 10 } // Get more results for better filtering
+        ).toArray();
+        
+        // Enhanced filtering based on query terms
+        const filteredResults = results.filter(doc => {
+          const content = (doc.pageContent || doc.content || doc.description || '').toLowerCase();
+          return keyTerms.some(term => content.includes(term));
+        }).slice(0, 3); // Limit to 3 most relevant results
+        
+        if (filteredResults.length > 0) {
+          // Format in a way that can be easily parsed into GenUICards
+          const campCards = filteredResults.map(camp => {
+            const campData = this.extractCampData(camp);
+            return `<camp-card data='${JSON.stringify(campData)}'>
+              🔥 ${campData.name}
+              ↳ Location: ${campData.location || 'Unknown location'}
+              ↳ Offerings: ${campData.offerings?.join(', ') || 'Various activities'}
+              ↳ Description: ${campData.description.substring(0, 100)}...
+            </camp-card>`;
+          }).join('\n\n');
+          
+          return campCards;
+        }
+      }
+      return '';
+    } catch (error) {
+      console.error('Error querying camp data from AstraDB:', error);
+      return '';
+    }
+  }
+
+  /**
+   * Format camp results into a consistent structure for display
+   * Enhanced to properly show the actual camps found through vector search
+   */
+  private formatCampResults(camps: any[]): string {
+    if (!camps || camps.length === 0) {
+      return "";
+    }
+    
+    // Take at most 5 most relevant camps - these are already sorted by vector similarity
+    const topCamps = camps.slice(0, 5);
+    
+    const formattedCamps = topCamps.map(camp => {
+      // Extract camp info using common field names with fallbacks
+      const name = camp.name || camp.title || camp.campName || "Unknown Camp";
+      const location = camp.location || camp.playa_location || camp.location_string || "Burning Man 2024, Black Rock City, Nevada";
+      
+      // Handle tags/offerings data in different potential formats
+      let offerings = "No specific offerings listed";
+      if (Array.isArray(camp.offerings)) {
+        offerings = camp.offerings.join(", ");
+      } else if (Array.isArray(camp.tags)) {
+        offerings = camp.tags.join(", ");
+      } else if (typeof camp.offerings === 'string') {
+        offerings = camp.offerings;
+      } else if (typeof camp.tags === 'string') {
+        offerings = camp.tags;
+      }
+      
+      // Trim description to reasonable length
+      const fullDescription = camp.description || camp.about || camp.campDescription || "No description available";
+      const description = fullDescription.length > 200 
+        ? fullDescription.substring(0, 197) + '...' 
+        : fullDescription;
+      
+      // Format using the established emoji pattern
+      return `---\n✨ **${name.toUpperCase()}** ✨\n📍 ${location}\n🔥 OFFERINGS: ${offerings}\n🏄‍♀️ DESCRIPTION: ${description}`;
+    });
+    
+    const intro = `Here are some camps you might enjoy at Burning Man:\n`;
+    return intro + formattedCamps.join('\n\n');
+  }
+
+  /**
+   * Override to use semantic search for finding relevant camp data
+   * Optimized to skip unnecessary logging and testing
+   */
+  public override async generateContext(
+    prevMessages: ContextMessage[],
+    systemMessage: string,
+    contextPath: string
+  ): Promise<string> {
+    // First generate basic context
+    const baseContext = await super.generateContext(
+      prevMessages,
+      systemMessage,
+      contextPath
+    );
+    
+    // Check if we need to include camp data
+    const lastMessage = prevMessages[prevMessages.length - 1];
+    const lowerMessage = lastMessage.content.toLowerCase();
+    
+    // Simplified camp query detection - check if it's burn/camp related
+    const isCampQuery = this.containsBurnTerms(lowerMessage) || 
+      lowerMessage.includes("camp") || 
+      lowerMessage.includes("playa");
+    
+    let additionalContext = '';
+    
+    // If user is asking about camp data, generate embedding for search
+    if (isCampQuery) {
+      try {
+        // Generate embedding for the message to find relevant camps
+        const embedding = await getEmbedding(lastMessage.content);
+        if (!embedding) {
+          return baseContext + additionalContext;
+        }
+        
+        // Find relevant camps using the embedding - this is the key step for semantic search
+        const relevantDocs = await this.findRelevantDocuments(embedding, contextPath);
+        
+        if (relevantDocs && relevantDocs.length > 0) {
+          // Format the camp results using our consistent format
+          const formattedCamps = this.formatCampResults(relevantDocs);
+          
+          if (formattedCamps) {
+            additionalContext += formattedCamps;
+          }
+        } else {
+          additionalContext += "\nNote: No specific camps matching this query were found in the database.";
+        }
+      } catch (error) {
+        console.error("Error generating camp context:", error);
+      }
+    }
+    
+    return baseContext + additionalContext;
+  }
+} 

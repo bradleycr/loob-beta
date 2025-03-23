@@ -18,6 +18,14 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [loading, setLoading] = useState<boolean>(false);
   const [selectedCompanion, setSelectedCompanion] = useState(null);
 
+  // Common styles
+  const fontStyle = { 
+    fontFamily: "var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Nunito', 'Varela Round', sans-serif",
+    fontWeight: 900,
+    WebkitFontSmoothing: "antialiased",
+    MozOsxFontSmoothing: "grayscale"
+  };
+
   useEffect(() => {
     setMounted(true);
     
@@ -213,8 +221,8 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             transition={{ duration: 0.5 }}
           >
             <div className="titleSection">
-              <h1 className="mainTitle">Loob</h1>
-              <h2 className="superSubtitle">collective intelligence for frictionless burns</h2>
+              <h1 className="mainTitle" style={fontStyle}>Loob</h1>
+              <h2 className="superSubtitle" style={fontStyle}>collective intelligence for frictionless burns</h2>
             </div>
             <div className="inputContainer">
               <input

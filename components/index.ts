@@ -7,4 +7,5 @@ export { ListingsExample } from './ListingsExample';
 export type { Listing } from './ListingCard';
 
 // Other components
-export { LoobricateProfile } from './LoobricateProfile'; 
+export { LoobricateProfile } from './LoobricateProfile';
+export * from './CampCard'; 

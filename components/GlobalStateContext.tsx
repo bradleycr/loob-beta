@@ -91,72 +91,132 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
   try {
     if (!userId) {
       // For anonymous users, fetch public loobricates
-      const response = await fetch('/api/loobricates');
-      if (!response.ok) throw new Error('Failed to fetch loobricates');
-      const data = await response.json();
-      
-      if (!Array.isArray(data)) {
-        console.error('Expected array of loobricates but got:', typeof data);
-        return [];
-      }
+      console.log('Fetching public loobricates for anonymous user');
+      try {
+        const response = await fetch('/api/loobricates');
+        if (!response.ok) {
+          const errorText = await response.text().catch(() => '');
+          console.error(`Failed to fetch loobricates: ${response.status} ${response.statusText}, ${errorText}`);
+          return []; // Return empty array rather than throwing
+        }
+        const data = await response.json();
+        
+        if (!Array.isArray(data)) {
+          console.error('Expected array of loobricates but got:', typeof data);
+          return [];
+        }
 
-      return data
-        .filter((l: any) => l.dataType === 'loobricate')
-        .map((l: any) => ({
-          id: l.id,
-          name: l.name || 'Unnamed Loobricate',
-          description: l.description || '',
-          address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
-          adminUsername: l.adminUsername || '',
-          tags: l.tags || [],
-          type: l.type || 'community',
-          members: l.members || [],
-          admins: l.admins || [],
-          email: l.email,
-          location: l.location,
-          dataType: 'loobricate',
-          profilePhoto: l.profilePhoto,
-          profilePhotoPath: l.profilePhotoPath,
-          coverPhoto: l.coverPhoto,
-          coverPhotoPath: l.coverPhotoPath,
-          isLoobricate: true
-        }));
+        return data
+          .filter((l: any) => l.dataType === 'loobricate')
+          .map((l: any) => ({
+            id: l.id,
+            name: l.name || 'Unnamed Loobricate',
+            description: l.description || '',
+            address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
+            adminUsername: l.adminUsername || '',
+            tags: l.tags || [],
+            type: l.type || 'community',
+            members: l.members || [],
+            admins: l.admins || [],
+            email: l.email,
+            location: l.location,
+            dataType: 'loobricate',
+            profilePhoto: l.profilePhoto,
+            profilePhotoPath: l.profilePhotoPath,
+            coverPhoto: l.coverPhoto,
+            coverPhotoPath: l.coverPhotoPath,
+            isLoobricate: true
+          }));
+      } catch (error) {
+        console.error('Error fetching public loobricates:', error);
+        return []; // Return empty array on error
+      }
     }
 
     // Logged-in users get connected loobricates
-    const response = await fetch(`/api/users/${userId}/data`);
-    if (!response.ok) throw new Error('Failed to fetch user data');
-    const data = await response.json();
+    console.log(`Fetching user data for userId: ${userId}`);
     
-    if (!data.connectedLoobricates || !Array.isArray(data.connectedLoobricates)) {
-      console.error('Expected array of connected loobricates but got:', typeof data.connectedLoobricates);
-      return [];
+    // Add retries for API calls
+    let retries = 0;
+    const maxRetries = 3;
+    
+    while (retries < maxRetries) {
+      try {
+        const response = await fetch(`/api/users/${userId}/data`);
+        
+        // Check for various error conditions and provide helpful messages
+        if (!response.ok) {
+          const errorText = await response.text().catch(() => '');
+          console.error(`User data API response error (${response.status}): ${errorText || response.statusText}`);
+          
+          if (response.status === 404) {
+            console.warn(`User not found. User ID ${userId} may not exist in the database`);
+            return []; // Return empty array for non-existent user
+          } else if (response.status === 401 || response.status === 403) {
+            console.warn('Authentication error. User may need to sign in again');
+            throw new Error('Authentication error. Please sign in again');
+          } else {
+            if (retries < maxRetries - 1) {
+              retries++;
+              console.log(`Retrying fetch (attempt ${retries} of ${maxRetries - 1})...`);
+              // Exponential backoff
+              await new Promise(resolve => setTimeout(resolve, retries * 1000));
+              continue; // Try again
+            } else {
+              throw new Error(`Failed to fetch user data: ${response.statusText || response.status}`);
+            }
+          }
+        }
+        
+        const data = await response.json();
+        
+        if (!data.connectedLoobricates || !Array.isArray(data.connectedLoobricates)) {
+          console.warn('Expected array of connected loobricates but got:', typeof data.connectedLoobricates);
+          return [];
+        }
+        
+        return data.connectedLoobricates
+          .filter((l: any) => l.dataType === 'loobricate')
+          .map((l: any) => ({
+            id: l.id,
+            name: l.name || 'Unnamed Loobricate',
+            description: l.description || '',
+            address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
+            adminUsername: l.adminUsername || '',
+            tags: l.tags || [],
+            type: l.type || 'community',
+            members: l.members || [],
+            admins: l.admins || [],
+            email: l.email,
+            location: l.location,
+            dataType: 'loobricate',
+            profilePhoto: l.profilePhoto,
+            profilePhotoPath: l.profilePhotoPath,
+            coverPhoto: l.coverPhoto,
+            coverPhotoPath: l.coverPhotoPath,
+            isLoobricate: true,
+            role: l.admins?.includes(userId) ? 'admin' : 'member'
+          }));
+      } catch (apiError) {
+        if (retries < maxRetries - 1) {
+          retries++;
+          console.log(`Retrying after error (attempt ${retries} of ${maxRetries - 1})...`);
+          // Exponential backoff
+          await new Promise(resolve => setTimeout(resolve, retries * 1000));
+          continue; // Try again
+        }
+        console.error('Error fetching user data from API:', apiError);
+        throw apiError; // Re-throw on final attempt
+      }
     }
     
-    return data.connectedLoobricates
-      .filter((l: any) => l.dataType === 'loobricate')
-      .map((l: any) => ({
-        id: l.id,
-        name: l.name || 'Unnamed Loobricate',
-        description: l.description || '',
-        address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
-        adminUsername: l.adminUsername || '',
-        tags: l.tags || [],
-        type: l.type || 'community',
-        members: l.members || [],
-        admins: l.admins || [],
-        email: l.email,
-        location: l.location,
-        dataType: 'loobricate',
-        profilePhoto: l.profilePhoto,
-        profilePhotoPath: l.profilePhotoPath,
-        coverPhoto: l.coverPhoto,
-        coverPhotoPath: l.coverPhotoPath,
-        isLoobricate: true,
-        role: l.admins?.includes(userId) ? 'admin' : 'member'
-      }));
+    // Should never reach here due to return or throw in the loop
+    return [];
   } catch (error) {
-    console.error('Error fetching loobricates:', error);
+    console.error('Error in fetchConnectedLoobricates:', error);
+    
+    // Provide a fallback to handle errors gracefully
+    console.log('Returning empty loobricates array due to error');
     return [];
   }
 };

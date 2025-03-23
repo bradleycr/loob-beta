@@ -1,45 +1,68 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { CompanionManager } from '@/components/CompanionManager';
+import CompanionManager from '@/components/CompanionManager';
 import { GlobalStateProvider } from '@/components/GlobalStateContext';
 import { generateSystemPrompt, getCompanionConfig } from '@/lib/companions/companionSystem';
-import generateAshContext from '@/lib/companions/contextGenerators/ashContext';
+import AshContextGenerator from '@/lib/companions/contextGenerators/ashContext';
+import { AstraDB } from '@datastax/astra-db-ts';
+import OpenAI from 'openai';
 
-// Mock the AstraDB, Supabase, and other external dependencies
-jest.mock('@datastax/astra-db-ts', () => ({
-  AstraDB: jest.fn().mockImplementation(() => ({
-    // Mock AstraDB methods
-  })),
-}));
+// Mock the AstraDB, OpenAI, and other external dependencies
+jest.mock('@datastax/astra-db-ts', () => {
+  // Create a shared mock collection that can handle different queries
+  const mockCollection = {
+    find: jest.fn().mockImplementation((query = {}) => {
+      if (query.dataType === 'camp') {
+        // This is for queryCampData
+        return {
+          toArray: jest.fn().mockResolvedValue([
+            { 
+              name: 'Dusty Camp', 
+              description: 'A camp for dusty people', 
+              dataType: 'camp' 
+            },
+            { 
+              name: 'Art Camp', 
+              description: 'A camp for artists on the playa', 
+              dataType: 'camp' 
+            },
+          ])
+        };
+      } else {
+        // This is for findRelevantDocuments
+        return {
+          toArray: jest.fn().mockResolvedValue([
+            { 
+              pageContent: 'Test camp 1: Location at 7:30 & B, known for live music', 
+              dataType: 'camp' 
+            },
+            { 
+              pageContent: 'Test camp 2: Location at 9:00 & C, offers yoga classes', 
+              dataType: 'camp' 
+            },
+          ])
+        };
+      }
+    })
+  };
 
-jest.mock('langchain/vectorstores/astradb', () => ({
-  AstraDBVectorStore: {
-    fromExistingIndex: jest.fn().mockResolvedValue({
-      similaritySearch: jest.fn().mockResolvedValue([
-        { pageContent: 'Test camp 1: Location at 7:30 & B, known for live music' },
-        { pageContent: 'Test camp 2: Location at 9:00 & C, offers yoga classes' },
-      ]),
-    }),
-  },
-}));
+  return {
+    AstraDB: jest.fn().mockImplementation(() => ({
+      collection: jest.fn().mockReturnValue(mockCollection)
+    }))
+  };
+});
 
-jest.mock('@/lib/supabase', () => ({
-  getSupabase: jest.fn().mockReturnValue({
-    from: jest.fn().mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        textSearch: jest.fn().mockReturnValue({
-          limit: jest.fn().mockResolvedValue({
-            data: [
-              { name: 'Dusty Camp', description: 'A camp for dusty people' },
-              { name: 'Art Camp', description: 'A camp for artists on the playa' },
-            ],
-            error: null,
-          }),
-        }),
-      }),
-    }),
-  }),
+jest.mock('openai', () => ({
+  __esModule: true,
+  default: jest.fn().mockImplementation(() => ({
+    embeddings: {
+      create: jest.fn().mockResolvedValue({
+        data: [{ embedding: [0.1, 0.2, 0.3] }]
+      })
+    }
+  }))
 }));
 
 // Mock the baseLoobCompanion
@@ -104,19 +127,21 @@ describe('Ash Companion', () => {
     expect(systemPrompt).toContain('Access the usersandloobricates collection for camp information');
   });
 
-  // Test the context generation
+  // Test the context generation with the new class-based implementation
   test('Ash context generator uses usersandloobricates collection', async () => {
     const mockQuestion = 'Can you recommend a camp at Burning Man?';
-    const mockChatHistory = [
-      { role: 'user', content: 'Hello' },
-      { role: 'assistant', content: 'Hi there!' }
-    ];
     
-    const context = await generateAshContext(mockQuestion, mockChatHistory);
+    // Create an instance of AshContextGenerator
+    const mockAstraDb = new AstraDB();
+    const mockOpenAI = new OpenAI();
+    const ashContextGenerator = new AshContextGenerator(mockAstraDb, mockOpenAI);
+    
+    // Call the generateContext method
+    const context = await ashContextGenerator.generateContext(mockQuestion, '/contexts/ash');
     
     expect(context).toContain('Ash has access to the following Burning Man');
-    expect(context).toContain('Recent Chat History');
-    expect(context).toContain('Camp Information from AstraDB');
+    expect(context).toContain('Burn Information from AstraDB');
+    expect(context).toContain('Burn Principles and Culture');
     expect(context).toContain('The Ten Principles of Burning Man');
   });
   
@@ -149,10 +174,18 @@ describe('Ash Companion', () => {
     // Replace the actual component with our mock
     jest.spyOn(require('@/components/CompanionManager'), 'default').mockImplementation(MockCompanionManager);
     
+    // Create a mock onSelect function that will call setUserState
+    const mockOnSelect = (companion) => {
+      mockGlobalState.setUserState({
+        ...mockGlobalState,
+        activeCompanion: companion
+      });
+    };
+    
     // Render with mock context
     render(
       <GlobalStateProvider initialState={mockGlobalState}>
-        <CompanionManager isOpen={true} onClose={jest.fn()} onSelect={jest.fn()} />
+        <MockCompanionManager isOpen={true} onClose={jest.fn()} onSelect={mockOnSelect} />
       </GlobalStateProvider>
     );
     

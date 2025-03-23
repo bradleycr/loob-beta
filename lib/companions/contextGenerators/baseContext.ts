@@ -1,6 +1,7 @@
 import { AstraDB } from "@datastax/astra-db-ts";
 import OpenAI from "openai";
 import { GroqClient } from "@/lib/groq";
+import { generateEmbeddingsWithFallback } from "@/app/api/chat/route";
 
 interface ResourceMetadata {
   type: 'venue' | 'gear' | 'talent' | 'other';
@@ -192,13 +193,10 @@ Error Handling:
     };
   }
 
+  // Use the centralized embedding function
   protected async generateEmbedding(text: string) {
-    console.log("Generating embedding for:", text.substring(0, 100));
-    const embeddingRes = await this.openai.embeddings.create({
-      model: "text-embedding-ada-002",
-      input: text,
-    });
-    return embeddingRes.data[0].embedding;
+    console.log("Using centralized embedding generation for:", text.substring(0, 100));
+    return await generateEmbeddingsWithFallback(text);
   }
 
   protected async findRelevantDocuments(embedding: number[], contextPath: string) {
@@ -252,11 +250,34 @@ Error Handling:
     }
   }
 
+  // Legacy method for backward compatibility - converts string to embedding internally
+  public async generateContext(message: string, contextPath: string, groqClient?: GroqClient) {
+    try {
+      console.log("Legacy generateContext called, converting to embedding-based approach");
+      // Convert the message to an embedding using the centralized function
+      const embedding = await this.generateEmbedding(message);
+      
+      // Use the embedding to find relevant documents
+      const relevantDocs = await this.findRelevantDocuments(embedding, contextPath);
+      
+      // Format the documents
+      if (relevantDocs && relevantDocs.length > 0) {
+        return this.formatDocuments(relevantDocs);
+      }
+      
+      return "";
+    } catch (error) {
+      console.error("Error in legacy context generation:", error);
+      return "";
+    }
+  }
+
+  // Format documents into a readable context
   protected formatDocument(doc: any): string {
     const typeEmoji = {
       venue: '🏢',
       gear: '⚙️',
-      talent: '��',
+      talent: '',
       community: '👥'
     }[doc.offeringType] || '📌';
 
@@ -268,6 +289,24 @@ Error Handling:
       ↳ Location: ${doc.location?.address || 'Unknown'}
       ↳ Key Detail: ${(doc.description || '').substring(0, 80)}...
     </resource-card>`;
+  }
+
+  // Format all documents into a context string
+  public formatDocuments(docs: any[]): string {
+    if (!docs || docs.length === 0) {
+      return "";
+    }
+    
+    let contextStr = `Found ${docs.length} relevant resource(s) in the LOOBRARY:\n\n`;
+    
+    docs.forEach((doc, i) => {
+      contextStr += this.formatDocument(doc);
+      if (i < docs.length - 1) {
+        contextStr += "\n\n";
+      }
+    });
+    
+    return contextStr;
   }
 
   private async parseResourceMetadata(
@@ -331,102 +370,6 @@ YOU MUST RESPOND WITH A VALID JSON OBJECT ONLY.`;
     } catch (error) {
       console.error('Error parsing resource metadata:', error);
       return null;
-    }
-  }
-
-  public async generateContext(
-    message: string,
-    contextPath: string,
-    llmClient?: GroqClient,
-    enhancedContext: string = ''
-  ): Promise<string> {
-    try {
-      // Check if this is a resource upload request
-      if (message.toLowerCase().includes('add to loobrary')) {
-        const metadata = await this.parseResourceMetadata(
-          message,
-          llmClient || this.openai
-        );
-
-        if (metadata) {
-          // Return a special format that the UI can parse to pre-fill the form
-          return JSON.stringify({
-            type: 'resource_upload',
-            data: metadata,
-            message: `I've analyzed your resource. Here's what I found:
-Type: ${metadata.type}
-Name: ${metadata.name}
-${metadata.description ? `Description: ${metadata.description}` : ''}
-${metadata.location?.address ? `Location: ${metadata.location.address}` : ''}
-${metadata.tags?.length ? `Tags: ${metadata.tags.join(', ')}` : ''}
-${metadata.availability ? `Availability: ${metadata.availability}` : ''}
-${metadata.conditions ? `Conditions: ${metadata.conditions}` : ''}
-${metadata.pricing ? `Pricing: ${metadata.pricing.amount} ${metadata.pricing.currency}/${metadata.pricing.unit}` : ''}
-
-I've pre-filled the form with this information. Would you like to review and add any missing details?`
-          });
-        }
-      }
-
-      // For non-resource queries, query the library collection
-      const collection = await this.astraDb.collection("library");
-      
-      // First try with core-feature tags
-      let query = {
-        "$or": [
-          { "tags": { "$in": ["core-feature"] } },
-          { "dataType": { "$in": ["core-feature"] } }
-        ]
-      };
-      
-      try {
-        // Use find with options for pagination instead of limit
-        let results = await collection.find(query, {
-          limit: this.config.maxDocuments || 3
-        }).toArray();
-        
-        if (results.length === 0) {
-          console.log("No results with tags, trying without tags...");
-          results = await collection.find({}, {
-            limit: this.config.maxDocuments || 3
-          }).toArray();
-        }
-        
-        console.log(`Found ${results.length} documents in library`);
-        if (results.length > 0) {
-          console.log("Sample document types:", results.map(doc => doc.type).join(", "));
-          
-          // Combine results into context
-          const context = results
-            .map(doc => `${doc.content || doc.description || ""}`)
-            .join("\n\n");
-          
-          return enhancedContext + context;
-        }
-      } catch (dbError) {
-        console.error("Database query error:", dbError);
-        // Return a graceful fallback for database errors
-        return `I'm currently having trouble accessing the LOOBRARY. 
-Here are some things I can help you with:
-• Add new resources using "Add to LOOBRARY"
-• Learn about LOOB's features
-• Get help with specific questions`;
-      }
-      
-      // Fallback for no results
-      return `I don't have any specific information about that in the LOOBRARY yet.
-Would you like to:
-• Add a new resource?
-• Search with different terms?
-• Learn about available features?`;
-
-    } catch (error) {
-      console.error("Error in generateContext:", error);
-      return `I'm here to help but running into some technical difficulties.
-Try asking your question in a different way, or let me know if you'd like to:
-• Add a new resource to LOOBRARY
-• Learn about LOOB's features
-• Get help with something specific`;
     }
   }
 } 

@@ -15,6 +15,7 @@ import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
 import { EnhancedImmersiveRecorder } from './EnhancedImmersiveRecorder';
 import { GenUICard, CardAction } from './GenUICard';
+import LLMResponseFormatter from '../lib/LLMResponseFormatter';
 
 interface ChatModalProps {
   onConfigureOpen?: () => void;
@@ -150,7 +151,8 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     handleInputChange, 
     handleSubmit, 
     isLoading, 
-    setMessages
+    setMessages,
+    reload
   } = useChat({
     body: {
       userId: userId || undefined,
@@ -161,6 +163,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     },
     id: activeCompanion?.id
   });
+  
+  // Add an effect to reload the chat when the model changes
+  useEffect(() => {
+    console.log('ChatModal: LLM changed to', llm);
+    // Only reload if there are messages (don't reload on initial load)
+    if (originalMessages.length > 0) {
+      console.log('ChatModal: Reloading chat with new model:', llm);
+      reload();
+    }
+  }, [llm, reload]);
   
   // Create a typed wrapper for append function
   const append = useCallback((message: ExtendedChatMessage) => {
@@ -1217,9 +1229,15 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       }
     }
     
-    // Default rendering for normal messages
-    return <div className="message-text">{message.content}</div>;
+    // Apply markdown formatting to all message content
+    return message.content;
   };
+
+  // Render actual message JSX with markdown formatting
+  const renderMessageMarkdown = (content: string) => {
+    const formattedContent = LLMResponseFormatter.enhanceMarkdown(content);
+    return <div className="message-text" dangerouslySetInnerHTML={{ __html: formattedContent }} />;
+  }
 
   return (
     <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto rounded-lg shadow-lg overflow-hidden">

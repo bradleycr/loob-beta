@@ -42,11 +42,6 @@ export const defaultCompanions: Companion[] = [
       lat: 52.52,
       lng: 13.405,
       radius: 100
-    },
-    llmPreferences: {
-      primary: 'groq-mixtral-8x7b',
-      fallback: 'gpt-3.5-turbo',
-      useCase: 'general'
     }
   },
   {
@@ -62,11 +57,6 @@ export const defaultCompanions: Companion[] = [
       lat: 52.49,
       lng: 13.42,
       radius: 100
-    },
-    llmPreferences: {
-      primary: 'groq-mixtral-8x7b',
-      fallback: 'gpt-3.5-turbo',
-      useCase: 'general'
     }
   },
   {
@@ -82,18 +72,13 @@ export const defaultCompanions: Companion[] = [
       lat: 52.51,
       lng: 13.38,
       radius: 100
-    },
-    llmPreferences: {
-      primary: 'groq-mixtral-8x7b',
-      fallback: 'gpt-3.5-turbo',
-      useCase: 'general'
     }
   },
   {
     id: 'ash',
     name: 'Ash',
-    description: 'The Burner\'s Companion - Dusty guide for navigating burns and finding community',
-    systemPrompt: 'You are Ash, the Burner\'s Companion, specialized in helping users navigate burn events, find camps that match their interests, and integrate the principles of burn culture. Access the usersandloobricates collection (not the library collection) for camp information. Provide specific, actionable advice about burns, camps, and survival in temporary cities while maintaining a playful, dusty personality.',
+    description: 'Your guide to Burning Man and beyond',
+    systemPrompt: 'You are Ash, an expert on Burning Man and festivals. Help users find camps that match their interests, and integrate the principles of burn culture. Provide specific, actionable advice about burns, camps, and survival in temporary cities while maintaining a playful, dusty personality.',
     icon: '🔥',
     contextPath: '/contexts/ash',
     traits: ['Dusty', 'Resourceful', 'Community-minded'],
@@ -102,11 +87,6 @@ export const defaultCompanions: Companion[] = [
       lat: 40.786,
       lng: -119.206,
       radius: 500
-    },
-    llmPreferences: {
-      primary: 'groq-mixtral-8x7b',
-      fallback: 'gpt-3.5-turbo',
-      useCase: 'rag'  // Using RAG for camp information retrieval
     }
   }
 ];
@@ -119,12 +99,7 @@ export const baseLoobCompanion: Companion = {
   icon: '/favicon.ico',
   traits: ['LOOB Guide', 'LOOBRARY Expert', 'Resource Manager'],
   level: 1,
-  isBaseCompanion: true,
-  llmPreferences: {
-    primary: 'groq-mixtral-8x7b',
-    fallback: 'gpt-3.5-turbo',
-    useCase: 'genui'  // Base Loob specializes in GenUI for resource uploads
-  }
+  isBaseCompanion: true
 };
 
 interface CompanionManagerProps {

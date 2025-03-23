@@ -6,6 +6,9 @@ import generateDocContext from './generateDocContext';
 import { parseAnalysis } from './utils';
 import { getCompanionConfig, generateSystemPrompt } from '@/lib/companions/companionSystem';
 
+// Default model to use if no model is specified
+const DEFAULT_MODEL = 'groq-mixtral-8x7b';
+
 // Validate environment variables
 const requiredEnvVars = {
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
@@ -139,13 +142,140 @@ function createErrorResponse(error: any, status = 500) {
 }
 
 // Helper function to attempt chat completion with fallback models
-export async function createChatCompletionWithFallback(messages: any[], selectedModel = 'gpt-4') {
+export async function createChatCompletionWithFallback(messages: any[], selectedModel = 'groq-mixtral-8x7b') {
+  // Debug log for initial model selection
+  console.log(`🔍 createChatCompletionWithFallback called with model: ${selectedModel}`);
+  
+  // Add formatting instructions for all models
+  const formattingInstructions = {
+    role: "system",
+    content: `Always format your responses clearly and professionally using Markdown.
+
+For structured content like lists, principles, or numbered items:
+1. Use proper Markdown numbered lists (1., 2., etc.)
+2. Use **bold** for emphasis on important terms
+3. Use proper headers (## for sections) when appropriate
+4. Create clear paragraph breaks between topics
+5. Format quotations and special content with > blockquotes
+6. When showing Burning Man principles or similar numbered items, format them as "1. **Principle Name**: Description"
+
+${selectedModel.includes('deepseek-ai') ? `
+You are a model that has access to a special feature with <think> tags.
+
+THINKING PROCESS INSTRUCTIONS:
+- When answering complex questions, use <think>...</think> tags to show your reasoning process
+- IMPORTANT: Always start with <think> and end with </think> - proper tag closing is essential
+- The thinking process can be in any format - no special formatting needed inside the tags
+- After closing the </think> tag, provide a clear, direct answer
+- The content inside <think> tags will be displayed in a collapsible section in the UI
+
+EXAMPLE PROPER FORMAT:
+<think>
+Let me think about this...
+Any reasoning can go here.
+</think>
+
+Based on my analysis, the answer is [clear concise response]...` : ''}
+
+CAMP FORMATTING REQUIREMENTS:
+Always format camp information like this:
+
+--- ✨ CAMP NAME ✨ ---
+
+📍 LOCATION (e.g., "7:30 & D")
+
+🔥 OFFERINGS: Brief list of main activities
+
+💫 DESCRIPTION: Short engaging description (1-2 sentences)
+
+Example:
+
+--- ✨ CAMP ODYSSEY ✨ ---
+
+📍 9:00 & C
+
+🔥 OFFERINGS: Yoga Sessions, Meditation Circles, Wellness Workshops
+
+💫 DESCRIPTION: A transformative journey with daily yoga and meditation. Perfect for finding your center in the dust.
+
+IMPORTANT NOTES:
+- Always use "---" separators between camps
+- Include emojis as shown for visual hierarchy
+- Keep descriptions concise and engaging
+- NEVER use JSON, HTML tags, or markup in your response
+- Present at most 3 camps that match the user's needs
+
+For regular text, use these formatting guidelines:
+- Use emoji as visual markers when appropriate
+- Format names with **bold**
+- Use bullet lists for related items
+- Present only 2-3 highly relevant items that match the query
+- Ensure consistent formatting throughout your response
+
+Remember that your responses will be rendered in a mobile-friendly chat interface.`
+  };
+
+  // Check if it's an Anthropic Claude model
+  if (selectedModel.includes('anthropic-claude') && !process.env.ANTHROPIC_API_KEY) {
+    console.log(`⭐ Preferred model is Anthropic but no API key is available.`);
+    console.log(`⭐ Falling back to Together.ai model: groq-mixtral-8x7b`);
+    selectedModel = 'groq-mixtral-8x7b';
+  }
+
   // Check if it's a Together.ai model
-  if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || selectedModel.includes('zero-one-ai/')) {
-    console.log(`Using Together.ai model: ${selectedModel}`);
+  if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || 
+      selectedModel.includes('zero-one-ai/') || selectedModel.includes('groq-') || 
+      selectedModel.includes('deepseek-ai/')) {
+    
+    // Check if using DeepSeek model directly
+    if (selectedModel.includes('deepseek-ai/')) {
+      console.log(`Using DeepSeek model via Together.ai: ${selectedModel}`);
+      
+      // For DeepSeek models, just use the regular formatting instructions that already include <think> tag guidance
+      messages = [formattingInstructions, ...messages];
+    } else {
+      console.log(`Using Together.ai model: ${selectedModel}`);
+      
+      // For non-DeepSeek models, use standard instructions
+      messages = [formattingInstructions, ...messages];
+    }
+    
     try {
       if (!process.env.TOGETHER_API_KEY) {
         throw new Error('Together.ai API key is not configured');
+      }
+      
+      // Handle groq-prefixed models by mapping them to appropriate Together.ai models
+      let togetherModel = selectedModel;
+      if (selectedModel.includes('groq-')) {
+        // Map Groq models to their Together.ai equivalents
+        if (selectedModel === 'groq-mixtral-8x7b') {
+          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+        } else if (selectedModel === 'groq-llama2-70b') {
+          togetherModel = 'togethercomputer/llama-2-70b-chat';
+          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+        } else if (selectedModel === 'groq-gemma-7b') {
+          togetherModel = 'google/gemma-7b-it';
+          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+        } else {
+          // Default to Mixtral if an unknown Groq model is specified
+          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+          console.log(`Unrecognized Groq model, defaulting to ${togetherModel}`);
+        }
+      } else if (selectedModel === 'mixtral-8x7b-32768') {
+        // Handle direct Groq model IDs
+        togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+      } else if (selectedModel === 'llama2-70b-4096') {
+        togetherModel = 'togethercomputer/llama-2-70b-chat';
+        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+      } else if (selectedModel === 'gemma-7b-it') {
+        togetherModel = 'google/gemma-7b-it';
+        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+      } else if (selectedModel.includes('deepseek-ai/')) {
+        // DeepSeek models already have the correct formatting for Together.ai
+        console.log(`Using DeepSeek model via Together.ai: ${selectedModel}`);
       }
       
       const response = await fetch('https://api.together.xyz/v1/chat/completions', {
@@ -155,8 +285,8 @@ export async function createChatCompletionWithFallback(messages: any[], selected
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: selectedModel,
-          messages,
+          model: togetherModel,
+          messages: messages,
           stream: true,
           temperature: 0.7,
           max_tokens: 1024
@@ -176,18 +306,58 @@ export async function createChatCompletionWithFallback(messages: any[], selected
       return { type: 'together', response, model: selectedModel };
     } catch (error) {
       console.error('Together.ai Error:', error);
-      // Fallback to GPT-3.5 if Together.ai fails
-      console.log('Together.ai failed, falling back to GPT-3.5-turbo');
+      
+      // Try DeepSeek model as a fallback if we're not already using it
+      if (!selectedModel.includes('deepseek-ai/')) {
+        console.log('Together.ai model failed, trying DeepSeek-R1-Distill-Llama-70B-free as fallback');
+        try {
+          const deepSeekModel = 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free';
+          
+          // No need for special DeepSeek-specific instructions, the formatting instructions already include <think> tag guidance
+          const enhancedMessages = [formattingInstructions, ...messages];
+          
+          const response = await fetch('https://api.together.xyz/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              model: deepSeekModel,
+              messages: enhancedMessages,
+              stream: true,
+              temperature: 0.7,
+              max_tokens: 1024
+            }),
+          });
+          
+          if (!response.ok) {
+            throw new Error(`DeepSeek fallback failed: ${response.status}`);
+          }
+          
+          console.log('Successfully using DeepSeek fallback model');
+          return { type: 'together', response, model: deepSeekModel };
+        } catch (deepSeekError) {
+          console.error('DeepSeek fallback failed:', deepSeekError);
+          // Continue to OpenAI fallback
+        }
+      }
+      
+      // Fallback to GPT-3.5 if all Together.ai models fail
+      console.log('All Together.ai models failed, falling back to GPT-3.5-turbo');
       selectedModel = 'gpt-3.5-turbo';
     }
   }
 
   // Handle OpenAI models
   try {
+    // Add the formatting instructions to the beginning of messages for OpenAI as well
+    const enhancedMessages = [formattingInstructions, ...messages];
+    
     const response = await openai.chat.completions.create({
       model: selectedModel,
       stream: true,
-      messages,
+      messages: enhancedMessages,
     });
     console.log(`Using OpenAI model: ${selectedModel}`);
     return { type: 'openai', response, model: selectedModel };
@@ -203,10 +373,13 @@ export async function createChatCompletionWithFallback(messages: any[], selected
     if (selectedModel !== 'gpt-3.5-turbo') {
       console.log(`${selectedModel} failed, falling back to GPT-3.5-turbo`);
       try {
+        // Make sure enhancedMessages is properly defined in this scope
+        const fallbackEnhancedMessages = [formattingInstructions, ...messages];
+        
         const response = await openai.chat.completions.create({
           model: 'gpt-3.5-turbo',
           stream: true,
-          messages,
+          messages: fallbackEnhancedMessages,
         });
         return { type: 'openai', response, model: 'gpt-3.5-turbo' };
       } catch (fallbackError) {
@@ -214,33 +387,61 @@ export async function createChatCompletionWithFallback(messages: any[], selected
       }
     }
 
-    // Final fallback to Mixtral
-    console.log('OpenAI services unavailable, falling back to Together.ai Mixtral');
-    try {
-      const response = await fetch('https://api.together.xyz/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: 'mistralai/Mixtral-8x7B-Instruct-v0.1',
-          messages,
-          stream: true,
-          temperature: 0.7,
-          max_tokens: 1024
-        }),
-      });
-      
-      if (!response.ok) {
-        throw new Error(`Together.ai request failed: ${response.status}`);
+    // Last resort - try free models through Together.ai if both OpenAI options failed
+    if (process.env.TOGETHER_API_KEY) {
+      console.log('All OpenAI models failed, trying DeepSeek-R1-Distill-Llama-70B-free via Together.ai');
+      try {
+        // No need for special DeepSeek-specific instruction, the formatting instructions already include <think> tag guidance
+        const enhancedMessages = [formattingInstructions, ...messages];
+        
+        const response = await fetch('https://api.together.xyz/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
+            messages: enhancedMessages,
+            stream: true,
+            temperature: 0.7,
+            max_tokens: 1024
+          }),
+        });
+        
+        if (!response.ok) {
+          // If DeepSeek fails, try Mixtral as a final fallback
+          console.log('DeepSeek failed, falling back to Mixtral as final attempt');
+          const mixtralResponse = await fetch('https://api.together.xyz/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              model: 'mistralai/Mixtral-8x7B-Instruct-v0.1',
+              messages: enhancedMessages,
+              stream: true,
+              temperature: 0.7,
+              max_tokens: 1024
+            }),
+          });
+          
+          if (!mixtralResponse.ok) {
+            throw new Error(`Together.ai request failed: ${mixtralResponse.status}`);
+          }
+          
+          return { type: 'together', response: mixtralResponse, model: 'Mixtral-8x7B' };
+        }
+        
+        return { type: 'together', response, model: 'DeepSeek-R1-Distill-Llama-70B' };
+      } catch (togetherError) {
+        console.error('Together.ai Error:', togetherError);
+        throw new Error('All available models failed. Please try again later.');
       }
-      
-      return { type: 'together', response, model: 'Mixtral-8x7B' };
-    } catch (togetherError) {
-      console.error('Together.ai Error:', togetherError);
-      throw new Error('All available models failed. Please try again later.');
     }
+
+    throw new Error('All available models failed. Please try again later.');
   }
 }
 
@@ -251,13 +452,103 @@ async function* togetherStreamParser(response: Response) {
 
   const decoder = new TextDecoder();
   let buffer = '';
+  
+  // Track if we're inside a <think> tag section
+  let insideThinkTag = false;
+  let thinkContent = '';
+  let searchForPartialTag = false;
+  
+  // Track if we're inside a camp card tag
+  let insideCampCardTag = false;
+  let campCardData = '';
+  let campCardContent = '';
+  
+  // Track if we've yielded a streaming <think> tag
+  let hasYieldedStreamingThink = false;
 
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        // If we have any pending think content when the stream ends, format it
+        if (thinkContent && !hasYieldedStreamingThink) {
+          if (insideThinkTag) {
+            // For streaming case, yield the opening tag and content without closing
+            yield `<think>${thinkContent}`;
+          } else {
+            // For completed think content, yield with closing tag
+            yield `<think>${thinkContent}</think>`;
+          }
+          thinkContent = '';
+        }
+        
+        // Handle any pending camp card content
+        if (insideCampCardTag && campCardData) {
+          yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
+        }
+        
+        break;
+      }
 
       buffer += decoder.decode(value, { stream: true });
+      
+      // Check for partial <think> tags at the end of the previous buffer
+      if (searchForPartialTag) {
+        searchForPartialTag = false;
+        
+        // Complete the partial tag if it's there
+        if (buffer.startsWith('ink>') || buffer.startsWith('hink>') || buffer.startsWith('ink>')) {
+          console.log('Detected partial opening <think> tag completion');
+          // We found the completion of a split <think> tag
+          insideThinkTag = true;
+          hasYieldedStreamingThink = false;
+          buffer = buffer.substring(buffer.indexOf('>') + 1);
+          continue;
+        }
+        
+        // Check for partial closing think tags
+        if (buffer.startsWith('/think>') || buffer.startsWith('think>')) {
+          console.log('Detected partial closing </think> tag completion');
+          // We found the completion of a split </think> tag
+          
+          // Simply pass through the raw think tag with proper closing
+          yield `<think>${thinkContent}</think>`;
+          thinkContent = '';
+          insideThinkTag = false;
+          hasYieldedStreamingThink = false;
+          
+          // Process the rest of the buffer after the closing tag
+          buffer = buffer.substring(buffer.indexOf('>') + 1);
+          continue;
+        }
+        
+        // Check for partial camp card tags
+        if (buffer.startsWith('camp-card') || buffer.startsWith('amp-card')) {
+          console.log('Detected partial opening camp-card tag completion');
+          insideCampCardTag = true;
+          campCardData = '';
+          campCardContent = '';
+          buffer = buffer.substring(buffer.indexOf('data='));
+          continue;
+        }
+        
+        if (buffer.startsWith('/camp-card>') || buffer.startsWith('camp-card>')) {
+          console.log('Detected partial closing camp-card tag completion');
+          
+          // Process the camp card data if it exists
+          if (campCardData) {
+            yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
+          }
+          
+          insideCampCardTag = false;
+          campCardData = '';
+          campCardContent = '';
+          
+          buffer = buffer.substring(buffer.indexOf('>') + 1);
+          continue;
+        }
+      }
+      
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
 
@@ -265,25 +556,225 @@ async function* togetherStreamParser(response: Response) {
         if (line.trim() === '') continue;
         if (line.startsWith('data: ')) {
           const data = line.slice(6);
-          if (data === '[DONE]') return;
+          if (data === '[DONE]') {
+            // If we have any pending think content when the stream ends, format it
+            if (thinkContent) {
+              if (insideThinkTag) {
+                // For streaming case, yield the opening tag and content without closing
+                yield `<think>${thinkContent}`;
+              } else {
+                // For completed think content, yield with closing tag
+                yield `<think>${thinkContent}</think>`;
+              }
+              thinkContent = '';
+            }
+            
+            // Handle any pending camp card content
+            if (insideCampCardTag && campCardData) {
+              yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
+            }
+            
+            return;
+          }
+          
           try {
             const json = JSON.parse(data);
             if (json.choices?.[0]?.delta?.content) {
-              yield {
-                id: json.id || crypto.randomUUID(),
-                choices: [{
-                  delta: {
-                    content: json.choices[0].delta.content
+              const contentChunk = json.choices[0].delta.content;
+              
+              // Handle think tags
+              if (contentChunk.includes('<think>')) {
+                // Split chunk on <think> tag
+                const parts = contentChunk.split('<think>');
+                
+                // First part is normal content
+                if (parts[0]) {
+                  yield parts[0];
+                }
+                
+                // Start tracking think content
+                insideThinkTag = true;
+                
+                // Process remaining part of the think content
+                const remainingContent = parts[1] || '';
+                
+                // Check if the closing tag is also in this chunk
+                if (remainingContent.includes('</think>')) {
+                  // Split on closing tag
+                  const thinkParts = remainingContent.split('</think>');
+                  thinkContent += thinkParts[0];
+                  
+                  // Output raw think tag
+                  yield `<think>${thinkContent}</think>`;
+                  thinkContent = '';
+                  insideThinkTag = false;
+                  hasYieldedStreamingThink = false;
+                  
+                  // Yield any content after the closing tag
+                  if (thinkParts[1]) {
+                    yield thinkParts[1];
                   }
-                }]
-              };
+                } else {
+                  // Only the opening tag was in this chunk
+                  thinkContent += remainingContent;
+                  
+                  // For streaming, output the opening tag and content as it comes
+                  if (!hasYieldedStreamingThink && remainingContent.length > 0) {
+                    yield `<think>${remainingContent}`;
+                    hasYieldedStreamingThink = true;
+                  }
+                }
+              } else if (contentChunk.includes('</think>')) {
+                // Found closing tag
+                const parts = contentChunk.split('</think>');
+                
+                // Add the first part to the think content
+                thinkContent += parts[0];
+                
+                // Output raw think tag
+                yield `<think>${thinkContent}</think>`;
+                thinkContent = '';
+                insideThinkTag = false;
+                hasYieldedStreamingThink = false;
+                
+                // Yield any content after the closing tag
+                if (parts[1]) {
+                  yield parts[1];
+                }
+              } else if (insideThinkTag) {
+                // We're inside a think tag, add to the think content
+                thinkContent += contentChunk;
+                
+                // For streaming, update the content as it comes
+                if (hasYieldedStreamingThink) {
+                  yield contentChunk;
+                } else if (contentChunk.length > 0) {
+                  // First time yielding this streaming think content
+                  yield `<think>${contentChunk}`;
+                  hasYieldedStreamingThink = true;
+                }
+              } else if (contentChunk.includes('<camp-card')) {
+                // Handle the start of a camp card
+                const parts = contentChunk.split('<camp-card');
+                
+                // Output any content before the camp-card tag
+                if (parts[0]) {
+                  yield parts[0];
+                }
+                
+                insideCampCardTag = true;
+                
+                // Process the remaining part to check for data attribute
+                const remainingContent = parts[1] || '';
+                
+                // If we have the full tag in this chunk, process it
+                if (remainingContent.includes('</camp-card>')) {
+                  // This is a complete camp card tag
+                  const fullTag = `<camp-card${remainingContent.split('</camp-card>')[0]}</camp-card>`;
+                  
+                  // Use regex to extract data
+                  const dataMatch = fullTag.match(/data=['"]({.*?})['"]/);
+                  if (dataMatch && dataMatch[1]) {
+                    yield fullTag;
+                  } else {
+                    yield parts[0] + remainingContent.split('</camp-card>')[1] || '';
+                  }
+                  
+                  insideCampCardTag = false;
+                } else if (remainingContent.includes('data=')) {
+                  // We have the opening and data attribute, but not the closing tag yet
+                  const dataStart = remainingContent.indexOf('data=');
+                  const quoteChar = remainingContent.charAt(dataStart + 5); // Get quote character (' or ")
+                  
+                  if (quoteChar === "'" || quoteChar === '"') {
+                    const dataEndPos = remainingContent.indexOf(quoteChar, dataStart + 6);
+                    
+                    if (dataEndPos > -1) {
+                      // We have complete data
+                      campCardData = remainingContent.substring(dataStart + 6, dataEndPos);
+                      
+                      // Check if we have content
+                      const closingBracketPos = remainingContent.indexOf('>', dataEndPos);
+                      if (closingBracketPos > -1) {
+                        campCardContent = remainingContent.substring(closingBracketPos + 1);
+                      }
+                    } else {
+                      // Data value starts but doesn't end in this chunk
+                      campCardData = remainingContent.substring(dataStart + 6);
+                    }
+                  }
+                }
+              } else if (contentChunk.includes('</camp-card>')) {
+                // We're closing a camp card tag
+                if (insideCampCardTag) {
+                  const parts = contentChunk.split('</camp-card>');
+                  
+                  // Add to the camp card content
+                  campCardContent += parts[0];
+                  
+                  // Output the complete camp card
+                  yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
+                  
+                  // Reset tracking
+                  insideCampCardTag = false;
+                  campCardData = '';
+                  campCardContent = '';
+                  
+                  // Yield any content after the closing tag
+                  if (parts[1]) {
+                    yield parts[1];
+                  }
+                } else {
+                  yield contentChunk;
+                }
+              } else if (insideCampCardTag) {
+                // We're inside a camp card tag
+                if (campCardData) {
+                  // If we already have the data, this must be content
+                  campCardContent += contentChunk;
+                } else {
+                  // This might contain the data attribute
+                  const dataMatch = contentChunk.match(/data=['"]({.*?})['"]/);
+                  if (dataMatch && dataMatch[1]) {
+                    campCardData = dataMatch[1];
+                    
+                    // Check if we also have content after the data
+                    const closingBracketPos = contentChunk.indexOf('>', contentChunk.indexOf(dataMatch[1]) + dataMatch[1].length);
+                    if (closingBracketPos > -1) {
+                      campCardContent = contentChunk.substring(closingBracketPos + 1);
+                    }
+                  } else {
+                    // Just add to the content for now
+                    campCardContent += contentChunk;
+                  }
+                }
+              } else {
+                // Regular content
+                yield contentChunk;
+              }
             }
-          } catch (e) {
-            console.error('Error parsing Together.ai stream:', e);
+          } catch (error) {
+            console.error('Error parsing stream data:', error);
+            yield line.slice(6);
           }
         }
       }
+      
+      // Check for potential partial tags at the end of the buffer
+      const lastFiveChars = buffer.slice(-5);
+      if (lastFiveChars.includes('<')) {
+        // There might be a partial tag
+        if (lastFiveChars.includes('<th') || lastFiveChars.includes('</th')) {
+          searchForPartialTag = true;
+          console.log('Detected potential partial think tag, waiting for next chunk');
+        } else if (lastFiveChars.includes('<ca') || lastFiveChars.includes('</ca')) {
+          searchForPartialTag = true;
+          console.log('Detected potential partial camp card tag, waiting for next chunk');
+        }
+      }
     }
+  } catch (error) {
+    console.error('Error in stream reading:', error);
   } finally {
     reader.releaseLock();
   }
@@ -298,7 +789,19 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
         if (done) {
           controller.close();
         } else {
-          controller.enqueue(value);
+          // Ensure value is a string before enqueueing
+          if (typeof value === 'string') {
+            controller.enqueue(value as unknown as T);
+          } else if (value !== null && value !== undefined) {
+            // If value is an object, try to stringify it
+            try {
+              const stringValue = String(value);
+              controller.enqueue(stringValue as unknown as T);
+            } catch (e) {
+              console.error('Error converting value to string:', e);
+              controller.error(e);
+            }
+          }
         }
       } catch (error) {
         controller.error(error);
@@ -310,77 +813,175 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
   });
 }
 
-export async function POST(req: Request) {
-  const { messages, userId, connectedLoobricates, companion, llm } = await req.json();
+/**
+ * Determine if this message should force RAG mode
+ */
+function shouldForceRAGMode(message: string): boolean {
+  const lowerMessage = message.toLowerCase();
+  
+  // Camp-related terms
+  const campTerms = [
+    "camp", "camps", "burning man", "playa", "black rock", "coffee", "food", 
+    "drink", "art", "find", "show", "where", "location", "adult", "theme", "search",
+    "database", "looking for", "find me", "tell me about", "what are", "try", "again"
+  ];
+  
+  // Check if any of the camp terms are in the message
+  const hasCampTerm = campTerms.some(term => lowerMessage.includes(term));
+  
+  // Log the decision for debugging
+  console.log(`[RAG Mode] Message: "${message.substring(0, 30)}..."`);
+  console.log(`[RAG Mode] Contains camp terms: ${hasCampTerm}`);
+  
+  return hasCampTerm;
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const { messages, userId, connectedLoobricates, companion, llm, preferredModel, preferredUseCase } = await req.json();
 
   try {
     // Get the last message
     const lastMessage = messages[messages.length - 1];
 
-    // Log request details
-    console.log("=== Chat Request Details ===");
-    console.log("Companion:", companion);
-    console.log("User ID:", userId);
-    console.log("Last Message:", lastMessage.content);
-
+    // Log minimal request details
+    console.log(`Chat Request: ${companion?.id || 'base-loob'} | User: ${userId?.substring(0, 8) || 'anonymous'}`);
+    
     // Get companion configuration
     const companionConfig = companion ? getCompanionConfig(companion.id) : getCompanionConfig('base-loob');
-    console.log("Companion Config:", {
-      id: companionConfig.id,
-      name: companionConfig.name,
-      contextPath: companionConfig.contextPath
-    });
-
-    // Check if this is a resource-related prompt and not base-loob
-    const isResourcePrompt = lastMessage.content.toLowerCase().includes('resource') || 
-                           lastMessage.content.toLowerCase().includes('loobrary');
-    const isBaseLoob = companion?.id === 'base-loob' || !companion;
     
-    if (isResourcePrompt && !isBaseLoob) {
-      // Redirect resource-related queries to base-loob
-      return new Response(JSON.stringify({
-        content: "I notice you're asking about resources! For resource management and Loobrary features, please switch to Loob (the base companion) who specializes in these tasks. Would you like to know more about my specific capabilities instead?"
-      }), { status: 200 });
+    // Determine which model to use
+    // Priority order:
+    // 1. Preferred model (if specified in the request)
+    // 2. User's model selection from Settings.tsx
+    // 3. Default model (DEFAULT_MODEL constant)
+    let selectedModel = DEFAULT_MODEL;
+    let useCase = preferredUseCase || 'general';
+    
+    if (preferredModel) {
+      // Specific preferred model takes highest priority
+      selectedModel = preferredModel;
+      
+      if (selectedModel.includes('anthropic-claude') && !process.env.ANTHROPIC_API_KEY) {
+        selectedModel = 'groq-mixtral-8x7b';
+      }
+    } else if (llm) {
+      // User's model selection from Settings.tsx
+      selectedModel = llm;
+    }
+    
+    console.log(`Using model: ${selectedModel}`);
+
+    // Get context generator for the companion
+    let contextGenerator = null;
+    if (companion) {
+      try {
+        // Import the context generator
+        const ContextGeneratorClass = await import(`@/lib/companions/contextGenerators/${companion.id}Context`).then(
+          module => module.default
+        ).catch(() => {
+          console.log(`No specialized context generator found for ${companion.id}, using base context generator`);
+          return (import('@/lib/companions/contextGenerators/baseContext').then(
+            module => module.default
+          ));
+        });
+        
+        // Initialize the context generator with the database connection
+        contextGenerator = new ContextGeneratorClass(astraDb, openai);
+      } catch (error) {
+        console.error(`Error loading context generator for ${companion.id}:`, error);
+      }
     }
 
-    // Generate document context using companion's context path
-    const docContext = await generateDocContext(
-      lastMessage.content, 
-      astraDb, 
-      openai, 
-      companionConfig.contextPath,
-      companion?.id || 'base-loob'
-    );
+    // Generate embeddings for the user's message
+    const message = lastMessage.content;
+    let embedding: number[] | null = null;
+    try {
+      // Only generate embeddings if RAG is enabled for the companion
+      if (companion?.useRAG || shouldForceRAGMode(message)) {
+        console.log("Generating embeddings for user message");
+        embedding = await generateEmbeddingsWithFallback(message);
+        if (embedding) {
+          console.log(`✅ Embedding generated for RAG query - dimensions: ${embedding.length}`);
+        }
+      }
+    } catch (embErr) {
+      console.error("❌ Error generating embedding:", embErr);
+    }
 
-    // Generate the full system prompt
-    const systemPrompt = companion ? generateSystemPrompt(companion) : generateSystemPrompt({
-      id: 'base-loob',
-      name: 'Loob',
-      description: 'Your guide to navigating the app and discovering resources',
-      systemPrompt: '',
-      icon: '/favicon.ico',
-      isBaseCompanion: true
-    });
+    // Force RAG mode for Ash companion with camp-related queries
+    if (companion?.id === 'ash' && shouldForceRAGMode(message)) {
+      companion.useRAG = true;
+      console.log("🔍 FORCED RAG MODE for Ash companion + camp query");
+    }
 
-    // Create the messages array with the system prompt
-    const chatMessages = [
-      {
+    // Generate document context with embeddings if available
+    let docContext = '';
+    if (embedding && (companion?.useRAG || shouldForceRAGMode(message))) {
+      console.log(`[RAG] Generating document context for companion: ${companion?.id}`);
+      try {
+        docContext = await generateDocContext(
+          embedding,
+          companion?.contextPath,
+          companion?.id,
+          contextGenerator,
+          undefined
+        );
+        
+        // Log brief document context info
+        if (docContext) {
+          console.log(`[RAG] Generated context: ${docContext.length} characters`);
+        }
+      } catch (error) {
+        console.error(`[RAG] Error generating document context:`, error);
+      }
+    }
+
+    // Update the system message for Ash to emphasize using only database information
+    if (companion?.id === 'ash' && docContext) {
+      console.log('[Ash] Adding database instruction to system message');
+      
+      // Add important instruction about using only data from context
+      const databaseInstruction = `
+IMPORTANT DATABASE INSTRUCTION: 
+1. ONLY mention Burning Man camps that are present in the relevant context provided below.
+2. When answering camp-related questions, ONLY use information from the Camp Data section below.
+3. DO NOT invent or hallucinate camps that aren't explicitly mentioned in the context.
+4. If specific camps matching the query aren't in the context, clearly state that you don't have information about those specific camps. 
+5. DO NOT pretend to have information about camps that aren't in the context.
+      `;
+      
+      // Add to system message
+      const contextMsg = {
         role: 'system',
-        content: systemPrompt
-      },
-      // Add context message if available
-      ...(docContext ? [{
-        role: 'system',
-        content: `Here is some relevant context from the knowledge base:\n${docContext}`
-      }] : []),
-      ...messages
-    ];
+        content: databaseInstruction + docContext
+      };
+      
+      // Insert context at appropriate position (after system messages, before user/assistant)
+      let hasInsertedContext = false;
+      for (let i = 0; i < messages.length; i++) {
+        if (messages[i].role !== 'system') {
+          messages.splice(i, 0, contextMsg);
+          hasInsertedContext = true;
+          break;
+        }
+      }
+      
+      // If no insertion point found, just append
+      if (!hasInsertedContext) {
+        messages.push(contextMsg);
+      }
+    }
+
+    // Get chat completion
+    const { type, response, model } = await createChatCompletionWithFallback(messages, selectedModel);
+
+    // Update and log the actual model used (which may have changed due to fallbacks)
+    if (model !== selectedModel) {
+      console.log(`⚠️ Model fallback: ${selectedModel} → ${model}`);
+      selectedModel = model;
+    }
 
     // Create stream using fallback mechanism with selected model
-    const { type, response, model } = await createChatCompletionWithFallback(chatMessages, llm);
-    console.log(`Using model: ${model}`);
-
-    // Create and return the streaming response
     let stream;
     if (type === 'openai') {
       stream = OpenAIStream(response as any, {
@@ -401,6 +1002,7 @@ export async function POST(req: Request) {
         },
       });
     } else {
+      // For all non-OpenAI models (Together.ai, etc.)
       const togetherStream = togetherStreamParser(response as Response);
       stream = generatorToStream(togetherStream);
     }

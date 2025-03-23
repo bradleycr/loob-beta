@@ -16,7 +16,7 @@ import { NFCReader } from "../components/NFCReader";
 import { AddEntry } from "../components/AddEntry";
 import { LoobricateProfile } from "../components/LoobricateProfile";
 import "./globals.css";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
 import Head from 'next/head';
 import { CompanionSelection } from "../components/CompanionSelection";
 import { cn } from "../lib/utils";
@@ -25,6 +25,15 @@ const inter = Inter({ subsets: ['latin'] });
 const spaceGrotesk = Space_Grotesk({ 
   subsets: ['latin'],
   variable: '--font-primary'
+});
+const comfortaa = Comfortaa({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-loob',
+  display: 'swap',
+  fallback: ['Quicksand', 'Outfit', 'Nunito', 'Varela Round', 'sans-serif'],
+  preload: true,
+  adjustFontFallback: true
 });
 
 export default function RootLayout({
@@ -233,7 +242,7 @@ export default function RootLayout({
   }, [view]);
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${spaceGrotesk.variable} ${comfortaa.variable}`}>
       <Head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

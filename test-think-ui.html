@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thinking UI Test</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem;
+      background-color: #f9fafb;
+      color: #1e293b;
+    }
+    
+    h1 {
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 0.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    .example {
+      background-color: white;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+
+    .example h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #3b82f6;
+    }
+
+    .talk-bubble {
+      position: relative;
+      border-radius: 1rem;
+      max-width: 90%;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .talk-bubble.agent {
+      background-color: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      color: #1E293B;
+      margin-right: auto;
+      margin-left: 0;
+      padding: 1rem 1.5rem;
+      max-width: 85%;
+    }
+
+    .talk-bubble.user {
+      background-color: #F0F4F9;
+      color: #1E293B;
+      margin-left: auto;
+      margin-right: 0;
+      padding: 1rem 1.5rem;
+    }
+
+    /* Thinking content styles */
+    .thinking-content {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      margin: 1rem 0;
+      overflow: hidden;
+    }
+
+    .thinking-content-summary {
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 500;
+      color: #1e293b;
+      user-select: none;
+    }
+
+    .thinking-content-summary:hover {
+      background-color: #f1f5f9;
+    }
+
+    .thinking-content-summary::after {
+      content: '▼';
+      font-size: 0.75rem;
+      transition: transform 0.2s;
+    }
+
+    .thinking-content.collapsed .thinking-content-summary::after {
+      transform: rotate(-90deg);
+    }
+
+    .thinking-content-detail {
+      padding: 1rem;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.9rem;
+      color: #475569;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    .thinking-content.collapsed .thinking-content-detail {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Thinking UI Test</h1>
+  
+  <div class="container">
+    <div class="example">
+      <h2>Example 1: Simple thinking content</h2>
+      <div class="talk-bubble agent">
+        <p>Here's my answer to your question.</p>
+        
+        <div class="thinking-content collapsed">
+          <div class="thinking-content-summary" onclick="this.parentElement.classList.toggle('collapsed')">
+            DeepSeek's Thinking Process
+          </div>
+          <div class="thinking-content-detail">
+Let me think about this problem step by step:
+1. First, I need to understand what the user is asking
+2. Then, I'll gather relevant information
+3. Finally, I'll formulate a clear and concise answer
+
+This seems like a question about JavaScript, so I'll focus on ES6 features.
+          </div>
+        </div>
+        
+        <p>The solution involves using array methods like <code>map()</code> and <code>filter()</code>.</p>
+      </div>
+    </div>
+    
+    <div class="example">
+      <h2>Example 2: More complex thinking content with code</h2>
+      <div class="talk-bubble agent">
+        <p>To solve this problem, you should use the following approach:</p>
+        
+        <div class="thinking-content collapsed">
+          <div class="thinking-content-summary" onclick="this.parentElement.classList.toggle('collapsed')">
+            DeepSeek's Thinking Process
+          </div>
+          <div class="thinking-content-detail">
+This is a classic sorting problem. Let me analyze the time complexity:
+
+For a brute force approach:
+- We would need to check all possible pairs
+- That would be O(n²) time complexity
+- Space complexity would be O(1)
+
+For an optimized approach:
+- We can use a hash map to store values
+- This gives us O(n) time complexity
+- But increases space complexity to O(n)
+
+Let me code the optimized solution:
+
+```javascript
+function findPairs(nums, target) {
+  const seen = new Map();
+  const result = [];
+  
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    
+    if (seen.has(complement)) {
+      result.push([nums[i], complement]);
+    }
+    
+    seen.set(nums[i], i);
+  }
+  
+  return result;
+}
+```
+
+This should work for most cases, but I need to check for edge cases:
+- Empty array
+- No valid pairs
+- Duplicate values
+
+Let me modify the code to handle these cases.
+          </div>
+        </div>
+        
+        <p>Here's the solution:</p>
+        <pre><code>function findPairs(nums, target) {
+  const seen = new Map();
+  const result = [];
+  
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    
+    if (seen.has(complement)) {
+      result.push([nums[i], complement]);
+    }
+    
+    seen.set(nums[i], i);
+  }
+  
+  return result;
+}</code></pre>
+        
+        <p>This solution has O(n) time complexity and O(n) space complexity.</p>
+      </div>
+    </div>
+    
+    <div class="example">
+      <h2>Example 3: Expanded by default</h2>
+      <div class="talk-bubble agent">
+        <p>Here's my analysis of the problem:</p>
+        
+        <div class="thinking-content">
+          <div class="thinking-content-summary" onclick="this.parentElement.classList.toggle('collapsed')">
+            DeepSeek's Thinking Process
+          </div>
+          <div class="thinking-content-detail">
+This is a short thinking process that should be visible by default.
+It contains important context that the user might want to see immediately.
+          </div>
+        </div>
+        
+        <p>The key insight is to break down the problem into smaller parts.</p>
+      </div>
+    </div>
+    
+    <div class="example">
+      <h2>Example 4: User message (no thinking content)</h2>
+      <div class="talk-bubble user">
+        <p>How do I implement a binary search tree in JavaScript?</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Add a toggle on click to all thinking content summaries
+    document.querySelectorAll('.thinking-content-summary').forEach(summary => {
+      summary.addEventListener('click', () => {
+        const container = summary.parentElement;
+        container.classList.toggle('collapsed');
+      });
+    });
+  </script>
+</body>
+</html> 

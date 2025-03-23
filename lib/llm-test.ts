@@ -50,17 +50,17 @@ export const testLLMConfiguration = async (model: string): Promise<LLMTestResult
       };
     }
     
-    // Together.ai models
+    // Together.ai models (including DeepSeek)
     else {
-      const response = await fetch('https://api.together.xyz/inference', {
+      const response = await fetch('https://api.together.xyz/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           model,
-          prompt: 'Simple test: Say "Hello from Together.ai!"',
+          messages: [{ role: 'user', content: 'Simple test: Say "Hello from Together.ai!"' }],
           max_tokens: 10,
           temperature: 0.7,
         }),
@@ -72,17 +72,29 @@ export const testLLMConfiguration = async (model: string): Promise<LLMTestResult
 
       await response.json();
       
+      // Determine if this is a DeepSeek model
+      const isDeepSeek = model.includes('deepseek-ai');
+      
       return {
-        provider: 'Together.ai',
+        provider: isDeepSeek ? 'DeepSeek (via Together.ai)' : 'Together.ai',
         model,
         success: true,
         responseTime: Date.now() - startTime
       };
     }
   } catch (error) {
+    // Determine provider based on model name for error reporting
+    let provider = 'Together.ai';
+    if (model.startsWith('groq-')) {
+      provider = 'Groq';
+    } else if (model.startsWith('gpt-')) {
+      provider = 'OpenAI';
+    } else if (model.includes('deepseek-ai')) {
+      provider = 'DeepSeek (via Together.ai)';
+    }
+    
     return {
-      provider: model.startsWith('groq-') ? 'Groq' : 
-               model.startsWith('gpt-') ? 'OpenAI' : 'Together.ai',
+      provider,
       model,
       success: false,
       responseTime: Date.now() - startTime,

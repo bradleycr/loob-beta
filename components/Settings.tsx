@@ -19,7 +19,8 @@ interface Props {
   llm: string;
   useRag?: boolean;
   similarityMetric?: any;
-  setConfiguration?: (useRag: boolean, llm: string, similarityMetric: any) => void;
+  showThinking?: boolean;
+  setConfiguration?: (useRag: boolean, llm: string, similarityMetric: any, showThinking: boolean) => void;
 }
 
 // Update SmorgasbordItem interface
@@ -51,6 +52,10 @@ export const Settings: React.FC<Props> = ({
   isOpen,
   onClose,
   llm,
+  useRag = true,
+  similarityMetric = "cosine",
+  showThinking = false,
+  setConfiguration,
 }) => {
   const {
     connectedLoobricates = [],
@@ -59,6 +64,9 @@ export const Settings: React.FC<Props> = ({
   } = useGlobalState();
 
   const [selectedLlm, setSelectedLlm] = useState(llm);
+  const [selectedUseRag, setSelectedUseRag] = useState(useRag);
+  const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
+  const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
   const [showStickDashboard, setShowStickDashboard] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('general');
   const [showJoinInfo, setShowJoinInfo] = useState(false);
@@ -211,9 +219,16 @@ export const Settings: React.FC<Props> = ({
 
   useEffect(() => {
     if (isOpen) {
+      // Sync all settings with current props when modal opens
       setSelectedLlm(llm);
+      setSelectedUseRag(useRag);
+      setSelectedSimilarityMetric(similarityMetric);
+      
+      // Debug log
+      console.log('Settings opened, received showThinking value:', showThinking);
+      setSelectedShowThinking(showThinking);
     }
-  }, [isOpen, llm]);
+  }, [isOpen, llm, useRag, similarityMetric, showThinking]);
 
   const llmOptions = [
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
@@ -221,14 +236,43 @@ export const Settings: React.FC<Props> = ({
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
     { id: 'yi-34b-chat', label: "Yi 34B Chat", value: "zero-one-ai/Yi-34B-Chat" },
     { id: 'llama-2-13b', label: "Llama 2 13B", value: "togethercomputer/llama-2-13b-chat" },
-    { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "mixtral-8x7b-32768" },
-    { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "llama2-70b-4096" },
-    { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "gemma-7b-it" }
+    { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "groq-mixtral-8x7b" },
+    { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "groq-llama2-70b" },
+    { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "groq-gemma-7b" },
+    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" }
   ];
 
   const handleSave = () => {
-    // Save LLM selection to localStorage for persistence
-    localStorage.setItem('selectedLlm', selectedLlm);
+    // Debug logs
+    console.log('Saving settings:', {
+      llm: selectedLlm,
+      useRag: selectedUseRag,
+      similarityMetric: selectedSimilarityMetric,
+      showThinking: selectedShowThinking
+    });
+
+    // Update localStorage with the current values
+    localStorage.setItem('llm', selectedLlm);
+    localStorage.setItem('useRag', String(selectedUseRag));
+    localStorage.setItem('similarityMetric', selectedSimilarityMetric);
+    localStorage.setItem('showThinking', String(selectedShowThinking));
+    console.log('Saved showThinking to localStorage:', String(selectedShowThinking), 'as string, value:', selectedShowThinking);
+
+    // Check what was actually saved to localStorage
+    const savedValue = localStorage.getItem('showThinking');
+    console.log('Verified localStorage value after save:', savedValue);
+
+    // Trigger a storage event for other components to detect the change
+    window.dispatchEvent(new Event('storage'));
+    console.log('Dispatched storage event');
+
+    // Call the configuration setter if provided
+    if (setConfiguration) {
+      console.log('Calling setConfiguration with showThinking:', selectedShowThinking);
+      setConfiguration(selectedUseRag, selectedLlm, selectedSimilarityMetric, selectedShowThinking);
+    }
+
+    // Close the settings modal
     onClose();
   };
 
@@ -488,6 +532,37 @@ export const Settings: React.FC<Props> = ({
               />
               <div className="mt-3 text-sm text-gray-400">
                 Select the LLM model to use for chat interactions. Changes will take effect after saving.
+              </div>
+            </div>
+
+            <div className="bg-gray-800 p-4 rounded-md">
+              <h3 className="text-lg font-medium mb-3">Thinking Toggle</h3>
+              <div className="toggle-switch">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={selectedShowThinking}
+                    onChange={(e) => {
+                      const newValue = e.target.checked;
+                      console.log('Toggling showThinking to:', newValue, 'Previous value:', selectedShowThinking);
+                      
+                      // Explicitly set as boolean to ensure consistency
+                      setSelectedShowThinking(Boolean(newValue));
+                      
+                      // For immediate visual feedback, also update localStorage
+                      // This doesn't replace the need for handleSave, but helps with debugging
+                      localStorage.setItem('showThinking', String(newValue));
+                      console.log('Temporary localStorage update for UI feedback:', String(newValue));
+                    }}
+                  />
+                  <span className="slider round"></span>
+                </label>
+                <span className="toggle-label">
+                  {selectedShowThinking ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+              <div className="mt-3 text-sm text-gray-400">
+                Show model reasoning in collapsible sections. Only affects models that use thinking tags like DeepSeek.
               </div>
             </div>
           </div>

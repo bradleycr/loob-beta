@@ -28,40 +28,33 @@ export const Header: React.FC<HeaderProps> = ({
   
   // Add state for settings modal
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [selectedLlm, setSelectedLlm] = useState<string>('gpt-3.5-turbo');
   
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
   
-  // Check if we're on mobile when component mounts and when window resizes
+  // Update the selected LLM when settings are opened
+  useEffect(() => {
+    if (isSettingsOpen && typeof window !== 'undefined') {
+      setSelectedLlm(localStorage.getItem('llm') || 'gpt-3.5-turbo');
+    }
+  }, [isSettingsOpen]);
+
   useEffect(() => {
     const checkIfMobile = () => {
-      const isMobileWidth = window.innerWidth < 768;
-      const hasMobileClass = document.body.classList.contains('mobile-view');
-      setIsMobile(isMobileWidth || hasMobileClass);
+      setIsMobile(window.innerWidth < 640);
     };
     
-    // Initial check
-    checkIfMobile();
+    // Set the correct mobile state
+    if (typeof window !== 'undefined') {
+      checkIfMobile();
+      window.addEventListener('resize', checkIfMobile);
+    }
     
-    // Add event listener for window resize
-    window.addEventListener('resize', checkIfMobile);
-    
-    // Create a MutationObserver to watch for class changes on body
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.attributeName === 'class') {
-          checkIfMobile();
-        }
-      });
-    });
-    
-    // Start observing the body for class changes
-    observer.observe(document.body, { attributes: true });
-    
-    // Cleanup
     return () => {
-      window.removeEventListener('resize', checkIfMobile);
-      observer.disconnect();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', checkIfMobile);
+      }
     };
   }, []);
   
@@ -170,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         useRag={true} // Default to true since you mentioned RAG is always on
-        llm="gpt-4" // Default LLM
+        llm={selectedLlm}
         similarityMetric="cosine" // Default similarity metric
         setConfiguration={() => {}} // Empty function since you don't need this anymore
       />

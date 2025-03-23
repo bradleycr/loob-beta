@@ -1,0 +1,447 @@
+/* CollapsibleThinking.css */
+.thinking-content-wrapper {
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+}
+
+/* Dark theme support */
+@media (prefers-color-scheme: dark) {
+  .thinking-content-wrapper {
+    background-color: rgba(30, 41, 59, 0.5);
+    border-color: rgba(71, 85, 105, 0.5);
+  }
+}
+
+/* Trigger styling */
+.thinking-trigger {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.thinking-trigger:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.thinking-trigger.open {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  font-weight: bold;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: #64748b;
+}
+
+.trigger-text {
+  font-weight: 500;
+}
+
+/* Content area styling */
+.thinking-details {
+  padding: 1rem;
+  color: #334155;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.thinking-details p {
+  margin-bottom: 0.75rem;
+}
+
+.thinking-details code {
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.9em;
+}
+
+.thinking-details pre {
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 1rem;
+  border-radius: 0.25rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.thinking-details pre code {
+  background-color: transparent;
+  padding: 0;
+}
+
+/* For code blocks */
+.thinking-details .hljs {
+  background-color: rgba(0, 0, 0, 0.05) !important;
+  padding: 1rem;
+}
+
+/* Mobile optimizations */
+@media (max-width: 640px) {
+  .thinking-content-wrapper {
+    margin: 0.75rem 0;
+  }
+  
+  .thinking-trigger {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.85rem;
+  }
+  
+  .thinking-details {
+    padding: 0.75rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Agent-specific styling */
+.talk-bubble.agent .thinking-content-wrapper {
+  background-color: rgba(30, 41, 59, 0.4);
+  border-color: rgba(71, 85, 105, 0.4);
+}
+
+.talk-bubble.agent .thinking-trigger {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.talk-bubble.agent .thinking-trigger:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.talk-bubble.agent .thinking-details {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.talk-bubble.agent .thinking-details code {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.talk-bubble.agent .thinking-details pre {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+/* Animation styles */
+.thinking-collapsible {
+  transition: all 0.3s ease-in-out;
+}
+
+/* Override react-collapsible default styles */
+.Collapsible {
+  width: 100%;
+}
+
+.Collapsible__contentInner {
+  padding: 0;
+}
+
+.collapsible-thinking-wrapper {
+  margin: 10px 0;
+  width: 100%;
+}
+
+.collapsible-thinking-container {
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: rgba(100, 100, 100, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.collapsible-thinking-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border: none;
+  background-color: rgba(60, 60, 60, 0.4);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  text-align: left;
+  transition: background-color 0.2s;
+}
+
+.collapsible-thinking-trigger:hover {
+  background-color: rgba(80, 80, 80, 0.4);
+}
+
+.collapsible-thinking-trigger.streaming {
+  background-color: rgba(60, 80, 100, 0.6);
+  color: rgba(255, 255, 255, 1);
+  border-left: 3px solid #64b5f6;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    background-color: rgba(60, 80, 100, 0.6);
+  }
+  50% {
+    background-color: rgba(80, 100, 120, 0.6);
+  }
+  100% {
+    background-color: rgba(60, 80, 100, 0.6);
+  }
+}
+
+.thinking-icon {
+  margin-right: 8px;
+  font-size: 1rem;
+}
+
+.thinking-expand-icon {
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.collapsible-thinking-content {
+  overflow: hidden;
+  background-color: rgba(50, 50, 50, 0.3);
+}
+
+.thinking-content-inner {
+  padding: 15px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.thinking-content-inner.streaming {
+  border-left: 3px solid #64b5f6;
+}
+
+/* CSS for blinking cursor in streaming thinking content */
+.thinking-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background-color: #64b5f6;
+  margin-left: 2px;
+  vertical-align: middle;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.view-in-modal-button {
+  display: block;
+  margin: 5px 15px 15px auto;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  background-color: rgba(80, 80, 80, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.view-in-modal-button:hover {
+  background-color: rgba(100, 100, 100, 0.5);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Modal styling */
+.thinking-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.thinking-modal {
+  width: 80%;
+  max-width: 800px;
+  max-height: 90vh;
+  background-color: #1e1e1e;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.thinking-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: #252525;
+}
+
+.thinking-modal-header h3 {
+  margin: 0;
+  color: white;
+}
+
+.thinking-modal-close {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.thinking-modal-close:hover {
+  color: white;
+}
+
+.thinking-modal-content {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.6;
+}
+
+.thinking-modal-content pre {
+  background-color: #2d2d2d;
+  padding: 15px;
+  border-radius: 5px;
+  overflow-x: auto;
+}
+
+.thinking-modal-content code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.9em;
+  background-color: rgba(100, 100, 100, 0.2);
+  padding: 3px 5px;
+  border-radius: 3px;
+}
+
+.thinking-content-inner pre code {
+  background-color: transparent;
+  padding: 0;
+}
+
+/* Make thinking components more prominent */
+.thinking-components-container {
+  margin-bottom: 20px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Show a small marker when collapsed for thinking components */
+.collapsible-thinking-container:not(.expanded)::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 100%;
+  background-color: #64b5f6;
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .collapsible-thinking-container {
+    background-color: rgba(110, 132, 220, 0.1);
+    border-color: rgba(110, 132, 220, 0.2);
+  }
+  
+  .collapsible-thinking-trigger {
+    background-color: rgba(110, 132, 220, 0.2);
+    color: rgba(180, 190, 255, 0.9);
+  }
+  
+  .collapsible-thinking-trigger:hover {
+    background-color: rgba(110, 132, 220, 0.3);
+  }
+  
+  .thinking-content-inner {
+    color: rgba(255, 255, 255, 0.8);
+  }
+  
+  .thinking-content-inner code,
+  .thinking-content-inner pre {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+  
+  .view-in-modal-button {
+    background-color: rgba(110, 132, 220, 0.2);
+    border-color: rgba(110, 132, 220, 0.3);
+    color: rgba(180, 190, 255, 0.9);
+  }
+  
+  .view-in-modal-button:hover {
+    background-color: rgba(110, 132, 220, 0.3);
+  }
+  
+  .thinking-modal {
+    background-color: #1e1e1e;
+    color: rgba(255, 255, 255, 0.9);
+  }
+  
+  .thinking-modal-header {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+  
+  .thinking-modal-header h3 {
+    color: rgba(180, 190, 255, 0.9);
+  }
+  
+  .thinking-modal-close {
+    color: rgba(255, 255, 255, 0.6);
+  }
+  
+  .thinking-modal-close:hover {
+    color: rgba(255, 255, 255, 0.9);
+  }
+}
+
+/* Mobile responsiveness */
+@media (max-width: 640px) {
+  .thinking-modal {
+    width: 95%;
+    max-height: 80vh;
+  }
+  
+  .thinking-modal-header {
+    padding: 12px;
+  }
+  
+  .thinking-modal-content {
+    padding: 12px;
+    font-size: 0.9rem;
+  }
+  
+  .collapsible-thinking-trigger {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+  
+  .thinking-content-inner {
+    padding: 12px;
+    font-size: 0.85rem;
+  }
+} 
