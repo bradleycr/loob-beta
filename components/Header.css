@@ -13,6 +13,7 @@
   z-index: 100;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px); /* For Safari */
 }
 
 /* Left Icons Section */
@@ -163,7 +164,7 @@
   }
 }
 
-/* Mobile Bottom Navigation Bar - Fixed version */
+/* Mobile Bottom Navigation Bar - Enhanced iOS compatibility */
 @media screen and (max-width: 767px) {
   .header-container {
     position: fixed !important;
@@ -177,12 +178,15 @@
     height: var(--footer-height, 4rem) !important;
     padding: 0.5rem var(--side-padding, 1rem) !important;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
-    z-index: var(--z-index-header, 9000) !important;
+    z-index: 9999 !important; /* Highest z-index to ensure visibility */
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
     background-color: var(--background-primary, #0F0F0F) !important;
     backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important; /* For Safari */
+    /* iOS-specific fix for safe areas */
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   
   /* Mobile-specific styles for the header components */
@@ -212,12 +216,15 @@
   }
 }
 
-/* Mobile body adjustments - Fixed version */
+/* Mobile body adjustments - Enhanced iOS compatibility */
 @media screen and (max-width: 767px) {
+  /* Set padding to account for the bottom bar */
   body {
     padding-top: 0 !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
     overflow-x: hidden !important;
+    /* iOS viewport height fix */
+    min-height: -webkit-fill-available !important;
   }
   
   /* Adjust main container spacing */
@@ -226,18 +233,68 @@
   .app-content,
   .content-container {
     margin-top: 0 !important;
-    margin-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + 1rem) !important;
+    margin-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
   }
   
   /* Make sure the bottom bar is visible in all circumstances */
   html, body, #__next, .app-container {
     min-height: 100% !important;
+    height: 100% !important;
     overflow-x: hidden !important;
+    position: relative !important;
   }
 
   .main-content {
-    padding-bottom: calc(var(--footer-height, 4rem) + 1.5rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1.5rem) !important;
+  }
+  
+  /* Add iOS safe area support explicitly */
+  :root {
+    --footer-height: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* iOS viewport height fix - helps with mobile browsers */
+@supports (-webkit-touch-callout: none) {
+  /* iOS-specific bottom navigation styling */
+  .header-container {
+    /* iOS Safari specific fix for bottom bar positioning */
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    z-index: 9999 !important;
+    height: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0.5rem) !important;
+    background-color: rgba(15, 15, 15, 0.95) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+  }
+  
+  html {
+    height: -webkit-fill-available !important;
+  }
+  
+  body {
+    min-height: -webkit-fill-available !important;
+  }
+  
+  /* Fix for safe area on iPhone X and newer */
+  .content-safe-area {
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+  
+  /* Fix for floating keyboard issues */
+  .keyboard-aware {
+    padding-bottom: 20vh !important;
+  }
+  
+  /* Add specific fix for companion manager and modals */
+  .companion-manager-container,
+  .modal-container {
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 }
 
