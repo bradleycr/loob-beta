@@ -8,14 +8,17 @@
   justify-content: center;
   height: 100vh;
   background-color: transparent; /* Set to transparent */
+  font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
 }
 
 /* Form Container */
 .formContainer {
   background-color: transparent; /* Set to transparent */
-  border-radius: 10px;
+  border-radius: var(--radius-lg, 12px);
   padding: 20px;
   box-shadow: none; /* Remove shadow for full transparency */
+  max-width: 400px;
+  width: 90%;
 }
 
 /* Title and Subtitle Styles */
@@ -32,11 +35,33 @@
 }
 
 .mainTitle {
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
   margin-bottom: 10px; /* Space below the main title */
+  font-weight: 700;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Animation for gradient shift */
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 .superSubtitle {
   margin-bottom: 15px; /* Space below the subtitle */
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
 /* Input Fields */
@@ -44,53 +69,68 @@
   width: 100%;
   padding: 12px;
   margin-bottom: 20px; /* Increased space between input fields */
-  border: 1px solid #ffb48f; /* Thin border color */
-  border-radius: 8px;
-  background: transparent; /* Keep background transparent */
-  color: #f3f3f3;
-  transition: border-color 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1); /* Match global style */
+  border-radius: var(--radius-md, 8px);
+  background: rgba(255, 255, 255, 0.05); /* Match global style */
+  color: var(--text-primary, #FFFFFF);
+  transition: var(--transition-normal, 0.3s ease);
 }
 
 .signupScreen .inputField:focus {
-  border-color: #ff9f7f; /* Focus color */
+  border-color: #f9a8d4; /* pink-300 */
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2); /* pink-300 with opacity */
 }
 
 /* Button Group */
 .buttonGroup {
   display: flex;
-  flex-direction: column;
+  flex-direction: row; /* Changed to row for side-by-side buttons */
   gap: 10px;
+  justify-content: space-between; /* Space between buttons */
+  width: 100%;
 }
 
-/* Action Button */
+/* Action Button with Dynamic Gradient */
 .actionButton {
-  padding: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  background: linear-gradient(45deg, #ff9f7f, #ff7e79);
-  color: white;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold, 600);
+  color: #1a1a1a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full, 9999px);
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.3s ease, box-shadow 0.3s ease;
+  transition: var(--transition-normal, 0.3s ease);
+  min-height: 2.75rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  position: relative;
+  width: 100%;
+  max-width: 200px;
 }
 
 .actionButton:hover {
-  background: linear-gradient(45deg, #ff8b6b, #ff6b66);
-  transform: translateY(-2px);
-  box-shadow: 0px 4px 10px rgba(255, 120, 120, 0.3);
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 10px -1px rgba(0, 0, 0, 0.15), 0 3px 5px -1px rgba(0, 0, 0, 0.1);
 }
 
 /* Secondary Button */
 .actionButton.secondary {
   background: transparent;
-  color: #ccc;
-  border: 1px solid #444;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .actionButton.secondary:hover {
-  background: #444;
-  color: white;
+  background: var(--background-secondary, #1A1A1A);
+  color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 /* Back Button */
@@ -100,15 +140,16 @@
   right: 20px; /* Keep it in the top right corner */
   background: none !important; /* No background */
   border: none !important; /* No border */
-  color: white !important; /* White color for the X */
+  color: var(--text-primary, #FFFFFF) !important; /* White color for the X */
   font-size: 1.5rem !important; /* Ensure the size is consistent */
   cursor: pointer !important; /* Pointer cursor */
   transition: none !important; /* No transition effects */
+  z-index: 1001; /* Ensure it's above other elements */
 }
 
 .createAccountText {
   font-size: 14px; /* Adjust font size */
-  color: #6b6f73; /* Subtle color */
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7)); /* Match global style */
   cursor: pointer; /* Pointer cursor */
   text-align: center; /* Center align */
   margin-top: 15px; /* Space above */
@@ -119,10 +160,81 @@
 
 .createAccountText:hover {
   opacity: 1; /* Full opacity on hover */
-  color: #ff8c00; /* Highlight color on hover */
+  color: #f9a8d4; /* pink-300 */
 }
 
 .linkText {
-  color: #ff8c00; /* Color for the "Sign up" text */
+  color: #f9a8d4; /* pink-300 */
   text-decoration: underline; /* Underline to indicate it's a link */
+}
+
+/* Add title style matching global style */
+.title {
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Style description text */
+.description {
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+/* Final phase styling */
+.finalPhase {
+  text-align: center;
+  padding: 2rem;
+}
+
+.finalPhase .mainTitle {
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  text-align: center;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Error message styling */
+.error {
+  color: #f9a8d4; /* pink-300 */
+  font-size: 0.875rem;
+  margin: 0.5rem 0;
+  text-align: center;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 480px) {
+  .formContainer {
+    padding: 15px;
+  }
+  
+  .title {
+    font-size: 1.5rem;
+  }
+  
+  .buttonGroup {
+    flex-direction: column; /* Stack buttons on small screens */
+  }
+  
+  .actionButton {
+    max-width: 100%; /* Full width on small screens */
+  }
 } 

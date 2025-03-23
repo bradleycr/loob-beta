@@ -97,6 +97,91 @@ export default function RootLayout({
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
 
+  // Set the viewport height variable for mobile devices
+  function setViewportHeight() {
+    requestAnimationFrame(() => {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty('--vh', `${vh}px`);
+      
+      // Get the current view from data attribute
+      const currentView = document.body.getAttribute('data-current-view') || '';
+      const shouldDisableScrolling = currentView === 'Chat';
+      
+      // Mobile-specific fixes
+      if (window.innerWidth < 768) {
+        // Always prevent horizontal scrolling
+        document.documentElement.style.overflowX = 'hidden';
+        document.body.style.overflowX = 'hidden';
+        
+        if (shouldDisableScrolling) {
+          // Completely disable scrolling for chat view
+          document.body.style.overflow = 'hidden';
+          document.documentElement.style.overflow = 'hidden';
+          document.body.style.position = 'fixed';
+          document.body.style.width = '100%';
+          document.body.style.height = '100%';
+          document.body.style.top = '0';
+          document.body.style.left = '0';
+          
+          // Apply these styles to chat containers
+          const chatContainer = document.querySelector('.app-content');
+          if (chatContainer) {
+            chatContainer.setAttribute('style', 
+              'height: calc(var(--vh, 1vh) * 100); ' +
+              'max-height: calc(var(--vh, 1vh) * 100); ' +
+              'position: fixed; ' +
+              'top: 0; ' +
+              'left: 0; ' +
+              'right: 0; ' +
+              'bottom: 0; ' +
+              'display: flex; ' +
+              'align-items: center; ' +
+              'justify-content: center; ' +
+              'padding-top: calc(var(--header-height) + 0.5rem); ' +
+              'padding-bottom: var(--footer-height); ' +
+              'overflow: hidden; ' +
+              'overscroll-behavior: none; ' +
+              '-webkit-overflow-scrolling: auto;'
+            );
+          }
+        } else {
+          // Allow vertical scrolling for other views
+          document.body.style.overflowY = 'auto';
+          document.documentElement.style.overflowY = 'auto';
+          document.body.style.position = 'relative';
+          document.body.style.height = 'auto';
+          
+          // Reset app-content styles for non-chat views
+          const contentContainer = document.querySelector('.app-content');
+          if (contentContainer) {
+            contentContainer.removeAttribute('style');
+          }
+        }
+      } else {
+        // Desktop styles
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.width = '';
+        document.body.style.height = '';
+        
+        // Center content in desktop view
+        const contentContainer = document.querySelector('.app-content');
+        if (contentContainer && shouldDisableScrolling) {
+          contentContainer.setAttribute('style', 
+            'height: calc(100vh - var(--header-height) - var(--footer-height)); ' +
+            'display: flex; ' +
+            'align-items: center; ' +
+            'justify-content: center; ' +
+            'overflow: hidden;'
+          );
+        } else if (contentContainer) {
+          contentContainer.removeAttribute('style');
+        }
+      }
+    });
+  }
+
   const renderAppContent = () => {
     switch (view) {
       case "Profile":
@@ -136,28 +221,134 @@ export default function RootLayout({
     }
   };
 
+  // After rendering, update the renderAppContent function to set the data-current-view attribute
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.setAttribute('data-current-view', view);
+      // Trigger viewport height calculation after view change
+      setViewportHeight();
+    }
+  }, [view]);
+
   return (
     <html lang="en">
       <Head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, height=device-height" />
         <script dangerouslySetInnerHTML={{
           __html: `
             // Set the viewport height variable for mobile devices
             function setViewportHeight() {
               requestAnimationFrame(() => {
-                document.documentElement.style.setProperty('--vh', \`\${window.innerHeight * 0.01}px\`);
+                const vh = window.innerHeight * 0.01;
+                document.documentElement.style.setProperty('--vh', \`\${vh}px\`);
+                
+                // Get the current view from data attribute
+                const currentView = document.body.getAttribute('data-current-view') || '';
+                const shouldDisableScrolling = currentView === 'Chat';
+                
+                // Mobile-specific fixes
+                if (window.innerWidth < 768) {
+                  // Always prevent horizontal scrolling
+                  document.documentElement.style.overflowX = 'hidden';
+                  document.body.style.overflowX = 'hidden';
+                  
+                  if (shouldDisableScrolling) {
+                    // Completely disable scrolling for chat view
+                    document.body.style.overflow = 'hidden';
+                    document.documentElement.style.overflow = 'hidden';
+                    document.body.style.position = 'fixed';
+                    document.body.style.width = '100%';
+                    document.body.style.height = '100%';
+                    document.body.style.top = '0';
+                    document.body.style.left = '0';
+                    
+                    // Apply these styles to chat containers
+                    const chatContainer = document.querySelector('.app-content');
+                    if (chatContainer) {
+                      chatContainer.setAttribute('style', 
+                        'height: calc(var(--vh, 1vh) * 100); ' +
+                        'max-height: calc(var(--vh, 1vh) * 100); ' +
+                        'position: fixed; ' +
+                        'top: 0; ' +
+                        'left: 0; ' +
+                        'right: 0; ' +
+                        'bottom: 0; ' +
+                        'display: flex; ' +
+                        'align-items: center; ' +
+                        'justify-content: center; ' +
+                        'padding-top: calc(var(--header-height) + 0.5rem); ' +
+                        'padding-bottom: var(--footer-height); ' +
+                        'overflow: hidden; ' +
+                        'overscroll-behavior: none; ' +
+                        '-webkit-overflow-scrolling: auto;'
+                      );
+                    }
+                  } else {
+                    // Allow vertical scrolling for other views
+                    document.body.style.overflowY = 'auto';
+                    document.documentElement.style.overflowY = 'auto';
+                    document.body.style.position = 'relative';
+                    document.body.style.height = 'auto';
+                    
+                    // Reset app-content styles for non-chat views
+                    const contentContainer = document.querySelector('.app-content');
+                    if (contentContainer) {
+                      contentContainer.removeAttribute('style');
+                    }
+                  }
+                } else {
+                  // Desktop styles
+                  document.body.style.overflow = '';
+                  document.documentElement.style.overflow = '';
+                  document.body.style.position = '';
+                  document.body.style.width = '';
+                  document.body.style.height = '';
+                  
+                  // Center content in desktop view
+                  const contentContainer = document.querySelector('.app-content');
+                  if (contentContainer && shouldDisableScrolling) {
+                    contentContainer.setAttribute('style', 
+                      'height: calc(100vh - var(--header-height) - var(--footer-height)); ' +
+                      'display: flex; ' +
+                      'align-items: center; ' +
+                      'justify-content: center; ' +
+                      'overflow: hidden;'
+                    );
+                  } else if (contentContainer) {
+                    contentContainer.removeAttribute('style');
+                  }
+                }
               });
             }
             // Run on initial load
             setViewportHeight();
-            // Add event listener for resize with debounce to avoid excessive calculations
+            // Add event listener for resize with debounce
             let resizeTimer;
             window.addEventListener('resize', function() {
               clearTimeout(resizeTimer);
               resizeTimer = setTimeout(setViewportHeight, 100);
             });
+            
+            // Add event listener for orientation changes
+            window.addEventListener('orientationchange', function() {
+              // Short delay to ensure dimensions are updated
+              setTimeout(setViewportHeight, 200);
+            });
+            
+            // Add touch event handlers to prevent elastic scrolling on iOS
+            document.addEventListener('touchmove', function(e) {
+              if (document.body.getAttribute('data-current-view') === 'Chat') {
+                const target = e.target;
+                const scrollableContainer = target.closest('.native-scroll-container');
+                
+                // Allow scrolling only within scrollable containers
+                if (!scrollableContainer) {
+                  e.preventDefault();
+                }
+              }
+            }, { passive: false });
           `
         }} />
       </Head>
@@ -168,14 +359,14 @@ export default function RootLayout({
               showSplash ? (
                 <SplashScreen onClose={handleSplashComplete} />
               ) : (
-                <div className={`app-layout ${isMobile ? 'mobile-layout' : ''}`}>
+                <div className={`app-layout ${isMobile ? 'mobile-layout' : ''} ${view === 'Chat' ? 'chat-view' : ''}`}>
                   <Header 
                     toggleView={handleToggleView}
                     onConfigureClick={handleConfigureClick}
                     activeView={view}
                   />
                   <div className="app-content">
-                    <div className="content-container">
+                    <div className={`content-container ${view === 'Chat' ? 'chat-container' : ''}`}>
                       {renderAppContent()}
                       {configureOpen && <ConfigureModal isOpen={configureOpen} onClose={handleCloseConfigure} />}
                     </div>
@@ -186,6 +377,78 @@ export default function RootLayout({
             )}
           </ModalProvider>
         </GlobalStateProvider>
+        <style jsx global>{`
+          :root {
+            --header-height: 3.5rem;
+            --footer-height: 3.5rem;
+          }
+          
+          .app-layout {
+            min-height: 100vh;
+            min-height: calc(var(--vh, 1vh) * 100);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+          }
+          
+          .app-layout.chat-view {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 100%;
+            width: 100%;
+          }
+          
+          .app-content {
+            flex: 1;
+            position: relative;
+          }
+          
+          .content-container {
+            height: 100%;
+            width: 100%;
+          }
+          
+          .content-container.chat-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+            overflow: hidden;
+          }
+          
+          /* Mobile specific styles */
+          @media (max-width: 767px) {
+            .app-layout.mobile-layout.chat-view {
+              height: calc(var(--vh, 1vh) * 100);
+              overscroll-behavior: none;
+              -webkit-overflow-scrolling: auto;
+              touch-action: manipulation;
+            }
+            
+            .content-container.chat-container {
+              /* Adjust to center chat modal properly */
+              padding-top: calc(var(--header-height) - 1rem);
+              padding-bottom: calc(var(--footer-height) - 1rem);
+            }
+          }
+          
+          /* iOS specific fixes */
+          @supports (-webkit-touch-callout: none) {
+            .app-layout.chat-view {
+              /* iOS height fix */
+              height: -webkit-fill-available;
+            }
+            
+            .content-container.chat-container {
+              /* Additional padding for iOS safe areas */
+              padding-bottom: calc(var(--footer-height) + env(safe-area-inset-bottom, 0px));
+            }
+          }
+        `}</style>
       </body>
     </html>
   );

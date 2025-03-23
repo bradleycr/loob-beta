@@ -39,7 +39,20 @@
   font-size: 1rem;
   line-height: 1.5;
   margin-bottom: 1rem;
-  color: rgba(255, 255, 255, 0.9);
+  color: #333333;
+}
+
+/* Style for user messages specifically */
+.talk-bubble.user .message-text,
+.talk-bubble.user .markdown-content {
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+/* Style for agent messages specifically */
+.talk-bubble.agent .message-text,
+.talk-bubble.agent .markdown-content {
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .feedback-text {
@@ -174,4 +187,29 @@
   .feedback-text {
     font-size: 0.8rem;
   }
+}
+
+/* Override styles for the markdown content */
+.markdown-content {
+  width: 100%;
+  line-height: 1.5;
+}
+
+.talk-bubble.user .markdown-content,
+.talk-bubble.user .markdown-content * {
+  color: #1a1a1a !important; /* Force dark text for user messages */
+  font-weight: 500;
+}
+
+.talk-bubble.user .markdown-content a {
+  color: #333333 !important; /* Links in user messages */
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.talk-bubble.user .markdown-content code {
+  background-color: rgba(0, 0, 0, 0.1);
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+  font-family: monospace;
 } 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
 import { useGlobalState } from './GlobalStateContext';
-import { parseTranscriptionIntent, shouldSaveAsMemory, createMemoryEntry, IntentType } from '@/services/intentParser';
+import { parseTranscription, shouldSaveAsMemory, createMemoryEntry, IntentType } from '../services/intentParser';
 import './EnhancedImmersiveRecorder.css';
 
 interface EnhancedImmersiveRecorderProps {
@@ -63,6 +63,14 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   
   // Handle audio recording completion
   const handleRecordingComplete = async (audioBlob: Blob) => {
+    if (!audioBlob || audioBlob.size === 0) {
+      console.error('Received empty or invalid audio blob');
+      setError('No audio data was recorded. Please try again.');
+      setShowRecorder(false);
+      setPhase('options');
+      return;
+    }
+    
     if (!selectedOption) {
       setError('No option selected');
       setShowRecorder(false);
@@ -76,90 +84,205 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
     setIsProcessing(true);
     
     try {
-      // Create a properly typed blob for iOS compatibility
-      // Safari/iOS often doesn't set the correct MIME type
+      // Detect device type
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
       
-      // Create a new blob with the correct MIME type if needed
+      // Create a properly typed blob for device compatibility
       let processedBlob = audioBlob;
-      if (!audioBlob.type || audioBlob.type === '' || isIOS) {
-        const mimeType = isIOS ? 'audio/mp4' : 'audio/webm';
-        processedBlob = new Blob([audioBlob], { type: mimeType });
-        console.log(`Repackaged audio blob with MIME type: ${mimeType}`);
+      let audioType = audioBlob.type;
+      
+      // If blob has no type or is iOS, we need to ensure it has the right format
+      if (!audioType || audioType === '') {
+        // Default MIME types based on device
+        audioType = isIOS ? 'audio/mp4' : (isMobile ? 'audio/webm' : 'audio/webm;codecs=opus');
+        processedBlob = new Blob([audioBlob], { type: audioType });
+        console.log(`Applied MIME type ${audioType} to untyped audio blob`);
+      }
+      
+      // For iOS specifically, ensure we're using a compatible format
+      if (isIOS && !audioType.includes('mp4') && !audioType.includes('m4a') && !audioType.includes('aac')) {
+        audioType = 'audio/mp4';
+        processedBlob = new Blob([audioBlob], { type: audioType });
+        console.log(`Repackaged iOS audio to ${audioType} for better compatibility`);
       }
 
-      console.log('Audio recording complete:', { 
-        originalType: audioBlob.type,
+      // Log details about the audio we're about to transcribe
+      console.log('Processing audio recording:', { 
+        originalType: audioBlob.type || 'none',
         processedType: processedBlob.type,
         size: processedBlob.size,
-        isIOS 
+        sizeInMB: (processedBlob.size / (1024 * 1024)).toFixed(2) + ' MB',
+        isIOS,
+        isMobile
       });
+      
+      // Sanity check for audio size
+      if (processedBlob.size < 1000) {
+        console.warn('Audio blob is suspiciously small:', processedBlob.size, 'bytes');
+      }
       
       // Create form data for the audio
       const formData = new FormData();
       
-      // Add a file extension to help the server identify the format
-      const extension = isIOS ? '.m4a' : '.webm';
-      formData.append('audio', processedBlob, `recording${extension}`);
+      // Generate a unique session ID with a device identifier
+      const devicePrefix = isIOS ? 'ios' : (isMobile ? 'mobile' : 'desktop');
+      const sessionId = `${devicePrefix}-${Date.now()}`;
       
-      // Send audio for transcription
+      // Add a file extension to help the server identify the format
+      let extension = '.webm';
+      if (audioType.includes('mp4') || audioType.includes('m4a')) {
+        extension = '.m4a';
+      } else if (audioType.includes('wav')) {
+        extension = '.wav';
+      } else if (audioType.includes('aac')) {
+        extension = '.aac';
+      } else if (audioType.includes('mp3')) {
+        extension = '.mp3';
+      }
+      
+      const filename = `recording-${sessionId}${extension}`;
+      console.log(`Using filename ${filename} for transcription`);
+      
+      // Add file to form with proper filename
+      formData.append('audio', processedBlob, filename);
+      
+      // Add metadata to help server-side processing
+      formData.append('sessionId', sessionId);
+      formData.append('chunkIndex', '0');
+      formData.append('totalChunks', '1');
+      formData.append('deviceInfo', isIOS ? 'iOS' : (isMobile ? 'mobile' : 'desktop'));
+      formData.append('mimeType', processedBlob.type);
+      formData.append('fileSize', processedBlob.size.toString());
+      
+      // Increase timeout for larger files - use 45 seconds base plus 15 seconds per MB
+      const fileSize = processedBlob.size / (1024 * 1024); // Size in MB
+      const timeout = Math.max(45000, 45000 + (fileSize * 15000));
+      
+      console.log(`Setting transcription timeout to ${Math.round(timeout/1000)} seconds for ${fileSize.toFixed(2)}MB file`);
+      
+      // Clear transcription timeout
+      const timeoutId = setTimeout(() => {
+        console.error(`Transcription timed out after ${Math.round(timeout/1000)} seconds`);
+        setError('Transcription is taking longer than expected. Please try again with a shorter recording.');
+        setIsProcessing(false);
+        setPhase('options');
+      }, timeout);
+      
+      // Send audio for transcription as a single complete file
+      console.log('Sending audio for transcription...');
       const response = await fetch('/api/transcribe', {
         method: 'POST',
         body: formData
       });
       
+      // Clear timeout since we got a response
+      clearTimeout(timeoutId);
+      
       if (!response.ok) {
-        throw new Error(`Transcription failed: ${response.status}`);
+        let errorText = '';
+        try {
+          errorText = await response.text();
+        } catch (e) {
+          errorText = `Status ${response.status} ${response.statusText}`;
+        }
+        
+        console.error('Transcription failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorText,
+          url: response.url
+        });
+        
+        // Provide a more helpful error message based on the status code
+        let userErrorMessage = 'Transcription failed. ';
+        
+        if (response.status === 413) {
+          userErrorMessage += 'Your recording was too large. Please try a shorter recording.';
+        } else if (response.status === 415) {
+          userErrorMessage += 'Audio format not supported. Please try again.';
+        } else if (response.status >= 500) {
+          userErrorMessage += 'Server error. Please try again later.';
+        } else {
+          userErrorMessage += errorText || 'Unknown error.';
+        }
+        
+        throw new Error(userErrorMessage);
       }
       
       // Get transcription data
-      const data = await response.json();
-      const transcriptionText = data.transcription;
-      setTranscription(transcriptionText);
-      
-      // Parse the transcription based on selected intent
-      const parsedIntent = await parseTranscriptionIntent(
-        transcriptionText,
-        selectedOption
-      );
-      
-      // Check if this should be saved as a memory
-      if (shouldSaveAsMemory(parsedIntent.intent, parsedIntent.processedText)) {
-        // Create memory object
-        const memory = createMemoryEntry(
-          userId || 'anonymous',
-          parsedIntent.intent,
-          parsedIntent.processedText,
-          parsedIntent.keywords
-        );
-        
-        // Save memory to database
-        const saveResponse = await fetch('/api/memories', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(memory)
-        });
-        
-        if (!saveResponse.ok) {
-          const errorData = await saveResponse.json();
-          throw new Error(`Failed to save memory: ${errorData.error || saveResponse.status}`);
-        }
-        
-        // Set memory data for confirmation
-        setMemoryData({
-          ...memory,
-          ...(await saveResponse.json())
-        });
-        
-        // Call callback if provided
-        if (onMemoryCreated) {
-          onMemoryCreated(memory);
-        }
+      let data;
+      try {
+        data = await response.json();
+      } catch (e) {
+        console.error('Failed to parse transcription response:', e);
+        throw new Error('Invalid response from transcription service. Please try again.');
       }
       
-      // Update phase to confirmation
+      const transcriptionText = data.transcription;
+      
+      if (!transcriptionText) {
+        throw new Error('No transcription returned from API');
+      }
+      
+      console.log('Transcription received:', { 
+        length: transcriptionText.length,
+        excerpt: transcriptionText.substring(0, 50) + (transcriptionText.length > 50 ? '...' : '')
+      });
+      
+      setTranscription(transcriptionText);
+      
+      // Only after we have a successful transcription, process the intent
+      try {
+        // Parse the transcription based on selected intent
+        const parsedIntent = await parseTranscription(
+          transcriptionText,
+          selectedOption
+        );
+        
+        // Check if this should be saved as a memory
+        if (shouldSaveAsMemory(parsedIntent.intent, parsedIntent.processedText)) {
+          // Create memory object
+          const memory = createMemoryEntry(
+            userId || 'anonymous',
+            parsedIntent.intent,
+            parsedIntent.processedText,
+            parsedIntent.keywords
+          );
+          
+          // Save memory to database
+          const saveResponse = await fetch('/api/memories', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(memory)
+          });
+          
+          if (!saveResponse.ok) {
+            // Log error but continue - transcription still usable
+            console.error('Failed to save memory:', await saveResponse.text());
+          } else {
+            // Set memory data for confirmation
+            const responseData = await saveResponse.json();
+            setMemoryData({
+              ...memory,
+              ...responseData
+            });
+            
+            // Call callback if provided
+            if (onMemoryCreated) {
+              onMemoryCreated(memory);
+            }
+          }
+        }
+      } catch (intentError) {
+        // Log intent processing error but don't fail the entire operation
+        console.error('Error processing intent:', intentError);
+        // The user can still see and use the transcription
+      }
+      
+      // Update phase to confirmation - regardless of intent processing success
       setPhase('confirmation');
     } catch (err) {
       console.error('Error processing recording:', err);

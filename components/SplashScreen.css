@@ -1,5 +1,8 @@
 /* ============= Import Fonts ============= */
 @import url('https://fonts.cdnfonts.com/css/modulus-pro');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css?family=Varela+Round');
 
 /* SPLASH SCREEN CSS */
 
@@ -10,9 +13,9 @@
   align-items: center;
   position: fixed;
   inset: 0;
-  background-color: black;
-  color: #f3f3f3;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--background-primary, #0F0F0F);
+  color: var(--text-primary, #FFFFFF);
+  font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
   overflow: hidden;
   z-index: 1000;
   font-size: calc(14px + 0.390625vw);
@@ -31,7 +34,11 @@
 .splashScreen .logoText {
   font-size: 3rem;
   font-weight: 900;
-  background: linear-gradient(90deg, #f3f3f3, #ffb48f, #ff9f7f);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: 2px;
   line-height: 1.2;
@@ -46,24 +53,40 @@
 
 /* Secondary Title (Main Title) */
 .splashScreen .mainTitle {
-  font-family: 'Modulus Pro', sans-serif;
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
   font-size: 3.5rem;
-  color: #2d3436;
+  color: var(--text-primary, #FFFFFF);
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
   margin: 0;
   font-weight: 700;
-  background: linear-gradient(90deg, #f3f3f3, #ffb48f, #ff9f7f);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: 1px;
   line-height: 1.2;
   margin-bottom: 0.5rem;
 }
 
+/* Animation for gradient shift */
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
 /* Subtitle Styling */
 .splashScreen .superSubtitle {
   font-size: 1.25rem;
-  color: #c0bebe;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
   margin: 0;
   font-style: italic;
   opacity: 0.9;
@@ -85,15 +108,21 @@
   width: 100%;
   padding: 0.75rem;
   font-size: 1rem;
-  border-radius: 8px;
-  border: 1px solid rgba(204, 204, 204, 0.3) !important;
-  background: rgba(34, 34, 34, 0.8);
-  color: #f3f3f3;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary, #FFFFFF);
   text-align: center;
   outline: none;
-  transition: all 0.3s ease;
+  transition: var(--transition-normal, 0.3s ease);
   backdrop-filter: blur(5px);
   margin-bottom: 0.25rem;
+}
+
+.splashScreen .pseudonymInput:focus {
+  border-color: #f9a8d4 !important; /* pink-300 */
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2); /* pink-300 with opacity */
 }
 
 /* Button Group */
@@ -106,24 +135,43 @@
   align-items: center;
 }
 
-/* Primary Button Styling */
+/* Primary Button Styling with Dynamic Gradient */
 .splashScreen .actionButton {
-  composes: base-button;
-  padding: 0.75rem;
-  font-size: 1rem;
-  font-weight: 600;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold, 600);
+  color: #1a1a1a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  border: none;
+  border-radius: var(--radius-full, 9999px);
+  cursor: pointer;
+  transition: var(--transition-normal, 0.3s ease);
+  height: fit-content;
+  min-height: 2.75rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  position: relative;
   max-width: 200px;
   width: 100%;
   margin: 0.25rem auto;
   display: block;
 }
 
-/* Secondary Button */
+.splashScreen .actionButton:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 10px -1px rgba(0, 0, 0, 0.15), 0 3px 5px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* Secondary Button - "Stay Anonymous" Specifically */
 .splashScreen .actionButton.secondary {
-  composes: base-button;
   background: transparent;
-  border: 1px solid var(--text-secondary);
-  color: var(--text-secondary);
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   margin: 0.25rem auto;
   display: block;
   max-width: 200px;
@@ -131,16 +179,30 @@
 }
 
 .splashScreen .actionButton.secondary:hover {
-  background: var(--background-secondary);
-  color: var(--text-primary);
+  background: var(--background-secondary, #1A1A1A);
+  color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 /* Background */
 .splashScreen .gridBackground {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, rgba(255, 159, 127, 0.3) 0%, rgba(0, 0, 0, 0.6) 60%, transparent 100%);
+  background: radial-gradient(circle, rgba(249, 168, 212, 0.15) 0%, rgba(0, 0, 0, 0.8) 70%, transparent 100%); /* pink-300 with opacity */
   z-index: -1;
+  animation: pulseBackground 8s ease-in-out infinite;
+}
+
+@keyframes pulseBackground {
+  0% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.8;
+  }
 }
 
 /* Fade Overlay */
@@ -249,168 +311,160 @@
 
 /* Error Message */
 .error {
-  color: #ff6b66;
-  margin: 0.25rem 0;
+  color: var(--error-color, #FF4D4D);
   font-size: 0.875rem;
+  margin: 0.5rem 0;
   text-align: center;
 }
 
 /* Create Account Text */
 .createAccountText {
-  margin-top: 0.5rem;
-  color: #ccc;
-  cursor: pointer;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
   font-size: 0.875rem;
+  margin-top: 1.5rem;
+  cursor: pointer;
   text-align: center;
 }
 
+/* Link Text */
 .linkText {
-  color: #ff9f7f;
+  color: #f9a8d4; /* pink-300 */
   text-decoration: underline;
 }
 
-/* Title Styling */
+/* Title */
 .title {
-  font-size: 2.0rem !important; /* Larger for prominence */
-  font-weight: 900 !important; /* Bold for emphasis */
-  text-align: center !important;
-  background: linear-gradient(90deg, #f3f3f3, #ffb48f, #f3f3f3) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  letter-spacing: 1.5px !important; /* Subtle letter spacing */
-  line-height: 1.3 !important; /* Balanced line height */
-  margin-bottom: 5px !important; /* Spacing from subtitle */
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-/* Description/Subtitles Styling */
+/* Description Text */
 .description, .superSubtitle {
-  font-size: 1.3rem !important; /* Slightly larger for readability */
-  font-weight: 400 !important; /* Regular weight for balance */
-  text-align: center !important;
-  color: #f3f3f3 !important; /* Light text color */
-  margin: 10px 0 !important; /* Spacing from other elements */
-  line-height: 1.6 !important; /* Comfortable line spacing */
-  font-style: italic !important; /* Adds a touch of elegance */
-  opacity: 0.9 !important; /* Slightly softer look */
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
-/* Main Title Styling */
-.mainTitle {
-  margin: 0;
-  font-size: 2.4rem !important;
-  font-weight: 800 !important;
-  background: linear-gradient(90deg, #f3f3f3, #ffb48f, #ff9f7f) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  letter-spacing: 1px !important;
-  line-height: 1 !important;
-  text-align: center !important;
+/* Main Title (Variant for Final Phase) */
+.finalPhase .mainTitle {
+  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  text-align: center;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-/* Glow Animation for Title and Main Title */
+/* Animations */
 @keyframes glowText {
   from {
-    text-shadow: 0 0 5px rgba(243, 243, 243, 0.5), 0 0 15px rgba(243, 243, 243, 0.7) !important;
+    text-shadow: 0 0 5px rgba(249, 168, 212, 0.5); /* pink-300 with opacity */
   }
   to {
-    text-shadow: 0 0 10px rgba(243, 243, 243, 0.7), 0 0 20px rgba(243, 243, 243, 0.9) !important;
+    text-shadow: 0 0 15px rgba(249, 168, 212, 0.8); /* pink-300 with opacity */
   }
 }
 
-/* Fade-In Animation for Subtitles */
 @keyframes fadeInText {
   from {
-    opacity: 0 !important;
-    transform: translateY(10px) !important;
+    opacity: 0;
+    transform: translateY(10px);
   }
   to {
-    opacity: 0.9 !important;
-    transform: translateY(0) !important;
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
 .logoImage {
-  display: block; /* Ensures the image behaves like a block-level element */
-  margin-left: auto; /* Automatically adjusts left margin */
-  margin-right: auto; /* Automatically adjusts right margin */
-  filter: brightness(0.8); /* Slightly dim the logo */
+  width: 64px;
+  height: 64px;
+  margin-bottom: 1rem;
+  animation: fadeInText 1s ease-out forwards;
 }
 
-/* Update the gradient colors to pastel flesh tones */
 .gradientText {
-  background: linear-gradient(45deg, #FFE4E1, #FFD5C8);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  font-size: clamp(1.25rem, 4vw, 1.5rem); /* Responsive font size */
-  line-height: 1.2;
+  font-weight: 600;
 }
 
 .splashScreen button {
-  background: linear-gradient(45deg, #FFE4E1, #FFD5C8); /* Matching flesh tones */
-  padding: 0.75rem 1.25rem;
-  font-size: clamp(0.875rem, 3vw, 1rem);
-  min-height: 44px; /* Touch-friendly */
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
 }
 
-/* Update the wave animation color */
 .waveLine {
-  background: #FFD5C8; /* Pastel flesh tone */
-  opacity: 0.6;
+  opacity: 0.7;
+  animation: waveAnimation 15s linear infinite;
 }
 
-/* Update other color references */
 .newPromptButton {
-  background-color: #FFD5C8; /* Pastel flesh tone */
+  margin-top: 20px;
 }
 
 .newPromptButton:hover {
-  background-color: #FFE4E1; /* Lighter flesh tone on hover */
+  transform: translateY(-2px);
 }
 
-/* Update animations for better performance */
 @media (prefers-reduced-motion: reduce) {
   .waveLine {
     animation: none;
   }
-  
+
   .splashScreen button {
     transition: none;
   }
 
   .introLogo {
     animation: none;
-    opacity: 0.9;
-    transform: scale(1) !important;
+    transform: scale(1);
   }
 }
 
-/* Optimize touch targets */
 .buttonContainer button {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0.75rem 1rem;
+  margin: 0.5em;
+  padding: 0.5em 1em;
+  border-radius: 4px;
 }
 
-/* Responsive Adjustments */
 @media (max-width: 768px) {
   .titleContainer {
-    gap: 12px;
+    margin-bottom: 1rem;
   }
 
   .titleLogo {
-    width: 35px;
-    height: 35px;
+    width: 24px;
+    height: 24px;
   }
 
   .mainTitle {
-    font-size: 2.3rem !important;
+    font-size: 2rem;
   }
 
   .superSubtitle {
-    font-size: 1rem !important;
+    font-size: 0.875rem;
   }
 
   .introLogo {
@@ -423,24 +477,24 @@
 
 @media (max-width: 480px) {
   .titleContainer {
-    gap: 10px;
+    margin-bottom: 0.75rem;
   }
 
   .titleLogo {
-    width: 30px;
-    height: 30px;
+    width: 20px;
+    height: 20px;
   }
 
   .mainTitle {
-    font-size: 2rem !important;
+    font-size: 1.5rem;
   }
 
   .superSubtitle {
-    font-size: 0.9rem !important;
+    font-size: 0.75rem;
   }
 
   .inputContainer {
-    max-width: 280px;
+    max-width: 260px;
   }
 
   .introLogo {
@@ -451,85 +505,60 @@
   }
 }
 
-/* Update Input Styling */
 .pseudonymInput {
-  background: rgba(34, 34, 34, 0.8) !important;
-  border: 1px solid rgba(204, 204, 204, 0.3) !important;
-  backdrop-filter: blur(5px);
-  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md, 8px);
 }
 
 .pseudonymInput:focus {
-  outline: none !important;
-  border-color: transparent !important;
-  box-shadow: 0 0 0 2px transparent !important;
-  background-image: linear-gradient(to right, #FFB3BA, #FFDAB9) !important;
-  background-origin: border-box !important;
-  background-clip: padding-box, border-box !important;
+  border-color: var(--primary-color, #FF4D4D);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb, 255, 77, 77), 0.2);
 }
 
-/* Update Button Styling */
 .actionButton {
-  background: linear-gradient(45deg, rgba(255, 159, 127, 0.9), rgba(255, 126, 121, 0.9)) !important;
-  backdrop-filter: blur(5px);
-  border: none !important;
-  transition: all 0.3s ease !important;
+  border-radius: var(--radius-full, 9999px);
 }
 
 .actionButton:hover {
-  background: linear-gradient(45deg, rgba(255, 139, 107, 1), rgba(255, 107, 102, 1)) !important;
-  transform: translateY(-2px) !important;
+  transform: translateY(-1px);
 }
 
 .actionButton.secondary {
-  background: transparent !important;
-  border: 1px solid rgba(68, 68, 68, 0.5) !important;
-  backdrop-filter: blur(5px);
+  background: transparent;
 }
 
 .actionButton.secondary:hover {
-  background: rgba(68, 68, 68, 0.3) !important;
-  border-color: rgba(68, 68, 68, 0.8) !important;
+  background: var(--background-secondary, #1A1A1A);
 }
 
-/* Intro Phase Styling */
 .centeredLogo {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  height: 100%;
   width: 100%;
-  padding: 1rem;
 }
 
-/* Closing Animation */
 .splashScreen.closing {
-  background-color: black;
-  transition: opacity 0.5s ease-out;
+  background: rgba(var(--background-primary, #0F0F0F), 0.9);
+  transition: opacity 0.5s ease;
+  opacity: 0;
 }
 
-/* Remove default mobile tap highlight */
 .splashScreen input,
 .splashScreen button {
-  -webkit-tap-highlight-color: transparent !important;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Add at the top with other keyframes */
 @keyframes zoomInLogo {
   0% {
-    transform: scale(0.05);
+    transform: scale(0.5);
     opacity: 0;
-  }
-  40% {
-    transform: scale(0.3);
-    opacity: 0.3;
-  }
-  70% {
-    transform: scale(0.7);
-    opacity: 0.7;
   }
   100% {
     transform: scale(1);
-    opacity: 0.9;
+    opacity: 1;
   }
 }

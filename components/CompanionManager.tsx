@@ -139,142 +139,160 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // State for anonymous active companion
+  const [anonymousActiveCompanion, setAnonymousActiveCompanion] = useState<Companion | null>(null);
+  
+  // Load anonymous active companion from localStorage on first render
+  React.useEffect(() => {
+    if (isAnonymous) {
+      try {
+        const anonymousState = localStorage.getItem('anonymousUserState');
+        if (anonymousState) {
+          const parsedState = JSON.parse(anonymousState);
+          if (parsedState.activeCompanion) {
+            setAnonymousActiveCompanion(parsedState.activeCompanion);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading anonymous companion state:', error);
+      }
+    }
+  }, [isAnonymous]);
+  
+  // Use different active companion sources based on user authentication state
+  // For anonymous users, use the local state loaded from localStorage
+  // For logged-in users, use the activeCompanion from globalState
+  const effectiveActiveCompanion = isAnonymous ? anonymousActiveCompanion : activeCompanion;
 
   // For debugging
   console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
+  console.log('CompanionManager - effectiveActiveCompanion:', effectiveActiveCompanion);
+
+  // Define handle companion select function at the top level
+  const handleCompanionSelect = (companion: Companion) => {
+    setSelectedCompanion(companion);
+  };
+
+  // Define a function for anonymous users here
+  const handleAnonymousConfirmSelection = () => {
+    if (selectedCompanion) {
+      setIsLoading(true);
+      
+      try {
+        // For anonymous users, we'll still save to localStorage but not to the database
+        const anonymousState = localStorage.getItem('anonymousUserState') || '{}';
+        const parsedState = JSON.parse(anonymousState);
+        
+        // Update with the new companion selection
+        const updatedState = {
+          ...parsedState,
+          activeCompanion: selectedCompanion,
+          hasChosenCompanion: true
+        };
+        
+        // Save to localStorage
+        localStorage.setItem('anonymousUserState', JSON.stringify(updatedState));
+        
+        // Reset the introMessage flag in localStorage
+        localStorage.removeItem('loob_companion_selected');
+        
+        // Update local state
+        setAnonymousActiveCompanion(selectedCompanion);
+        
+        // Short delay for better UX
+        setTimeout(() => {
+          setIsLoading(false);
+          onSelect(selectedCompanion);
+          onClose();
+        }, 500);
+      } catch (error) {
+        console.error('Error setting anonymous companion:', error);
+        setIsLoading(false);
+        // Still select the companion even if storage fails
+        onSelect(selectedCompanion);
+        onClose();
+      }
+    }
+  };
 
   if (!isOpen) return null;
 
-  // For anonymous users, only show base Loob and Ash
+  // For anonymous users, only show base Loob
   if (isAnonymous) {
     return (
-      <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px] px-4 sm:px-6">
-        <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] overflow-hidden flex flex-col p-4 sm:p-6">
-          <div className="flex justify-end mb-4">
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4 sm:px-6">
+        <div className="bg-[#1a1b26] rounded-lg w-full max-w-md overflow-hidden flex flex-col shadow-xl">
+          {/* Header with close button */}
+          <div className="flex justify-between items-center p-4 border-b border-[#2a2b36]">
+            <h2 className="text-lg font-semibold text-white">
+              Welcome to LOOB!
+            </h2>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-white transition-colors p-2"
+              className="text-gray-400 hover:text-white transition-colors"
+              aria-label="Close"
             >
               ✕
             </button>
           </div>
           
-          <div className="text-center">
-            <h2 className="text-xl md:text-2xl font-semibold text-white mb-4">
-              Your Active Companion
-            </h2>
-            {activeCompanion && activeCompanion.id === 'base-loob' && (
-              <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-4 sm:p-6 rounded-lg relative">
-                <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
-                  Active
-                </div>
-                <div className="w-16 h-16 mx-auto mb-3 relative flex items-center justify-center">
-                  <img 
-                    src="/favicon.ico" 
-                    alt="Loob"
-                    className="w-full h-full object-contain transform transition-transform duration-300 hover:scale-110"
-                  />
-                </div>
-                <h3 className="text-lg font-medium text-white mb-2">{baseLoobCompanion.name}</h3>
-                <p className="text-gray-400 mb-3 text-sm sm:text-base">{baseLoobCompanion.description}</p>
-                <div className="flex flex-wrap gap-1.5 justify-center">
-                  {baseLoobCompanion.traits?.map((trait, index) => (
-                    <span 
-                      key={index}
-                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
-                    >
-                      {trait}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {activeCompanion && activeCompanion.id === 'ash' && (
-              <div className="companion-card mb-6 bg-[#ff9494]/20 border-2 border-[#ff9494] p-4 sm:p-6 rounded-lg relative">
-                <div className="absolute top-2 right-2 px-2 py-1 bg-[#ff9494]/20 text-[#ff9494] text-xs rounded-full">
-                  Active
-                </div>
-                <div className="w-16 h-16 mx-auto mb-3 relative flex items-center justify-center text-4xl">
-                  {defaultCompanions.find(c => c.id === 'ash')?.icon}
-                </div>
-                <h3 className="text-lg font-medium text-white mb-2">Ash</h3>
-                <p className="text-gray-400 mb-3 text-sm sm:text-base">The Burner's Companion - Dusty guide for navigating burns and finding community</p>
-                <div className="flex flex-wrap gap-1.5 justify-center">
-                  {defaultCompanions.find(c => c.id === 'ash')?.traits?.map((trait, index) => (
-                    <span 
-                      key={index}
-                      className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
-                    >
-                      {trait}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="p-4">
+            {/* Brief intro message */}
+            <p className="text-gray-300 text-sm mb-4">
+              As an anonymous user, you have access to Loob, your essential companion guide.
+            </p>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 sm:mb-8">
-              {/* Base Loob Card */}
-              <div 
-                className={`companion-option-card cursor-pointer p-3 sm:p-4 rounded-lg border-2 
-                  ${selectedCompanion?.id === 'base-loob' ? 'border-[#ff9494]' : 'border-gray-700'} 
-                  hover:border-[#ff9494]/70 transition-colors duration-200`}
-                onClick={() => handleCompanionSelect(baseLoobCompanion)}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center">
-                    <img 
-                      src="/favicon.ico" 
-                      alt="Loob"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <div className="flex-grow">
-                    <h3 className="text-white font-medium text-sm sm:text-base">{baseLoobCompanion.name}</h3>
-                    <p className="text-gray-400 text-xs sm:text-sm">LOOB Guide</p>
-                  </div>
-                  {activeCompanion?.id === 'base-loob' && (
-                    <div className="flex-shrink-0 text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
-                      Active
-                    </div>
-                  )}
-                </div>
+            {/* Companion selection */}
+            <div className={`flex items-center p-3 rounded-lg mb-4 border-2 
+              ${selectedCompanion?.id === 'base-loob' ? 'border-[#ff9494]' : 'border-gray-700'} 
+              hover:border-[#ff9494]/70 transition-colors duration-200 cursor-pointer`}
+              onClick={() => handleCompanionSelect(baseLoobCompanion)}
+            >
+              <img 
+                src="/favicon.ico" 
+                alt="Loob"
+                className="w-10 h-10 mr-3 object-contain"
+              />
+              <div className="flex-grow">
+                <h3 className="text-white font-medium text-sm">Loob</h3>
+                <p className="text-gray-400 text-xs">Your essential LOOB guide</p>
               </div>
-              
-              {/* Ash Card */}
-              <div 
-                className={`companion-option-card cursor-pointer p-3 sm:p-4 rounded-lg border-2 
-                  ${selectedCompanion?.id === 'ash' ? 'border-[#ff9494]' : 'border-gray-700'} 
-                  hover:border-[#ff9494]/70 transition-colors duration-200`}
-                onClick={() => handleCompanionSelect(defaultCompanions.find(c => c.id === 'ash')!)}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center text-2xl sm:text-3xl">
-                    {defaultCompanions.find(c => c.id === 'ash')?.icon}
-                  </div>
-                  <div className="flex-grow">
-                    <h3 className="text-white font-medium text-sm sm:text-base">Ash</h3>
-                    <p className="text-gray-400 text-xs sm:text-sm">Burner's Companion</p>
-                  </div>
-                  {activeCompanion?.id === 'ash' && (
-                    <div className="flex-shrink-0 text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
-                      Active
-                    </div>
-                  )}
+              {effectiveActiveCompanion?.id === 'base-loob' && (
+                <div className="text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
+                  Active
                 </div>
-              </div>
+              )}
             </div>
             
-            <div className="flex justify-center gap-3 sm:gap-4">
+            {/* Login prompt */}
+            <div className="text-center mb-4 p-3 bg-[#2a2b36] rounded-lg">
+              <p className="text-gray-300 text-sm mb-2">
+                <span className="text-[#ff9494]">Log in</span> to unlock all companions 
+                <span className="text-xs text-gray-400 ml-1">
+                  (Logis, Harmoni, Nexus, Ash)
+                </span>
+              </p>
+              <button
+                onClick={() => window.location.reload()}
+                className="text-sm text-[#ff9494] hover:underline font-medium"
+              >
+                Sign In →
+              </button>
+            </div>
+            
+            {/* Action buttons */}
+            <div className="flex justify-end gap-3">
               <button
                 onClick={onClose}
-                className="px-3 py-2 sm:px-4 sm:py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors text-sm sm:text-base"
+                className="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors text-sm"
               >
                 Cancel
               </button>
               <button
-                onClick={handleConfirmSelection}
+                onClick={handleAnonymousConfirmSelection}
                 disabled={!selectedCompanion || isLoading}
-                className={`px-3 py-2 sm:px-4 sm:py-2 ${selectedCompanion ? 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]' : 'bg-gray-700 text-gray-400 cursor-not-allowed'} rounded-lg transition-colors flex items-center justify-center gap-2 text-sm sm:text-base`}
+                className={`px-3 py-2 ${selectedCompanion ? 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]' : 'bg-gray-700 text-gray-400 cursor-not-allowed'} rounded-lg transition-colors flex items-center justify-center gap-2 text-sm`}
               >
                 {isLoading ? (
                   <>
@@ -282,16 +300,6 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                     <span>Selecting...</span>
                   </>
                 ) : 'Select Companion'}
-              </button>
-            </div>
-            
-            <div className="mt-4 sm:mt-6 text-gray-400">
-              <p className="text-sm">Log in to unlock more companions with unique abilities!</p>
-              <button
-                onClick={() => window.location.reload()}
-                className="mt-2 text-[#ff9494] hover:underline text-sm"
-              >
-                Log In →
               </button>
             </div>
           </div>
@@ -326,10 +334,6 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
     })
   ];
 
-  const handleCompanionSelect = (companion: Companion) => {
-    setSelectedCompanion(companion);
-  };
-
   const handleConfirmSelection = async () => {
     if (selectedCompanion && userId) {
       setIsLoading(true);
@@ -354,6 +358,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             ...newState
           };
           localStorage.setItem('userState', JSON.stringify(updatedState));
+          
+          // Reset the introMessage flag in localStorage
+          localStorage.removeItem('loob_companion_selected');
 
           // Update AstraDB
           const response = await fetch(`/api/users/${userId}/companions`, {
@@ -442,7 +449,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   ${selectedCompanion?.id === companion.id 
                     ? 'border-2 border-[#ff9494]' 
                     : 'border-2 border-transparent hover:border-[#ff9494]/50'}
-                  ${activeCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
+                  ${effectiveActiveCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
                   animate-fadeIn overflow-hidden
                 `}
                 style={{ animationDelay: `${index * 0.05}s` }}
@@ -455,7 +462,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   </div>
                 )}
                 
-                {activeCompanion?.id === companion.id && (
+                {effectiveActiveCompanion?.id === companion.id && (
                   <div className="absolute top-2 right-2 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-[10px] sm:text-xs rounded-full">
                     Active
                   </div>

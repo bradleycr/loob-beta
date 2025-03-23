@@ -8,9 +8,24 @@ import '@testing-library/jest-dom';
 // Mock the intentParser service
 jest.mock('../../services/intentParser', () => ({
   parseTranscription: jest.fn().mockResolvedValue({
+    intent: 'want-to-know',
+    processedText: 'Test memory content',
+    keywords: ['test', 'memory']
+  }),
+  shouldSaveAsMemory: jest.fn().mockReturnValue(true),
+  createMemoryEntry: jest.fn().mockReturnValue({
+    userId: 'test-user',
     type: 'want-to-know',
     content: 'Test memory content',
-    keywords: ['test', 'memory']
+    keywords: ['test', 'memory'],
+    createdAt: expect.any(String)
+  }),
+  parseTranscriptionIntent: jest.fn().mockImplementation((text, intent) => {
+    return {
+      intent: intent,
+      processedText: text,
+      keywords: ['test', 'memory']
+    };
   })
 }));
 

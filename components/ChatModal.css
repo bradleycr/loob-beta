@@ -23,6 +23,8 @@ html, body {
   background-color: var(--background-primary, #121212);
   color: var(--text-primary, #ffffff);
   overflow-x: hidden;
+  /* Prevent scroll chaining at document level */
+  overscroll-behavior: none;
 }
 
 /* ============= Root Variables ============= */
@@ -34,8 +36,8 @@ html, body {
   --background-secondary: #232323;
   --background-soft: #1e1e1e;
   --border-primary: #3a3a3a;
-  --gradient-primary: linear-gradient(to right, #fed7aa, #fcd1d1); /* Pastel orange to pink */
-  --gradient-user: linear-gradient(to right, #fcd1d1, #fed7aa); /* Reverse pastel pink to orange */
+  --gradient-primary: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  --gradient-user: linear-gradient(-45deg, #ffd1ff, #fad0c4, #ff9a9e, #ffb88c);
   --shadow-primary: 0px 6px 16px 0px #00000050, 0px 4px 14px 0px #00000040, 0px 8px 10px 0px #00000030;
   --border-radius-default: 4px;
   --padding-default: 0.5rem;
@@ -47,13 +49,48 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1rem 1rem 5rem; /* Increased bottom padding to make room for input */
-  height: calc(100vh - var(--header-height) - var(--footer-height));
-  max-height: calc(100vh - var(--header-height) - var(--footer-height));
+  padding: 0.75rem 1rem 5rem; /* Adjusted padding */
+  width: 100%; 
+  max-width: 100%;
+  /* Updated height calculation */
+  height: calc(100vh - var(--header-height) - var(--footer-height) - 1rem);
+  max-height: calc(100vh - var(--header-height) - var(--footer-height) - 1rem);
+  /* Alternative height using CSS variable for mobile browsers */
+  height: calc(calc(var(--vh, 1vh) * 100) - var(--header-height) - var(--footer-height) - 1rem);
+  max-height: calc(calc(var(--vh, 1vh) * 100) - var(--header-height) - var(--footer-height) - 1rem);
   position: relative;
   z-index: 1;
   overflow: hidden; /* Prevent scrolling at container level */
-  margin-top: var(--header-height);
+  /* Apply contain to improve performance */
+  contain: layout size;
+  border-radius: 12px;
+  background-color: var(--background-soft);
+  box-shadow: var(--shadow-primary);
+  margin: 0 auto; /* Center horizontally */
+}
+
+/* New native-like scrolling container styles */
+.native-scroll-container {
+  flex: 1;
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: none; /* Prevent scroll chaining */
+  -webkit-overflow-scrolling: touch; /* Enable momentum scrolling on iOS but controlled */
+  scroll-behavior: smooth;
+  margin-bottom: 0.5rem; 
+  /* Disable elastic scrolling (bounce) on WebKit browsers */
+  -webkit-overscroll-behavior: none;
+  /* Improve touch behavior */
+  touch-action: pan-y;
+  /* Remove outline on focus */
+  outline: none;
+  /* Improve scroll performance */
+  will-change: scroll-position;
+  /* Fix 100vh issues on mobile */
+  height: 100%;
+  /* Fade mask for scrolling content */
+  mask-image: linear-gradient(to bottom, transparent 0%, black 2%, black 98%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 2%, black 98%, transparent 100%);
 }
 
 .chat-messages {
@@ -126,6 +163,7 @@ html, body {
   border-bottom-right-radius: 0;
   float: right;
   color: #1a1a1a;
+  font-weight: 500;
 }
 
 /* Input and Controls */
@@ -155,6 +193,8 @@ html, body {
   padding: var(--padding-default);
   border-radius: var(--border-radius-default);
   outline: none;
+  /* Improve touch on mobile */
+  touch-action: manipulation;
 }
 
 .chatbot-input::placeholder {
@@ -205,22 +245,83 @@ html, body {
   }
 }
 
+/* Prevent body scrolling when in chat view */
+body.in-chat-view {
+  overscroll-behavior: none;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  height: 100%;
+}
+
+/* Ensure app layout covers full viewport */
+.app-layout.chat-active {
+  height: 100vh;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+}
+
 /* Specific mobile optimizations */
 @media (max-width: 768px) {
   .chatbot-section {
-    padding: 0.5rem 0.5rem 5rem; /* Increased bottom padding for input */
-    height: calc(100vh - var(--header-height));
-    max-height: calc(100vh - var(--header-height));
+    padding: 0.5rem 0.5rem 4.5rem; /* Reduced bottom padding */
+    height: calc(100% - 1rem);
+    max-height: calc(100% - 1rem);
+    /* Use the dynamic viewport height variable */
+    height: calc(var(--vh, 1vh) * 100 - 1rem);
+    max-height: calc(var(--vh, 1vh) * 100 - 1rem);
     margin-top: 0;
-    padding-top: 1rem;
+    border-radius: 0; /* Full-width on mobile */
+    box-shadow: none;
+    /* Fix iOS 100vh issue */
+    height: -webkit-fill-available;
+  }
+  
+  .native-scroll-container {
+    /* Fix iOS overscroll */
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    /* Use hardware acceleration */
+    transform: translateZ(0);
+    /* Safari-specific optimizations */
+    -webkit-backface-visibility: hidden;
+    -webkit-perspective: 1000;
+  }
+  
+  /* Specific styles for iOS to prevent rubber-banding */
+  @supports (-webkit-touch-callout: none) {
+    .native-scroll-container {
+      /* iOS-specific overscroll prevention */
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: none;
+      /* Additional iOS tweaks */
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    
+    /* Ensure the chat container itself doesn't scroll on iOS */
+    .chatbot-section {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: auto;
+      margin: 0;
+    }
+    
+    /* Adjust input position for iOS safe areas */
+    .chatbot-input-container {
+      bottom: calc(4.5rem + env(safe-area-inset-bottom, 0));
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
   }
   
   .chat-messages {
     padding-bottom: 1rem;
-  }
-  
-  .chatbot-input-container {
-    bottom: 4.5rem;
+    height: auto;
+    max-height: none;
   }
   
   .audio-recorder-mobile {
@@ -250,12 +351,11 @@ html, body {
     bottom: 100%;
     left: 0;
     right: 0;
-    background: var(--background-soft);
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(5px);
     padding: 8px;
     border-radius: 8px;
-    margin-bottom: 8px;
-    z-index: 20;
-    touch-action: none;
+    z-index: 10;
   }
 }
 
@@ -359,16 +459,6 @@ html, body {
   transform: scale(1.1);
 }
 
-/* Prevent body scrolling when in chat view */
-body.in-chat-view {
-  overflow: hidden !important;
-}
-
-/* Ensure the app container doesn't scroll */
-.app-layout.chat-active {
-  overflow: hidden !important;
-}
-
 /* Mobile-specific adjustments for chat messages */
 @media (max-width: 768px) {
   .chat-messages {
@@ -399,7 +489,7 @@ body.in-chat-view {
   user-select: none;
   -webkit-user-select: none;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  color: white;
+  color: #1a1a1a;
 }
 
 .audio-recorder-button:hover {
@@ -414,6 +504,8 @@ body.in-chat-view {
 .audio-recorder-button svg {
   width: 24px;
   height: 24px;
+  color: #1a1a1a;
+  fill: #1a1a1a;
 }
 
 /* Make sure the button doesn't get stuck in active/hover states on mobile */
@@ -453,5 +545,64 @@ body.in-chat-view {
   }
   100% {
     box-shadow: 0 0 0 0 rgba(255, 148, 148, 0);
+  }
+}
+
+/* Add consistent button styling for the send button to match header pill */
+.send-button {
+  background: var(--gradient-primary);
+  color: #1a1a1a;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  border: none;
+}
+
+.send-button:hover {
+  opacity: 0.95;
+  transform: translateY(-1px);
+}
+
+.send-button:active {
+  transform: translateY(1px);
+  opacity: 1;
+}
+
+.send-button:disabled {
+  opacity: 0.7;
+  background: var(--gradient-primary);
+  cursor: not-allowed;
+}
+
+/* Add common styling for all gradient buttons */
+.gradient-button {
+  background: var(--gradient-primary);
+  color: #1a1a1a;
+  font-weight: 500;
+  border: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Add animation for the gradients */
+.gradient-button, .send-button, .audio-recorder-button {
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+}
+
+.talk-bubble.user {
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }

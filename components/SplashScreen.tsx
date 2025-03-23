@@ -98,8 +98,8 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     const userData = {
       userId: anonId,
       pseudonym: 'Anonymous User',
-      email: null,
-      phone: null,
+      email: undefined,
+      phone: undefined,
       isAnonymous: true,
       hasChosenCompanion: false,
       activeCompanion: null,
@@ -198,7 +198,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 width={48}
                 height={48}
                 className="introLogo"
-                priority="true"
+                priority={true}
               />
             </div>
           </motion.div>
@@ -214,7 +214,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           >
             <div className="titleSection">
               <h1 className="mainTitle">Loob</h1>
-              <h2 className="superSubtitle">Reducing Friction</h2>
+              <h2 className="superSubtitle">collective intelligence for frictionless burns</h2>
             </div>
             <div className="inputContainer">
               <input

@@ -150,7 +150,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     handleInputChange, 
     handleSubmit, 
     isLoading, 
-    setMessages 
+    setMessages
   } = useChat({
     body: {
       userId: userId || undefined,
@@ -187,26 +187,51 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     retry: () => void;
   } | null>(null);
 
-  // Add no-scroll class to body when component mounts
+  // Add useEffect for viewport handling - helps with iOS and other mobile browsers
   useEffect(() => {
-    // Add classes to prevent scrolling
-    const bodyElement = document.body;
-    bodyElement.classList.add('in-chat-view');
+    // Function to update CSS variables for viewport height
+    const updateViewportHeight = () => {
+      // Set a CSS variable for viewport height that works across devices
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty('--vh', `${vh}px`);
+    };
+
+    // Initial call
+    updateViewportHeight();
+
+    // Add event listener for resize and orientation changes
+    window.addEventListener('resize', updateViewportHeight);
+    window.addEventListener('orientationchange', updateViewportHeight);
+
+    // Add classes to prevent unwanted scrolling
+    document.body.classList.add('in-chat-view');
     
-    // Find the app layout element and add the chat-active class
     const appLayout = document.querySelector('.app-layout');
     if (appLayout) {
       appLayout.classList.add('chat-active');
     }
-    
-    // Clean up when component unmounts
+
+    // Clean up function
     return () => {
-      bodyElement.classList.remove('in-chat-view');
+      document.body.classList.remove('in-chat-view');
+      
       if (appLayout) {
         appLayout.classList.remove('chat-active');
       }
+      
+      window.removeEventListener('resize', updateViewportHeight);
+      window.removeEventListener('orientationchange', updateViewportHeight);
     };
   }, []);
+
+  // Additional effect to ensure proper focus management for screen readers
+  useEffect(() => {
+    // When new messages arrive, ensure the latest message is announced for screen readers
+    if (messages.length > 0 && latestMessageRef.current) {
+      // Optional: add aria-live attributes dynamically for screen reader announcements
+      latestMessageRef.current.setAttribute('aria-live', 'polite');
+    }
+  }, [messages]);
 
   // Clear messages when companion changes
   useEffect(() => {
@@ -258,7 +283,11 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       const container = messagesContainerRef.current;
       // Use requestAnimationFrame for smoother scrolling
       requestAnimationFrame(() => {
-        container.scrollTop = container.scrollHeight;
+        // Use a smoother scroll with behavior: smooth for a better UX
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth'
+        });
         setShowScrollButton(false);
       });
     }
@@ -268,10 +297,23 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const handleScroll = useCallback(() => {
     if (messagesContainerRef.current) {
       const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
-      const isScrolledUp = scrollHeight - scrollTop - clientHeight > 100;
+      // Show scroll button only when user has scrolled up significantly
+      const isScrolledUp = scrollHeight - scrollTop - clientHeight > 150;
       setShowScrollButton(isScrolledUp);
     }
   }, []);
+
+  // Add a more efficient debounced scroll handler
+  const debouncedScroll = useCallback(
+    (() => {
+      let timeout: NodeJS.Timeout;
+      return () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(handleScroll, 100);
+      };
+    })(),
+    [handleScroll]
+  );
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -299,12 +341,28 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (container) {
-      // Memoize the scroll handler to prevent unnecessary re-renders
-      const handleScrollEvent = () => handleScroll();
-      container.addEventListener('scroll', handleScrollEvent);
-      return () => container.removeEventListener('scroll', handleScrollEvent);
+      // Use the debounced scroll handler for better performance
+      container.addEventListener('scroll', debouncedScroll);
+      return () => container.removeEventListener('scroll', debouncedScroll);
     }
-  }, [handleScroll]);
+  }, [debouncedScroll]);
+
+  // Add a function to prevent scroll propagation
+  const preventScrollPropagation = useCallback((e: React.TouchEvent) => {
+    // Check if we're at the top or bottom boundary
+    const container = messagesContainerRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const isAtTop = scrollTop <= 0;
+    const isAtBottom = scrollTop + clientHeight >= scrollHeight;
+
+    // If we're at a boundary and trying to scroll further in that direction, prevent it
+    if ((isAtTop && e.touches[0].clientY > 0) || 
+        (isAtBottom && e.touches[0].clientY < 0)) {
+      e.stopPropagation();
+    }
+  }, []);
 
   // Monitor chat messages for resource upload trigger
   useEffect(() => {
@@ -530,236 +588,177 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     });
   };
 
-  // Handle audio upload for resource
-  const handleResourceAudioUpload = async (audioBlob: Blob) => {
-    setIsProcessing(true);
-    const formData = new FormData();
-
-    try {
-      // Create a proper filename with timestamp and extension
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const extension = audioBlob.type === 'audio/webm' ? 'webm' :
-                       audioBlob.type === 'audio/mp4' ? 'm4a' :
-                       audioBlob.type === 'audio/wav' ? 'wav' :
-                       audioBlob.type === 'audio/ogg' ? 'ogg' : 'webm';
-      
-      const filename = `audio-${timestamp}.${extension}`;
-
-      // Log the audio details for debugging
-      console.log('Uploading audio:', {
-        size: audioBlob.size,
-        type: audioBlob.type,
-        filename
-      });
-
-      // Ensure the blob has the correct type
-      const processedBlob = new Blob([audioBlob], { type: audioBlob.type || 'audio/webm' });
-      formData.append("audio", processedBlob, filename);
-
-      const response = await fetch("/api/transcribe", {
-        method: "POST",
-        body: formData,
-      });
-
-      let data;
-      try {
-        data = await response.json();
-      } catch (e) {
-        console.error('Failed to parse response:', e);
-        throw new Error('Failed to parse server response');
-      }
-
-      if (!response.ok || !data) {
-        console.error('Transcription failed:', {
-          status: response.status,
-          statusText: response.statusText,
-          data
-        });
-        
-        throw new Error(
-          data?.error || 
-          data?.details || 
-          'Failed to transcribe audio. Please try again.'
-        );
-      }
-
-      if (!data.transcription) {
-        throw new Error('No transcription received from server');
-      }
-
-      console.log('Transcription successful:', {
-        transcriptionLength: data.transcription.length,
-        fileDetails: data.fileDetails
-      });
-
-      // Parse the transcription with the LLM
-      const parsedResource = await parseResourceDescription(data.transcription);
-      
-      if (!parsedResource.offeringType) {
-        parsedResource.offeringType = inferOfferingType(data.transcription);
-      }
-
-      // Validate user's loobricate access
-      if (!activeLoobricate) {
-        throw new Error('Please select a LOOBRICATE to add this resource to');
-      }
-
-      if (!userId) {
-        throw new Error('You must be logged in to add resources');
-      }
-
-      const isUserMember = activeLoobricate.members?.includes(userId) || 
-                          activeLoobricate.admins?.includes(userId);
-
-      if (!isUserMember) {
-        throw new Error('You must be a member of this LOOBRICATE to add resources');
-      }
-
-      // Show modal with parsed data
-      setResourceData({
-        ...parsedResource,
-        loobricateId: activeLoobricate?.id
-      });
-      setShowResourceModal(true);
-      setShowResourceTooltip(false);
-
-      // Add transcription to chat
-      append({
-        role: 'user',
-        content: data.transcription
-      });
-
-      // Add confirmation message
-      append({
-        role: 'assistant',
-        content: "I've transcribed your audio and parsed the resource details. Please review them in the form that just opened."
-      });
-
-    } catch (error) {
-      console.error("Error processing resource audio:", error);
-      
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      const userMessage = errorMessage.includes('413') ? 'The recording was too long.' :
-                         errorMessage.includes('format') ? 'The audio format is not supported.' :
-                         errorMessage.includes('Failed to parse') ? 'There was an issue processing the audio.' :
-                         'Please try again or type the details manually.';
-      
-      append({
-        role: "assistant",
-        content: `I had trouble processing your resource description: ${userMessage}`
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  // Helper to get a user-friendly error message
-  const getTranscriptionErrorMessage = (errorMessage: string, retryCount: number): string => {
-    if (errorMessage.includes('404')) {
-      return `I couldn't reach the transcription service at the moment${retryCount > 0 ? ` (attempt ${retryCount + 1})` : ''}.`;
-    } else if (errorMessage.includes('413')) {
-      return 'The recording was too long for me to process.';
-    } else if (errorMessage.includes('format')) {
-      return 'I couldn\'t process this audio format.';
-    } else if (errorMessage.includes('timeout') || errorMessage.includes('time out')) {
-      return 'The transcription timed out. Please try recording a shorter message.';
-    } else if (errorMessage.includes('No transcription')) {
-      return 'I wasn\'t able to transcribe any speech from the recording.';
-    }
-    
-    return 'Sorry, I couldn\'t process your recording.';
-  };
-
-  // Function to handle the retry action when clicked
-  const handleTranscriptionRetry = (messageId: string) => {
-    if (retryTranscription && retryTranscription.messageId === messageId) {
-      retryTranscription.retry();
-      setRetryTranscription(null);
-    }
-  };
+  // Add the MAX_RETRIES constant at the top of the file
+  const MAX_RETRIES = 2;
+  // Add MAX_CHUNK_SIZE constant
+  const MAX_CHUNK_SIZE = 20 * 1024 * 1024; // 20MB chunks (leaving buffer for Whisper API's 25MB limit)
 
   // Handle audio upload with retry logic
   const handleAudioUpload = async (audioBlob: Blob, retryCount = 0) => {
     setIsProcessing(true);
     
-    // Create a filename with date for better tracking
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `audio_${timestamp}.${audioBlob.type.split('/')[1] || 'webm'}`;
-    
-    const formData = new FormData();
-    
-    // Ensure the blob has the correct type
-    const processedBlob = new Blob([audioBlob], { type: audioBlob.type || 'audio/webm' });
-    formData.append("audio", processedBlob, filename);
-
-    // Store the original audio blob in case we need to retry
-    const originalBlob = audioBlob;
-    
     try {
-      const MAX_RETRIES = 2;
+      const sessionId = `session-${Date.now()}`; // Unique ID for this recording session
       
-      const response = await fetch("/api/transcribe", {
-        method: "POST",
-        body: formData,
+      // Check if we need to split the audio (for large recordings)
+      if (audioBlob.size > MAX_CHUNK_SIZE) {
+        console.log(`Large audio detected (${audioBlob.size} bytes), processing in chunks`);
+        return await handleLargeAudioUpload(audioBlob, sessionId, retryCount);
+      }
+      
+      // For smaller recordings, process as a single file
+      // Create a filename with date and device info
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      
+      // Get appropriate extension based on mime type
+      const extension = audioBlob.type === 'audio/webm' ? 'webm' :
+                       audioBlob.type === 'audio/mp4' || audioBlob.type === 'video/mp4' ? 'm4a' :
+                       audioBlob.type === 'audio/wav' ? 'wav' :
+                       audioBlob.type === 'audio/ogg' ? 'ogg' :
+                       isIOS ? 'm4a' : 'webm';
+      
+      const filename = `audio_${timestamp}.${extension}`;
+      
+      // Log upload details
+      console.log('Uploading audio:', {
+        size: audioBlob.size,
+        type: audioBlob.type || (isIOS ? 'audio/mp4' : 'audio/webm'),
+        filename,
+        sessionId
       });
+      
+      // We won't add a temporary message that needs to be removed to avoid typing issues
+      // Just set the processing state and let the UI show progress
+      
+      const formData = new FormData();
+      
+      // Ensure the blob has the correct type - create a new blob to enforce this
+      const processedBlob = new Blob([audioBlob], { 
+        type: audioBlob.type || (isIOS ? 'audio/mp4' : 'audio/webm') 
+      });
+      
+      // Add file and metadata to the form
+      formData.append("audio", processedBlob, filename);
+      formData.append("sessionId", sessionId);
+      formData.append("chunkIndex", "0");
+      formData.append("totalChunks", "1");
+      formData.append("deviceInfo", isIOS ? 'iOS' : 'desktop');
+      formData.append("mimeType", processedBlob.type);
+      formData.append("fileSize", processedBlob.size.toString());
+      
+      // Store the original blob in case we need to retry
+      const originalBlob = audioBlob;
+      
+      // Setup timeout for the fetch operation - client-side timeout
+      const fetchTimeoutMs = 45000; // 45 seconds client-side timeout
+      
+      // Create a controller to abort the fetch if needed
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), fetchTimeoutMs);
+      
+      try {
+        // Make the API request with abort controller
+        const response = await fetch("/api/transcribe", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal
+        });
+      
+        // Clear the timeout since we got a response
+        clearTimeout(timeoutId);
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        
-        // If we get a 404 and haven't maxed out retries, try again
-        if (response.status === 404 && retryCount < MAX_RETRIES) {
-          console.log(`Transcription failed with 404, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
+        // Handle API errors
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+                  
+          // Retry logic for server errors
+          if ((response.status === 404 || response.status === 500 || response.status === 408) && retryCount < MAX_RETRIES) {
+            console.log(`Transcription failed with status ${response.status}, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
+            
+            // Wait before retrying (longer for each retry)
+            await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
+            
+            // Clear processing state before retry
+            setIsProcessing(false);
+            
+            // Retry with incremented retry count
+            return handleAudioUpload(originalBlob, retryCount + 1);
+          }
           
-          // Wait a short delay before retrying
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          
-          // Clear processing state before retry
-          setIsProcessing(false);
-          
-          // Retry with incremented retry count
-          return handleAudioUpload(originalBlob, retryCount + 1);
+          throw new Error(
+            errorData.error || 
+            errorData.details || 
+            `Server responded with ${response.status}`
+          );
+        }
+
+        // Parse the response
+        let data;
+        try {
+          data = await response.json();
+        } catch (e) {
+          console.error('Failed to parse response:', e);
+          throw new Error('Failed to parse server response');
         }
         
-        throw new Error(
-          errorData.error || 
-          errorData.details || 
-          `Server responded with ${response.status}`
-        );
+        // Validate the response
+        if (!data.transcription) {
+          throw new Error('No transcription received from server');
+        }
+        
+        console.log('Transcription successful:', {
+          model: data.meta?.model || 'unknown',
+          transcriptionLength: data.transcription.length,
+          processingTime: data.meta?.processingTimeMs || 'unknown'
+        });
+        
+        // First, add the transcribed text as a user message
+        append({
+          role: "user",
+          content: data.transcription
+        });
+        
+        // Then, let the AI respond to it (this will trigger the chat processing)
+        handlePrompt(data.transcription);
+      } catch (fetchError) {
+        // Handle AbortController timeout specifically
+        if (fetchError.name === 'AbortError') {
+          console.error('Fetch request timed out after', fetchTimeoutMs/1000, 'seconds');
+          throw new Error('Transcription request timed out. The server is taking too long to respond.');
+        }
+        throw fetchError; // Re-throw other fetch errors to be handled by the outer catch
       }
-
-      const data = await response.json();
-      
-      if (!data.transcription) {
-        throw new Error('No transcription received from server');
-      }
-      
-      handlePrompt(data.transcription);
     } catch (error: any) {
       console.error("Error uploading audio:", error);
       
-      // Get a user-friendly error message based on the error
-      const errorMessage = getTranscriptionErrorMessage(error.message, retryCount);
+      // Explicitly check for timeout errors
+      const isTimeoutError = error.message.includes('timed out') || 
+                           error.name === 'AbortError' ||
+                           error.message.includes('408');
       
-      // Show error to user
+      // Get a user-friendly error message
+      const errorMessage = isTimeoutError ? 
+        "The transcription is taking longer than expected. Please try a shorter recording or try again later." :
+        getTranscriptionErrorMessage(error.message, retryCount);
+      
+      // Show error to user - use append to add as an assistant message
       append({
         role: "assistant",
         content: errorMessage
       });
       
-      // If this was our last retry attempt, offer a manual retry button
-      if (retryCount >= 2 && originalBlob) {
+      // Offer a manual retry after max retries
+      if (retryCount >= MAX_RETRIES && audioBlob) {
         // Add a small delay so the error message appears first
         setTimeout(() => {
-          // Create a unique message id for this retry message
           const retryMessageId = `retry-${Date.now()}`;
           
-          // Store the retry function with the message ID
           setRetryTranscription({
             messageId: retryMessageId,
-            retry: () => handleAudioUpload(originalBlob, 0)
+            retry: () => handleAudioUpload(audioBlob, 0)
           });
           
-          // Append the message with the retry button text
           append({
             role: "assistant",
             content: `Would you like to try transcribing your message again? If so, click the retry button below.\n\n<retry-button id="${retryMessageId}">Retry Transcription</retry-button>`
@@ -768,6 +767,333 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       }
     } finally {
       setIsProcessing(false);
+    }
+  };
+  
+  // Add a new function to handle resource audio uploads
+  const handleResourceAudioUpload = async (audioBlob: Blob, retryCount = 0) => {
+    setIsProcessing(true);
+    
+    try {
+      const sessionId = `resource-${Date.now()}`;
+      
+      // Create a filename with date for resource audio
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      
+      // Determine the appropriate extension
+      const extension = audioBlob.type === 'audio/webm' ? 'webm' :
+                        audioBlob.type === 'audio/mp4' || audioBlob.type === 'video/mp4' ? 'm4a' :
+                        audioBlob.type === 'audio/wav' ? 'wav' :
+                        audioBlob.type === 'audio/ogg' ? 'ogg' :
+                        isIOS ? 'm4a' : 'webm';
+                        
+      const filename = `resource_audio_${timestamp}.${extension}`;
+      
+      // We won't add a temporary message that needs to be removed to avoid typing issues
+      // Just set the processing state and let the UI show progress
+      
+      // Create FormData for the upload
+      const formData = new FormData();
+      const processedBlob = new Blob([audioBlob], { 
+        type: audioBlob.type || (isIOS ? 'audio/mp4' : 'audio/webm') 
+      });
+      
+      // Log upload details
+      console.log('Uploading resource audio:', {
+        size: processedBlob.size,
+        type: processedBlob.type,
+        filename,
+        sessionId
+      });
+      
+      formData.append("audio", processedBlob, filename);
+      formData.append("sessionId", sessionId);
+      formData.append("isResource", "true"); // Flag that this is for resource description
+      formData.append("deviceInfo", isIOS ? 'iOS' : 'desktop');
+      formData.append("mimeType", processedBlob.type);
+      formData.append("fileSize", processedBlob.size.toString());
+      formData.append("chunkIndex", "0");
+      formData.append("totalChunks", "1");
+      
+      // Store the original blob in case we need to retry
+      const originalBlob = audioBlob;
+      
+      // Setup timeout for the fetch operation
+      const fetchTimeoutMs = 45000; // 45 seconds client-side timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), fetchTimeoutMs);
+      
+      try {
+        // Upload the audio for transcription with abort signal
+        const response = await fetch("/api/transcribe", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal
+        });
+        
+        // Clear timeout since we got a response
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          
+          // Handle retries for resource audio
+          if ((response.status === 404 || response.status === 500 || response.status === 408) && retryCount < MAX_RETRIES) {
+            console.log(`Resource transcription failed with status ${response.status}, retrying (${retryCount + 1}/${MAX_RETRIES})...`);
+            
+            // Wait before retry
+            await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
+            setIsProcessing(false);
+            
+            // Retry with incremented count
+            return handleResourceAudioUpload(originalBlob, retryCount + 1);
+          }
+          
+          throw new Error(errorData.error || errorData.details || `Server responded with ${response.status}`);
+        }
+        
+        // Parse the transcription
+        const data = await response.json();
+        
+        if (!data.transcription) {
+          throw new Error('No transcription received from server for resource description');
+        }
+        
+        console.log('Resource transcription successful:', {
+          model: data.meta?.model || 'unknown',
+          transcriptionLength: data.transcription.length,
+          processingTime: data.meta?.processingTimeMs || 'unknown'
+        });
+        
+        // Start the resource upload flow with the transcribed content
+        await handleResourceUploadFlow(data.transcription);
+      } catch (fetchError) {
+        // Handle AbortController timeout specifically
+        if (fetchError.name === 'AbortError') {
+          console.error('Fetch request timed out after', fetchTimeoutMs/1000, 'seconds');
+          throw new Error('Resource transcription request timed out. Please try a shorter recording.');
+        }
+        throw fetchError; // Re-throw other fetch errors
+      }
+    } catch (error: any) {
+      console.error("Error processing resource audio:", error);
+      
+      // Check for timeout errors
+      const isTimeoutError = error.message.includes('timed out') || 
+                           error.name === 'AbortError' ||
+                           error.message.includes('408');
+      
+      // Get a user-friendly error message
+      const errorMessage = isTimeoutError ? 
+        "The resource transcription is taking longer than expected. Please try a shorter recording or try again later." :
+        getTranscriptionErrorMessage(error.message, retryCount);
+      
+      // Show error to user
+      append({
+        role: "assistant",
+        content: errorMessage
+      });
+      
+      // Offer a manual retry after max retries
+      if (retryCount >= MAX_RETRIES && audioBlob) {
+        setTimeout(() => {
+          const retryMessageId = `retry-resource-${Date.now()}`;
+          
+          setRetryTranscription({
+            messageId: retryMessageId,
+            retry: () => handleResourceAudioUpload(audioBlob, 0)
+          });
+          
+          append({
+            role: "assistant",
+            content: `Would you like to try transcribing your resource description again? If so, click the retry button below.\n\n<retry-button id="${retryMessageId}">Retry Resource Transcription</retry-button>`
+          });
+        }, 500);
+      }
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+  
+  // Helper function to handle large audio uploads by splitting into chunks
+  const handleLargeAudioUpload = async (audioBlob: Blob, sessionId: string, retryCount = 0) => {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    
+    try {
+      // Calculate how many chunks we need
+      const totalChunks = Math.ceil(audioBlob.size / MAX_CHUNK_SIZE);
+      console.log(`Splitting large audio (${audioBlob.size} bytes) into ${totalChunks} chunks`);
+      
+      // Process each chunk sequentially
+      let fullTranscription = '';
+      
+      for (let i = 0; i < totalChunks; i++) {
+        // Extract the chunk from the original blob
+        const start = i * MAX_CHUNK_SIZE;
+        const end = Math.min(start + MAX_CHUNK_SIZE, audioBlob.size);
+        const chunkBlob = audioBlob.slice(start, end, audioBlob.type || (isIOS ? 'audio/mp4' : 'audio/webm'));
+        
+        console.log(`Processing chunk ${i+1}/${totalChunks} (${chunkBlob.size} bytes)`);
+        
+        // Create form data for this chunk
+        const formData = new FormData();
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const extension = audioBlob.type === 'audio/webm' ? 'webm' :
+                         audioBlob.type === 'audio/mp4' || audioBlob.type === 'video/mp4' ? 'm4a' :
+                         audioBlob.type === 'audio/wav' ? 'wav' :
+                         audioBlob.type === 'audio/ogg' ? 'ogg' :
+                         isIOS ? 'm4a' : 'webm';
+        
+        const filename = `audio_${timestamp}_chunk${i+1}.${extension}`;
+        
+        formData.append("audio", chunkBlob, filename);
+        formData.append("sessionId", sessionId);
+        formData.append("chunkIndex", i.toString());
+        formData.append("totalChunks", totalChunks.toString());
+        
+        // Send this chunk for transcription
+        const response = await fetch("/api/transcribe", {
+          method: "POST",
+          body: formData,
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(
+            `Chunk ${i+1}/${totalChunks} failed: ${errorData.error || response.status}`
+          );
+        }
+        
+        const data = await response.json();
+        
+        if (!data.transcription) {
+          throw new Error(`No transcription received for chunk ${i+1}/${totalChunks}`);
+        }
+        
+        // Append this chunk's transcription to the full result
+        // Add a space between chunks to prevent words from running together
+        fullTranscription += (fullTranscription ? ' ' : '') + data.transcription;
+        
+        console.log(`Chunk ${i+1}/${totalChunks} processed successfully`);
+        
+        // For the first chunk, show a progress indicator to the user
+        if (i === 0 && totalChunks > 1) {
+          append({
+            role: "assistant",
+            content: `Processing your audio (${i+1}/${totalChunks})...`
+          });
+        }
+      }
+      
+      console.log('Full transcription complete', {
+        totalChunks,
+        transcriptionLength: fullTranscription.length
+      });
+      
+      // Process the complete transcription
+      handlePrompt(fullTranscription);
+      
+    } catch (error: any) {
+      console.error("Error processing large audio:", error);
+      
+      // Show error and retry option
+      const errorMessage = getTranscriptionErrorMessage(
+        `Error with large audio: ${error.message}`, 
+        retryCount
+      );
+      
+      append({
+        role: "assistant",
+        content: errorMessage
+      });
+      
+      // Offer manual retry
+      if (retryCount < 2) {
+        setTimeout(() => {
+          const retryMessageId = `retry-${Date.now()}`;
+          
+          setRetryTranscription({
+            messageId: retryMessageId,
+            retry: () => handleAudioUpload(audioBlob, retryCount + 1)
+          });
+          
+          append({
+            role: "assistant",
+            content: `Would you like to try transcribing your message again? This is a large audio file (${Math.round(audioBlob.size/1024/1024)}MB) which may take longer to process.\n\n<retry-button id="${retryMessageId}">Retry Transcription</retry-button>`
+          });
+        }, 500);
+      }
+    }
+  };
+
+  // Helper to get a user-friendly error message
+  const getTranscriptionErrorMessage = (errorMessage: string, retryCount: number): string => {
+    // Check for specific error messages and provide user-friendly responses
+    
+    // Check for quota errors first
+    if (errorMessage.includes('quota') || 
+        errorMessage.includes('usage limit') || 
+        errorMessage.includes('429')) {
+      return "The voice transcription service is currently unavailable due to usage limits. Please type your message instead.";
+    }
+    
+    // Audio file issues
+    if (errorMessage.includes('No audio file received') || errorMessage.includes('empty file')) {
+      return "I couldn't receive your audio recording. Please try again.";
+    } 
+    
+    // Format issues
+    else if (errorMessage.includes('format') || errorMessage.includes('codec') || errorMessage.includes('unsupported')) {
+      return "There was an issue with the audio format. Please try again with a different recording setting.";
+    } 
+    
+    // Size issues
+    else if (errorMessage.includes('too large') || errorMessage.includes('25MB')) {
+      return "Your recording is too large for me to process. Please try a shorter message (under 5 minutes).";
+    } 
+    
+    // API errors
+    else if (errorMessage.includes('exceeded your quota') || errorMessage.includes('API quota')) {
+      return "I've reached my transcription limit for now. Please try typing your message instead.";
+    } 
+    
+    // Auth errors
+    else if (errorMessage.includes('API key') || errorMessage.includes('403') || errorMessage.includes('401')) {
+      return "I don't have permission to access the transcription service right now. Please try typing your message.";
+    } 
+    
+    // Processing errors
+    else if (errorMessage.includes('failed to parse') || errorMessage.includes('processing')) {
+      return "There was a problem processing your recording. Please try again with a clearer recording.";
+    } 
+    
+    // Server errors
+    else if (errorMessage.includes('500') || errorMessage.includes('502') || errorMessage.includes('503')) {
+      return "The transcription service is having issues right now. Please try again in a few moments.";
+    }
+    
+    // iOS-specific errors
+    else if (errorMessage.includes('iOS') || errorMessage.includes('Safari')) {
+      return "There might be an issue with recording on your iOS device. Please try again using the microphone button.";
+    }
+    
+    // Multiple retry failures
+    else if (retryCount >= 2) {
+      return "I've tried multiple times but am still having trouble understanding your recording. Would you mind typing your message instead?";
+    } 
+    
+    // Generic fallback
+    else {
+      return "I'm having trouble processing your voice message. You can try again with a clearer recording or type your message instead.";
+    }
+  };
+
+  // Function to handle the retry action when clicked
+  const handleTranscriptionRetry = (messageId: string) => {
+    if (retryTranscription && retryTranscription.messageId === messageId) {
+      retryTranscription.retry();
+      setRetryTranscription(null);
     }
   };
 
@@ -896,9 +1222,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   };
 
   return (
-    <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto h-full md:h-[90vh] rounded-lg shadow-lg p-2 overflow-hidden">
+    <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto h-full rounded-lg shadow-lg p-2 overflow-hidden">
       {/* Chat Header with Companion Button */}
-      <div className="flex items-center justify-between mb-4 px-1">
+      <div className="flex items-center justify-between mb-3 px-1">
         <button
           onClick={() => setShowCompanionManager(true)}
           className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
@@ -937,10 +1263,13 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       {/* Chat Messages Section */}
       <div 
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto mb-4 relative"
-        onScroll={handleScroll}
+        className="native-scroll-container flex-1"
+        onScroll={debouncedScroll}
+        onTouchMove={preventScrollPropagation}
+        tabIndex={-1} // Make it focusable for better keyboard accessibility
+        data-testid="chat-messages-container"
       >
-        <div className="w-full flex flex-col">
+        <div className="w-full flex flex-col px-1 py-1">
           {showIntroMessage && (
             <div ref={latestMessageRef}>
               <Bubble
@@ -983,28 +1312,28 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
             </div>
           )}
         </div>
-
-        {/* Scroll to bottom button */}
-        {showScrollButton && (
-          <button
-            onClick={scrollToBottom}
-            className="absolute bottom-4 right-4 bg-white dark:bg-gray-800 shadow-lg rounded-full p-2 
-              hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 
-              flex items-center justify-center"
-            aria-label="Scroll to bottom"
-          >
-            <svg 
-              className="w-5 h-5 text-gray-600 dark:text-gray-300" 
-              fill="none" 
-              strokeWidth="2" 
-              viewBox="0 0 24 24" 
-              stroke="currentColor"
-            >
-              <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-            </svg>
-          </button>
-        )}
       </div>
+
+      {/* Scroll to bottom button - improved position for mobile */}
+      {showScrollButton && (
+        <button
+          onClick={scrollToBottom}
+          className="fixed bottom-20 right-4 md:absolute md:bottom-4 md:right-4 gradient-button shadow-lg rounded-full p-2.5 
+            hover:opacity-90 transition-all duration-200 
+            flex items-center justify-center z-10"
+          aria-label="Scroll to bottom"
+        >
+          <svg 
+            className="w-5 h-5 text-gray-800" 
+            fill="none" 
+            strokeWidth="2" 
+            viewBox="0 0 24 24" 
+            stroke="currentColor"
+          >
+            <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+          </svg>
+        </button>
+      )}
 
       {/* Prompt Suggestions */}
       <PromptSuggestionsRow 
@@ -1052,7 +1381,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           >
             <svg 
               xmlns="http://www.w3.org/2000/svg" 
-              viewBox="0 0 24 24" 
+              viewBox="0 0 24 24"
               fill="currentColor" 
               className="w-6 h-6"
             >
@@ -1100,7 +1429,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       />
 
       {/* Input, Send Button, and Loobricate Selector */}
-      <div className="flex flex-col gap-2 mt-auto pb-2">
+      <div className="flex flex-col gap-2 mt-auto pb-1">
         <form className="flex w-full gap-2" onSubmit={handleSend}>
           <input
             onChange={handleInputChange}
@@ -1117,7 +1446,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           <button 
             type="submit" 
             disabled={!input.trim() || inputDisabled}
-            className={`px-4 py-2 bg-gradient-to-r from-orange-300 to-pink-300 text-gray-800 rounded-lg font-medium hover:opacity-90 transition-opacity disabled:opacity-50`}
+            className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
           >
             {isLoading ? 'Sending...' : 'Send'}
           </button>

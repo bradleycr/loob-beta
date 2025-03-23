@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">4.28% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/140</span>
+                <span class='fraction'>6/140</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">4.87% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/123</span>
+                <span class='fraction'>6/123</span>
             </div>
         
             
@@ -500,9 +500,14 @@
 <a name='L435'></a><a href='#L435'>435</a>
 <a name='L436'></a><a href='#L436'>436</a>
 <a name='L437'></a><a href='#L437'>437</a>
-<a name='L438'></a><a href='#L438'>438</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L438'></a><a href='#L438'>438</a>
+<a name='L439'></a><a href='#L439'>439</a>
+<a name='L440'></a><a href='#L440'>440</a>
+<a name='L441'></a><a href='#L441'>441</a>
+<a name='L442'></a><a href='#L442'>442</a>
+<a name='L443'></a><a href='#L443'>443</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -580,11 +585,16 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -661,12 +671,12 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -930,7 +940,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -939,13 +949,18 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { createContext, useContext, useState, useEffect, ReactNode } from <span class="cstat-no" title="statement not covered" >"react";</span>
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import type { ViewType } from '../app/page';
 &nbsp;
 export interface Companion {
   id: string;
   name: string;
-  type: string;
+  type?: string;
+  description?: string;
+  systemPrompt?: string;
+  icon?: string;
+  isBaseCompanion?: boolean;
+  contextPath?: string;
 }
 &nbsp;
 export type Loobricate = {
@@ -1017,11 +1032,11 @@ export interface GlobalState extends User {
   setUser: (user: User) =&gt; void;
 }
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >GlobalStateContext </span>= <span class="cstat-no" title="statement not covered" >createContext&lt;GlobalState | undefined&gt;(undefined);</span>
+export const <span class="cstat-no" title="statement not covered" >GlobalStateContext </span>= createContext&lt;GlobalState | undefined&gt;(undefined);
 &nbsp;
-const ANONYMOUS_PREFIX = <span class="cstat-no" title="statement not covered" >'anon-';</span>
+const ANONYMOUS_PREFIX = 'anon-';
 &nbsp;
-const fetchConnectedLoobricates = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >async (u</span>serId: string | null): Promise&lt;Loobricate[]&gt; =&gt; {</span>
+const fetchConnectedLoobricates = <span class="fstat-no" title="function not covered" >async (u</span>serId: string | null): Promise&lt;Loobricate[]&gt; =&gt; {
 <span class="cstat-no" title="statement not covered" >  try {</span>
 <span class="cstat-no" title="statement not covered" >    <span class="missing-if-branch" title="if path not taken" >I</span>if (!userId) {</span>
       // For anonymous users, fetch public loobricates
@@ -1098,7 +1113,7 @@ const fetchConnectedLoobricates = <span class="cstat-no" title="statement not co
 export const <span class="cstat-no" title="statement not covered" >GlobalStateProvider:</span> React.FC&lt;{ 
   children: ReactNode;
   initialState?: Partial&lt;GlobalState&gt;;
-}&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({</span> children, initialState }) =&gt; {</span>
+}&gt; = <span class="fstat-no" title="function not covered" >({</span> children, initialState }) =&gt; {
   const [sessionId, setSessionIdState] = <span class="cstat-no" title="statement not covered" >useState&lt;string | null&gt;(initialState?.sessionId ?? null);</span>
   const [isInitialized, setIsInitialized] = <span class="cstat-no" title="statement not covered" >useState(!!initialState);</span>
   const [isLoading, setIsLoading] = <span class="cstat-no" title="statement not covered" >useState(!initialState);</span>
@@ -1367,7 +1382,7 @@ export const <span class="cstat-no" title="statement not covered" >GlobalStatePr
   );
 };
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >useGlobalState </span>= <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(): GlobalState =&gt; {</span></span>
+export const <span class="cstat-no" title="statement not covered" >useGlobalState </span>= <span class="fstat-no" title="function not covered" >(): GlobalState =&gt; {</span>
   const context = <span class="cstat-no" title="statement not covered" >useContext(GlobalStateContext);</span>
 <span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (!context) {</span>
 <span class="cstat-no" title="statement not covered" >    throw new Error("useGlobalState must be used within a GlobalStateProvider");</span>
@@ -1381,7 +1396,7 @@ export const <span class="cstat-no" title="statement not covered" >useGlobalStat
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-02T11:03:49.658Z
+                at 2025-03-23T12:27:44.506Z
             </div>
         <script src="../prettify.js"></script>
         <script>

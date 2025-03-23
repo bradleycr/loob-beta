@@ -186,7 +186,8 @@
     backdrop-filter: blur(8px) !important;
     -webkit-backdrop-filter: blur(8px) !important; /* For Safari */
     /* iOS-specific fix for safe areas */
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 20px)) !important;
+    margin-bottom: 0 !important;
   }
   
   /* Mobile-specific styles for the header components */
@@ -221,10 +222,25 @@
   /* Set padding to account for the bottom bar */
   body {
     padding-top: 0 !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
-    overflow-x: hidden !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px)) !important;
     /* iOS viewport height fix */
     min-height: -webkit-fill-available !important;
+  }
+  
+  /* Chat container should have overflow hidden */
+  .chat-container {
+    overflow: hidden !important;
+  }
+  
+  /* Components that need scrolling */
+  .profile-container,
+  .add-entry-container,
+  .loobricate-profile-container {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
+    margin-bottom: 0 !important;
+    height: 100% !important;
   }
   
   /* Adjust main container spacing */
@@ -233,46 +249,32 @@
   .app-content,
   .content-container {
     margin-top: 0 !important;
-    margin-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
+  }
+  
+  /* Used to mark components that should have scrolling */
+  .scroll-enabled {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: contain !important;
+  }
+  
+  /* Used to mark components that should not have scrolling */
+  .no-scroll {
+    overflow: hidden !important;
   }
   
   /* Make sure the bottom bar is visible in all circumstances */
-  html, body, #__next, .app-container {
-    min-height: 100% !important;
-    height: 100% !important;
-    overflow-x: hidden !important;
-    position: relative !important;
-  }
-
   .main-content {
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px) + 1.5rem) !important;
+    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
   }
   
-  /* Add iOS safe area support explicitly */
-  :root {
-    --footer-height: calc(4rem + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-/* iOS viewport height fix - helps with mobile browsers */
-@supports (-webkit-touch-callout: none) {
-  /* iOS-specific bottom navigation styling */
-  .header-container {
-    /* iOS Safari specific fix for bottom bar positioning */
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    z-index: 9999 !important;
-    height: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px)) !important;
-    padding-bottom: env(safe-area-inset-bottom, 0.5rem) !important;
-    background-color: rgba(15, 15, 15, 0.95) !important;
-    -webkit-backdrop-filter: blur(10px) !important;
-    backdrop-filter: blur(10px) !important;
+  /* Use the viewport height variable to size elements correctly */
+  .app-layout, .app-content {
+    height: calc(100 * var(--vh)) !important;
   }
   
+  /* Fix for iOS Safari address bar */
   html {
     height: -webkit-fill-available !important;
   }
@@ -280,38 +282,34 @@
   body {
     min-height: -webkit-fill-available !important;
   }
-  
-  /* Fix for safe area on iPhone X and newer */
-  .content-safe-area {
-    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+/* Fix for bottom navigation on specific iOS devices */
+@supports (padding: max(0px)) {
+  .header-container,
+  nav.fixed-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 20px)) !important;
   }
   
-  /* Fix for floating keyboard issues */
-  .keyboard-aware {
-    padding-bottom: 20vh !important;
-  }
-  
-  /* Add specific fix for companion manager and modals */
-  .companion-manager-container,
-  .modal-container {
-    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  .profile-container,
+  .add-entry-container,
+  .loobricate-profile-container,
+  .main-container,
+  .modal,
+  .app-content,
+  .content-container {
+    padding-bottom: max(4rem, calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px))) !important;
   }
 }
 
-/* Global Rule to Prevent Cramped Layout */
-/* Removing this rule as it causes layout gaps
-body {
-  padding-top: calc(var(--header-height, 20px) + 1rem);
-}
-*/
-
-/* Ensure Modals and Containers Respect the Header Space */
 .main-container,
-.modal {
-  margin-top: 0; /* Remove margin-top that creates gap */
+.app-content,
+.content-container {
+  position: relative;
+  z-index: 1;
 }
 
-/* Optional: Add Default Padding for Directly Below the Header */
 .header-adjacent {
-  margin-top: 1rem; /* Ensures consistent spacing when used below the header */
+  padding-top: var(--header-height);
 }
+

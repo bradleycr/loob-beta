@@ -21,11 +21,11 @@ declare global {
   }
 }
 
-// Constants for audio chunking
-const CHUNK_DURATION = 30000; // 30 seconds per chunk
-const MAX_RECORDING_DURATION = 300000; // 5 minutes
-const CHUNK_INTERVAL = 1000; // Get data every second
-const CHUNK_SIZE = 1024 * 16; // 16KB chunks for better memory management
+// Constants for audio chunking and longer recordings
+const CHUNK_DURATION = 60000; // 60 seconds per chunk - better for Whisper processing
+const MAX_RECORDING_DURATION = 600000; // 10 minutes total recording 
+const CHUNK_INTERVAL = 2000; // Get data every 2 seconds to reduce API calls
+const CHUNK_SIZE = 1024 * 32; // 32KB chunks for better quality with manageable memory
 
 /**
  * AudioRecorder Component
@@ -125,7 +125,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         streamRef.current = null;
       }
 
-      // Disconnect and cleanup analyzer
+      // Disconnect and cleanup analyzer - with extra safety check
       if (analyserRef.current) {
         try {
           analyserRef.current.disconnect();
@@ -220,6 +220,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       return () => {
         if (animationFrameRef.current) {
           cancelAnimationFrame(animationFrameRef.current);
+          animationFrameRef.current = null;
         }
         try {
           analyser.disconnect();
@@ -235,40 +236,87 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   };
 
   const getSupportedMimeType = (): string | null => {
-    // Special case for iOS - prefer mp4/aac
+    // First check if MediaRecorder is available
+    if (typeof MediaRecorder === 'undefined') {
+      console.warn('MediaRecorder not available in this browser');
+      return null;
+    }
+    
+    // Special case for iOS - prefer formats known to work on iOS
     if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        return 'audio/mp4';
+      console.log('iOS device detected, prioritizing iOS-compatible formats');
+      
+      // Try prioritized list of formats for iOS
+      const iOSFormats = [
+        'audio/mp4',
+        'audio/x-m4a',
+        'audio/aac',
+        'video/mp4', // Sometimes iOS uses this for audio
+        'audio/mpeg',
+        'audio/mp3',
+        'audio/wav'
+      ];
+      
+      // Check each format in order
+      for (const format of iOSFormats) {
+        if (MediaRecorder.isTypeSupported(format)) {
+          console.log(`Found supported iOS format: ${format}`);
+          return format;
+        }
       }
-      if (MediaRecorder.isTypeSupported('audio/aac')) {
-        return 'audio/aac';
-      }
-      // Fallback to m4a which is common on iOS
-      if (MediaRecorder.isTypeSupported('audio/x-m4a')) {
-        return 'audio/x-m4a';
-      }
+      
+      // Special fallback for iOS Safari which may not report format support correctly
+      console.log('No explicitly supported iOS format found, using audio/mp4 fallback');
+      return 'audio/mp4';
     }
 
     // For other mobile devices
     if (isMobile()) {
+      console.log('Mobile device detected, prioritizing mobile-compatible formats');
+      
+      // Mobile prioritized formats
       const mobileMimeTypes = [
+        'audio/webm;codecs=opus', // Best quality on most mobile
+        'audio/webm',
         'audio/mp4',
         'audio/aac',
-        'audio/webm;codecs=opus',
-        'audio/webm',
-        'audio/wav'
+        'audio/ogg;codecs=opus',
+        'audio/ogg',
+        'audio/wav',
+        'audio/mpeg'
       ];
-      return mobileMimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || null;
+      
+      // Find first supported type
+      for (const format of mobileMimeTypes) {
+        if (MediaRecorder.isTypeSupported(format)) {
+          console.log(`Found supported mobile format: ${format}`);
+          return format;
+        }
+      }
     }
 
-    // Desktop formats
+    // Desktop formats (prioritize quality)
+    console.log('Desktop device detected, prioritizing quality formats');
     const desktopMimeTypes = [
-      'audio/webm;codecs=opus',
+      'audio/webm;codecs=opus', // Best quality on desktop
       'audio/webm',
+      'audio/ogg;codecs=opus',
       'audio/mp4',
-      'audio/wav'
+      'audio/wav',
+      'audio/mpeg'
     ];
-    return desktopMimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || null;
+    
+    // Find first supported desktop format
+    for (const format of desktopMimeTypes) {
+      if (MediaRecorder.isTypeSupported(format)) {
+        console.log(`Found supported desktop format: ${format}`);
+        return format;
+      }
+    }
+
+    // Ultimate fallback - accept whatever format the browser gives us
+    console.warn('No explicitly supported format found, using browser default');
+    return 'audio/webm';
   };
 
   useEffect(() => {
@@ -499,19 +547,94 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         throw new Error('Your browser does not support audio recording');
       }
 
-      // Request microphone permission
-      const permissionState = await checkPermission('microphone');
-      if (permissionState === 'denied') {
-        throw new Error(getPermissionInstructions('microphone'));
+      // Request microphone permission with proper error handling
+      try {
+        const permissionState = await checkPermission('microphone');
+        if (permissionState === 'denied') {
+          throw new Error(getPermissionInstructions('microphone'));
+        }
+
+        if (permissionState === 'prompt') {
+          // Explicitly request permission if needed
+          await requestMicrophonePermission();
+        }
+      } catch (permError) {
+        console.error('Permission error:', permError);
+        throw new Error('Microphone access denied. Please allow access to use audio recording.');
       }
 
-      // Get audio stream
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Get audio stream with optimized constraints for device
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const isMobile = /Mobile|Android|webOS/.test(navigator.userAgent);
+      
+      // Configure audio constraints based on device type
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      };
+      
+      // iOS-specific optimizations
+      if (isIOS) {
+        console.log('Initializing recording with iOS optimizations');
+        // iOS performs better with these specific settings
+        audioConstraints.sampleRate = 44100;
+        audioConstraints.channelCount = 1;
+      } 
+      // Mobile-specific optimizations
+      else if (isMobile) {
+        console.log('Initializing recording with mobile optimizations');
+        // Lower quality is more reliable on mobile
+        audioConstraints.sampleRate = 44100;
+        audioConstraints.channelCount = 1;
+      } 
+      // Desktop optimizations
+      else {
+        console.log('Initializing recording with desktop optimizations');
+        // Higher quality for desktop
+        audioConstraints.sampleRate = 48000;
+        audioConstraints.channelCount = 1;
+      }
+      
+      console.log('Using audio constraints:', audioConstraints);
+      
+      // Get audio stream with optimized constraints
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints
+        });
+      } catch (streamError) {
+        console.error('Stream error:', streamError);
+        // Handle specific stream errors
+        if (streamError.name === 'NotAllowedError') {
+          throw new Error('Microphone permission was denied. Please allow access in your browser settings.');
+        } else if (streamError.name === 'NotFoundError') {
+          throw new Error('No microphone was found on your device.');
+        } else if (streamError.name === 'NotReadableError') {
+          throw new Error('Your microphone is being used by another application. Please close other apps and try again.');
+        } else {
+          throw new Error(`Could not access microphone: ${streamError.message}`);
+        }
+      }
+      
       streamRef.current = stream;
 
-      // Create audio context and analyzer
-      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      analyzeAudio(audioContext, stream);
+      // Create audio context with safe disposal pattern
+      let audioContext;
+      try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (ctxError) {
+        console.error('Audio context error:', ctxError);
+        throw new Error('Could not initialize audio processing. Your browser may not support this feature.');
+      }
+
+      try {
+        analyzeAudio(audioContext, stream);
+      } catch (analyzeError) {
+        console.error('Audio analysis error:', analyzeError);
+        // Continue with recording even if visualization fails
+      }
 
       // Set up MediaRecorder with supported format
       const mimeType = getSupportedMimeType();
@@ -519,20 +642,51 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         throw new Error('No supported audio format found');
       }
 
-      if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-        console.log('Initializing recording on iOS');
-        console.log('Supported audio formats:', browserSupport.supportedMimeTypes);
-        console.log('Selected audio format:', mimeType);
-        // ... iOS-specific setup ...
-      }
+      // Log device and format information for debugging
+      console.log('Recording setup:', {
+        device: isIOS ? 'iOS' : isMobile ? 'Mobile' : 'Desktop',
+        supportedFormats: browserSupport.supportedMimeTypes,
+        selectedFormat: mimeType,
+        sampleRate: audioConstraints.sampleRate,
+        channelCount: audioConstraints.channelCount
+      });
 
-      const recorder = new MediaRecorder(stream, { mimeType });
+      // Configure recorder options based on device type
+      let recorderOptions: MediaRecorderOptions = {
+        mimeType,
+        audioBitsPerSecond: isIOS || isMobile ? 128000 : 256000
+      };
+      
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, recorderOptions);
+        console.log('MediaRecorder initialized with options:', recorderOptions);
+      } catch (e) {
+        console.warn('Failed to initialize with options, falling back to defaults', e);
+        try {
+          // Try without mimeType for maximum compatibility
+          recorder = new MediaRecorder(stream, {
+            audioBitsPerSecond: isIOS || isMobile ? 128000 : 256000
+          });
+          console.log('MediaRecorder initialized without mime type');
+        } catch (fallbackError) {
+          console.warn('Failed with audioBitsPerSecond only, using basic initialization', fallbackError);
+          recorder = new MediaRecorder(stream);
+          console.log('MediaRecorder initialized with default options');
+        }
+      }
+      
       mediaRecorderRef.current = recorder;
       setRecordingFormat(mimeType);
 
+      // Generate a unique session ID for this recording
+      const sessionId = Date.now().toString();
+      currentChunkStartTime.current = Date.now();
+      chunksRef.current = [];
+      
       // Enhanced waveform analysis settings
       const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 2048; // Increased for better frequency resolution
+      analyser.fftSize = 2048;
       analyser.minDecibels = -90;
       analyser.maxDecibels = -10;
       analyser.smoothingTimeConstant = 0.85;
@@ -541,6 +695,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       microphone.connect(analyser);
       analyserRef.current = analyser;
 
+      // Setup waveform visualization
       const updateWaveform = () => {
         if (!analyserRef.current) return;
 
@@ -560,19 +715,17 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
           
           for (let j = startIdx; j < endIdx; j++) {
             // Enhanced frequency weighting for more natural visualization
-            const frequency = (j / dataArray.length) * 24000; // Assuming 48kHz sample rate
-            const weight = frequency < 60 ? 2.5 : // Sub-bass boost
-                         frequency < 250 ? 2.0 : // Bass boost
-                         frequency < 2000 ? 1.5 : // Mid boost
-                         frequency < 6000 ? 1.2 : // High-mid
-                         0.8; // High frequencies
+            const frequency = (j / dataArray.length) * 24000; 
+            const weight = frequency < 60 ? 2.5 : 
+                         frequency < 250 ? 2.0 : 
+                         frequency < 2000 ? 1.5 : 
+                         frequency < 6000 ? 1.2 : 
+                         0.8;
             sum += dataArray[j] * weight;
             count++;
           }
 
-          // Improved normalization with logarithmic scaling for better dynamics
           const normalizedValue = Math.pow((sum / count) / 255, 0.7) * 100;
-          // Ensure minimum height for better visibility
           const smoothedValue = Math.max(15, Math.min(95, normalizedValue * 1.3));
           bars.push(smoothedValue);
         }
@@ -583,52 +736,154 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
       updateWaveform();
 
-      // Set up recording handlers
+      // Setup chunking for longer recordings
+      let currentChunkIndex = 0;
+      
+      // Add error handler for MediaRecorder
+      recorder.onerror = (event) => {
+        console.error('MediaRecorder error:', event);
+        setError('Recording error occurred. Please try again.');
+        cleanupRecording();
+      };
+      
+      // Set up recording handlers with improved chunking
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
+          console.log(`Recorded chunk ${currentChunkIndex+1}, size: ${event.data.size} bytes`);
         }
       };
 
-      // Start recording
-      recorder.start();
+      // Start recording with timeslice for consistent chunk sizes
+      recorder.start(CHUNK_INTERVAL);
       recordingStartTimeRef.current = Date.now();
+      setStatusMessage('Recording...');
 
-      // Set up duration tracking
+      // Set up duration tracking with chunk management
       recordingIntervalRef.current = setInterval(() => {
         if (recordingStartTimeRef.current) {
           const duration = Date.now() - recordingStartTimeRef.current;
           setRecordingDuration(duration);
 
+          // Handle auto-stop for very long recordings
           if (duration >= MAX_RECORDING_DURATION) {
+            console.log('Maximum recording duration reached, stopping');
             finalizeRecording();
+          }
+          
+          // Enforce chunking for longer recordings
+          const chunkDuration = Date.now() - currentChunkStartTime.current;
+          if (chunkDuration > CHUNK_DURATION && mediaRecorderRef.current?.state === 'recording') {
+            // If we're at a chunk boundary, restart the recorder for a new chunk
+            currentChunkIndex++;
+            console.log(`Chunk boundary reached, creating new chunk ${currentChunkIndex+1}`);
+            
+            // Store the start time for the next chunk
+            currentChunkStartTime.current = Date.now();
           }
         }
       }, 1000);
+      
+      console.log('Recording successfully initialized');
     } catch (error) {
       console.error('Error initializing recording:', error);
-      // ... handle error ...
+      const errorMessage = error instanceof Error ? getErrorMessage(error) : 'Unknown error starting recording';
+      setError(errorMessage);
+      throw error;
     }
   };
 
   const finalizeRecording = async (): Promise<Blob | null> => {
-    if (!mediaRecorderRef.current || !isRecording) {
+    if (!mediaRecorderRef.current) {
+      console.warn('No MediaRecorder available to finalize');
       return null;
     }
 
     return new Promise((resolve, reject) => {
-      if (!mediaRecorderRef.current) {
-        reject(new Error('No recording in progress'));
-        return;
-      }
-
-      mediaRecorderRef.current.onstop = () => {
-        const audioBlob = new Blob(chunksRef.current, { type: recordingFormat });
+      try {
+        // If recorder is still recording, stop it
+        if (mediaRecorderRef.current?.state === 'recording') {
+          console.log('Stopping active recording...');
+          
+          mediaRecorderRef.current.onstop = () => {
+            try {
+              console.log(`Finalizing recording with ${chunksRef.current.length} chunks`);
+              
+              // For some edge cases on iOS, we may have no chunks - check first
+              if (chunksRef.current.length === 0) {
+                console.warn('No chunks collected during recording');
+                cleanupRecording();
+                reject(new Error('No audio data was recorded'));
+                return;
+              }
+              
+              // Get total recording size for logging
+              const totalSize = chunksRef.current.reduce((size, chunk) => size + chunk.size, 0);
+              console.log(`Total recorded audio size: ${totalSize} bytes`);
+              
+              // iOS and some browsers need specific MIME types
+              const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+              let finalMimeType = recordingFormat;
+              
+              // Ensure we have a valid MIME type - default to mp4 for iOS, webm otherwise
+              if (!finalMimeType || finalMimeType === '') {
+                finalMimeType = isIOS ? 'audio/mp4' : 'audio/webm';
+                console.log(`Empty MIME type detected, using ${finalMimeType}`);
+              }
+              
+              // Create the final blob with all chunks combined
+              const audioBlob = new Blob(chunksRef.current, { type: finalMimeType });
+              
+              console.log('Recording finalized successfully:', {
+                format: finalMimeType,
+                size: audioBlob.size,
+                chunkCount: chunksRef.current.length,
+                duration: recordingDuration
+              });
+              
+              // If recording is too large, log a warning
+              if (audioBlob.size > 25 * 1024 * 1024) {
+                console.warn('WARNING: Audio recording exceeds 25MB limit for Whisper API');
+              }
+              
+              // Clean up resources
+              cleanupRecording();
+              resolve(audioBlob);
+            } catch (finalizeError) {
+              console.error('Error creating final audio blob:', finalizeError);
+              cleanupRecording();
+              reject(finalizeError);
+            }
+          };
+          
+          // Catch any errors during the stop operation
+          mediaRecorderRef.current.onerror = (event) => {
+            console.error('MediaRecorder error during finalization:', event);
+            cleanupRecording();
+            reject(new Error('Error finalizing recording'));
+          };
+          
+          // Stop the recording
+          mediaRecorderRef.current.stop();
+        } else {
+          // If recorder is not recording (unusual case)
+          console.warn('MediaRecorder not in recording state during finalization');
+          
+          // If we have chunks, we can still try to create a blob
+          if (chunksRef.current.length > 0) {
+            const audioBlob = new Blob(chunksRef.current, { type: recordingFormat || 'audio/webm' });
+            cleanupRecording();
+            resolve(audioBlob);
+          } else {
+            cleanupRecording();
+            reject(new Error('No recording was in progress'));
+          }
+        }
+      } catch (error) {
+        console.error('Unexpected error in finalizeRecording:', error);
         cleanupRecording();
-        resolve(audioBlob);
-      };
-
-      mediaRecorderRef.current.stop();
+        reject(error);
+      }
     });
   };
 

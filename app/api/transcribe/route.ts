@@ -4,234 +4,342 @@ import { writeFile } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { v4 as uuidv4 } from 'uuid';
+import { getFileExtension } from './fileUtils';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+// Constants
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB - OpenAI API limit
+const OPENAI_TIMEOUT = 60000; // Increase to 60 seconds timeout for OpenAI API call
+const DEFAULT_MODEL = 'whisper-1'; // Use original whisper model for reliability
+
+// Environment variable to control which model to use
+const USE_ORIGINAL_WHISPER = process.env.USE_ORIGINAL_WHISPER === 'true';
 
 // Helper to get file extension from MIME type
-function getFileExtension(mimeType: string): string {
-  const mimeToExt: { [key: string]: string } = {
-    'audio/webm': 'webm',
-    'audio/mp4': 'm4a',
-    'audio/mpeg': 'mp3',
-    'audio/wav': 'wav',
-    'audio/x-m4a': 'm4a',
-    'audio/aac': 'aac',
-    'audio/webm;codecs=opus': 'webm',
-    'audio/ogg': 'ogg',
-    'audio/ogg;codecs=opus': 'ogg',
-    'video/mp4': 'm4a', // iOS sometimes sends this for audio
-    'audio/mp4a-latm': 'm4a', // Another iOS format
-    'audio/x-wav': 'wav',
-    '': 'm4a' // For cases when iOS doesn't provide a MIME type
-  };
-
-  // Default to m4a for unknown types on iOS, webm otherwise
-  const ext = mimeToExt[mimeType];
-  if (!ext) {
-    console.log(`⚠️ Unknown MIME type: ${mimeType}, attempting to infer format`);
-    // If it contains "mp4" anywhere in the string, it's likely an mp4/m4a
-    if (mimeType.includes('mp4')) return 'm4a';
-    // Default to webm
-    return 'webm';
+function selectWhisperModel(fileSize: number, isIOS: boolean, isMobileDevice: boolean, preferredModel?: string): string {
+  // If user specified a model and it's valid, use that
+  if (preferredModel) {
+    const validModels = ['whisper-1', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe'];
+    if (validModels.includes(preferredModel)) {
+      console.log(`Using user-specified model: ${preferredModel}`);
+      return preferredModel;
+    }
   }
-  return ext;
+  
+  // Default to whisper-1 for compatibility if we're not sure about GPT-4o support
+  // GPT-4o models are newer and may not be available in all regions/deployments
+  if (USE_ORIGINAL_WHISPER) {
+    console.log('Using original whisper-1 model based on environment setting');
+    return 'whisper-1';
+  }
+
+  // For larger files, use the original whisper-1 which handles longer audio well
+  if (fileSize > 15 * 1024 * 1024) {
+    console.log('Using whisper-1 for large file');
+    return 'whisper-1';
+  } 
+  
+  // Special handling for iOS - iOS has had issues with some models
+  if (isIOS) {
+    console.log('Using whisper-1 for iOS device');
+    return 'whisper-1'; // More reliable on iOS
+  }
+  
+  // Try to use the newer models for better quality when available
+  try {
+    // Check if we have the OPENAI_API_VERSION environment variable
+    // GPT-4o models require API version 2023-05-15 or later
+    const apiVersion = process.env.OPENAI_API_VERSION || '';
+    const versionParts = apiVersion.split('-').map(Number);
+    
+    // If we have a valid version that supports GPT-4o models
+    if (versionParts.length === 3 && 
+        ((versionParts[0] >= 2023 && versionParts[1] >= 5 && versionParts[2] >= 15) || 
+         versionParts[0] > 2023)) {
+      
+      if (isMobileDevice) {
+        console.log('Using gpt-4o-mini-transcribe for mobile device');
+        return 'gpt-4o-mini-transcribe'; // Faster, more efficient for mobile
+      } else {
+        console.log('Using gpt-4o-transcribe for desktop device');
+        return 'gpt-4o-transcribe'; // Best quality for desktop
+      }
+    }
+  } catch (e) {
+    console.warn('Error checking API version, falling back to whisper-1:', e);
+  }
+  
+  // Fallback to the original Whisper model for maximum compatibility
+  console.log('Using whisper-1 as fallback for maximum compatibility');
+  return 'whisper-1';
 }
 
-// Initialize OpenAI with error handling
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
-export async function POST(request: NextRequest) {
+export async function POST(req: NextRequest) {
   console.log('🎤 Starting new transcription request...');
-
+  
+  // Track processing time for debugging
+  const startTime = Date.now();
+  
   try {
-    // Validate OpenAI API key
-    if (!process.env.OPENAI_API_KEY) {
-      console.error('❌ OpenAI API key is missing');
-      return NextResponse.json(
-        { error: 'Server configuration error.' },
-        { status: 500 }
-      );
+    // Get OpenAI API key
+    const openAIKey = process.env.OPENAI_API_KEY;
+    if (!openAIKey) {
+      console.error('❌ OpenAI API key is not configured');
+      return NextResponse.json({ error: 'OpenAI API key is not configured' }, { status: 500 });
     }
-
-    // Log request details for debugging
-    const headers = Object.fromEntries(request.headers.entries());
-    console.log('Request headers:', {
-      ...headers,
-      'content-type': request.headers.get('content-type')
-    });
-
-    const formData = await request.formData();
-    const audioFile = formData.get('audio') as File;
-
-    if (!audioFile) {
-      console.error('❌ No audio file received in request');
-      return NextResponse.json(
-        { error: 'No audio file received.' },
-        { status: 400 }
-      );
-    }
-
-    // Enhanced file logging with detailed device information
-    const userAgent = request.headers.get('user-agent') || 'unknown';
-    const isIOS = /iPhone|iPad|iPod/.test(userAgent);
     
-    const fileDetails = {
-      name: audioFile.name || 'unnamed',
+    // Parse form data
+    const formData = await req.formData();
+    const audioFile = formData.get('audio') as File;
+    
+    // Get session metadata
+    const sessionId = formData.get('sessionId') as string || `session-${Date.now()}`;
+    const deviceInfo = formData.get('deviceInfo') as string || 'unknown';
+    const mimeType = formData.get('mimeType') as string || '';
+    const fileSize = formData.get('fileSize') as string || '0';
+    
+    // Handle user agent detection
+    const userAgent = req.headers.get('user-agent') || 'unknown';
+    const isIOS = /iPhone|iPad|iPod/.test(userAgent);
+    const isMobileDevice = /Mobile|Android|webOS/.test(userAgent);
+    
+    if (!audioFile) {
+      console.error('❌ No audio file received');
+      return NextResponse.json({ error: 'No audio file received' }, { status: 400 });
+    }
+    
+    // If file is empty or too small
+    if (audioFile.size < 100) {
+      console.error('❌ File is empty or too small:', audioFile.size, 'bytes');
+      return NextResponse.json({ error: 'The audio file is empty or too small to process' }, { status: 400 });
+    }
+    
+    // Log file details
+    console.log('📦 Received audio file:', {
+      name: audioFile.name,
       size: audioFile.size,
-      type: audioFile.type || (isIOS ? 'audio/mp4' : 'audio/webm'), // Default based on device
+      type: audioFile.type || (mimeType || 'unknown'),
       lastModified: new Date(audioFile.lastModified).toISOString(),
       userAgent,
-      isIOS
-    };
+      isIOS, 
+      isMobileDevice,
+      sessionId,
+      deviceInfo,
+      clientProvidedMimeType: mimeType || 'none'
+    });
     
-    console.log('📦 Received audio file:', fileDetails);
-
-    // Validate file size and type
-    if (audioFile.size === 0) {
-      console.error('❌ Empty audio file received');
-      return NextResponse.json(
-        { error: 'Audio file is empty.', details: fileDetails },
-        { status: 400 }
-      );
+    // Check file size
+    if (audioFile.size > MAX_FILE_SIZE) {
+      console.error(`❌ File too large: ${audioFile.size} bytes`);
+      return NextResponse.json({ 
+        error: `File too large. Maximum size is ${MAX_FILE_SIZE / (1024 * 1024)}MB.`
+      }, { status: 413 });
     }
-
-    if (audioFile.size > 25 * 1024 * 1024) { // 25MB limit
-      console.error('❌ File too large:', audioFile.size);
-      return NextResponse.json(
-        { error: 'Audio file too large (max 25MB).', details: fileDetails },
-        { status: 400 }
-      );
+    
+    // Determine file type and extension
+    // First use the file's actual type, then fallback to form data mimeType, then guess based on device
+    let fileType = audioFile.type || mimeType || (isIOS ? 'audio/mp4' : 'audio/webm');
+    
+    // iOS sometimes sends audio with video MIME types
+    if (isIOS && fileType.includes('video/mp4')) {
+      console.log('⚠️ Converting iOS video/mp4 to audio/mp4');
+      fileType = 'audio/mp4';
     }
-
+    
+    // Get the file extension
+    const extension = getFileExtension(fileType);
+    
+    if (!extension) {
+      console.error(`❌ Unsupported file type: ${fileType}`);
+      return NextResponse.json({ error: 'Unsupported file type' }, { status: 415 });
+    }
+    
+    // Create temp directory for processing
+    const tempDir = os.tmpdir();
+    const tempFilePath = path.join(
+      tempDir, 
+      `audio-${sessionId}-${Date.now()}.${extension}`
+    );
+    
+    // Write file to disk
     try {
-      console.log('🎯 Starting transcription...');
+      const buffer = Buffer.from(await audioFile.arrayBuffer());
       
-      // Convert File to Blob with explicit type handling
-      const arrayBuffer = await audioFile.arrayBuffer();
-      
-      // Validate minimum file size (36 bytes is too small for valid audio)
-      if (arrayBuffer.byteLength < 1024) { // Minimum 1KB
-        throw new Error('Audio file is too small to be valid');
-      }
-
-      // Determine MIME type based on file extension, content, and device
-      let mimeType = audioFile.type || 'audio/webm';
-      
-      // For iOS devices, default to audio/mp4 if not specified
-      if (isIOS && (!audioFile.type || audioFile.type === '')) {
-        mimeType = 'audio/mp4';
-        console.log('📱 iOS device detected, defaulting to audio/mp4');
+      // Sanity check the buffer
+      if (buffer.length === 0) {
+        console.error('❌ Empty buffer received');
+        return NextResponse.json({ error: 'Empty audio file' }, { status: 400 });
       }
       
-      // Override based on filename extension
-      if (audioFile.name) {
-        if (audioFile.name.endsWith('.webm')) {
-          mimeType = 'audio/webm';
-        } else if (audioFile.name.endsWith('.m4a') || audioFile.name.endsWith('.mp4')) {
-          mimeType = 'audio/mp4';
-        } else if (audioFile.name.endsWith('.mp3')) {
-          mimeType = 'audio/mpeg';
-        } else if (audioFile.name.endsWith('.wav')) {
-          mimeType = 'audio/wav';
-        } else if (isIOS && !audioFile.type) {
-          // For iOS with no extension, assume m4a
-          mimeType = 'audio/mp4';
+      fs.writeFileSync(tempFilePath, buffer);
+      
+      // Verify the file was written
+      const statsAfterWrite = fs.statSync(tempFilePath);
+      if (statsAfterWrite.size === 0) {
+        console.error('❌ File was written but is empty');
+        return NextResponse.json({ error: 'Failed to process audio file (empty file)' }, { status: 500 });
+      }
+      
+      console.log(`✅ File written to disk: ${tempFilePath} (${statsAfterWrite.size} bytes)`);
+    } catch (writeError) {
+      console.error('❌ Failed to write file:', writeError);
+      return NextResponse.json({ 
+        error: 'Failed to process audio file',
+        details: writeError instanceof Error ? writeError.message : 'Unknown error'
+      }, { status: 500 });
+    }
+    
+    console.log('🎯 Starting transcription...');
+    
+    // Select whisper model
+    const whisperModel = selectWhisperModel(
+      audioFile.size, 
+      isIOS, 
+      isMobileDevice
+    );
+    
+    // Log file preparation details
+    console.log('Prepared file for OpenAI:', {
+      path: tempFilePath,
+      type: fileType,
+      extension,
+      size: audioFile.size,
+      sizeInMB: (audioFile.size / (1024 * 1024)).toFixed(2) + ' MB',
+      isIOS,
+      isMobileDevice,
+      model: whisperModel,
+      sessionId
+    });
+    
+    try {
+      // Calculate a timeout based on file size
+      // Base timeout is 60 seconds + 15 second per MB
+      const fileTimeoutMs = Math.min(
+        180000, // Cap at 3 minutes max
+        OPENAI_TIMEOUT + ((audioFile.size / (1024 * 1024)) * 15000)
+      );
+      
+      // Ensure the timeout is an integer
+      const timeoutInteger = Math.floor(fileTimeoutMs);
+      
+      console.log(`Setting OpenAI request timeout to ${Math.round(fileTimeoutMs/1000)} seconds`);
+      
+      // Prepare transcription options with the file stream
+      const transcriptionOptions = {
+        file: fs.createReadStream(tempFilePath),
+        model: whisperModel,
+        language: 'en',
+        response_format: 'json'
+      };
+      
+      // Initialize the OpenAI client with proper timeout
+      const openai = new OpenAI({
+        apiKey: openAIKey,
+        timeout: timeoutInteger  // Integer timeout in milliseconds
+      });
+      
+      try {
+        // Direct API call, relying on the client's built-in timeout mechanism
+        const response = await openai.audio.transcriptions.create(transcriptionOptions);
+        const transcription = response.text;
+        
+        // Clean up temp file
+        try {
+          fs.unlinkSync(tempFilePath);
+          console.log('✅ Temp file cleaned up');
+        } catch (e) {
+          console.warn('Failed to clean up temp file:', e);
+        }
+        
+        // Calculate processing time
+        const processingTime = Date.now() - startTime;
+        console.log(`✅ Transcription successful in ${processingTime/1000}s: ${transcription.substring(0, 50)}...`);
+        
+        return NextResponse.json({ 
+          transcription,
+          meta: {
+            processingTimeMs: processingTime,
+            model: whisperModel,
+            fileSize: audioFile.size
+          }
+        });
+      } catch (error: any) {
+        // Clean up temp file on error
+        try {
+          if (fs.existsSync(tempFilePath)) {
+            fs.unlinkSync(tempFilePath);
+            console.log('✅ Temp file cleaned up after error');
+          }
+        } catch (e) {
+          // Ignore cleanup errors
+          console.warn('Failed to clean up temp file after error:', e);
+        }
+        
+        console.error('❌ Transcription error:', error);
+        
+        // Special handling for OpenAI quota errors
+        if (error.message?.includes('quota') || 
+            error.message?.includes('429') || 
+            (error.response?.status === 429) ||
+            (error.code === 'insufficient_quota')) {
+          
+          console.error('OpenAI API quota has been exceeded');
+          
+          return NextResponse.json({
+            error: 'The transcription service is currently unavailable due to usage limits. Please try typing your message instead.',
+            details: 'OpenAI API quota exceeded. Please check billing details.',
+            isQuotaError: true
+          }, { status: 429 });
+        }
+        
+        // Handle OpenAI API errors
+        if (error.response) {
+          // OpenAI API error
+          return NextResponse.json({
+            error: `OpenAI API error: ${error.response.status} - ${error.response.data?.error?.message || 'Unknown error'}`,
+            details: error.response.data
+          }, { status: error.response.status || 500 });
+        } else if (error.message && error.message.includes('timed out')) {
+          // Timeout error
+          return NextResponse.json({ 
+            error: 'Transcription request timed out. Please try with a shorter audio clip.',
+            details: error.message
+          }, { status: 408 });
+        } else {
+          // Generic error
+          return NextResponse.json({ 
+            error: `Transcription failed: ${error.message || 'Unknown error'}`,
+            details: {
+              message: error.message,
+              fileDetails: {
+                name: audioFile.name,
+                size: audioFile.size,
+                type: audioFile.type || 'unknown',
+                mimeType: mimeType || 'not provided',
+                extension,
+                lastModified: new Date(audioFile.lastModified).toISOString(),
+                userAgent,
+                isIOS,
+                isMobileDevice,
+                sessionId
+              },
+              openaiError: error.response?.data || null
+            }
+          }, { status: 500 });
         }
       }
-      
-      // Create a temporary file path
-      const tempDir = tmpdir();
-      const fileExtension = getFileExtension(mimeType);
-      const tempPath = join(tempDir, `audio-${Date.now()}.${fileExtension}`);
-      
-      // Write the buffer to a temporary file
-      await writeFile(tempPath, Buffer.from(arrayBuffer));
-      
-      // Log file details before sending to OpenAI
-      console.log('Prepared file for OpenAI:', {
-        path: tempPath,
-        type: mimeType,
-        extension: fileExtension,
-        size: arrayBuffer.byteLength,
-        isIOS
-      });
-
-      // Send the file from disk to OpenAI
-      const transcription = await openai.audio.transcriptions.create({
-        file: await import('fs').then(fs => fs.createReadStream(tempPath)),
-        model: 'whisper-1',
-        response_format: 'json',
-        temperature: 0.3,
-        language: 'en'
-      });
-
-      // Clean up temp file
-      await import('fs/promises').then(fs => fs.unlink(tempPath).catch(() => {}));
-
-      if (!transcription.text) {
-        throw new Error('No transcription text received from OpenAI');
-      }
-
-      console.log('✅ Transcription successful:', {
-        text: transcription.text,
-        fileDetails
-      });
-      
-      return NextResponse.json({ 
-        transcription: transcription.text,
-        fileDetails
-      });
     } catch (error: any) {
-      // Enhanced error logging
-      console.error('❌ Transcription error:', {
-        message: error.message,
-        stack: error.stack,
-        details: error,
-        fileDetails,
-        openaiError: error.response?.data || error.response || null
-      });
-
-      // More specific error messages
-      let errorMessage = 'Error during transcription';
-      let statusCode = 500;
-
-      if (error.message.includes('API key')) {
-        errorMessage = 'OpenAI API key error';
-      } else if (error.message.includes('format') || error.message.includes('codec')) {
-        errorMessage = 'Unsupported audio format';
-        statusCode = 400;
-      } else if (error.message.includes('empty file')) {
-        errorMessage = 'Audio file is empty or corrupted';
-        statusCode = 400;
-      } else if (error.response?.status === 413) {
-        errorMessage = 'File too large for processing';
-        statusCode = 413;
-      }
-
-      return NextResponse.json(
-        { 
-          error: errorMessage, 
-          details: error.message,
-          fileDetails,
-          openaiError: error.response?.data || null,
-          stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-        },
-        { status: statusCode }
-      );
+      console.error('❌ Server error:', error);
+      return NextResponse.json({ 
+        error: `Server error: ${error.message || 'Unknown error'}` 
+      }, { status: 500 });
     }
   } catch (error: any) {
-    console.error('❌ Request handling error:', {
-      message: error.message,
-      stack: error.stack,
-      details: error
-    });
-    return NextResponse.json(
-      { 
-        error: 'Error processing request', 
-        details: error.message,
-        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-      },
-      { status: 500 }
-    );
+    console.error('❌ Server error:', error);
+    return NextResponse.json({ 
+      error: `Server error: ${error.message || 'Unknown error'}` 
+    }, { status: 500 });
   }
 } 

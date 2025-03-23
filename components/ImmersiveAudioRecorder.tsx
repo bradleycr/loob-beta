@@ -97,106 +97,200 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
 
   // Helper to get supported audio format
   const getSupportedMimeType = (): string => {
-    // iOS special case - needs special handling
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    if (isIOS) {
-      console.log('iOS device detected, prioritizing compatible formats');
-      
-      // Try mp4 first for iOS
-      if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        console.log('Using audio/mp4 for iOS device');
-        return 'audio/mp4';
-      }
-      
-      // Fallbacks for iOS
-      if (MediaRecorder.isTypeSupported('audio/aac')) {
-        console.log('Using audio/aac for iOS device');
-        return 'audio/aac';
-      }
-      
-      if (MediaRecorder.isTypeSupported('video/mp4')) {
-        console.log('Using video/mp4 for iOS device (common iOS format)');
-        return 'video/mp4';
-      }
-      
-      console.log('iOS device with no explicitly supported formats, using default');
+    // Check if MediaRecorder is available at all
+    if (typeof MediaRecorder === 'undefined') {
+      console.warn('MediaRecorder API not available in this browser');
+      return 'audio/webm'; // Return a default, though it won't work
     }
     
-    // For non-iOS, try a prioritized list of formats
-    const types = [
+    // Detect device types
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const isMobile = /Mobile|Android|webOS/.test(navigator.userAgent);
+    
+    console.log(`Detecting audio format for device: ${isIOS ? 'iOS' : isMobile ? 'Mobile' : 'Desktop'}`);
+    
+    // Special handling for iOS
+    if (isIOS) {
+      console.log('iOS device detected, checking compatible formats');
+      
+      // iOS known working formats in priority order
+      const iosFormats = [
+        'audio/mp4',
+        'audio/x-m4a',
+        'audio/aac',
+        'video/mp4', // Sometimes iOS uses this for audio
+        'audio/webm'
+      ];
+      
+      // Check which formats are supported
+      const supportedFormats = iosFormats.filter(format => {
+        const isSupported = MediaRecorder.isTypeSupported(format);
+        console.log(`iOS format ${format}: ${isSupported ? 'SUPPORTED' : 'not supported'}`);
+        return isSupported;
+      });
+      
+      // Return first supported format or fallback
+      if (supportedFormats.length > 0) {
+        console.log(`Using iOS format: ${supportedFormats[0]}`);
+        return supportedFormats[0];
+      }
+      
+      // Fallback for iOS
+      console.log('No explicitly supported iOS formats found, using audio/mp4 as fallback');
+      return 'audio/mp4'; // Most likely to work on iOS even if not reported as supported
+    }
+    
+    // For mobile (non-iOS)
+    if (isMobile) {
+      console.log('Mobile device detected, checking optimized formats');
+      
+      // Mobile-optimized formats in priority order
+      const mobileFormats = [
+        'audio/webm;codecs=opus', // Good quality, well supported on Android
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+        'audio/wav'
+      ];
+      
+      // Find first supported mobile format
+      for (const format of mobileFormats) {
+        if (MediaRecorder.isTypeSupported(format)) {
+          console.log(`Using mobile format: ${format}`);
+          return format;
+        }
+      }
+    }
+    
+    // For desktop browsers - prioritize quality
+    console.log('Checking desktop audio formats');
+    const desktopFormats = [
+      'audio/webm;codecs=opus', // Best quality on Chrome/Edge
       'audio/webm',
-      'audio/webm;codecs=opus',
+      'audio/ogg;codecs=opus', // Good for Firefox
       'audio/mp4',
-      'audio/ogg;codecs=opus',
-      'audio/ogg',
-      'audio/aac',
-      'audio/wav'
+      'audio/wav',
+      'audio/ogg'
     ];
     
-    // Find first supported type
-    for (const type of types) {
-      if (MediaRecorder.isTypeSupported(type)) {
-        console.log(`Using supported format: ${type}`);
-        return type;
+    // Find first supported desktop format
+    for (const format of desktopFormats) {
+      if (MediaRecorder.isTypeSupported(format)) {
+        console.log(`Using desktop format: ${format}`);
+        return format;
       }
     }
     
-    // Last resort fallback
-    console.log('No explicitly supported formats found, using default audio/webm');
+    // Last resort fallback - this may not work, but it's our best guess
+    console.warn('No explicitly supported formats found, using audio/webm as default');
     return 'audio/webm';
   };
 
   // Stop recording and process audio
   const stopRecording = async () => {
-    if (!mediaRecorderRef.current) return;
+    if (!mediaRecorderRef.current) {
+      console.log('No active recorder to stop');
+      return;
+    }
     
+    // Prevent multiple calls
+    if (isProcessing) {
+      console.log('Already processing, ignoring duplicate stop call');
+      return;
+    }
+    
+    console.log('Stopping recording...');
     setIsProcessing(true);
     
     try {
-      const finalizeRecording = new Promise<Blob>((resolve) => {
-        if (!mediaRecorderRef.current) return;
-        
-        mediaRecorderRef.current.onstop = () => {
-          // Detect iOS for proper blob handling
+      // Create a single promise that will resolve once the recording is finalized
+      const audioPromise = new Promise<Blob>((resolve, reject) => {
+        // Only set up handlers if we're still recording
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          // Set handlers before stopping
+          
+          // This is called when the recorder stops
+          mediaRecorderRef.current.onstop = () => {
+            console.log('MediaRecorder stopped, finalizing audio...');
+            
+            try {
+              if (!chunksRef.current || chunksRef.current.length === 0) {
+                reject(new Error('No audio data captured'));
+                return;
+              }
+              
+              // Log the chunks we have
+              console.log(`Finalizing ${chunksRef.current.length} audio chunks`);
+              const totalSize = chunksRef.current.reduce((size, chunk) => size + chunk.size, 0);
+              
+              // Create blob with the appropriate MIME type
+              const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+              const mimeType = mediaRecorderRef.current?.mimeType || (isIOS ? 'audio/mp4' : 'audio/webm');
+              
+              // Create a single blob from all chunks
+              const audioBlob = new Blob(chunksRef.current, { type: mimeType });
+              
+              console.log('Audio blob created:', {
+                type: audioBlob.type,
+                size: audioBlob.size,
+                chunks: chunksRef.current.length,
+                totalChunkSize: totalSize,
+                duration: recordingDuration
+              });
+              
+              resolve(audioBlob);
+            } catch (err) {
+              console.error('Error in onstop handler:', err);
+              reject(err);
+            }
+          };
+          
+          // Error handler
+          mediaRecorderRef.current.onerror = (event) => {
+            console.error('MediaRecorder error:', event);
+            reject(new Error('Recording failed'));
+          };
+          
+          // Stop the recorder - this will trigger the onstop event
+          console.log('Calling stop() on MediaRecorder');
+          mediaRecorderRef.current.stop();
+        } else {
+          // If recorder isn't recording, use existing chunks if available
+          console.log('MediaRecorder not in recording state, using existing chunks');
+          
+          if (!chunksRef.current || chunksRef.current.length === 0) {
+            reject(new Error('No audio data captured'));
+            return;
+          }
+          
           const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-          const mimeType = mediaRecorderRef.current?.mimeType || 
-                           (isIOS ? 'audio/mp4' : 'audio/webm');
-          
-          console.log('Recording stopped with mime type:', mimeType);
-          console.log('Recorded chunks:', chunksRef.current.length);
-          
-          // Create the audio blob with proper type
+          const mimeType = isIOS ? 'audio/mp4' : 'audio/webm';
           const audioBlob = new Blob(chunksRef.current, { type: mimeType });
           
-          console.log('Created audio blob:', {
-            type: audioBlob.type,
-            size: audioBlob.size,
-            isIOS: isIOS
-          });
-          
           resolve(audioBlob);
-        };
-        
-        mediaRecorderRef.current.stop();
+        }
       });
       
-      const audioBlob = await finalizeRecording;
+      // Wait for the audio blob
+      const audioBlob = await audioPromise;
       
-      // Log blob details for debugging
-      console.log('Finalized recording:', {
-        type: audioBlob.type,
-        size: audioBlob.size
-      });
+      // Ensure we have a valid blob
+      if (!audioBlob || audioBlob.size === 0) {
+        throw new Error('Generated audio blob is empty');
+      }
       
-      // Add a brief delay for UX feedback before completing
-      setTimeout(() => {
-        onRecordingComplete(audioBlob);
-        cleanupRecording();
-        onClose();
-      }, 1500); // Slightly longer delay for better UX
+      console.log(`Sending audio blob to parent (${audioBlob.size} bytes)`);
+      
+      // Send to parent component - this should happen exactly once
+      onRecordingComplete(audioBlob);
+      
+      // Clean up after successful handoff
+      cleanupRecording();
+      onClose();
+      
     } catch (error) {
-      console.error('Error stopping recording:', error);
-      setError('Failed to process recording.');
+      console.error('Error finalizing recording:', error);
+      setError('Failed to process recording. Please try again.');
       cleanupRecording();
     }
   };
@@ -209,74 +303,180 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
   
   // Comprehensive cleanup of all resources
   const cleanupRecording = () => {
-    // Clear timer
+    console.log('Starting cleanup of recording resources...');
+    
+    // Use refs to check if we've already cleaned up to prevent double-cleanup issues
+    const alreadyCleaned = !mediaRecorderRef.current && !streamRef.current && !audioContextRef.current;
+    
+    if (alreadyCleaned) {
+      console.log('Resources already cleaned up, skipping');
+      return;
+    }
+    
+    // Clear timer first - this is safe to call even if the timer doesn't exist
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
+      console.log('Timer cleared');
     }
     
-    // Stop media recorder
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+    // Local variable to track what we've cleaned
+    let cleanupStatus = { mediaRecorder: false, tracks: false, audio: false, animation: false };
+    
+    // 1. Stop media recorder - if it exists and is recording
+    if (mediaRecorderRef.current) {
       try {
-        mediaRecorderRef.current.stop();
+        // Check state
+        const state = mediaRecorderRef.current.state;
+        console.log(`MediaRecorder state during cleanup: ${state}`);
+        
+        if (state === 'recording') {
+          console.log('Stopping MediaRecorder');
+          
+          // Remove any existing handlers to prevent side effects during cleanup
+          const recorder = mediaRecorderRef.current;
+          recorder.ondataavailable = null;
+          recorder.onstop = null;
+          recorder.onerror = null;
+          
+          // Stop recording - this triggers ondataavailable one last time, but we've nulled the handler
+          recorder.stop();
+        }
+        
+        cleanupStatus.mediaRecorder = true;
       } catch (e) {
-        console.debug('MediaRecorder was already stopped');
+        console.warn('Error stopping MediaRecorder:', e);
+      } finally {
+        mediaRecorderRef.current = null;
       }
     }
     
-    // Stop all media tracks
+    // 2. Stop media tracks
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => {
-        try {
-          track.stop();
-        } catch (e) {
-          console.debug('Track was already stopped');
-        }
-      });
-      streamRef.current = null;
+      try {
+        const tracks = streamRef.current.getTracks();
+        console.log(`Stopping ${tracks.length} media tracks`);
+        
+        tracks.forEach(track => {
+          try {
+            track.stop();
+          } catch (e) {
+            console.warn(`Error stopping track ${track.kind}:`, e);
+          }
+        });
+        
+        cleanupStatus.tracks = true;
+      } catch (e) {
+        console.warn('Error accessing media tracks:', e);
+      } finally {
+        streamRef.current = null;
+      }
     }
     
-    // Clean up audio context
+    // 3. Handle audio resources
+    // Disconnect analyzer first
     if (analyserRef.current) {
       try {
         analyserRef.current.disconnect();
+        console.log('Audio analyzer disconnected');
       } catch (e) {
-        console.debug('Analyzer was already disconnected');
+        console.warn('Error disconnecting analyzer:', e);
+      } finally {
+        analyserRef.current = null;
       }
     }
     
+    // Close AudioContext with careful state checking
     if (audioContextRef.current) {
       try {
-        audioContextRef.current.close();
+        // Get current state
+        const state = audioContextRef.current.state;
+        console.log(`AudioContext state before cleanup: ${state}`);
+        
+        // Only try to close if not already closed
+        if (state !== 'closed') {
+          console.log(`Closing AudioContext (current state: ${state})`);
+          
+          // Use promise-based approach for better error handling
+          audioContextRef.current.close()
+            .then(() => {
+              console.log('AudioContext closed successfully');
+              cleanupStatus.audio = true;
+            })
+            .catch(e => {
+              console.warn('Error closing AudioContext:', e);
+            });
+        } else {
+          console.log('AudioContext already closed');
+          cleanupStatus.audio = true;
+        }
       } catch (e) {
-        console.debug('AudioContext was already closed');
+        console.warn('Error handling AudioContext:', e);
+      } finally {
+        audioContextRef.current = null;
       }
     }
     
-    // Clean up THREE.js animation
+    // 4. Clean up visual elements
+    // Cancel animation frame
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
+      console.log('Animation frame canceled');
     }
     
-    // Clean up WebGL if needed
+    // Dispose of WebGL renderer and resources
     if (rendererRef.current) {
-      rendererRef.current.dispose();
-      rendererRef.current = null;
+      try {
+        rendererRef.current.dispose();
+        console.log('WebGL renderer disposed');
+      } catch (e) {
+        console.warn('Error disposing renderer:', e);
+      } finally {
+        rendererRef.current = null;
+      }
     }
     
+    // Clean up THREE.js resources
     if (sceneRef.current && wispRef.current) {
-      if (wispRef.current.geometry) {
-        wispRef.current.geometry.dispose();
+      try {
+        // Dispose geometry if exists
+        if (wispRef.current.geometry) {
+          wispRef.current.geometry.dispose();
+        }
+        
+        // Dispose materials
+        if (wispRef.current.material) {
+          if (Array.isArray(wispRef.current.material)) {
+            wispRef.current.material.forEach(material => material.dispose());
+          } else {
+            (wispRef.current.material as THREE.Material).dispose();
+          }
+        }
+        
+        // Remove from scene
+        sceneRef.current.remove(wispRef.current);
+        cleanupStatus.animation = true;
+        console.log('THREE.js resources cleaned up');
+      } catch (e) {
+        console.warn('Error cleaning up THREE.js resources:', e);
+      } finally {
+        wispRef.current = null;
       }
-      if (wispRef.current.material) {
-        (wispRef.current.material as THREE.Material).dispose();
-      }
-      sceneRef.current.remove(wispRef.current);
-      wispRef.current = null;
     }
     
+    // 5. Reset state variables
+    setIsProcessing(false);
     setIsRecording(false);
+    setRecordingDuration(0);
+    setError(null);
+    
+    // 6. Clear data references
+    chunksRef.current = [];
+    recordingStartTimeRef.current = null;
+    dataArrayRef.current = null;
+    
+    console.log('Recording cleanup complete', cleanupStatus);
   };
 
   // Initialize visualization
@@ -858,7 +1058,8 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
         mediaRecorderRef.current.ondataavailable = (event) => {
           console.log('Data available event:', {
             size: event.data?.size,
-            type: event.data?.type
+            type: event.data?.type,
+            timeStamp: event.timeStamp
           });
           
           if (event.data && event.data.size > 0) {
@@ -866,8 +1067,10 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
           }
         };
         
-        // Start recording
-        mediaRecorderRef.current.start(1000); // Collect data every second for more reliable recording
+        // Start recording - WITHOUT timeslice parameter to avoid continuous chunking
+        // This will only trigger ondataavailable when stop() is called
+        console.log('Starting MediaRecorder - will collect data only when stopped');
+        mediaRecorderRef.current.start();
         recordingStartTimeRef.current = Date.now();
         setIsRecording(true);
         
@@ -877,12 +1080,13 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
             const duration = Date.now() - recordingStartTimeRef.current;
             setRecordingDuration(duration);
             
-            // Auto-stop after 60 seconds
-            if (duration >= 60000) {
+            // Auto-stop after 3 minutes (180 seconds)
+            if (duration >= 180000) {
+              console.log('Maximum recording duration reached (3 minutes), auto-stopping');
               stopRecording();
             }
           }
-        }, 100);
+        }, 100); // Keep the timer precision at 100ms for responsive UI
         
         // Initialize visualization
         cleanupFn = initVisualization();

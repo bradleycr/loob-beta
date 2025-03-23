@@ -104,51 +104,81 @@ const PageContent = () => {
   }
 
   const renderView = () => {
+    // Determine if the current view should have scrolling enabled
+    const needsScrolling = ['Profile', 'AddEntry', 'LoobricateProfile'].includes(view);
+    const scrollClass = needsScrolling ? 'scroll-enabled' : 'no-scroll';
+    
     switch (view) {
       case 'Profile':
-        return <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />;
+        return (
+          <div className="profile-container scroll-enabled">
+            <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />
+          </div>
+        );
       case 'Map':
         // Use BurningManToggle instead of Map
-        return <BurningManToggle onShowLoobricate={navigateToLoobricate} />;
+        return (
+          <div className="map-container">
+            <BurningManToggle onShowLoobricate={navigateToLoobricate} />
+          </div>
+        );
       case 'Chat':
-        return <Chat />;
+        return (
+          <div className="chat-container no-scroll">
+            <Chat />
+          </div>
+        );
       case 'NFCReader':
-        return <NFCReader />;
+        return (
+          <div className="nfc-reader-container">
+            <NFCReader />
+          </div>
+        );
       case 'AddEntry':
-        return <AddEntry />;
+        return (
+          <div className="add-entry-container scroll-enabled">
+            <AddEntry />
+          </div>
+        );
       case 'LoobricateProfile':
         return activeLoobricate ? (
-          <LoobricateProfile
-            loobricate={activeLoobricate}
-            onClose={() => {
-              setActiveLoobricate(null);
-              setView('Profile');
-            }}
-            onUpdate={(updatedLoobricate) => {
-              setActiveLoobricate({
-                ...updatedLoobricate,
-                dataType: 'loobricate',
-                type: (updatedLoobricate.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
-                description: updatedLoobricate.description || '',
-                address: updatedLoobricate.addressLine1 ? 
-                  `${updatedLoobricate.addressLine1}, ${updatedLoobricate.city || 'Berlin'}` : '',
-                adminUsername: updatedLoobricate.adminUsername || '',
-                tags: updatedLoobricate.tags || [],
-                members: updatedLoobricate.members || [],
-                admins: updatedLoobricate.admins || []
-              });
-            }}
-          />
+          <div className="loobricate-profile-container scroll-enabled">
+            <LoobricateProfile
+              loobricate={activeLoobricate}
+              onClose={() => {
+                setActiveLoobricate(null);
+                setView('Profile');
+              }}
+              onUpdate={(updatedLoobricate) => {
+                setActiveLoobricate({
+                  ...updatedLoobricate,
+                  dataType: 'loobricate',
+                  type: (updatedLoobricate.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
+                  description: updatedLoobricate.description || '',
+                  address: updatedLoobricate.addressLine1 ? 
+                    `${updatedLoobricate.addressLine1}, ${updatedLoobricate.city || 'Berlin'}` : '',
+                  adminUsername: updatedLoobricate.adminUsername || '',
+                  tags: updatedLoobricate.tags || [],
+                  members: updatedLoobricate.members || [],
+                  admins: updatedLoobricate.admins || []
+                });
+              }}
+            />
+          </div>
         ) : null;
       default:
-        return <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />;
+        return (
+          <div className="profile-container scroll-enabled">
+            <Profile toggleView={setView} setActiveLoobricate={setActiveLoobricate} />
+          </div>
+        );
     }
   };
 
   return (
     <div className="w-full h-full flex flex-col bg-background-primary">
-      {/* Main content area */}
-      <main className="flex-1 relative">
+      {/* Main content area - only overflow hidden on Chat view */}
+      <main className={`flex-1 relative ${view === 'Chat' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}>
         {renderView()}
       </main>
       
