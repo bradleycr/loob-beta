@@ -198,6 +198,27 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     }
   }, [initialCompanion]);
 
+  // Add useEffect to prevent body scrolling when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      // Prevent body scrolling when modal is open
+      document.body.style.overflow = 'hidden';
+      
+      // Add viewport meta tag if it doesn't exist
+      if (!document.querySelector('meta[name="viewport"]')) {
+        const meta = document.createElement('meta');
+        meta.name = 'viewport';
+        meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+        document.head.appendChild(meta);
+      }
+    }
+    
+    return () => {
+      // Restore scrolling when modal closes
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+
   const handleCardTilt = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
     
@@ -339,7 +360,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     setSelectedCompanion(null);
   };
 
-  // Render companion stats in a Pokémon-like card
+  // Modify renderCompanionStats to be more responsive
   const renderCompanionStats = (companion: Companion) => {
     const stats = companionStats[companion.id]?.strengths || {};
     

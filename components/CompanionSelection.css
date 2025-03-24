@@ -28,6 +28,7 @@ html, body {
   background-color: var(--background-primary, #121212);
   color: var(--text-primary, #ffffff);
   overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* ============= Root Variables ============= */
@@ -75,6 +76,7 @@ html, body {
   z-index: 1000;
   animation: fadeIn 0.3s ease-out;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -90,6 +92,9 @@ html, body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  padding: 0.5rem;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* Animated particle background */
@@ -150,6 +155,7 @@ html, body {
   gap: 1.5rem;
   position: relative;
   z-index: 10;
+  box-sizing: border-box;
 }
 
 /* Professor Section */
@@ -161,6 +167,7 @@ html, body {
   align-items: center;
   gap: 1.5rem;
   margin-bottom: 1rem;
+  width: 100%;
 }
 
 .professor-avatar {
@@ -177,10 +184,12 @@ html, body {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   max-width: 600px;
+  width: 100%;
   margin: 0 auto;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   position: relative;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .dialog-box::before {
@@ -1454,20 +1463,24 @@ html, body {
 .journey-transition {
   position: fixed;
   inset: 0;
-  z-index: 2000;
-  background: linear-gradient(135deg, rgba(18, 18, 24, 0.98), rgba(26, 27, 38, 0.97));
+  background: linear-gradient(135deg, rgba(26, 27, 38, 0.99), rgba(18, 18, 24, 1));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  z-index: 2000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s ease-in-out;
+  padding: 1rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
 }
 
 .journey-transition.active {
   opacity: 1;
-  pointer-events: auto;
+  pointer-events: all;
 }
 
 .journey-animation {
@@ -1503,24 +1516,21 @@ html, body {
 }
 
 .journey-text {
-  margin-top: 2rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  margin: 1.5rem 0;
+  padding: 0 1rem;
+  width: 100%;
+  max-width: 100%;
   text-align: center;
-  letter-spacing: 0.05em;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transform: translateY(20px);
-  animation: fadeUpIn 1s ease-out 0.5s forwards;
+  box-sizing: border-box;
 }
 
 .journey-loading {
-  margin-top: 2rem;
   display: flex;
-  align-items: center;
+  gap: 0.7rem;
+  margin: 1rem 0;
   justify-content: center;
-  gap: 0.5rem;
+  width: 100%;
 }
 
 .journey-dot {
@@ -1589,17 +1599,6 @@ html, body {
   }
 }
 
-@keyframes fadeUpIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes journeyDotPulse {
   0%, 100% {
     transform: scale(1);
@@ -1656,5 +1655,67 @@ html, body {
   
   .journey-text {
     font-size: 1.1rem;
+  }
+}
+
+/* Safari/iOS specific fixes */
+@supports (-webkit-touch-callout: none) {
+  .companion-selection-container {
+    min-height: -webkit-fill-available;
+    padding-bottom: env(safe-area-inset-bottom, 0.5rem);
+    padding-top: env(safe-area-inset-top, 0.5rem);
+  }
+  
+  .dialog-box, 
+  .companion-card, 
+  .companion-thumbnails,
+  .btn-primary, 
+  .btn-secondary, 
+  .btn-tertiary, 
+  .btn-accent {
+    transform: translateZ(0);
+  }
+}
+
+/* Fix for iPhone X and newer notch */
+@media screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3),
+       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2),
+       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3),
+       screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3),
+       screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) {
+  .companion-selection-overlay {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .companion-selection-container {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Ensure elements are accessible for touch interactions on smaller screens */
+@media (hover: none) and (pointer: coarse) {
+  .companion-thumbnail,
+  .btn-primary, 
+  .btn-secondary, 
+  .btn-tertiary, 
+  .btn-accent {
+    min-height: 44px; /* Apple's recommendation for touch targets */
+  }
+  
+  .companion-thumbnails {
+    padding: 0.5rem;
+  }
+}
+
+/* Prevent text from being too small */
+@media screen and (max-width: 320px) {
+  html {
+    font-size: 14px;
+  }
+  
+  .companion-selection-content {
+    padding: 0.5rem 0.4rem;
   }
 } 

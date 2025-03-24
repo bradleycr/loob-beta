@@ -417,3 +417,164 @@
 .add-icon {
   color: var(--primary-color);
 }
+
+/* Mobile responsiveness improvements */
+@media (max-width: 767px) {
+  .profile-container {
+    padding: 0.5rem;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    height: 100%;
+    max-width: 100vw;
+    margin: 0;
+  }
+  
+  .profile-header {
+    padding: 1rem 0.5rem;
+    margin-bottom: 1rem;
+    width: 100%;
+  }
+  
+  .profile-header-content {
+    width: 100%;
+    padding: 0.5rem;
+  }
+  
+  .profile-pseudonym {
+    font-size: 1.5rem;
+    text-align: center;
+    width: 100%;
+  }
+  
+  .buttons-container {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.5rem;
+  }
+  
+  .daily-dump-button,
+  .daily-quest-button {
+    width: 100%;
+    padding: 0.75rem;
+    font-size: 0.9rem;
+  }
+  
+  .profile-content-container {
+    padding: 0.5rem;
+    width: 100%;
+  }
+  
+  .profile-section {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    width: 100%;
+  }
+  
+  .section-title {
+    font-size: 1.2rem;
+    margin-bottom: 0.75rem;
+  }
+  
+  .loobricates-grid,
+  .discoveries-grid,
+  .entries-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    width: 100%;
+  }
+  
+  .loobricate-card,
+  .discovery-card,
+  .entry-card {
+    padding: 0.75rem;
+    min-height: auto;
+  }
+  
+  .entry-controls {
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    margin-bottom: 0.75rem;
+  }
+  
+  .filter-select,
+  .sort-button {
+    width: 100%;
+    padding: 0.5rem;
+  }
+  
+  .memory-bank-section,
+  .companions-section,
+  .omi-integration-section {
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+  }
+  
+  .memory-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+  
+  .stat-card {
+    padding: 0.75rem;
+  }
+  
+  .empty-offerings,
+  .empty-discoveries {
+    padding: 1rem;
+  }
+}
+
+/* Extra small devices */
+@media (max-width: 375px) {
+  .loobricates-grid,
+  .discoveries-grid,
+  .entries-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .profile-pseudonym {
+    font-size: 1.25rem;
+  }
+  
+  .section-title {
+    font-size: 1.1rem;
+  }
+}
+
+/* Fix for notched iPhones */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .profile-container {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+  
+  .buttons-container {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+}
+
+/* Make buttons and interactive elements accessible on touch */
+@media (hover: none) and (pointer: coarse) {
+  .daily-dump-button,
+  .daily-quest-button,
+  .loobricate-card,
+  .entry-card,
+  .filter-select,
+  .sort-button,
+  .edit-btn {
+    min-height: 44px;
+  }
+  
+  .loobricate-card,
+  .discovery-card,
+  .entry-card {
+    /* Ensure tappable areas are large enough */
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  /* Add more space between tappable elements */
+  .entry-controls {
+    gap: 0.75rem;
+  }
+}

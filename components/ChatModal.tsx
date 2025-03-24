@@ -1239,13 +1239,48 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     return <div className="message-text" dangerouslySetInnerHTML={{ __html: formattedContent }} />;
   }
 
+  // Add this effect to ensure ChatModal visibility right after login
+  useEffect(() => {
+    // Force a reflow to ensure proper component rendering
+    const forceReflow = () => {
+      const container = document.querySelector('.chat-modal-container');
+      if (container) {
+        // Add initialized class to trigger reflow
+        container.classList.add('initialized');
+        // Set a timeout to trigger a second reflow for problematic devices
+        setTimeout(() => {
+          container.classList.add('fully-initialized');
+        }, 300);
+      }
+    };
+    
+    // Initial call
+    forceReflow();
+    
+    // Setup a mutation observer to detect when the component is actually mounted
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+          forceReflow();
+        }
+      }
+    });
+    
+    // Start observing the document body for any added nodes
+    observer.observe(document.body, { childList: true, subtree: true });
+    
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   return (
-    <section className="chatbot-section flex flex-col w-full max-w-md md:max-w-3xl mx-auto rounded-lg shadow-lg overflow-hidden">
+    <div className="chat-modal-container w-full h-full flex flex-col">
       {/* Chat Header with Companion Button */}
       <div className="flex items-center justify-between mb-1 px-1 relative z-10">
         <button
           onClick={() => setShowCompanionManager(true)}
-          className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
+          className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3 visible"
         >
           <div className="flex items-center gap-2">
             {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
@@ -1480,6 +1515,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           </svg>
         </button>
       )}
-    </section>
+    </div>
   );
 }

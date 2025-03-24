@@ -4,7 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:clean": "bash ./clean-cache.sh && next dev",
+    "dev:turbo": "NEXT_TURBO=1 next dev",
+    "dev:fast": "NEXT_EXPERIMENTAL_TURBO=1 next dev",
+    "clean": "bash ./clean-cache.sh",
     "build": "next build && npm run seed",
+    "build:clean": "bash ./clean-cache.sh && next build && npm run seed",
     "optimize": "node scripts/optimize-build.js",
     "build:optimized": "npm run optimize && next build && npm run seed",
     "start": "node .next/standalone/server.js",

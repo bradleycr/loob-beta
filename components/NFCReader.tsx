@@ -39,6 +39,24 @@ export const NFCReader: React.FC = () => {
     return () => clearTimeout(timeout);
   }, [isScanning]);
 
+  // Add effect for mobile viewport height
+  useEffect(() => {
+    // Set viewport height for mobile
+    const setViewportHeight = () => {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty('--vh', `${vh}px`);
+    };
+
+    // Initial call
+    setViewportHeight();
+
+    // Event listener for resize
+    window.addEventListener('resize', setViewportHeight);
+
+    // Cleanup
+    return () => window.removeEventListener('resize', setViewportHeight);
+  }, []);
+
   const handleScanClick = () => {
     setIsScanning(true);
     setChipFound(false);
@@ -51,9 +69,9 @@ export const NFCReader: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen">
+    <div className="nfc-reader-container flex flex-col items-center justify-center min-h-screen px-4 py-6 w-full max-w-screen-md mx-auto" style={{ minHeight: 'calc(var(--vh, 1vh) * 100)' }}>
       {/* Scanning Animation */}
-      <div className="relative flex items-center justify-center w-40 h-40">
+      <div className="relative flex items-center justify-center w-40 h-40 my-4">
         {/* Pulsing Animation */}
         <div
           className={`absolute w-full h-full rounded-full border-4 ${
@@ -64,8 +82,9 @@ export const NFCReader: React.FC = () => {
         <div className="relative z-10 w-28 h-28 rounded-full bg-gradient-to-r from-pink-300 to-orange-300 flex items-center justify-center shadow-lg">
           <button
             onClick={handleScanClick}
-            className="bg-black text-white font-semibold rounded-full px-6 py-3 focus:outline-none focus:ring-2 focus:ring-pink-300"
+            className="bg-black text-white font-semibold rounded-full px-6 py-3 focus:outline-none focus:ring-2 focus:ring-pink-300 touch-target"
             disabled={isScanning}
+            aria-label={isScanning ? "Scanning in progress" : "Scan NFC"}
           >
             {isScanning ? "Scanning..." : "Scan NFC"}
           </button>
@@ -73,7 +92,7 @@ export const NFCReader: React.FC = () => {
       </div>
 
       {/* Status Message */}
-      <div className="mt-4 text-center">
+      <div className="mt-4 text-center w-full max-w-xs px-2">
         {isScanning && <p className="text-pink-500">Searching for NFC chip...</p>}
         {!isScanning && !chipFound && nfcMessage === null && (
           <p className="text-gray-500">Click the button to start scanning.</p>
@@ -85,7 +104,9 @@ export const NFCReader: React.FC = () => {
 
       {/* Item Profile Modal */}
       {showItemProfile && itemData && (
-        <GearProfile gear={itemData} onClose={handleCloseItemProfile} />
+        <div className="w-full max-w-md">
+          <GearProfile gear={itemData} onClose={handleCloseItemProfile} />
+        </div>
       )}
     </div>
   );

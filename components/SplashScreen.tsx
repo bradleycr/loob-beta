@@ -8,7 +8,7 @@ import { CompanionSelection } from './CompanionSelection';
 import "./SplashScreen.css";
 import Image from 'next/image';
 
-export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => void }> = ({ onClose, onComplete }) => {
   const { setUserState, setSessionId } = useGlobalState();
   const [mounted, setMounted] = useState(false);
   const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "companionPhase" | "closing">("introPhase");
@@ -17,6 +17,15 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [loginError, setLoginError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [selectedCompanion, setSelectedCompanion] = useState(null);
+
+  // Handle completion callback (works with both prop names)
+  const handleCompletion = () => {
+    if (onComplete) {
+      onComplete();
+    } else if (onClose) {
+      onClose();
+    }
+  };
 
   // Common styles
   const fontStyle = { 
@@ -89,7 +98,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       } else {
         console.log('[SplashScreen] Moving to closing phase');
         setPhase("closing");
-        setTimeout(() => onClose(), 1000);
+        setTimeout(() => handleCompletion(), 1000);
       }
 
     } catch (error) {
@@ -102,7 +111,36 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   };
 
   const handleStayAnonymous = () => {
-    console.log('[SplashScreen] Setting up anonymous user');
+    console.log('[SplashScreen] Anonymous login temporarily disabled');
+    
+    // Create a simple toast message
+    const toastContainer = document.createElement('div');
+    toastContainer.style.position = 'fixed';
+    toastContainer.style.bottom = '20px';
+    toastContainer.style.left = '50%';
+    toastContainer.style.transform = 'translateX(-50%)';
+    toastContainer.style.backgroundColor = 'rgba(0, 0, 0, 0.8)';
+    toastContainer.style.color = 'white';
+    toastContainer.style.padding = '12px 24px';
+    toastContainer.style.borderRadius = '8px';
+    toastContainer.style.zIndex = '10000';
+    toastContainer.style.fontFamily = 'var(--font-family-primary)';
+    toastContainer.style.fontSize = '14px';
+    toastContainer.style.textAlign = 'center';
+    toastContainer.style.boxShadow = '0 4px 8px rgba(0, 0, 0, 0.2)';
+    toastContainer.textContent = '✨ Anonymous Login Coming Soon ✨';
+    
+    document.body.appendChild(toastContainer);
+    
+    // Remove the toast after 3 seconds
+    setTimeout(() => {
+      if (toastContainer.parentNode) {
+        toastContainer.parentNode.removeChild(toastContainer);
+      }
+    }, 3000);
+    
+    // Original code is commented out below
+    /*
     const anonId = `anon-${Math.random().toString(36).substr(2, 9)}`;
     const userData = {
       userId: anonId,
@@ -122,7 +160,8 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     console.log('[SplashScreen] Anonymous user state saved');
     
     setPhase("closing");
-    setTimeout(() => onClose(), 1000);
+    setTimeout(() => handleCompletion(), 1000);
+    */
   };
 
   const handleSignUpComplete = () => {
@@ -151,7 +190,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       localStorage.setItem('userState', JSON.stringify(updatedState));
       
       setPhase("closing");
-      setTimeout(() => onClose(), 1000);
+      setTimeout(() => handleCompletion(), 1000);
     } catch (error) {
       console.error('[SplashScreen] Error updating companion:', error);
     }
@@ -275,7 +314,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             onClose={() => {
               console.log('[SplashScreen] Companion selection closed');
               setPhase("closing");
-              setTimeout(() => onClose(), 1000);
+              setTimeout(() => handleCompletion(), 1000);
             }}
             onSelect={handleCompanionSelected}
           />

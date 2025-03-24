@@ -3,6 +3,10 @@
 @import url('https://fonts.googleapis.com/css?family=Varela+Round');
 @import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap');
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* ==========================================================
    Global CSS - Refactored and Maintained for Consistency
    ========================================================== */
@@ -89,6 +93,7 @@
   /* Typography */
   --font-family-primary: var(--font-loob, 'Comfortaa'), 'Nunito', 'Varela Round', sans-serif;
   --font-size-default: 16px;
+  --font-weight-title: 700;
   
   /* Z-index */
   --z-index-modal: 1000;
@@ -101,6 +106,9 @@
   --footer-height: 3rem;
   --max-content-width: 1200px;
   --side-padding: 1rem;
+  
+  /* Mobile viewport height (set by JS) */
+  --vh: 1vh;
 }
 
 /* ============= Tailwind CSS Directives ============= */
@@ -125,6 +133,15 @@ html, body {
   font-family: var(--font-family-primary);
   background-color: var(--background-primary);
   color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-overflow-scrolling: touch;
+  /* Disable Safari's text size adjustment without disabling user zoom */
+  -webkit-text-size-adjust: 100%;
 }
 
 /* ============= Global Styles ============= */
@@ -266,6 +283,36 @@ input::placeholder {
   select:disabled {
     opacity: 0.7;
     cursor: not-allowed;
+  }
+
+  /* Add these base styles for heading elements */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-family-primary);
+    font-weight: var(--font-weight-bold, 700);
+  }
+
+  h1 {
+    font-size: var(--font-size-3xl);
+  }
+
+  h2 {
+    font-size: var(--font-size-2xl);
+  }
+
+  h3 {
+    font-size: var(--font-size-xl);
+  }
+
+  h4 {
+    font-size: var(--font-size-lg);
+  }
+
+  h5 {
+    font-size: var(--font-size-md);
+  }
+
+  h6 {
+    font-size: var(--font-size-sm);
   }
 }
 
@@ -551,7 +598,8 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
+  font-family: var(--font-family-primary);
 }
 
 /* Error Boundary Styles */
@@ -1064,4 +1112,91 @@ button {
   .fixed-bottom {
     bottom: env(safe-area-inset-bottom);
   }
+}
+
+/* Prevents rubber-banding/bounce scrolling effects on touch devices */
+html, body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden; /* Allow vertical scrolling */
+  position: relative; /* Change from fixed to relative */
+  overscroll-behavior: none;
+  touch-action: manipulation; /* Allow more interactions */
+  -webkit-overflow-scrolling: touch;
+  /* Disable Safari's text size adjustment without disabling user zoom */
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Override iOS touch and tap highlighting */
+* {
+  -webkit-tap-highlight-color: transparent;
+  /* Don't prevent selection globally */
+  /* user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none; */
+}
+
+/* Make text selectable where needed */
+p, h1, h2, h3, h4, h5, h6, span, div.selectable, pre, code {
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+}
+
+/* Smooth scrolling for all scrollable containers */
+.scrollable-container {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
+  overflow-x: hidden;
+  height: 100%;
+  /* Use the --vh variable to get accurate height on mobile */
+  max-height: calc(var(--vh, 1vh) * 100);
+}
+
+/* Fix for iOS safari viewport height issues */
+@supports (-webkit-touch-callout: none) {
+  .h-screen {
+    height: calc(var(--vh, 1vh) * 100);
+  }
+}
+
+/* PWA specific optimizations */
+@media (display-mode: standalone) {
+  /* Adjust UI when running as installed PWA */
+  body {
+    /* Add padding for safe areas on notched devices */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* Touch-friendly interactive elements */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Make interactive elements explicitly clickable */
+a, button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]) {
+  cursor: pointer;
+  pointer-events: auto !important; /* Ensure clicks work */
+  touch-action: manipulation;
 }

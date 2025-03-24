@@ -12,10 +12,11 @@ import {
 import "./Header.css";
 import Image from 'next/image';
 import { Settings } from './Settings';
+import { ViewType } from '../app/page';
 
 interface HeaderProps {
-  toggleView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") => void;
-  activeView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile";
+  toggleView: (view: ViewType) => void;
+  activeView: ViewType;
   onConfigureClick: () => void;
 }
 
@@ -60,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   
   return (
     <>
-      <header className="header-container">
+      <header className="header-container" style={{ zIndex: 50 }}>
         {/* Left Section */}
         <div className={`left-icons ${isMobile ? 'mobile-left-icons' : ''}`}>
           {showBackButton ? (

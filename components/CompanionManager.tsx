@@ -379,6 +379,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       role="dialog"
       aria-modal="true"
       aria-labelledby="companion-modal-title"
+      style={{ zIndex: 9999, display: 'flex', opacity: 1, visibility: 'visible' }}
     >
       <div className="bg-[#1a1b26] rounded-lg w-full max-w-xl md:max-w-3xl h-[85vh] md:h-[80vh] flex flex-col overflow-hidden transform animate-fadeIn">
         {/* Header */}

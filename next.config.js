@@ -19,8 +19,8 @@ const nextConfig = {
       bodySizeLimit: '2mb',
       allowedOrigins: ['localhost:3000']
     },
-    // Enable optimizeCss for production builds
-    optimizeCss: true,
+    // Disable optimizeCss to fix styling issues
+    optimizeCss: false,
     // Improve code splitting for faster loading
     optimizePackageImports: [
       '@mui/material',
@@ -31,12 +31,94 @@ const nextConfig = {
       'three',
       'p5',
       'leaflet'
-    ]
+    ],
+    // Disable runtime JS for improved performance
+    // This can help with initial load time
+    disableOptimizedLoading: false
   },
-  // External packages for serverless environment (moved from experimental.serverComponentsExternalPackages)
+  // External packages for serverless environment
   serverExternalPackages: ['sharp', 'canvas'],
+  
+  // Configure PWA behavior
+  images: {
+    domains: [
+      // Your existing image domains here...
+    ],
+    // Enable image optimization for PWA
+    minimumCacheTTL: 60,
+  },
+  
+  // PWA-friendly headers
   async headers() {
     return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block',
+          },
+          {
+            // Allow installation as PWA from any origin
+            key: 'Cross-Origin-Embedder-Policy',
+            value: 'require-corp',
+          },
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        // Service worker should be served from the root
+        source: '/sw.js',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          {
+            key: 'Service-Worker-Allowed',
+            value: '/',
+          },
+        ],
+      },
+      {
+        // Manifest file should be properly cached
+        source: '/manifest.json',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/manifest+json',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400',
+          },
+        ],
+      },
+      {
+        // Cache PWA assets properly
+        source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
       {
         source: '/:path*',
         headers: [
@@ -62,12 +144,20 @@ const nextConfig = {
   webpack: (config, { dev, isServer, nextRuntime }) => {
     // Optimize webpack configuration
     if (dev) {
+      // Disable some development features for faster builds
+      config.watchOptions = {
+        ignored: ['**/node_modules', '**/.git'],
+        aggregateTimeout: 300,
+        poll: 1000,
+      };
+      
       // Determine the appropriate cache name based on the runtime
       let cacheName = 'next-client-cache';
       if (isServer) {
         cacheName = nextRuntime === 'edge' ? 'next-edge-cache' : 'next-server-cache';
       }
 
+      // Use filesystem cache to speed up builds
       config.cache = {
         type: 'filesystem',
         buildDependencies: {
@@ -129,8 +219,7 @@ const nextConfig = {
       };
     }
 
-    // Handle dat.gui
-    config.externals = [...(config.externals || [])];
+    // Handle fallbacks for client-side
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
@@ -154,22 +243,6 @@ const nextConfig = {
   output: 'standalone',
   // Security: Remove X-Powered-By header
   poweredByHeader: false,
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-      },
-      {
-        protocol: 'https',
-        hostname: 'loob-beta.vercel.app',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-      }
-    ],
-  },
   // Handle non-existent pages gracefully
   onDemandEntries: {
     maxInactiveAge: 25 * 1000,

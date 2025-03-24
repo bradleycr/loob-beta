@@ -44,7 +44,46 @@ module.exports = {
         'slow': '300ms',
         'fast': '100ms',
       },
+      // Mobile and PWA optimizations
+      screens: {
+        'xs': '320px',
+        'sm': '640px',
+        'md': '768px', 
+        'lg': '1024px',
+        'xl': '1280px',
+        '2xl': '1536px',
+      },
+      height: {
+        'screen-small': '100svh',
+        'screen-large': '100lvh',
+        'screen-dynamic': '100dvh',
+      },
+      minHeight: {
+        'screen-small': '100svh',
+        'screen-large': '100lvh',
+        'screen-dynamic': '100dvh',
+      },
+      maxHeight: {
+        'screen-small': '100svh',
+        'screen-large': '100lvh',
+        'screen-dynamic': '100dvh',
+      },
+      // Safe area insets for notched devices
+      padding: {
+        'safe-top': 'env(safe-area-inset-top)',
+        'safe-right': 'env(safe-area-inset-right)',
+        'safe-bottom': 'env(safe-area-inset-bottom)',
+        'safe-left': 'env(safe-area-inset-left)',
+      },
+      // Touch-friendly utilities
+      spacing: {
+        'touch': '1rem', // Minimum size for touch targets
+      }
     },
   },
-  plugins: [],
+  plugins: [
+    require('@tailwindcss/typography'),
+    require('@tailwindcss/forms'),
+    require('@tailwindcss/aspect-ratio'),
+  ],
 };

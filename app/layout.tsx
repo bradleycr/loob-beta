@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { GlobalStateProvider, useGlobalState } from "../components/GlobalStateContext";
+import { GlobalStateProvider } from "../components/GlobalStateContext";
 import { ModalProvider } from "../components/ModalContext";
 import { createBrowserClient } from '@supabase/ssr';
 import { usePathname } from 'next/navigation';
@@ -9,29 +9,52 @@ import { SplashScreen } from "../components/SplashScreen";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import dynamic from 'next/dynamic';
-// Remove static imports for heavy components that can be lazy-loaded
-// import { Profile } from "../components/Profile";
-// import { Map } from "../components/Map";
-// import { ConfigureModal } from "../components/ConfigureModal";
-// import { ChatModal } from "../components/ChatModal";
-// import { NFCReader } from "../components/NFCReader";
-// import { AddEntry } from "../components/AddEntry";
-// import { LoobricateProfile } from "../components/LoobricateProfile";
 import "./globals.css";
 import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
 import Head from 'next/head';
-// import { CompanionSelection } from "../components/CompanionSelection";
 import { cn } from "../lib/utils";
+import { ViewType } from "./page";
+import Script from 'next/script';
 
-// Dynamic imports for heavy components
+// PWA Service Worker Registration
+const registerServiceWorker = () => {
+  if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.hostname !== 'localhost') {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/sw.js').then(
+        function(registration) {
+          console.log('ServiceWorker registration successful with scope: ', registration.scope);
+        },
+        function(err) {
+          console.log('ServiceWorker registration failed: ', err);
+        }
+      );
+    });
+  }
+};
+
+// Dynamic imports with better loading state components
 const Profile = dynamic(() => import("../components/Profile").then(mod => ({ default: mod.Profile })), {
   ssr: false,
-  loading: () => <div className="loading-component">Loading profile...</div>
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading profile...</p>
+      </div>
+    </div>
+  )
 });
 
 const Map = dynamic(() => import("../components/Map").then(mod => ({ default: mod.Map })), {
   ssr: false,
-  loading: () => <div className="loading-component">Loading map...</div>
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading map...</p>
+      </div>
+    </div>
+  )
 });
 
 const ConfigureModal = dynamic(() => import("../components/ConfigureModal").then(mod => ({ default: mod.ConfigureModal })), {
@@ -40,25 +63,86 @@ const ConfigureModal = dynamic(() => import("../components/ConfigureModal").then
 
 const ChatModal = dynamic(() => import("../components/ChatModal").then(mod => ({ default: mod.ChatModal })), {
   ssr: false,
-  loading: () => <div className="loading-component">Loading chat...</div>
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading chat...</p>
+      </div>
+    </div>
+  )
 });
 
 const NFCReader = dynamic(() => import("../components/NFCReader").then(mod => ({ default: mod.NFCReader })), {
-  ssr: false
+  ssr: false,
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading NFC reader...</p>
+      </div>
+    </div>
+  )
 });
 
 const AddEntry = dynamic(() => import("../components/AddEntry").then(mod => ({ default: mod.AddEntry })), {
   ssr: false,
-  loading: () => <div className="loading-component">Loading entry form...</div>
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading entry form...</p>
+      </div>
+    </div>
+  )
 });
 
 const LoobricateProfile = dynamic(() => import("../components/LoobricateProfile").then(mod => ({ default: mod.LoobricateProfile })), {
   ssr: false,
-  loading: () => <div className="loading-component">Loading profile...</div>
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading profile...</p>
+      </div>
+    </div>
+  )
+});
+
+const MemoryBank = dynamic(() => import("../components/MemoryBank").then(mod => ({ default: mod.MemoryBank })), {
+  ssr: false,
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading memory bank...</p>
+      </div>
+    </div>
+  )
+});
+
+const EditEntry = dynamic(() => import("../components/AddEntry").then(mod => ({ default: mod.AddEntry })), {
+  ssr: false,
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading entry editor...</p>
+      </div>
+    </div>
+  )
 });
 
 const CompanionSelection = dynamic(() => import("../components/CompanionSelection").then(mod => ({ default: mod.CompanionSelection })), {
-  ssr: false
+  ssr: false,
+  loading: () => (
+    <div className="loading-component flex items-center justify-center h-full w-full">
+      <div className="text-center p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-pink-300 mx-auto mb-4"></div>
+        <p className="text-gray-300">Loading companions...</p>
+      </div>
+    </div>
+  )
 });
 
 const inter = Inter({ subsets: ['latin'] });
@@ -81,17 +165,168 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const [supabase] = useState(() => createBrowserClient(
+  const [showSplash, setShowSplash] = useState(true);
+  const [isMounted, setIsMounted] = useState(false);
+  const [hideContent, setHideContent] = useState(true);
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith('/admin') || false;
+
+  // Initialize Supabase client
+  const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  ));
-  const [view, setView] = useState<"Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile">("Chat");
+  );
+
+  useEffect(() => {
+    // Register service worker for PWA
+    registerServiceWorker();
+    
+    setIsMounted(true);
+    setViewportHeight();
+    window.addEventListener('resize', setViewportHeight);
+    return () => window.removeEventListener('resize', setViewportHeight);
+  }, []);
+
+  const handleSplashComplete = () => {
+    setShowSplash(false);
+    setTimeout(() => setHideContent(false), 150); // Small delay to ensure smooth transition
+  };
+
+  function setViewportHeight() {
+    // Function to set correct viewport height for mobile devices
+    if (typeof window !== 'undefined') {
+      requestAnimationFrame(() => {
+        const vh = window.innerHeight * 0.01;
+        document.documentElement.style.setProperty('--vh', `${vh}px`);
+      });
+    }
+  }
+
+  // PWA meta tags
+  const pwaMetaTags = (
+    <>
+      <meta name="application-name" content="Loob" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+      <meta name="apple-mobile-web-app-title" content="Loob" />
+      <meta name="description" content="Loob - Connecting communities through advanced digital solutions" />
+      <meta name="format-detection" content="telephone=no" />
+      <meta name="mobile-web-app-capable" content="yes" />
+      <meta name="msapplication-TileColor" content="#FF4D4D" />
+      <meta name="msapplication-tap-highlight" content="no" />
+      <meta name="theme-color" content="#FF4D4D" />
+            
+      <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+      <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png" />
+      <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png" />
+      <link rel="apple-touch-icon" sizes="167x167" href="/icons/icon-167x167.png" />
+      
+      <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png" />
+      <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png" />
+      <link rel="manifest" href="/manifest.json" />
+      <link rel="shortcut icon" href="/favicon.ico" />
+            
+      <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+      
+      {/* iOS splash screens */}
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-2048-2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-1668-2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-1536-2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-1125-2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-1242-2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-828-1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-750-1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+      <link rel="apple-touch-startup-image" href="/icons/apple-splash-640-1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+    </>
+  );
+
+  return (
+    <html lang="en" className={`${spaceGrotesk.variable} ${comfortaa.variable} h-full overflow-x-hidden`}>
+      <head>
+        {pwaMetaTags}
+      </head>
+      <body className={cn(
+        "bg-background-primary text-text-primary min-h-screen h-screen flex flex-col overflow-hidden antialiased",
+        isMounted ? 'mounted' : 'not-mounted',
+        inter.className
+      )}>
+        <GlobalStateProvider>
+          <div 
+            className="fixed top-0 left-0 h-screen w-screen" 
+            style={{ 
+              zIndex: showSplash ? 9999 : -1,
+              pointerEvents: showSplash ? 'auto' : 'none',
+              visibility: showSplash ? 'visible' : 'hidden'
+            }}
+          >
+            {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+          </div>
+          
+          {!hideContent && (
+            <ModalProvider>
+              <div className="app-container flex flex-col min-h-screen h-screen-dynamic overflow-hidden">
+                <AppContent isAdminRoute={isAdminRoute} supabase={supabase}>
+                  {children}
+                </AppContent>
+              </div>
+            </ModalProvider>
+          )}
+        </GlobalStateProvider>
+        
+        {/* PWA install prompt script */}
+        <Script 
+          id="pwa-install-prompt" 
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              let deferredPrompt;
+              window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                // Show your custom PWA install button or UI if needed
+                if (window.showPWAInstallPrompt) {
+                  window.showPWAInstallPrompt(true);
+                }
+              });
+              
+              // Add a function to the window to trigger the prompt when needed
+              window.installPWA = () => {
+                if (deferredPrompt) {
+                  deferredPrompt.prompt();
+                  deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                      console.log('User accepted the PWA installation');
+                      if (window.showPWAInstallPrompt) {
+                        window.showPWAInstallPrompt(false);
+                      }
+                    }
+                    deferredPrompt = null;
+                  });
+                }
+              };
+            `
+          }}
+        />
+      </body>
+    </html>
+  );
+}
+
+// Create a separate AppContent component that uses the global state
+function AppContent({ 
+  children, 
+  isAdminRoute,
+  supabase,
+}: { 
+  children: React.ReactNode;
+  isAdminRoute: boolean;
+  supabase: any;
+}) {
+  const [view, setView] = useState<ViewType>("Chat");
   const [configureOpen, setConfigureOpen] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
-  const pathname = usePathname();
-  
-  // Add state to track if we're on mobile
+  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [showCompanionSelection, setShowCompanionSelection] = useState(false);
   
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -122,17 +357,8 @@ export default function RootLayout({
     };
   }, [isMobile]);
 
-  // Add state for the active loobricate when in LoobricateProfile view
-  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
-
-  const handleSplashComplete = () => {
-    setShowSplash(false);
-  };
-
-  const isAdminRoute = pathname?.startsWith('/admin');
-
   const handleToggleView = (
-    newView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile"
+    newView: ViewType
   ) => {
     setView(newView);
   };
@@ -146,414 +372,88 @@ export default function RootLayout({
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
 
-  // Set the viewport height variable for mobile devices
-  function setViewportHeight() {
-    requestAnimationFrame(() => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-      
-      // Get the current view from data attribute
-      const currentView = document.body.getAttribute('data-current-view') || '';
-      const shouldDisableScrolling = currentView === 'Chat';
-      
-      // Mobile-specific fixes
-      if (window.innerWidth < 768) {
-        // Always prevent horizontal scrolling
-        document.documentElement.style.overflowX = 'hidden';
-        document.body.style.overflowX = 'hidden';
+  // Set the viewport height function for mobile devices
+  useEffect(() => {
+    function setViewportHeight() {
+      requestAnimationFrame(() => {
+        const vh = window.innerHeight * 0.01;
+        document.documentElement.style.setProperty('--vh', `${vh}px`);
         
-        if (shouldDisableScrolling) {
-          // Completely disable scrolling for chat view
-          document.body.style.overflow = 'hidden';
-          document.documentElement.style.overflow = 'hidden';
-          document.body.style.position = 'fixed';
-          document.body.style.width = '100%';
-          document.body.style.height = '100%';
-          document.body.style.top = '0';
-          document.body.style.left = '0';
-          
-          // Apply these styles to chat containers
-          const chatContainer = document.querySelector('.app-content');
-          if (chatContainer) {
-            chatContainer.setAttribute('style', 
-              'height: calc(var(--vh, 1vh) * 100); ' +
-              'max-height: calc(var(--vh, 1vh) * 100); ' +
-              'position: fixed; ' +
-              'top: 0; ' +
-              'left: 0; ' +
-              'right: 0; ' +
-              'bottom: 0; ' +
-              'display: flex; ' +
-              'align-items: flex-start; ' +
-              'justify-content: center; ' +
-              'padding-top: var(--header-height); ' +
-              'padding-bottom: 0; ' +
-              'overflow: hidden; ' +
-              'overscroll-behavior: none; ' +
-              '-webkit-overflow-scrolling: auto;'
-            );
-          }
-        } else {
-          // Allow vertical scrolling for other views
-          document.body.style.overflowY = 'auto';
-          document.documentElement.style.overflowY = 'auto';
-          document.body.style.position = 'relative';
-          document.body.style.height = 'auto';
-          
-          // Reset app-content styles for non-chat views
-          const contentContainer = document.querySelector('.app-content');
-          if (contentContainer) {
-            contentContainer.removeAttribute('style');
-          }
-        }
-      } else {
-        // Desktop styles
-        document.body.style.overflow = '';
+        // Don't disable scrolling or interactions for any view
         document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
         document.body.style.position = '';
         document.body.style.width = '';
         document.body.style.height = '';
-        
-        // Center content in desktop view
-        const contentContainer = document.querySelector('.app-content');
-        if (contentContainer && shouldDisableScrolling) {
-          contentContainer.setAttribute('style', 
-            'height: calc(100vh - var(--header-height) - var(--footer-height)); ' +
-            'display: flex; ' +
-            'align-items: center; ' +
-            'justify-content: center; ' +
-            'overflow: hidden; ' +
-            'padding-top: var(--header-height); ' +
-            'box-sizing: border-box;'
-          );
-        } else if (contentContainer) {
-          contentContainer.removeAttribute('style');
-        }
-      }
-    });
-  }
-
-  const renderAppContent = () => {
-    switch (view) {
-      case "Profile":
-        return (
-          <Profile 
-            toggleView={handleToggleView}
-            setActiveLoobricate={setActiveLoobricate}
-          />
-        );
-      case "Map":
-        return <Map onShowLoobricate={navigateToLoobricate} />;
-      case "NFCReader":
-        return <NFCReader />;
-      case "AddEntry":
-        return <AddEntry />;
-      case "LoobricateProfile":
-        return activeLoobricate ? (
-          <LoobricateProfile 
-            loobricate={activeLoobricate} 
-            onClose={() => setView("Map")} 
-            isMainView={true}
-          />
-        ) : (
-          // Fallback if no loobricate is selected
-          <div className="flex items-center justify-center h-full">
-            <p>No loobricate selected. Please select a loobricate from the map.</p>
-          </div>
-        );
-      case "Chat":
-      default:
-        return (
-          <ChatModal
-            onConfigureOpen={handleConfigureClick}
-            showModal={() => {}}
-          />
-        );
+      });
     }
-  };
-
-  // After rendering, update the renderAppContent function to set the data-current-view attribute
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.body.setAttribute('data-current-view', view);
-      // Trigger viewport height calculation after view change
-      setViewportHeight();
-    }
+    
+    setViewportHeight();
+    window.addEventListener('resize', setViewportHeight);
+    window.addEventListener('orientationchange', setViewportHeight);
+    
+    return () => {
+      window.removeEventListener('resize', setViewportHeight);
+      window.removeEventListener('orientationchange', setViewportHeight);
+    };
   }, [view]);
 
-  return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${comfortaa.variable}`}>
-      <Head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, height=device-height" />
-        <script dangerouslySetInnerHTML={{
-          __html: `
-            // Set the viewport height variable for mobile devices
-            function setViewportHeight() {
-              requestAnimationFrame(() => {
-                const vh = window.innerHeight * 0.01;
-                document.documentElement.style.setProperty('--vh', \`\${vh}px\`);
-                
-                // Get the current view from data attribute
-                const currentView = document.body.getAttribute('data-current-view') || '';
-                const shouldDisableScrolling = currentView === 'Chat';
-                
-                // Mobile-specific fixes
-                if (window.innerWidth < 768) {
-                  // Always prevent horizontal scrolling
-                  document.documentElement.style.overflowX = 'hidden';
-                  document.body.style.overflowX = 'hidden';
-                  
-                  if (shouldDisableScrolling) {
-                    // Completely disable scrolling for chat view
-                    document.body.style.overflow = 'hidden';
-                    document.documentElement.style.overflow = 'hidden';
-                    document.body.style.position = 'fixed';
-                    document.body.style.width = '100%';
-                    document.body.style.height = '100%';
-                    document.body.style.top = '0';
-                    document.body.style.left = '0';
-                    
-                    // Apply these styles to chat containers
-                    const chatContainer = document.querySelector('.app-content');
-                    if (chatContainer) {
-                      chatContainer.setAttribute('style', 
-                        'height: calc(var(--vh, 1vh) * 100); ' +
-                        'max-height: calc(var(--vh, 1vh) * 100); ' +
-                        'position: fixed; ' +
-                        'top: 0; ' +
-                        'left: 0; ' +
-                        'right: 0; ' +
-                        'bottom: 0; ' +
-                        'display: flex; ' +
-                        'align-items: flex-start; ' +
-                        'justify-content: center; ' +
-                        'padding-top: var(--header-height); ' +
-                        'padding-bottom: 0; ' +
-                        'overflow: hidden; ' +
-                        'overscroll-behavior: none; ' +
-                        '-webkit-overflow-scrolling: auto;'
-                      );
-                    }
-                  } else {
-                    // Allow vertical scrolling for other views
-                    document.body.style.overflowY = 'auto';
-                    document.documentElement.style.overflowY = 'auto';
-                    document.body.style.position = 'relative';
-                    document.body.style.height = 'auto';
-                    
-                    // Reset app-content styles for non-chat views
-                    const contentContainer = document.querySelector('.app-content');
-                    if (contentContainer) {
-                      contentContainer.removeAttribute('style');
-                    }
-                  }
-                } else {
-                  // Desktop styles
-                  document.body.style.overflow = '';
-                  document.documentElement.style.overflow = '';
-                  document.body.style.position = '';
-                  document.body.style.width = '';
-                  document.body.style.height = '';
-                  
-                  // Center content in desktop view
-                  const contentContainer = document.querySelector('.app-content');
-                  if (contentContainer && shouldDisableScrolling) {
-                    contentContainer.setAttribute('style', 
-                      'height: calc(100vh - var(--header-height) - var(--footer-height)); ' +
-                      'display: flex; ' +
-                      'align-items: center; ' +
-                      'justify-content: center; ' +
-                      'overflow: hidden; ' +
-                      'padding-top: var(--header-height); ' +
-                      'box-sizing: border-box;'
-                    );
-                  } else if (contentContainer) {
-                    contentContainer.removeAttribute('style');
-                  }
-                }
-              });
-            }
-            // Run on initial load
-            setViewportHeight();
-            // Add event listener for resize with debounce
-            let resizeTimer;
-            window.addEventListener('resize', function() {
-              clearTimeout(resizeTimer);
-              resizeTimer = setTimeout(setViewportHeight, 100);
-            });
-            
-            // Add event listener for orientation changes
-            window.addEventListener('orientationchange', function() {
-              // Short delay to ensure dimensions are updated
-              setTimeout(setViewportHeight, 200);
-            });
-            
-            // Add touch event handlers to prevent elastic scrolling on iOS
-            document.addEventListener('touchmove', function(e) {
-              if (document.body.getAttribute('data-current-view') === 'Chat') {
-                const target = e.target;
-                const scrollableContainer = target.closest('.native-scroll-container');
-                
-                // Allow scrolling only within scrollable containers
-                if (!scrollableContainer) {
-                  e.preventDefault();
-                }
-              }
-            }, { passive: false });
-          `
-        }} />
-      </Head>
-      <body className={`${inter.className} bg-background-primary`}>
-        <GlobalStateProvider>
-          <ModalProvider>
-            {isAdminRoute ? children : (
-              showSplash ? (
-                <SplashScreen onClose={handleSplashComplete} />
-              ) : (
-                <div className={`app-layout ${isMobile ? 'mobile-layout' : ''} ${view === 'Chat' ? 'chat-view' : ''}`}>
-                  <Header 
-                    toggleView={handleToggleView}
-                    onConfigureClick={handleConfigureClick}
-                    activeView={view}
-                  />
-                  <div className="app-content">
-                    <div className={`content-container ${view === 'Chat' ? 'chat-container' : ''}`}>
-                      {renderAppContent()}
-                      {configureOpen && <ConfigureModal isOpen={configureOpen} onClose={handleCloseConfigure} />}
-                    </div>
-                  </div>
-                  <Footer />
-                </div>
-              )
-            )}
-          </ModalProvider>
-        </GlobalStateProvider>
-        <style jsx global>{`
-          :root {
-            --header-height: 3.5rem;
-            --footer-height: 3.5rem;
-          }
-          
-          .app-layout {
-            min-height: 100vh;
-            min-height: calc(var(--vh, 1vh) * 100);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-          }
-          
-          .app-layout.chat-view {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            height: 100%;
-            width: 100%;
-          }
-          
-          .app-content {
-            flex: 1;
-            position: relative;
-            padding-top: var(--header-height);
-            padding-bottom: calc(var(--footer-height) - 1rem);
-            display: flex;
-            flex-direction: column;
-          }
-          
-          .content-container {
-            height: 100%;
-            width: 100%;
-          }
-          
-          .content-container.chat-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding-top: 1.5rem;
-            margin-top: 2rem;
-            overflow: hidden;
-            box-sizing: border-box;
-          }
-          
-          /* Mobile specific styles */
-          @media (max-width: 767px) {
-            .app-layout.mobile-layout.chat-view {
-              height: calc(var(--vh, 1vh) * 100);
-              overscroll-behavior: none;
-              -webkit-overflow-scrolling: auto;
-              touch-action: manipulation;
-              position: fixed;
-              top: 0;
-              left: 0;
-              right: 0;
-              bottom: 0;
-            }
-            
-            .content-container.chat-container {
-              padding-top: 0;
-              padding-bottom: 0;
-              margin-top: 0;
-              align-items: flex-start;
-              overflow: hidden;
-              position: fixed;
-              top: 0;
-              left: 0;
-              right: 0;
-              bottom: 0;
-              height: 100%;
-            }
-            
-            .app-content {
-              padding-bottom: calc(var(--footer-height) - 1.75rem);
-              padding-top: calc(var(--header-height));
-              overflow: hidden;
-            }
-          }
-          
-          /* Desktop specific styles */
-          @media (min-width: 768px) {
-            .content-container.chat-container {
-              padding-top: var(--header-height);
-              padding-bottom: 0;
-            }
-            
-            /* Add rounded corners for desktop chat container */
-            .chatbot-section {
-              border-radius: 16px;
-              overflow: hidden;
-            }
-          }
-          
-          /* iOS specific fixes */
-          @supports (-webkit-touch-callout: none) {
-            .app-layout.chat-view {
-              /* iOS height fix */
-              height: -webkit-fill-available;
-            }
-            
-            .content-container.chat-container {
-              /* Additional padding for iOS safe areas */
-              padding-bottom: calc(env(safe-area-inset-bottom, 0px));
-            }
-            
-            /* iOS specific no-scroll fix */
-            @media (max-width: 767px) {
-              .app-layout.mobile-layout.chat-view,
-              .content-container.chat-container,
-              .app-content {
-                overflow: hidden;
-                position: fixed;
-                touch-action: none;
-                -webkit-overflow-scrolling: auto;
-                overscroll-behavior: none;
-              }
-            }
-          }
-        `}</style>
-      </body>
-    </html>
-  );
+  // Set data attribute for the current view
+  useEffect(() => {
+    document.body.setAttribute('data-current-view', view);
+  }, [view]);
+
+  const renderAppContent = () => {
+    if (isAdminRoute) {
+      return children;
+    }
+
+    return (
+      <>
+        <Header 
+          toggleView={handleToggleView} 
+          activeView={view} 
+          onConfigureClick={handleConfigureClick}
+        />
+        <main className="app-content flex-grow flex flex-col items-center overflow-x-hidden">
+          {view === "Profile" && (
+            <Profile 
+              toggleView={handleToggleView}
+              setActiveLoobricate={setActiveLoobricate}
+            />
+          )}
+          {view === "Map" && <Map />}
+          {view === "Chat" && <ChatModal />}
+          {view === "NFCReader" && <NFCReader />}
+          {view === "AddEntry" && <AddEntry />}
+          {view === "LoobricateProfile" && (
+            <LoobricateProfile 
+              loobricate={activeLoobricate}
+              onClose={() => setView("Profile")}
+            />
+          )}
+          {view === "EditEntry" && <AddEntry />}
+          {view === "MemoryBank" && (
+            <MemoryBank 
+              onClose={() => setView("Profile")}
+            />
+          )}
+          {configureOpen && (
+            <ConfigureModal 
+              isOpen={configureOpen}
+              onClose={handleCloseConfigure} 
+            />
+          )}
+        </main>
+        <Footer />
+        <CompanionSelection 
+          isOpen={showCompanionSelection}
+          onClose={() => setShowCompanionSelection(false)}
+          onSelect={() => {}} // Provide an empty function for now
+        />
+      </>
+    );
+  };
+
+  return renderAppContent();
 }

@@ -258,9 +258,209 @@
 }
 
 @media (max-width: 768px) {
-  .tag-value-input {
-    font-size: 1rem; /* Adjust font size for small screens */
-    padding: 12px; /* Larger padding for mobile usability */
+  .add-entry-container {
+    padding: 1rem;
+    top: 4rem;
+    bottom: 4rem;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100vw;
+    width: 100%;
+    position: fixed; 
+  }
+  
+  .form-container {
+    padding: 1rem;
+    width: 100%;
+    max-width: 100%;
+  }
+  
+  .entry-type-icons {
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0.5rem;
+  }
+  
+  .entry-type-icons .icon {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0.5rem;
+  }
+  
+  .loobrary-section,
+  .entry-type-item {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .tag-section {
+    flex-direction: column;
+  }
+  
+  .tag-input-container {
+    width: 100%;
+  }
+  
+  .tags-list {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+  
+  .form-input {
+    width: 100%;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  
+  .input-group {
+    flex-direction: column;
+  }
+  
+  .photo-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+  
+  .field-label {
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+  }
+  
+  .profile-photo-container {
+    width: 100px;
+    height: 100px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mainTitle {
+    font-size: 1.5rem;
+    line-height: 1.8rem;
+    margin-bottom: 1rem;
+    text-align: center;
+    padding: 0 0.5rem;
+  }
+  
+  .add-entry-container {
+    padding: 0.75rem;
+    top: 3.5rem;
+    bottom: 4rem;
+  }
+  
+  .form-container {
+    padding: 0.75rem;
+  }
+  
+  .entry-type-sections {
+    flex-direction: column;
+  }
+  
+  .entry-type-icons .icon {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0.4rem;
+  }
+  
+  .section-title {
+    font-size: 1.1rem;
+  }
+  
+  .subtitle {
+    font-size: 0.9rem;
+  }
+  
+  .form-input {
+    padding: 0.7rem;
+    font-size: 0.9rem;
+  }
+  
+  .tag-item {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  
+  .actionButton {
+    padding: 0.7rem 1rem;
+    font-size: 0.9rem;
+  }
+  
+  .suggestions-list {
+    max-height: 150px;
+  }
+  
+  .photo-grid {
+    grid-template-columns: repeat(1, 1fr);
+  }
+  
+  .profile-photo-container {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .field-label {
+    font-size: 0.85rem;
+  }
+  
+  .field-helper {
+    font-size: 0.75rem;
+  }
+}
+
+/* Fix for notched iPhones */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .add-entry-container {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Fix for small height screens */
+@media (max-height: 600px) {
+  .add-entry-container {
+    padding-top: 0.5rem;
+    top: 3.5rem;
+  }
+  
+  .entry-type-icons {
+    padding: 0.25rem 0;
+    margin: 0.25rem 0;
+  }
+  
+  .entry-type-icons .icon {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0.3rem;
+  }
+  
+  .field-label, .field-helper {
+    margin-bottom: 0.15rem;
+  }
+  
+  .form-input {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+/* Ensure touch targets are large enough on mobile */
+@media (hover: none) and (pointer: coarse) {
+  .entry-type-icons .icon,
+  .actionButton,
+  .remove-tag,
+  .remove-photo,
+  .upload-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  .form-input,
+  select {
+    min-height: 44px;
+  }
+  
+  .tag-item {
+    min-height: 36px;
   }
 }
 

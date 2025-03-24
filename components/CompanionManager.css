@@ -1,6 +1,11 @@
 /* TulpaManager.css */
 .fixed {
   animation: fadeIn 0.2s ease-out;
+  /* Ensure proper stacking and visibility on all devices */
+  z-index: 9999;
+  display: flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 @keyframes fadeIn {
@@ -12,6 +17,16 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+/* Force component display on all devices */
+.fixed.inset-0 {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex !important;
 }
 
 .animate-fadeIn {
@@ -410,5 +425,17 @@ button.animate-fadeIn {
   /* Fix for rounded corners on iOS */
   .rounded-xl {
     border-radius: 12px !important;
+  }
+}
+
+/* Desktop specific fixes for modal positioning */
+@media (min-width: 768px) {
+  .fixed.inset-0 {
+    overflow-y: auto;
+  }
+  
+  .fixed.inset-0 > div {
+    margin: auto;
+    max-height: calc(100vh - 40px);
   }
 } 
