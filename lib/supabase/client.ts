@@ -161,31 +161,4 @@ export async function uploadImage(file: File, bucket: string, path: string, user
   }
 }
 
-export const getPOAPEvents = async () => {
-  const { data, error } = await supabase
-    .from('poap_events')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching POAP events:', error);
-    throw error;
-  }
-
-  return data;
-};
-
-export const getPOAPMintLinks = async (eventId: string) => {
-  const { data, error } = await supabase
-    .from('poap_mint_links')
-    .select('*')
-    .eq('event_id', eventId)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    console.error('Error fetching POAP mint links:', error);
-    throw error;
-  }
-
-  return data;
-}; 
+// POAP functions removed as part of the POAP functionality cleanup 

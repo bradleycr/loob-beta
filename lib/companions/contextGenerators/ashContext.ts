@@ -78,12 +78,25 @@ export default class AshContextGenerator extends BaseContextGenerator {
         { dataType: "camp" }, // This is the correct field name in the database
         {
           sort: { $vector: embedding },
-          limit: 25 // Get top 25 most semantically relevant camps
+          limit: 25, // Get top 25 most semantically relevant camps
+          includeSimilarity: true // Include similarity scores for evaluation
         }
       ).toArray();
 
-      // Log only essential information
+      // Enhanced logging with document details
       console.log(`Found ${results.length} relevant camp documents`);
+      
+      // Log details of top 5 documents for evaluation
+      if (results.length > 0) {
+        console.log("===== Top RAG Documents =====");
+        results.slice(0, 5).forEach((doc, index) => {
+          const name = doc.name || doc.title || doc.campName || "Unknown Camp";
+          const similarity = doc._similarity !== undefined ? Math.round(doc._similarity * 100) / 100 : 'N/A';
+          const location = doc.location || doc.playa_location || 'Unknown location';
+          console.log(`${index + 1}. "${name}" (Similarity: ${similarity}) - Location: ${location}`);
+        });
+        console.log("=============================");
+      }
       
       return results;
     } catch (error) {

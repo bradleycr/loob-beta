@@ -6,9 +6,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100vh;
+  width: 100%;
   background-color: transparent; /* Set to transparent */
   font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
+  position: relative;
+  padding: 1rem;
+  box-sizing: border-box;
 }
 
 /* Form Container */
@@ -18,15 +21,96 @@
   padding: 20px;
   box-shadow: none; /* Remove shadow for full transparency */
   max-width: 400px;
-  width: 90%;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box; /* Ensure padding is included in width calculation */
+}
+
+/* Form Header with integrated back button */
+.formHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  position: relative;
+  width: 100%;
+}
+
+/* The title is now in the header */
+.title {
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  flex: 1;
+}
+
+/* Back Button - Improved, accessible version */
+.backButton {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: var(--text-primary, #FFFFFF);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  padding: 0;
+}
+
+.backButton:hover, .backButton:focus {
+  background: rgba(255, 255, 255, 0.2);
+  outline: none;
+}
+
+.backButton:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/* Create Account Text */
+.createAccountText {
+  font-size: 14px;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  cursor: pointer;
+  text-align: center;
+  margin-top: 15px;
+  text-decoration: none;
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+}
+
+.createAccountText:hover {
+  opacity: 1;
+  color: #f9a8d4; /* pink-300 */
+}
+
+.linkText {
+  color: #f9a8d4; /* pink-300 */
+  text-decoration: underline;
 }
 
 /* Title and Subtitle Styles */
 .titleContainer {
-  margin-bottom: 20px; /* Space below the title container */
-  display: flex; /* Ensure flex display for alignment */
-  flex-direction: column; /* Stack items vertically */
-  align-items: center; /* Center items horizontally */
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 60px;
 }
 
 .titleLogo {
@@ -44,6 +128,9 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-align: center;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  min-height: 2.5rem; /* Prevent layout shifts */
 }
 
 /* Animation for gradient shift */
@@ -62,6 +149,7 @@
 .superSubtitle {
   margin-bottom: 15px; /* Space below the subtitle */
   color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  text-align: center;
 }
 
 /* Input Fields */
@@ -74,6 +162,9 @@
   background: rgba(255, 255, 255, 0.05); /* Match global style */
   color: var(--text-primary, #FFFFFF);
   transition: var(--transition-normal, 0.3s ease);
+  box-sizing: border-box;
+  font-size: 1rem; /* Fixed font size instead of clamp to prevent jittering */
+  height: 46px; /* Fixed height for inputs */
 }
 
 .signupScreen .inputField:focus {
@@ -85,7 +176,6 @@
 /* Button Group */
 .buttonGroup {
   display: flex;
-  flex-direction: row; /* Changed to row for side-by-side buttons */
   gap: 10px;
   justify-content: space-between; /* Space between buttons */
   width: 100%;
@@ -108,10 +198,12 @@
   cursor: pointer;
   transition: var(--transition-normal, 0.3s ease);
   min-height: 2.75rem;
+  height: 44px; /* Fixed height for buttons */
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   position: relative;
   width: 100%;
   max-width: 200px;
+  margin: 0 auto;
 }
 
 .actionButton:hover {
@@ -133,59 +225,9 @@
   border-color: rgba(255, 255, 255, 0.5);
 }
 
-/* Back Button */
-.topBackButton {
-  position: fixed; /* Change from absolute to fixed */
-  top: 20px;
-  right: 20px; /* Keep it in the top right corner */
-  background: none !important; /* No background */
-  border: none !important; /* No border */
-  color: var(--text-primary, #FFFFFF) !important; /* White color for the X */
-  font-size: 1.5rem !important; /* Ensure the size is consistent */
-  cursor: pointer !important; /* Pointer cursor */
-  transition: none !important; /* No transition effects */
-  z-index: 1001; /* Ensure it's above other elements */
-}
-
-.createAccountText {
-  font-size: 14px; /* Adjust font size */
-  color: var(--text-secondary, rgba(255, 255, 255, 0.7)); /* Match global style */
-  cursor: pointer; /* Pointer cursor */
-  text-align: center; /* Center align */
-  margin-top: 15px; /* Space above */
-  text-decoration: none; /* Remove underline */
-  opacity: 0.8; /* Slightly transparent */
-  transition: opacity 0.3s ease; /* Smooth transition */
-}
-
-.createAccountText:hover {
-  opacity: 1; /* Full opacity on hover */
-  color: #f9a8d4; /* pink-300 */
-}
-
-.linkText {
-  color: #f9a8d4; /* pink-300 */
-  text-decoration: underline; /* Underline to indicate it's a link */
-}
-
-/* Add title style matching global style */
-.title {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
-  font-size: 1.75rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  text-align: center;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
-  background-size: 400% 400%;
-  animation: gradient-shift 15s ease infinite;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
 /* Style description text */
 .description {
-  font-size: 1rem;
+  font-size: clamp(0.875rem, 2vw, 1rem);
   line-height: 1.5;
   margin-bottom: 1.5rem;
   text-align: center;
@@ -195,14 +237,19 @@
 /* Final phase styling */
 .finalPhase {
   text-align: center;
-  padding: 2rem;
+  padding: 1rem;
+  min-height: 200px; /* Ensure consistent height */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .finalPhase .mainTitle {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
   font-size: 2.5rem;
   font-weight: 700;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
   text-align: center;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
   background-size: 400% 400%;
@@ -210,31 +257,77 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  min-height: 3rem; /* Fixed height */
 }
 
 /* Error message styling */
 .error {
   color: #f9a8d4; /* pink-300 */
   font-size: 0.875rem;
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 1rem;
   text-align: center;
+  min-height: 1.25rem; /* Fixed height for error messages */
 }
 
 /* Mobile responsiveness */
 @media (max-width: 480px) {
   .formContainer {
-    padding: 15px;
+    padding: 15px 10px;
+    max-width: 100%;
   }
   
   .title {
+    margin-bottom: 0;
     font-size: 1.5rem;
+    /* Ensure the title doesn't overlap with the button */
+    padding-right: 36px;
+  }
+  
+  .formHeader {
+    margin-bottom: 20px;
+  }
+  
+  .backButton {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .signupScreen .inputField {
+    padding: 10px;
+    margin-bottom: 15px;
+    height: 42px; /* Slightly smaller height on mobile */
   }
   
   .buttonGroup {
     flex-direction: column; /* Stack buttons on small screens */
+    gap: 8px;
   }
   
   .actionButton {
     max-width: 100%; /* Full width on small screens */
+    min-height: 2.5rem;
+    height: 40px; /* Smaller buttons on mobile */
+    padding: 0.6rem 1.2rem;
+    font-size: 0.8rem;
+  }
+  
+  .description {
+    margin-bottom: 1rem;
+  }
+}
+
+/* Very small screens */
+@media (max-width: 360px) {
+  .formContainer {
+    padding: 10px 5px;
+  }
+  
+  .title {
+    font-size: 1.25rem;
+  }
+  
+  .signupScreen .inputField {
+    padding: 8px;
+    height: 40px;
   }
 } 

@@ -139,112 +139,110 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
     }
   };
 
-  // Render Phase 1: Create Pseudonym and Password
-  const renderPhase1 = () => (
-    <>
-      <h2 className="title">Create a Loob Account</h2>
-      <form>
-        <input
-          type="text"
-          name="pseudonym"
-          placeholder="Enter a pseudonym"
-          aria-label="Pseudonym"
-          value={formData.pseudonym}
-          onChange={handleInputChange}
-          required
-          className="inputField"
-        />
-        <input
-          type="password"
-          name="password"
-          placeholder="Enter a password"
-          aria-label="Password"
-          value={formData.password}
-          onChange={handleInputChange}
-          required
-          className="inputField"
-        />
-        {error && <p className="error">{error}</p>}
-        <button type="button" onClick={handleNext} className="actionButton">
-          Next
-        </button>
-      </form>
-    </>
-  );
-
-  // Render Phase 2: Email and Phone Number
-  const renderPhase2 = () => (
-    <>
-      <h2 className="title">Contact Info</h2>
-      <p className="description">Email so we can contact you about your Loobrary card. Phone number if you want to join our Telegram group.</p>
-      <form onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="email"
-          name="email"
-          placeholder="Enter an email"
-          aria-label="Email"
-          value={formData.email}
-          onChange={handleInputChange}
-          required
-          disabled={isSubmitting}
-          className="inputField"
-        />
-        <input
-          type="tel"
-          name="phone"
-          placeholder="Enter your phone number (optional)"
-          aria-label="Phone"
-          value={formData.phone}
-          onChange={handleInputChange}
-          disabled={isSubmitting}
-          className="inputField"
-        />
-        {error && <p className="error">{error}</p>}
-        <div className="buttonGroup">
-          <button
-            type="button"
-            onClick={handlePreviousPhase}
-            disabled={isSubmitting}
-            className="actionButton secondary"
-          >
-            Back
-          </button>
-          <button
-            type="button"
-            onClick={handleNext}
-            disabled={isSubmitting}
-            className="actionButton"
-          >
-            {isSubmitting ? 'Creating Account...' : 'Submit'}
-          </button>
-        </div>
-      </form>
-    </>
-  );
-
-  // Render Phase 3: Thank You Page
-  const renderPhase3 = () => (
-    <div className="finalPhase">
-      <h2 className="mainTitle">Thanks.</h2>
-      <p className="superSubtitle">Welcome to Loob. Take a look around.</p>
-      <button onClick={onExplore} className="actionButton">
-        Explore Loob
-      </button>
-    </div>
-  );
-
   return (
     <div className="signupScreen">
-      {/* Back Button */}
-      <button type="button" className="topBackButton" onClick={onBack}>
-        X
-      </button>
-
-      {/* Form Container */}
+      {/* Form Container with integrated back button in header */}
       <div className="formContainer">
-        {currentPhase === 1 && renderPhase1()}
-        {currentPhase === 2 && renderPhase2()}
-        {currentPhase === 3 && submissionSuccess && renderPhase3()}
+        <div className="formHeader">
+          <h2 className="title">
+            {currentPhase === 1 ? "Create a Loob Account" : 
+             currentPhase === 2 ? "Contact Info" : 
+             "Thanks"}
+          </h2>
+          <button 
+            type="button" 
+            className="backButton" 
+            onClick={onBack}
+            aria-label="Go back to login screen"
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 18L18 6M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        {currentPhase === 1 && (
+          <form>
+            <input
+              type="text"
+              name="pseudonym"
+              placeholder="Enter a pseudonym"
+              aria-label="Pseudonym"
+              value={formData.pseudonym}
+              onChange={handleInputChange}
+              required
+              className="inputField"
+            />
+            <input
+              type="password"
+              name="password"
+              placeholder="Enter a password"
+              aria-label="Password"
+              value={formData.password}
+              onChange={handleInputChange}
+              required
+              className="inputField"
+            />
+            {error && <p className="error">{error}</p>}
+            <button type="button" onClick={handleNext} className="actionButton">
+              Next
+            </button>
+          </form>
+        )}
+        
+        {currentPhase === 2 && (
+          <form onSubmit={(e) => e.preventDefault()}>
+            <input
+              type="email"
+              name="email"
+              placeholder="Enter an email"
+              aria-label="Email"
+              value={formData.email}
+              onChange={handleInputChange}
+              required
+              disabled={isSubmitting}
+              className="inputField"
+            />
+            <input
+              type="tel"
+              name="phone"
+              placeholder="Enter your phone number (optional)"
+              aria-label="Phone"
+              value={formData.phone}
+              onChange={handleInputChange}
+              disabled={isSubmitting}
+              className="inputField"
+            />
+            {error && <p className="error">{error}</p>}
+            <div className="buttonGroup">
+              <button
+                type="button"
+                onClick={handlePreviousPhase}
+                disabled={isSubmitting}
+                className="actionButton secondary"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={isSubmitting}
+                className="actionButton"
+              >
+                {isSubmitting ? 'Creating Account...' : 'Submit'}
+              </button>
+            </div>
+          </form>
+        )}
+        
+        {currentPhase === 3 && submissionSuccess && (
+          <div className="finalPhase">
+            <h2 className="mainTitle">Thanks.</h2>
+            <button onClick={onExplore} className="actionButton">
+              Explore Loob
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

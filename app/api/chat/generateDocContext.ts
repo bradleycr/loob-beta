@@ -120,7 +120,36 @@ export default async function generateDocContext(
           const relevantDocs = await contextGenerator.findRelevantDocuments(embedding, contextPath);
           
           if (relevantDocs && relevantDocs.length > 0) {
-            console.log(`Found ${relevantDocs.length} relevant camp documents`);
+            // Don't log the count here, as it's already logged in AshContextGenerator
+            
+            // Add content evaluation logging
+            console.log(`\n📊 RAG EVALUATION - Retrieved ${relevantDocs.length} documents`);
+            console.log(`Query compatibility assessment:`);
+            
+            // Categorize documents by likely relevance based on available fields
+            const keyTerms = typeof embeddingOrMessage === 'string' 
+              ? embeddingOrMessage.toLowerCase().split(/\s+/).filter(term => term.length > 3)
+              : [];
+              
+            if (keyTerms.length > 0) {
+              console.log(`Query terms: ${keyTerms.join(', ')}`);
+              
+              // Count exact keyword matches in documents
+              const keywordMatchCounts = relevantDocs.slice(0, 5).map(doc => {
+                const content = (doc.description || doc.content || doc.pageContent || '').toLowerCase();
+                const matches = keyTerms.filter(term => content.includes(term));
+                return {
+                  name: doc.name || doc.title || 'Unknown',
+                  matches: matches.length,
+                  matchedTerms: matches
+                };
+              });
+              
+              console.log(`Keyword match assessment (top 5 docs):`);
+              keywordMatchCounts.forEach((doc, i) => {
+                console.log(`  Doc #${i+1} "${doc.name}": ${doc.matches}/${keyTerms.length} terms matched (${doc.matchedTerms.join(', ')})`);
+              });
+            }
             
             // Format the camp data using the formatter if available
             if (contextGenerator.formatCampResults) {

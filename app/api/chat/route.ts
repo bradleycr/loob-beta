@@ -815,6 +815,7 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
 
 /**
  * Determine if this message should force RAG mode
+ * Pure function without side effects
  */
 function shouldForceRAGMode(message: string): boolean {
   const lowerMessage = message.toLowerCase();
@@ -827,25 +828,18 @@ function shouldForceRAGMode(message: string): boolean {
   ];
   
   // Check if any of the camp terms are in the message
-  const hasCampTerm = campTerms.some(term => lowerMessage.includes(term));
-  
-  // Log the decision for debugging
-  console.log(`[RAG Mode] Message: "${message.substring(0, 30)}..."`);
-  console.log(`[RAG Mode] Contains camp terms: ${hasCampTerm}`);
-  
-  return hasCampTerm;
+  return campTerms.some(term => lowerMessage.includes(term));
 }
 
 export async function POST(req: Request): Promise<Response> {
   const { messages, userId, connectedLoobricates, companion, llm, preferredModel, preferredUseCase } = await req.json();
 
   try {
+    console.log(`Chat Request: ${companion?.id || 'generic'} | User: ${userId?.substring(0, 10) || 'anonymous'}`);
+    
     // Get the last message
     const lastMessage = messages[messages.length - 1];
 
-    // Log minimal request details
-    console.log(`Chat Request: ${companion?.id || 'base-loob'} | User: ${userId?.substring(0, 8) || 'anonymous'}`);
-    
     // Get companion configuration
     const companionConfig = companion ? getCompanionConfig(companion.id) : getCompanionConfig('base-loob');
     
@@ -892,12 +886,22 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
-    // Generate embeddings for the user's message
+    // Check if we should force RAG mode once and store the result
     const message = lastMessage.content;
+    const hasCampTerms = companion?.id === 'ash' ? shouldForceRAGMode(message) : false;
+    const shouldUseRAG = companion?.useRAG || (companion?.id === 'ash' && hasCampTerms);
+    
+    // Log RAG decision once
+    if (shouldUseRAG) {
+      console.log("[RAG Mode] Message:", message.substring(0, 30) + "...");
+      console.log("[RAG Mode] Contains camp terms:", hasCampTerms);
+    }
+
+    // Generate embeddings for the user's message if needed for RAG
     let embedding: number[] | null = null;
     try {
-      // Only generate embeddings if RAG is enabled for the companion
-      if (companion?.useRAG || shouldForceRAGMode(message)) {
+      // Only generate embeddings if RAG is needed
+      if (shouldUseRAG) {
         console.log("Generating embeddings for user message");
         embedding = await generateEmbeddingsWithFallback(message);
         if (embedding) {
@@ -908,17 +912,20 @@ export async function POST(req: Request): Promise<Response> {
       console.error("❌ Error generating embedding:", embErr);
     }
 
-    // Force RAG mode for Ash companion with camp-related queries
-    if (companion?.id === 'ash' && shouldForceRAGMode(message)) {
+    // Force RAG mode for Ash companion with camp-related queries if needed
+    if (companion?.id === 'ash' && hasCampTerms && !companion.useRAG) {
       companion.useRAG = true;
       console.log("🔍 FORCED RAG MODE for Ash companion + camp query");
     }
 
     // Generate document context with embeddings if available
     let docContext = '';
-    if (embedding && (companion?.useRAG || shouldForceRAGMode(message))) {
-      console.log(`[RAG] Generating document context for companion: ${companion?.id}`);
+    if (embedding && shouldUseRAG) {
+      console.log(`\n🔎 [RAG] Generating document context for companion: ${companion?.id}`);
       try {
+        // Capture start time for performance measurement
+        const startTime = Date.now();
+        
         docContext = await generateDocContext(
           embedding,
           companion?.contextPath,
@@ -927,12 +934,30 @@ export async function POST(req: Request): Promise<Response> {
           undefined
         );
         
+        // Calculate time taken and log detailed context info
+        const timeMs = Date.now() - startTime;
+        
         // Log brief document context info
         if (docContext) {
-          console.log(`[RAG] Generated context: ${docContext.length} characters`);
+          // Estimate tokens (rough approximation: ~4 chars per token)
+          const estimatedTokens = Math.round(docContext.length / 4);
+          console.log(`\n✅ [RAG] Results Summary:`);
+          console.log(`  - Context size: ${docContext.length} characters (est. ${estimatedTokens} tokens)`);
+          console.log(`  - Retrieval time: ${timeMs}ms`);
+          
+          // Log a preview of the context content (first 100 chars)
+          if (docContext.length > 0) {
+            console.log(`  - Preview: "${docContext.substring(0, 100).replace(/\n/g, ' ')}..."`);
+          }
+          
+          // Show if the context contains camp information
+          const campCount = (docContext.match(/Camp/g) || []).length;
+          console.log(`  - Contains references to ${campCount} camps`);
+        } else {
+          console.log(`\n❌ [RAG] No relevant context generated (${timeMs}ms)`);
         }
       } catch (error) {
-        console.error(`[RAG] Error generating document context:`, error);
+        console.error(`\n❌ [RAG] Error generating document context:`, error);
       }
     }
 

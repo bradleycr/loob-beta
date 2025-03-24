@@ -27,6 +27,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   };
 
   useEffect(() => {
+    // Set mounted immediately to avoid jittering
     setMounted(true);
     
     if (phase === "introPhase") {
@@ -173,6 +174,7 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               height={48}
               className="introLogo"
               priority={true}
+              loading="eager"
             />
           </div>
         </div>
@@ -186,118 +188,99 @@ export const SplashScreen: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
+      data-testid="motion-splashScreen"
     >
       <div className="gridBackground" />
       
-      <AnimatePresence mode="wait">
-        {phase === "introPhase" && (
-          <motion.div 
-            key="intro"
-            className="content intro"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div className="centeredLogo">
-              <Image 
-                src="/favicon.ico"
-                alt="Loob Logo"
-                width={48}
-                height={48}
-                className="introLogo"
-                priority={true}
-              />
-            </div>
-          </motion.div>
-        )}
+      <div className="splashScreenContent">
+        <div className="appLogo">
+          <img src="/favicon.ico" alt="Loob" style={{ maxWidth: "80px" }} />
+        </div>
+
+        {/* Developer Tools Section - Positioned at top right for desktop only */}
+        <div className="devToolsCorner">
+          <div className="devToolsLinks">
+            <a 
+              href="/rag-evaluation" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="devToolLink"
+            >
+              RAG Evaluation Tool
+            </a>
+            <a 
+              href="/api/rag-diagnostic?query=camps+with+yoga" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="devToolLink"
+            >
+              RAG Diagnostic
+            </a>
+          </div>
+        </div>
+
+        <div className="splashTitle">Loob</div>
+        {/* Only show the tagline on the login phase */}
+        {phase === "loginPhase" && <div className="splashSubtitle">frictionless burns</div>}
 
         {phase === "loginPhase" && (
-          <motion.div 
-            key="login"
-            className="content login"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div className="titleSection">
-              <h1 className="mainTitle" style={fontStyle}>Loob</h1>
-              <h2 className="superSubtitle" style={fontStyle}>collective intelligence for frictionless burns</h2>
-            </div>
-            <div className="inputContainer">
-              <input
-                type="text"
-                placeholder="Enter your pseudonym"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="pseudonymInput"
-                disabled={loading}
-              />
-              <input
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pseudonymInput"
-                disabled={loading}
-              />
-              {loginError && <p className="error">{loginError}</p>}
-              <button
-                className="actionButton"
-                onClick={handleLogin}
-                disabled={loading}
-              >
-                {loading ? "Logging in..." : "Log In"}
-              </button>
-              <button
-                className="actionButton secondary"
-                onClick={handleStayAnonymous}
-                disabled={loading}
-              >
-                Stay Anonymous
-              </button>
-              <p className="createAccountText" onClick={() => setPhase("signupPhase")}>
-                Don't have an account? <span className="linkText">Sign up</span>
-              </p>
-            </div>
-          </motion.div>
+          <div className="inputContainer">
+            <input
+              type="text"
+              placeholder="Enter your pseudonym"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="pseudonymInput"
+              disabled={loading}
+            />
+            <input
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pseudonymInput"
+              disabled={loading}
+            />
+            {loginError && <p className="error">{loginError}</p>}
+            <button
+              className="actionButton"
+              onClick={handleLogin}
+              disabled={loading}
+            >
+              {loading ? "Logging in..." : "Log In"}
+            </button>
+            <button
+              className="actionButton secondary"
+              onClick={handleStayAnonymous}
+              disabled={loading}
+            >
+              Stay Anonymous
+            </button>
+            <p className="createAccountText" onClick={() => setPhase("signupPhase")}>
+              Don't have an account? <span className="linkText">Sign up</span>
+            </p>
+          </div>
         )}
 
         {phase === "signupPhase" && (
-          <motion.div 
-            key="signup"
-            className="content signup"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-          >
-            <LoobrarySignUp
-              onBack={() => setPhase("loginPhase")}
-              onExplore={handleSignUpComplete}
-            />
-          </motion.div>
+          <LoobrarySignUp
+            onBack={() => setPhase("loginPhase")}
+            onExplore={handleSignUpComplete}
+          />
         )}
 
         {phase === "companionPhase" && (
-          <motion.div
-            key="companion"
-            className="content companion"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-          >
-            <CompanionSelection
-              isOpen={true}
-              onClose={() => {
-                console.log('[SplashScreen] Companion selection closed');
-                setPhase("closing");
-                setTimeout(() => onClose(), 1000);
-              }}
-              onSelect={handleCompanionSelected}
-            />
-          </motion.div>
+          <CompanionSelection
+            isOpen={true}
+            onClose={() => {
+              console.log('[SplashScreen] Companion selection closed');
+              setPhase("closing");
+              setTimeout(() => onClose(), 1000);
+            }}
+            onSelect={handleCompanionSelected}
+          />
         )}
-      </AnimatePresence>
+      </div>
     </motion.div>
   );
 };

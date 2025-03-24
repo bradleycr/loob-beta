@@ -6,7 +6,6 @@ import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import StickDashboard from "./StickDashboard";
 import dynamic from 'next/dynamic';
-import { POAPMinting } from "./POAPMinting";
 import "./Settings.css";
 import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic } from 'react-icons/fa';
 import { SmorgasbordModal } from './SmorgasbordModal';
@@ -86,6 +85,7 @@ export const Settings: React.FC<Props> = ({
   const [showJoinInfo, setShowJoinInfo] = useState(false);
   const [showGameOfLife, setShowGameOfLife] = useState(false);
   const [showSmorgasbord, setShowSmorgasbord] = useState(false);
+  const [showSmorgasbordModal, setShowSmorgasbordModal] = useState(false);
   const [smorgasbordItems, setSmorgasbordItems] = useState<SmorgasbordItem[]>([
     {
       id: 'communication',
@@ -227,8 +227,6 @@ export const Settings: React.FC<Props> = ({
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [linkCode, setLinkCode] = useState<TelegramLinkCode | null>(null);
   const [linkCodeError, setLinkCodeError] = useState<string | null>(null);
-  const [showPOAPMinting, setShowPOAPMinting] = useState(false);
-  const [showSmorgasbordModal, setShowSmorgasbordModal] = useState(false);
   const [showSimeticWisp, setShowSimeticWisp] = useState(false);
 
   useEffect(() => {
@@ -317,13 +315,6 @@ export const Settings: React.FC<Props> = ({
       description: 'Test all configured LLM models and their response times',
       icon: <FaRobot />,
       onClick: () => setShowLLMTester(true),
-    },
-    {
-      id: 'poap-minting',
-      title: 'Real-time POAP Minting',
-      description: 'Mint POAPs with real-time snapshots from a live stream',
-      icon: <FaBroadcastTower />,
-      onClick: () => setShowPOAPMinting(true),
     },
     {
       id: 'simetic-wisp',
@@ -1360,12 +1351,6 @@ export const Settings: React.FC<Props> = ({
         {showLLMTester && (
           <div className="modal-overlay visible">
             <LLMTester onClose={() => setShowLLMTester(false)} />
-          </div>
-        )}
-
-        {showPOAPMinting && (
-          <div className="modal-overlay visible">
-            <POAPMinting onClose={() => setShowPOAPMinting(false)} />
           </div>
         )}
 

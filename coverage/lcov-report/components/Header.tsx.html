@@ -25,28 +25,28 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/33</span>
+                <span class='fraction'>0/31</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/30</span>
+                <span class='fraction'>0/34</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/15</span>
+                <span class='fraction'>0/14</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/32</span>
+                <span class='fraction'>0/30</span>
             </div>
         
             
@@ -236,14 +236,7 @@
 <a name='L171'></a><a href='#L171'>171</a>
 <a name='L172'></a><a href='#L172'>172</a>
 <a name='L173'></a><a href='#L173'>173</a>
-<a name='L174'></a><a href='#L174'>174</a>
-<a name='L175'></a><a href='#L175'>175</a>
-<a name='L176'></a><a href='#L176'>176</a>
-<a name='L177'></a><a href='#L177'>177</a>
-<a name='L178'></a><a href='#L178'>178</a>
-<a name='L179'></a><a href='#L179'>179</a>
-<a name='L180'></a><a href='#L180'>180</a>
-<a name='L181'></a><a href='#L181'>181</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L174'></a><a href='#L174'>174</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -273,19 +266,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -295,18 +275,24 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -453,40 +439,33 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
   
   // Add state for settings modal
   const [isSettingsOpen, setIsSettingsOpen] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
+  const [selectedLlm, setSelectedLlm] = <span class="cstat-no" title="statement not covered" >useState&lt;string&gt;('gpt-3.5-turbo');</span>
   
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
   
-  // Check if we're on mobile when component mounts and when window resizes
+  // Update the selected LLM when settings are opened
+<span class="cstat-no" title="statement not covered" >  useEffect(<span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
+<span class="cstat-no" title="statement not covered" >    <span class="missing-if-branch" title="if path not taken" >I</span>if (isSettingsOpen &amp;&amp; typeof window !== 'undefined') {</span>
+<span class="cstat-no" title="statement not covered" >      setSelectedLlm(localStorage.getItem('llm') || 'gpt-3.5-turbo');</span>
+    }
+  }, [isSettingsOpen]);
+&nbsp;
 <span class="cstat-no" title="statement not covered" >  useEffect(<span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
     const checkIfMobile = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
-      const isMobileWidth = <span class="cstat-no" title="statement not covered" >window.innerWidth &lt; 768;</span>
-      const hasMobileClass = <span class="cstat-no" title="statement not covered" >document.body.classList.contains('mobile-view');</span>
-<span class="cstat-no" title="statement not covered" >      setIsMobile(isMobileWidth || hasMobileClass);</span>
+<span class="cstat-no" title="statement not covered" >      setIsMobile(window.innerWidth &lt; 640);</span>
     };
     
-    // Initial check
-<span class="cstat-no" title="statement not covered" >    checkIfMobile();</span>
+    // Set the correct mobile state
+<span class="cstat-no" title="statement not covered" >    <span class="missing-if-branch" title="if path not taken" >I</span>if (typeof window !== 'undefined') {</span>
+<span class="cstat-no" title="statement not covered" >      checkIfMobile();</span>
+<span class="cstat-no" title="statement not covered" >      window.addEventListener('resize', checkIfMobile);</span>
+    }
     
-    // Add event listener for window resize
-<span class="cstat-no" title="statement not covered" >    window.addEventListener('resize', checkIfMobile);</span>
-    
-    // Create a MutationObserver to watch for class changes on body
-    const observer = <span class="cstat-no" title="statement not covered" >new MutationObserver(<span class="fstat-no" title="function not covered" >(m</span>utations) =&gt; {</span>
-<span class="cstat-no" title="statement not covered" >      mutations.forEach(<span class="fstat-no" title="function not covered" >(m</span>utation) =&gt; {</span>
-<span class="cstat-no" title="statement not covered" >        <span class="missing-if-branch" title="if path not taken" >I</span>if (mutation.attributeName === 'class') {</span>
-<span class="cstat-no" title="statement not covered" >          checkIfMobile();</span>
-        }
-      });
-    });
-    
-    // Start observing the body for class changes
-<span class="cstat-no" title="statement not covered" >    observer.observe(document.body, { attributes: true });</span>
-    
-    // Cleanup
 <span class="cstat-no" title="statement not covered" >    return <span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
-<span class="cstat-no" title="statement not covered" >      window.removeEventListener('resize', checkIfMobile);</span>
-<span class="cstat-no" title="statement not covered" >      observer.disconnect();</span>
+<span class="cstat-no" title="statement not covered" >      <span class="missing-if-branch" title="if path not taken" >I</span>if (typeof window !== 'undefined') {</span>
+<span class="cstat-no" title="statement not covered" >        window.removeEventListener('resize', checkIfMobile);</span>
+      }
     };
   }, []);
   
@@ -595,7 +574,7 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
         isOpen={isSettingsOpen}
         onClose={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etIsSettingsOpen(false)}</span>
         useRag={true} // Default to true since you mentioned RAG is always on
-        llm="gpt-4" // Default LLM
+        llm={selectedLlm}
         similarityMetric="cosine" // Default similarity metric
         setConfiguration={<span class="fstat-no" title="function not covered" >() =&gt; {}</span>} // Empty function since you don't need this anymore
       /&gt;
@@ -610,7 +589,7 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-23T17:54:58.040Z
+                at 2025-03-24T07:42:08.402Z
             </div>
         <script src="../prettify.js"></script>
         <script>
