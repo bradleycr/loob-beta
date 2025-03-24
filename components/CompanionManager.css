@@ -179,6 +179,22 @@ div[class*="servitor-traits"] {
   line-height: 1.25rem;
 }
 
+/* Fix for active companion indicator to prevent overlap */
+div.text-xs.px-2.py-0.5.rounded-full.bg-\[\#ff9494\]\/20.text-\[\#ff9494\],
+div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  white-space: nowrap;
+  min-width: 60px;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
 @media (max-width: 640px) {
   .text-xl {
     font-size: 1.25rem;
@@ -228,6 +244,16 @@ div[class*="servitor-traits"] {
   .grid {
     gap: 0.5rem !important;
   }
+  
+  /* Ensure active indicator is properly positioned on mobile */
+  div.text-xs.px-2.py-0.5.rounded-full.bg-\[\#ff9494\]\/20.text-\[\#ff9494\],
+  div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
+    top: 5px;
+    right: 5px;
+    min-width: 50px;
+    font-size: 0.65rem;
+    padding: 2px 8px;
+  }
 }
 
 .companion-card.mystery {
@@ -249,86 +275,50 @@ div[class*="servitor-traits"] {
   animation: sparkle 2s infinite;
 }
 
-.mystery-glow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(45deg, rgba(255, 148, 148, 0.1), rgba(252, 209, 209, 0.1));
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.companion-card.mystery:hover .mystery-glow {
-  opacity: 1;
-}
-
-@keyframes sparkle {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.1); opacity: 0.8; }
-}
-
-.mystery-card {
-  background: linear-gradient(45deg, rgba(42, 43, 54, 0.3), rgba(50, 51, 62, 0.3));
+/* Ensure all cards have proper relative positioning for absolute elements */
+button[aria-selected],
+.companion-card {
   position: relative;
   overflow: hidden;
-  transition: all 0.3s ease;
-  border: none;
 }
 
-.mystery-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: 
-    repeating-linear-gradient(90deg, 
-      rgba(255, 148, 148, 0.1) 0 8px, 
-      transparent 8px 16px) 0 0,
-    repeating-linear-gradient(180deg, 
-      rgba(255, 148, 148, 0.1) 0 8px, 
-      transparent 8px 16px) 0 0;
-  background-size: 100% 2px, 2px 100%;
-  background-repeat: no-repeat;
+/* Fix selection indicators to avoid overlapping */
+div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center {
+  z-index: 10;
+  top: 8px;
+  left: 8px;
   pointer-events: none;
-  opacity: 0.3;
-  transition: opacity 0.3s ease;
 }
 
-.mystery-card:hover::before {
-  opacity: 0.6;
+/* Ensure active indicator is consistent across different selectors */
+div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
+  right: 8px;
+  top: 8px;
+  min-width: 60px;
+  text-align: center;
+  z-index: 10;
+  pointer-events: none;
 }
 
-.mystery-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(255, 148, 148, 0.05),
-    transparent 70%
-  );
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.mystery-card:hover .mystery-glow {
-  opacity: 1;
-}
-
-.mystery-icon {
-  color: rgba(255, 148, 148, 0.5);
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  0% {
-    transform: translateY(0px);
+/* At small sizes, ensure active and selection indicators don't compete for space */
+@media (max-width: 480px) {
+  div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center {
+    top: 5px;
+    left: 5px;
+    width: 14px;
+    height: 14px;
   }
-  50% {
-    transform: translateY(-10px);
+  
+  div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center > div {
+    width: 6px;
+    height: 6px;
   }
-  100% {
-    transform: translateY(0px);
+  
+  div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
+    top: 5px;
+    right: 5px;
+    font-size: 0.65rem;
+    padding: 2px 6px;
   }
 }
 

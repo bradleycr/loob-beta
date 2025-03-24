@@ -19,8 +19,8 @@ const nextConfig = {
       bodySizeLimit: '2mb',
       allowedOrigins: ['localhost:3000']
     },
-    // Disable optimizeCss to fix styling issues
-    optimizeCss: false,
+    // Enable optimizeCss for faster compilation
+    optimizeCss: true,
     // Improve code splitting for faster loading
     optimizePackageImports: [
       '@mui/material',

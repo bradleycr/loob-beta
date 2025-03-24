@@ -1276,163 +1276,186 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
   return (
     <div className="chat-modal-container w-full h-full flex flex-col">
-      {/* Chat Header with Companion Button */}
-      <div className="flex items-center justify-between mb-1 px-1 relative z-10">
-        <button
-          onClick={() => setShowCompanionManager(true)}
-          className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3 visible"
-        >
+      <div className="chatbot-section">
+        {/* Chat Header with Companion Button */}
+        <div className="flex items-center justify-between mb-2 px-2 py-2 bg-[#1e1f2d] rounded-lg relative z-10">
+          <button
+            onClick={() => setShowCompanionManager(true)}
+            className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3 visible"
+          >
+            <div className="flex items-center gap-2">
+              {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
+                <div className="w-8 h-8 relative flex items-center justify-center">
+                  <img 
+                    src="/favicon.ico" 
+                    alt="Loob" 
+                    className="w-full h-full object-contain transform group-hover:scale-110 transition-transform duration-300"
+                  />
+                </div>
+              ) : (
+                <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
+                  {activeCompanion?.icon || '🤖'}
+                </span>
+              )}
+              <div className="flex flex-col items-start">
+                <span className="text-xs text-gray-400">
+                  Active Companion
+                </span>
+                <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
+                  {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
+                </span>
+              </div>
+            </div>
+            <span className="ml-2 text-pink-300/70 text-xs group-hover:text-pink-300 transition-colors duration-300">
+              {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
+            </span>
+          </button>
+          
+          {/* Optional: Add a title or other header elements here */}
+          <div className="hidden md:block text-gray-300 text-sm font-medium">
+            Chat with {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
+          </div>
+          
+          {/* Optional: Add some action buttons for the chat */}
           <div className="flex items-center gap-2">
-            {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
-              <div className="w-8 h-8 relative flex items-center justify-center">
-                <img 
-                  src="/favicon.ico" 
-                  alt="Loob" 
-                  className="w-full h-full object-contain transform group-hover:scale-110 transition-transform duration-300"
+            {messages.length > 0 && (
+              <button 
+                onClick={() => {
+                  setMessages([]);
+                  setShowIntroMessage(true);
+                }}
+                className="text-xs text-gray-400 hover:text-pink-300 transition-colors p-2"
+                aria-label="Clear chat"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Chat Messages Section */}
+        <div 
+          ref={messagesContainerRef}
+          className="native-scroll-container flex-1"
+          onScroll={debouncedScroll}
+          onTouchMove={preventScrollPropagation}
+          tabIndex={-1} 
+          data-testid="chat-messages-container"
+        >
+          <div className="w-full flex flex-col px-0">
+            {showIntroMessage && (
+              <div ref={latestMessageRef}>
+                <Bubble
+                  key="intro-message"
+                  content={{
+                    role: "system",
+                    content: getIntroMessage(activeCompanion as any, isAnonymous, pseudonym),
+                  }}
+                  icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
                 />
               </div>
-            ) : (
-              <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
-                {activeCompanion?.icon || '🤖'}
-              </span>
             )}
-            <div className="flex flex-col items-start">
-              <span className="text-xs text-gray-400">
-                Active Companion
-              </span>
-              <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
-                {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
-              </span>
-            </div>
-          </div>
-          <span className="ml-2 text-pink-300/70 text-xs group-hover:text-pink-300 transition-colors duration-300">
-            {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
-          </span>
-        </button>
-      </div>
-
-      {/* Chat Messages Section */}
-      <div 
-        ref={messagesContainerRef}
-        className="native-scroll-container flex-1"
-        onScroll={debouncedScroll}
-        onTouchMove={preventScrollPropagation}
-        tabIndex={-1} 
-        data-testid="chat-messages-container"
-      >
-        <div className="w-full flex flex-col px-0">
-          {showIntroMessage && (
-            <div ref={latestMessageRef}>
-              <Bubble
-                key="intro-message"
-                content={{
-                  role: "system",
-                  content: getIntroMessage(activeCompanion as any, isAnonymous, pseudonym),
-                }}
-                icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
-              />
-            </div>
-          )}
-          {messages.map((message, index) => (
-            <div ref={index === messages.length - 1 ? latestMessageRef : null} key={`message-${index}`}>
-              <Bubble
-                content={{
-                  role: message.role,
-                  content: renderMessageContent(message)
-                }}
-                icon={message.role === 'user' ? undefined : (
-                  (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? 
-                    '/favicon.ico' : activeCompanion?.icon || '🤖'
-                )}
-              />
-            </div>
-          ))}
-          {isProcessing && (
-            <div ref={latestMessageRef}>
-              <Bubble
-                content={{
-                  role: "user",
-                  content: "Processing your voice message...",
-                }}
-              />
-            </div>
-          )}
-          {isLoading && (
-            <div className="self-start" ref={latestMessageRef}>
-              <TypingIndicator />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Controls Section - Fixed Position on Mobile */}
-      <div className="mobile-controls-wrapper">
-        {/* Prompt Suggestions */}
-        <PromptSuggestionsRow 
-          onPromptClick={handlePrompt} 
-          hasMessages={messages.length > 0}
-        />
-
-        {/* Audio Recorder Button */}
-        <div className="audio-recorder-wrapper">
-          <div ref={audioButtonRef}>
-            <button 
-              className="audio-recorder-button relative group"
-              onClick={() => {
-                setShowIntroMessage(false);
-                
-                // Check if resource tooltip is visible
-                if (showResourceTooltip) {
-                  // Use the regular ImmersiveAudioRecorder for resources
-                  setShowImmersiveRecorder(true);
-                } else {
-                  // Use our enhanced recorder for normal recording
-                  setShowEnhancedRecorder(true);
-                }
-              }}
-              aria-label="Record audio message"
-            >
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                viewBox="0 0 24 24"
-                fill="currentColor" 
-                className="w-6 h-6"
-              >
-                <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-                <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-              </svg>
-              
-              {/* Tooltip to show enhanced recording is available */}
-              <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
-                Enhanced Recording Available
+            {messages.map((message, index) => (
+              <div ref={index === messages.length - 1 ? latestMessageRef : null} key={`message-${index}`}>
+                <Bubble
+                  content={{
+                    role: message.role,
+                    content: renderMessageContent(message)
+                  }}
+                  icon={message.role === 'user' ? undefined : (
+                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? 
+                      '/favicon.ico' : activeCompanion?.icon || '🤖'
+                  )}
+                />
               </div>
-            </button>
+            ))}
+            {isProcessing && (
+              <div ref={latestMessageRef}>
+                <Bubble
+                  content={{
+                    role: "user",
+                    content: "Processing your voice message...",
+                  }}
+                />
+              </div>
+            )}
+            {isLoading && (
+              <div className="self-start" ref={latestMessageRef}>
+                <TypingIndicator />
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Input and Send Button */}
-        <div className="chatbot-input-container">
-          <form className="flex w-full gap-0.5" onSubmit={handleSend}>
-            <input
-              onChange={handleInputChange}
-              value={input}
-              disabled={inputDisabled}
-              className={`chatbot-input flex-1 text-base md:text-base outline-none bg-gray-100 rounded-md p-3 
-                ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
-                no-zoom-fix`}
-              placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck="false"
-            />
-            <button 
-              type="submit" 
-              disabled={!input.trim() || inputDisabled}
-              className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
-            >
-              {isLoading ? 'Sending...' : 'Send'}
-            </button>
-          </form>
+        {/* Bottom Controls Section - Fixed Position on Mobile */}
+        <div className="mobile-controls-wrapper">
+          {/* Prompt Suggestions */}
+          <PromptSuggestionsRow 
+            onPromptClick={handlePrompt} 
+            hasMessages={messages.length > 0}
+          />
+
+          {/* Audio Recorder Button */}
+          <div className="audio-recorder-wrapper">
+            <div ref={audioButtonRef}>
+              <button 
+                className="audio-recorder-button relative group"
+                onClick={() => {
+                  setShowIntroMessage(false);
+                  
+                  // Check if resource tooltip is visible
+                  if (showResourceTooltip) {
+                    // Use the regular ImmersiveAudioRecorder for resources
+                    setShowImmersiveRecorder(true);
+                  } else {
+                    // Use our enhanced recorder for normal recording
+                    setShowEnhancedRecorder(true);
+                  }
+                }}
+                aria-label="Record audio message"
+              >
+                <svg 
+                  xmlns="http://www.w3.org/2000/svg" 
+                  viewBox="0 0 24 24"
+                  fill="currentColor" 
+                  className="w-6 h-6"
+                >
+                  <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+                  <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
+                </svg>
+                
+                {/* Tooltip to show enhanced recording is available */}
+                <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
+                  Enhanced Recording Available
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Input and Send Button */}
+          <div className="chatbot-input-container">
+            <form className="flex w-full gap-0.5" onSubmit={handleSend}>
+              <input
+                onChange={handleInputChange}
+                value={input}
+                disabled={inputDisabled}
+                className={`chatbot-input flex-1 text-base md:text-base outline-none bg-gray-100 rounded-md p-3 
+                  ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
+                  no-zoom-fix`}
+                placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck="false"
+              />
+              <button 
+                type="submit" 
+                disabled={!input.trim() || inputDisabled}
+                className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
+              >
+                {isLoading ? 'Sending...' : 'Send'}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 

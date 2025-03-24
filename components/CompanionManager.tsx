@@ -141,8 +141,8 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   const effectiveActiveCompanion = isAnonymous ? anonymousActiveCompanion : activeCompanion;
 
   // For debugging
-  console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
-  console.log('CompanionManager - effectiveActiveCompanion:', effectiveActiveCompanion);
+  // console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
+  // console.log('CompanionManager - effectiveActiveCompanion:', effectiveActiveCompanion);
 
   // Define handle companion select function at the top level
   const handleCompanionSelect = (companion: Companion) => {
@@ -219,7 +219,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             </p>
             
             {/* Companion selection */}
-            <div className={`flex items-center p-3 rounded-lg mb-4 border-2 
+            <div className={`flex items-center p-3 rounded-lg mb-4 border-2 relative
               ${selectedCompanion?.id === 'base-loob' ? 'border-[#ff9494]' : 'border-gray-700'} 
               hover:border-[#ff9494]/70 transition-colors duration-200 cursor-pointer`}
               onClick={() => handleCompanionSelect(baseLoobCompanion)}
@@ -374,46 +374,27 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   return (
     <div 
-      className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 px-4 sm:px-6"
+      className="fixed inset-0 bg-black/70 flex items-center justify-center px-2 sm:px-4 md:px-6 z-50"
       onClick={handleBackdropClick}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="companion-modal-title"
-      style={{ zIndex: 9999, display: 'flex', opacity: 1, visibility: 'visible' }}
     >
-      <div className="bg-[#1a1b26] rounded-lg w-full max-w-xl md:max-w-3xl h-[85vh] md:h-[80vh] flex flex-col overflow-hidden transform animate-fadeIn">
+      <div className="w-full max-w-4xl bg-[#1a1b26] rounded-xl overflow-hidden shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="p-3 sm:p-4 md:p-5 border-b border-[#2a2b36] flex-shrink-0">
-          <div className="flex items-center justify-between mb-2 sm:mb-3">
-            <h2 id="companion-modal-title" className="text-lg sm:text-xl md:text-2xl font-semibold text-white">
-              Choose Your Companion
-            </h2>
-            <button
-              onClick={onClose}
-              className="flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#2a2b36] hover:bg-[#32333e] text-gray-400 hover:text-white transition-colors"
-              aria-label="Close"
-            >
-              ✕
-            </button>
-          </div>
-          
-          <p className="text-xs sm:text-sm text-gray-400 mb-2">
-            Each companion has unique traits and specialties
-          </p>
-
-          {/* Action buttons - horizontal layout */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => setShowInfoModal(true)}
-              className="flex items-center gap-1 sm:gap-2 px-2 py-1 sm:px-3 sm:py-1.5 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-all duration-300 hover:text-[#ff9494] text-xs sm:text-sm whitespace-nowrap"
-            >
-              <span>ℹ️</span>
-              Companion Guide
-            </button>
-          </div>
+        <div className="p-3 sm:p-4 md:p-5 bg-[#1e1f2d] flex justify-between items-center">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">
+            Choose Your Companion
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-white transition-colors"
+            aria-label="Close"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
-
-        {/* Companion Grid - Scrollable */}
+        
+        {/* Content */}
         <div className="flex-1 overflow-y-auto p-2 sm:p-3 md:p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 md:gap-4 auto-rows-fr">
             {availableCompanions.map((companion, index) => (
@@ -438,6 +419,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   </div>
                 )}
                 
+                {/* Active indicator - ensure it doesn't overlap with content */}
                 {effectiveActiveCompanion?.id === companion.id && (
                   <div className="absolute top-2 right-2 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-[10px] sm:text-xs rounded-full">
                     Active
@@ -445,183 +427,118 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 )}
 
                 {/* MOBILE LAYOUT - completely standalone */}
-                <div className="sm:hidden flex flex-col p-3 bg-[#2a2b36] rounded-xl h-full">
-                  <div className="flex items-center mb-2">
-                    <div className="flex-shrink-0 mr-3 relative">
-                      {companion.isBaseCompanion ? (
-                        <img 
-                          src={companion.icon} 
-                          alt={companion.name} 
-                          className="w-10 h-10 object-contain"
-                        />
-                      ) : (
-                        <span className="text-3xl block">{companion.icon}</span>
-                      )}
-                      <span className="absolute -top-1 -right-1 bg-[#ff9494]/20 text-[#ff9494] text-[10px] px-1 py-0.5 rounded-full">
-                        Lvl {companion.level}
-                      </span>
+                <div className="block md:hidden p-3 bg-[#2a2b36] rounded-lg h-full">
+                  <div className="h-full flex flex-col items-center">
+                    {/* Icon and name row */}
+                    <div className="mb-2 flex items-center w-full">
+                      <div className="flex-shrink-0 w-10 h-10 bg-[#1a1b26] rounded-full flex items-center justify-center mr-3">
+                        <span className="text-2xl">{companion.icon}</span>
+                      </div>
+                      <div>
+                        <h3 className="text-white font-medium text-base">{companion.name}</h3>
+                        {companion.level && (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-[#ff9494]/10 text-[#ff9494] rounded-full">
+                            Level {companion.level}
+                          </span>
+                        )}
+                      </div>
                     </div>
-
-                    <div className="flex-grow">
-                      <h3 className="text-sm font-semibold text-white">{companion.name}</h3>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {companion.traits?.slice(0, 3).map((trait, index) => (
+                    
+                    {/* Description */}
+                    <p className="text-gray-300 text-xs mb-2 line-clamp-3">
+                      {companion.description}
+                    </p>
+                    
+                    {/* Traits */}
+                    {companion.traits && companion.traits.length > 0 && (
+                      <div className="mt-auto w-full flex flex-wrap gap-1 justify-center">
+                        {companion.traits.slice(0, 3).map((trait, i) => (
                           <span 
-                            key={index}
-                            className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
+                            key={i} 
+                            className="text-[10px] px-2 py-0.5 bg-gray-700 text-gray-300 rounded-full"
                           >
                             {trait}
                           </span>
                         ))}
                       </div>
-                    </div>
-                  </div>
-                  
-                  {/* Fixed height mobile description with clear text handling */}
-                  <div className="text-xs text-gray-400 text-center h-4 overflow-hidden">
-                    {companion.id === 'base-loob' 
-                      ? 'Your essential companion' 
-                      : companion.id === 'ash' 
-                        ? 'Burner\'s guide for community' 
-                        : companion.id === 'nexus'
-                          ? 'Resource sharing catalyst'
-                          : 'Specialized companion'
-                    }
+                    )}
                   </div>
                 </div>
                 
-                {/* DESKTOP LAYOUT - completely standalone */}
-                <div className="hidden sm:flex sm:flex-col p-4 bg-[#2a2b36] rounded-xl h-full">
-                  <div className="flex flex-col items-center justify-center mb-3 relative">
-                    {companion.isBaseCompanion ? (
-                      <img 
-                        src={companion.icon} 
-                        alt={companion.name} 
-                        className="w-14 h-14 object-contain transform transition-transform duration-300 hover:scale-110" 
-                      />
-                    ) : (
-                      <span className="text-5xl transform transition-transform duration-300 hover:scale-110 block">
+                {/* DESKTOP LAYOUT - more detailed */}
+                <div className="hidden md:block p-4 bg-[#2a2b36] rounded-lg h-full">
+                  <div className="h-full flex flex-col items-center">
+                    <div className="w-16 h-16 bg-[#1a1b26] rounded-full flex items-center justify-center mb-3 relative group">
+                      <span className="text-5xl transform transition-transform duration-300">
                         {companion.icon}
                       </span>
+                      <div className="absolute inset-0 bg-[#ff9494]/0 group-hover:bg-[#ff9494]/10 rounded-full transition-colors duration-300"></div>
+                    </div>
+                    
+                    <h3 className="text-white font-semibold text-lg mb-0.5">{companion.name}</h3>
+                    
+                    {companion.level && (
+                      <div className="px-2 py-0.5 bg-[#ff9494]/10 text-[#ff9494] rounded-full text-xs mb-2">
+                        Level {companion.level}
+                      </div>
                     )}
-                    <span className="absolute -top-1 -right-1 bg-[#ff9494]/20 text-[#ff9494] text-xs px-2 py-0.5 rounded-full">
-                      Lvl {companion.level}
-                    </span>
-                  </div>
-                  
-                  <h3 className="text-lg font-semibold text-white mb-1 text-center">{companion.name}</h3>
-                  <p className="text-sm text-gray-400 text-center mb-3 line-clamp-2 px-1">{companion.description}</p>
-                  
-                  <div className="flex flex-wrap gap-1.5 justify-center mt-auto">
-                    {companion.traits?.map((trait, index) => (
-                      <span 
-                        key={index}
-                        className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-300 whitespace-nowrap"
-                      >
-                        {trait}
-                      </span>
-                    ))}
+                    
+                    <p className="text-gray-300 text-sm mb-4 text-center line-clamp-4">
+                      {companion.description}
+                    </p>
+                    
+                    {companion.traits && companion.traits.length > 0 && (
+                      <div className="mt-auto w-full flex flex-wrap gap-1.5 justify-center">
+                        {companion.traits.map((trait, i) => (
+                          <span 
+                            key={i} 
+                            className="text-xs px-2 py-1 bg-gray-700 text-gray-300 rounded-full"
+                          >
+                            {trait}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </button>
             ))}
-            
-            {/* Mystery Companion Card - separate mobile and desktop layouts */}
+          </div>
+        </div>
+        
+        {/* Footer with action buttons */}
+        <div className="p-3 sm:p-4 md:p-5 bg-[#1e1f2d] flex justify-between items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-400 text-sm">
+              Selected: <span className="text-white font-medium">{selectedCompanion?.name || 'None'}</span>
+            </span>
+          </div>
+          
+          <div className="flex items-center gap-2 sm:gap-3 ml-auto">
             <button
-              className="transition-all duration-300 relative overflow-hidden animate-fadeIn"
-              style={{ animationDelay: `${availableCompanions.length * 0.05}s` }}
-              onClick={() => {}}
+              onClick={onClose}
+              className="px-3 py-1.5 sm:px-4 sm:py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors text-sm"
             >
-              {/* MOBILE MYSTERY CARD */}
-              <div className="sm:hidden flex flex-col p-3 bg-[#2a2b36]/50 rounded-xl h-full">
-                <div className="flex items-center mb-2">
-                  <div className="flex-shrink-0 mr-3">
-                    <span className="text-3xl block">❔</span>
-                  </div>
-
-                  <div className="flex-grow">
-                    <h3 className="text-sm font-semibold text-gray-400">???</h3>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#32333e] text-gray-400">
-                        Undiscovered
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Fixed height mobile description */}
-                <div className="text-xs text-gray-500 text-center h-4 overflow-hidden">
-                  Explore Loob
-                </div>
-              </div>
-              
-              {/* DESKTOP MYSTERY CARD */}
-              <div className="hidden sm:flex sm:flex-col p-4 bg-[#2a2b36]/50 rounded-xl h-full">
-                <div className="flex items-center justify-center h-20 mb-3">
-                  <span className="text-5xl transform transition-transform duration-300 hover:scale-110 block">
-                    ❔
-                  </span>
-                </div>
-                
-                <h3 className="text-lg font-semibold text-gray-400 mb-1 text-center">???</h3>
-                <p className="text-sm text-gray-500 text-center mb-3 px-1">
-                  Explore Loob to meet new companions...
-                </p>
-                
-                <div className="flex flex-wrap gap-1.5 justify-center mt-auto">
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[#32333e] text-gray-400">
-                    Undiscovered
-                  </span>
-                </div>
-              </div>
+              Cancel
+            </button>
+            <button
+              onClick={handleConfirmSelection}
+              disabled={!selectedCompanion || isLoading}
+              className={`px-3 py-1.5 sm:px-4 sm:py-2 ${
+                selectedCompanion 
+                  ? 'bg-[#ff9494] hover:bg-[#ff9494]/90 text-white' 
+                  : 'bg-gray-700 text-gray-400 cursor-not-allowed'
+              } rounded-lg transition-colors flex items-center justify-center gap-2 text-sm`}
+            >
+              {isLoading ? (
+                <>
+                  <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white"></span>
+                  <span>Selecting...</span>
+                </>
+              ) : 'Select Companion'}
             </button>
           </div>
         </div>
-
-        {/* Footer Actions */}
-        {selectedCompanion && (
-          <div className="border-t border-[#2a2b36] p-3 sm:p-4 flex-shrink-0">
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-3">
-              <div className="text-gray-300 text-center sm:text-left">
-                <span className="text-sm sm:text-base font-medium">{selectedCompanion.name}</span>
-                <span className="mx-2 text-gray-600">•</span>
-                <span className="text-xs sm:text-sm text-gray-400">Level {selectedCompanion.level}</span>
-              </div>
-              <button
-                onClick={handleConfirmSelection}
-                disabled={isLoading}
-                className={`
-                  w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg transition-all duration-300
-                  flex items-center justify-center gap-2 text-sm sm:text-base
-                  ${isLoading 
-                    ? 'bg-[#ff9494]/10 text-[#ff9494]/50 cursor-not-allowed'
-                    : 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]'
-                  }
-                `}
-              >
-                {isLoading ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-2 h-3 w-3 sm:h-4 sm:w-4 text-[#ff9494]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span className="text-sm sm:text-base">Summoning...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-sm sm:text-base">Make Active Companion</span>
-                    <span className="text-base sm:text-lg">→</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <CompanionInfoModal
-          isOpen={showInfoModal}
-          onClose={() => setShowInfoModal(false)}
-        />
       </div>
     </div>
   );

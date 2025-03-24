@@ -1,7 +1,7 @@
 require('dotenv').config({ path: './.env.local' });
-import { AstraDB } from "@datastax/astra-db-ts";
-import OpenAI from 'openai';
-import sampleData from './sample_data.json';
+const { AstraDB } = require("@datastax/astra-db-ts");
+const OpenAI = require('openai').default;
+const sampleData = require('./sample_data.json');
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY!,
@@ -67,7 +67,7 @@ const createLibraryCollection = async (): Promise<void> => {
       });
       console.log('Library collection created successfully:', res);
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error with library collection:', error);
     throw error;
   }
@@ -119,8 +119,12 @@ const insertEntry = async (entry: LibraryEntry): Promise<void> => {
     console.log(`Successfully inserted entry for title: "${entry.title}"`);
   } catch (error) {
     console.error(`Error inserting entry for title: "${entry.title}"`, error);
-    if (error.errors?.[0]?.message) {
-      console.error('Detailed error:', error.errors[0].message);
+    // Type guard to safely access error properties
+    if (typeof error === 'object' && error !== null && 'errors' in error) {
+      const typedError = error as { errors?: Array<{ message: string }> };
+      if (typedError.errors?.[0]?.message) {
+        console.error('Detailed error:', typedError.errors[0].message);
+      }
     }
   }
 };
@@ -148,6 +152,6 @@ const initializeLibrary = async (): Promise<void> => {
 };
 
 // Run the script
-initializeLibrary().catch((error) => {
+initializeLibrary().catch((error: unknown) => {
   console.error('Error initializing library:', error);
 });

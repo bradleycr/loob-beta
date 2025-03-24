@@ -104,6 +104,32 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   onSelect,
   initialCompanion
 }) => {
+  const globalState = useGlobalState();
+  const { userId, isAnonymous, activeCompanion } = globalState;
+  const [anonymousActiveCompanion, setAnonymousActiveCompanion] = useState<Companion | null>(null);
+  
+  // Use different active companion sources based on user authentication state
+  // For anonymous users, use the local state loaded from localStorage
+  // For logged-in users, use the activeCompanion from globalState
+  const effectiveActiveCompanion = isAnonymous ? anonymousActiveCompanion : activeCompanion;
+  
+  // Load anonymous active companion from localStorage on first render
+  React.useEffect(() => {
+    if (isAnonymous) {
+      try {
+        const anonymousState = localStorage.getItem('anonymousUserState');
+        if (anonymousState) {
+          const parsedState = JSON.parse(anonymousState);
+          if (parsedState.activeCompanion) {
+            setAnonymousActiveCompanion(parsedState.activeCompanion);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading anonymous companion state:', error);
+      }
+    }
+  }, [isAnonymous]);
+
   const { setUserState } = useGlobalState();
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [phase, setPhase] = useState<'intro' | 'selection' | 'ritual' | 'completion'>('intro');
@@ -558,6 +584,12 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                             <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFC4BC" strokeWidth="2"/>
                             <path d="M7.5 12L10.5 15L16.5 9" stroke="#FFC4BC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                           </svg>
+                        </div>
+                      )}
+                      
+                      {effectiveActiveCompanion?.id === companion.id && (
+                        <div className="active-indicator">
+                          Active
                         </div>
                       )}
                     </motion.div>

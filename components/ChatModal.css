@@ -44,7 +44,19 @@ html, body {
   --font-size-default: 1rem;
 }
 
-/* ============= ChatModal Styles ============= */
+/* ============= ChatModal Container Styles ============= */
+.chat-modal-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--background-primary);
+  transition: all 0.3s ease;
+}
+
+/* ============= ChatBot Section Styles ============= */
 .chatbot-section {
   display: flex;
   flex-direction: column;
@@ -66,17 +78,59 @@ html, body {
   margin: 0 auto; /* Center horizontally */
 }
 
-/* Desktop styles */
+/* Desktop styles for boxed layout */
 @media (min-width: 768px) {
+  .chat-modal-container {
+    padding: 1.5rem;
+    background-color: var(--background-primary);
+    align-items: center;
+    justify-content: center;
+    background-image: radial-gradient(circle at center, rgba(40, 40, 40, 0.6) 0%, rgba(20, 20, 20, 0.8) 100%);
+  }
+  
   .chatbot-section {
-    height: calc(100vh - var(--header-height) - var(--footer-height) - 2rem);
-    max-height: calc(100vh - var(--header-height) - var(--footer-height) - 2rem);
-    width: 90%;
+    height: calc(100vh - 3rem);
+    max-height: 800px;
+    width: 100%;
     max-width: 800px;
-    margin-top: 1.5rem; /* Add margin to move component down */
-    margin-bottom: 0.5rem; /* Reduce bottom margin */
-    border-radius: 16px; /* Increased border radius for desktop */
+    margin: 0 auto;
+    border-radius: 1rem;
+    box-shadow: 
+      0 10px 25px -5px rgba(0, 0, 0, 0.5),
+      0 5px 10px -5px rgba(0, 0, 0, 0.5),
+      0 0 0 1px rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: var(--background-soft);
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  /* Improved scroll aesthetics for desktop */
+  .native-scroll-container::-webkit-scrollbar {
+    width: 8px;
+    background-color: transparent;
+  }
+  
+  .native-scroll-container::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 148, 148, 0.3);
+    border-radius: 4px;
+  }
+  
+  .native-scroll-container::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 148, 148, 0.5);
+  }
+}
+
+/* Large desktop styles */
+@media (min-width: 1200px) {
+  .chat-modal-container {
+    padding: 2rem;
+  }
+  
+  .chatbot-section {
+    max-width: 900px;
+    max-height: 85vh;
   }
 }
 
@@ -179,14 +233,38 @@ html, body {
 
 /* Input and Controls */
 .chatbot-input-container {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  position: relative;
+  width: 100%;
+  background-color: var(--background-soft);
   padding: 0.5rem;
-  background-color: transparent; /* Make container background transparent */
-  border-radius: var(--border-radius-default);
-  box-sizing: border-box;
-  z-index: 50;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+/* Desktop styles for input container */
+@media (min-width: 768px) {
+  .chatbot-input-container {
+    padding: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+  
+  .chatbot-input {
+    height: 48px;
+    font-size: 1rem;
+  }
+}
+
+/* Mobile styles for input container */
+@media (max-width: 767px) {
+  .chatbot-input-container {
+    padding: 0.5rem;
+  }
+  
+  .chatbot-input {
+    height: 40px;
+    font-size: 0.95rem;
+  }
 }
 
 .chatbot-input {
@@ -695,14 +773,18 @@ body.in-chat-view {
   }
 }
 
-/* Add this new wrapper for mobile controls */
+/* Improved mobile controls wrapper to ensure proper positioning */
 .mobile-controls-wrapper {
   position: relative;
-  z-index: 5;
+  z-index: 20;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: var(--background-soft);
+  margin-top: auto;
   width: 100%;
   display: flex;
   flex-direction: column;
-  margin-top: auto; /* Push controls to the bottom */
+  gap: 0.5rem;
 }
 
 /* Desktop styles for mobile-controls-wrapper */
@@ -825,21 +907,6 @@ body.in-chat-view {
   }
 }
 
-/* Add this at the top of the file */
-.chat-modal-container {
-  /* Ensure the container is visible and properly sized */
-  display: flex;
-  flex-direction: column;
-  max-height: 100%;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 0.3s ease, visibility 0.3s ease;
-}
-
 /* Add this class to force re-rendering when needed */
 .chat-modal-container.initialized {
   opacity: 1;
@@ -847,7 +914,7 @@ body.in-chat-view {
   will-change: transform; /* Hint to browser to optimize */
 }
 
-/* Add responsive fixes for mobile */
+/* Mobile specific styles to ensure full-width layout */
 @media (max-width: 768px) {
   .chat-modal-container {
     position: fixed;
@@ -856,56 +923,62 @@ body.in-chat-view {
     right: 0;
     bottom: 0;
     height: 100%;
-    width: 100%;
-    z-index: 50;
-    padding-top: var(--header-height, 4rem);
-    padding-bottom: var(--footer-height, 3rem);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .chatbot-section {
+    height: 100%;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
   }
   
   .chat-content {
-    height: 100% !important;
-    max-height: 100% !important;
-    padding-bottom: 4rem;
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
   }
   
   .chat-input-container {
-    position: fixed;
-    bottom: var(--footer-height, 3rem);
+    position: absolute;
     left: 0;
     right: 0;
-    background-color: var(--background-primary);
-    z-index: 55;
+    bottom: 0;
+    background-color: var(--background-soft);
+    padding: 0.75rem;
+    border-top: 1px solid var(--border-primary);
+  }
+  
+  /* Ensure proper spacing for the chat messages container */
+  .native-scroll-container {
+    padding-bottom: 1rem;
+  }
+  
+  /* Customize the header for mobile */
+  .chatbot-section > div:first-child {
     padding: 0.5rem;
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    margin-bottom: 0.5rem;
   }
 }
 
-/* iOS safe area fixes */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
+/* iPhone X and newer - account for the notch and home indicator */
+@media screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3),
+       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2),
+       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) {
   .chat-modal-container {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .chatbot-section {
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom));
   }
   
   .chat-input-container {
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-/* Add this class for full initialization state */
-.chat-modal-container.fully-initialized {
-  opacity: 1;
-  visibility: visible;
-  transform: translateZ(0) scale(1); 
-  animation: fade-in-scale 0.3s ease-out forwards;
-}
-
-@keyframes fade-in-scale {
-  0% {
-    opacity: 0.9;
-    transform: translateZ(0) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateZ(0) scale(1);
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
   }
 }
