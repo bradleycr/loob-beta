@@ -1,0 +1,27 @@
+/* Pod Memory Styles */
+.conversation-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.transcript-line {
+  line-height: 1.5;
+}
+
+.transcript-line.user-line .speaker-label {
+  color: #4ade80; /* green-400 */
+}
+
+.transcript-line .speaker-label {
+  display: inline-block;
+  min-width: 80px;
+}
+
+/* Memory Card Styles */
+.memory-card-title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: #c4b5fd; /* purple-300 */
+  margin-bottom: 0.5rem;
+} 

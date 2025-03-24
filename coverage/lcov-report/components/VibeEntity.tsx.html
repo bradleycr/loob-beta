@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">4.91% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/183</span>
+                <span class='fraction'>9/183</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">5.29% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/170</span>
+                <span class='fraction'>9/170</span>
             </div>
         
             
@@ -476,8 +476,8 @@
 <a name='L411'></a><a href='#L411'>411</a>
 <a name='L412'></a><a href='#L412'>412</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -622,8 +622,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -665,13 +665,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -887,8 +887,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { useEffect, useRef, useState, useCallback } from <span class="cstat-no" title="statement not covered" >'react';</span>
-import Pusher, { Channel } from <span class="cstat-no" title="statement not covered" >'pusher-js';</span>
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import Pusher, { Channel } from 'pusher-js';
 &nbsp;
 // Enhanced interfaces for state management
 interface VibeState {
@@ -1033,7 +1033,7 @@ class Node {
   }
 }
 &nbsp;
-const generatePersonality = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(s</span>entiment: number = <span class="branch-0 cbranch-no" title="branch not covered" >0,</span> intensity: number = <span class="branch-0 cbranch-no" title="branch not covered" >0.5)</span>: NodePersonality =&gt; {</span>
+const generatePersonality = <span class="fstat-no" title="function not covered" >(s</span>entiment: number = <span class="branch-0 cbranch-no" title="branch not covered" >0,</span> intensity: number = <span class="branch-0 cbranch-no" title="branch not covered" >0.5)</span>: NodePersonality =&gt; {
 <span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (typeof window === 'undefined') {</span>
     // Return stable values for server-side rendering
 <span class="cstat-no" title="statement not covered" >    return {</span>
@@ -1076,13 +1076,13 @@ export interface VibeEntityProps {
   className?: string;
 }
 &nbsp;
-const INITIAL_NODES = <span class="cstat-no" title="statement not covered" >20;</span>
-const MAX_NODES = <span class="cstat-no" title="statement not covered" >60;</span>
-const STATE_UPDATE_INTERVAL = <span class="cstat-no" title="statement not covered" >5000;</span>
-const MAX_CONNECTIONS = <span class="cstat-no" title="statement not covered" >4;</span>
-const MIN_CONNECTIONS = <span class="cstat-no" title="statement not covered" >2;</span>
+const INITIAL_NODES = 20;
+const MAX_NODES = 60;
+const STATE_UPDATE_INTERVAL = 5000;
+const MAX_CONNECTIONS = 4;
+const MIN_CONNECTIONS = 2;
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >VibeEntity: React.FC&lt;VibeEntityProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{ </span></span>
+export const <span class="cstat-no" title="statement not covered" >VibeEntity: React.FC&lt;VibeEntityProps&gt; = <span class="fstat-no" title="function not covered" >(</span>{ </span>
   entityId, 
   initialState, 
   onStateUpdate,
@@ -1303,7 +1303,7 @@ export const <span class="cstat-no" title="statement not covered" >VibeEntity: R
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T07:42:08.402Z
+                at 2025-03-24T11:14:51.778Z
             </div>
         <script src="../prettify.js"></script>
         <script>

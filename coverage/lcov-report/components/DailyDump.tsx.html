@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">9.83% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/58</span>
+                <span class='fraction'>6/61</span>
             </div>
         
             
@@ -39,14 +39,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/9</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">9.09% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/53</span>
+                <span class='fraction'>5/55</span>
             </div>
         
             
@@ -408,14 +408,12 @@
 <a name='L343'></a><a href='#L343'>343</a>
 <a name='L344'></a><a href='#L344'>344</a>
 <a name='L345'></a><a href='#L345'>345</a>
-<a name='L346'></a><a href='#L346'>346</a>
-<a name='L347'></a><a href='#L347'>347</a>
-<a name='L348'></a><a href='#L348'>348</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L346'></a><a href='#L346'>346</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -423,7 +421,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -582,19 +580,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -633,6 +620,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -759,10 +755,10 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { useState, useEffect } from <span class="cstat-no" title="statement not covered" >"react";</span>
-import { useGlobalState } from <span class="cstat-no" title="statement not covered" >'./GlobalStateContext';</span>
-import { DailyDumpArchive } from <span class="cstat-no" title="statement not covered" >'./DailyDumpArchive';</span>
-import { ImmersiveAudioRecorder } from <span class="cstat-no" title="statement not covered" >'./ImmersiveAudioRecorder';</span>
+import React, { useState, useEffect } from "react";
+import { useGlobalState } from './GlobalStateContext';
+import { MemoryBank } from './MemoryBank';
+import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
 &nbsp;
 interface DailyDumpProps {
   onClose: () =&gt; void;
@@ -770,7 +766,7 @@ interface DailyDumpProps {
   isOpen: boolean;
 }
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >DailyDump: React.FC&lt;DailyDumpProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span> onClose, onDumpComplete, isOpen }) =&gt; {</span>
+export const DailyDump: React.FC&lt;DailyDumpProps&gt; = <span class="fstat-no" title="function not covered" >({</span> onClose, onDumpComplete, isOpen }) =&gt; {
   const {
     userId,
     pseudonym,
@@ -785,7 +781,7 @@ export const <span class="cstat-no" title="statement not covered" >DailyDump: Re
   const [isSaving, setIsSaving] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
   const [saveSuccess, setSaveSuccess] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
   const [error, setError] = <span class="cstat-no" title="statement not covered" >useState&lt;string | null&gt;(null);</span>
-  const [showArchive, setShowArchive] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
+  const [showMemoryBank, setShowMemoryBank] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
   const [showImmersiveRecorder, setShowImmersiveRecorder] = <span class="cstat-no" title="statement not covered" >useState(false);</span>
 &nbsp;
 <span class="cstat-no" title="statement not covered" >  useEffect(<span class="fstat-no" title="function not covered" >() =&gt; {</span></span>
@@ -798,8 +794,8 @@ export const <span class="cstat-no" title="statement not covered" >DailyDump: Re
 <span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (!isOpen) <span class="cstat-no" title="statement not covered" >return null;</span></span>
 &nbsp;
   // Show archive if requested
-<span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (showArchive) {</span>
-    return &lt;DailyDumpArchive onClose={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowArchive(false)} /&gt;;</span>
+<span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (showMemoryBank) {</span>
+    return &lt;MemoryBank onClose={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowMemoryBank(false)} /&gt;;</span>
   }
   
   // Show immersive recorder if active
@@ -906,11 +902,11 @@ export const <span class="cstat-no" title="statement not covered" >DailyDump: Re
           &lt;/h2&gt;
           &lt;div className="header-buttons"&gt;
             &lt;button
-              aria-label="view archive"
+              aria-label="view memory bank"
               className="btn-secondary"
-              onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowArchive(true)}</span>
+              onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowMemoryBank(true)}</span>
             &gt;
-              View Archive
+              View Memory Bank
             &lt;/button&gt;
             &lt;button
               aria-label="close"
@@ -921,86 +917,84 @@ export const <span class="cstat-no" title="statement not covered" >DailyDump: Re
             &lt;/button&gt;
           &lt;/div&gt;
         &lt;/div&gt;
-        &lt;div className="settings-content"&gt;
-          &lt;div className="welcome-message mb-6 text-gray-200"&gt;
-            &lt;p className="mb-2"&gt;
-              Welcome to your personal thought space! This is a safe place designed for you to unload whatever's on your mind today.
-            &lt;/p&gt;
-            &lt;p&gt;
-              Think of it as your digital journal - a place to capture your thoughts, feelings, and experiences. 
-              By sharing, you help your companions understand you better, enabling them to grow and evolve alongside you.
-            &lt;/p&gt;
-          &lt;/div&gt;
 &nbsp;
-          {<span class="branch-0 cbranch-no" title="branch not covered" >isRecording &amp;&amp; (</span>
-            &lt;div 
-              role="status" 
-              aria-label="recording status"
-              className="processing-message"
-            &gt;
-              Recording in progress...
-            &lt;/div&gt;
-          )}
-          {<span class="branch-0 cbranch-no" title="branch not covered" >isProcessing &amp;&amp; (</span>
-            &lt;div 
-              role="status" 
-              aria-label="processing status"
-              className="processing-message"
-            &gt;
-              Processing audio...
-            &lt;/div&gt;
-          )}
-          &lt;div className="audio-section"&gt;
-            &lt;div className="audio-controls-wrapper"&gt;
-              {/* Single audio recording button that opens the immersive recorder */}
-              &lt;button 
-                onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowImmersiveRecorder(true)}</span>
-                className="audio-recorder-button"
-                aria-label="Record voice message"
+        &lt;div className="modal-body"&gt;
+          {saveSuccess ? (
+<span class="branch-0 cbranch-no" title="branch not covered" >            &lt;div className="success-container"&gt;</span>
+              &lt;div className="success-icon"&gt;✓&lt;/div&gt;
+              &lt;p className="success-message"&gt;Your thoughts have been saved!&lt;/p&gt;
+              &lt;button
+                onClick={<span class="fstat-no" title="function not covered" >() =&gt; {</span>
+<span class="cstat-no" title="statement not covered" >                  setSaveSuccess(false);</span>
+<span class="cstat-no" title="statement not covered" >                  <span class="missing-if-branch" title="if path not taken" >I</span>if (onDumpComplete) <span class="cstat-no" title="statement not covered" >onDumpComplete();</span></span>
+                }}
+                className="btn-primary"
               &gt;
-                &lt;div className="audio-button-content"&gt;
-                  &lt;svg 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    viewBox="0 0 24 24" 
-                    fill="currentColor" 
-                    className="w-6 h-6"
-                  &gt;
-                    &lt;path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/&gt;
-                    &lt;path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/&gt;
-                  &lt;/svg&gt;
-                  &lt;span className="ml-2"&gt;Record Your Thoughts&lt;/span&gt;
-                &lt;/div&gt;
+                Close
               &lt;/button&gt;
             &lt;/div&gt;
-          &lt;/div&gt;
-          &lt;div className="form-group"&gt;
-            &lt;textarea
-              aria-label="dump text"
-              className="form-control"
-              placeholder="What's on your mind?"
-              value={dumpText}
-              onChange={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; <span class="cstat-no" title="statement not covered" >setDumpText(e.target.value)}</span>
-              maxLength={2000}
-            /&gt;
-            &lt;div role="status" className="character-count" aria-live="polite"&gt;
-              {dumpText.length}/2000 characters
-            &lt;/div&gt;
-          &lt;/div&gt;
-          {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; (</span>
-            &lt;div role="alert" className="error-message"&gt;
-              {error}
-            &lt;/div&gt;
+          ) : (
+            &lt;&gt;
+              &lt;div className="audio-section"&gt;
+                &lt;div className="audio-controls-wrapper"&gt;
+                  {/* Single audio recording button that opens the immersive recorder */}
+                  &lt;button 
+                    onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >s</span>etShowImmersiveRecorder(true)}</span>
+                    className="audio-recorder-button"
+                    aria-label="Record voice message"
+                  &gt;
+                    &lt;div className="audio-button-content"&gt;
+                      &lt;svg 
+                        xmlns="http://www.w3.org/2000/svg" 
+                        viewBox="0 0 24 24" 
+                        fill="currentColor" 
+                        className="w-6 h-6"
+                      &gt;
+                        &lt;path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/&gt;
+                        &lt;path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/&gt;
+                      &lt;/svg&gt;
+                      &lt;span className="ml-2"&gt;Record Your Thoughts&lt;/span&gt;
+                    &lt;/div&gt;
+                  &lt;/button&gt;
+                &lt;/div&gt;
+              &lt;/div&gt;
+              &lt;div className="form-group"&gt;
+                &lt;textarea
+                  aria-label="dump text"
+                  className="form-control"
+                  placeholder="What's on your mind?"
+                  value={dumpText}
+                  onChange={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; <span class="cstat-no" title="statement not covered" >setDumpText(e.target.value)}</span>
+                  maxLength={2000}
+                /&gt;
+                &lt;div role="status" className="character-count" aria-live="polite"&gt;
+                  {dumpText.length}/2000 characters
+                &lt;/div&gt;
+              &lt;/div&gt;
+              {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; (</span>
+                &lt;div role="alert" className="error-message"&gt;
+                  {error}
+                &lt;/div&gt;
+              )}
+              &lt;div className="button-container"&gt;
+                &lt;button
+                  aria-label="save"
+                  className="btn-primary"
+                  onClick={handleSave}
+                  disabled={!dumpText.trim() || isSaving}
+                &gt;
+                  {isSaving ? "Saving..." : "Save"}
+                &lt;/button&gt;
+                &lt;button
+                  aria-label="cancel"
+                  className="btn-secondary"
+                  onClick={onClose}
+                &gt;
+                  Cancel
+                &lt;/button&gt;
+              &lt;/div&gt;
+            &lt;/&gt;
           )}
-          &lt;div className="button-group"&gt;
-            &lt;button
-              aria-label="save dump"
-              className="btn-accent"
-              onClick={handleSave}
-              disabled={isSaving || !dumpText.trim()}
-            &gt;
-              {isSaving ? 'Saving...' : 'Save Dump'}
-            &lt;/button&gt;
-          &lt;/div&gt;
         &lt;/div&gt;
       &lt;/div&gt;
       
@@ -1111,7 +1105,7 @@ export const <span class="cstat-no" title="statement not covered" >DailyDump: Re
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T07:42:08.402Z
+                at 2025-03-24T11:14:51.778Z
             </div>
         <script src="../prettify.js"></script>
         <script>

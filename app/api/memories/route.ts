@@ -1,126 +1,163 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
-import { IntentType } from '@/services/intentParser';
+import { NextResponse } from 'next/server';
+import { astraDb } from '../../../lib/astraDB';
 
-// Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+// Default user ID for universal pod memories
+const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";
 
-// Helper function to get collection
-async function getMessagesCollection() {
-  return await astraDb.collection('messages');
-}
-
-// POST - Save a new memory
-export async function POST(request: NextRequest) {
+export async function GET(req: Request) {
   try {
-    const { userId, type, content, keywords, metadata } = await request.json();
-    
-    // Validate required fields
-    if (!userId || !type || !content) {
-      return NextResponse.json(
-        { error: 'Missing required fields: userId, type, and content' },
-        { status: 400 }
-      );
-    }
-    
-    // Validate type is a valid IntentType
-    if (!['want-to-know', 'looking-for', 'something-else'].includes(type)) {
-      return NextResponse.json(
-        { error: 'Invalid type. Must be one of: want-to-know, looking-for, something-else' },
-        { status: 400 }
-      );
-    }
-    
-    // Get the collection
-    const collection = await getMessagesCollection();
-    
-    // Create memory document
-    const memoryDoc = {
-      userId,
-      type: type as IntentType,
-      content,
-      keywords: keywords || [],
-      createdAt: new Date().toISOString(),
-      dataType: 'memory', // Use the same pattern as other entries
-      source: 'immersive-recorder',
-      isProcessed: false,
-      metadata: metadata || {}
-    };
-    
-    // Insert the memory
-    const result = await collection.insertOne(memoryDoc);
-    
-    // Return success with the created memory ID
-    return NextResponse.json({
-      success: true,
-      id: result.insertedId
-    });
-    
-  } catch (error: any) {
-    console.error('Error creating memory:', error);
-    return NextResponse.json(
-      { error: 'Failed to create memory', message: error.message },
-      { status: 500 }
-    );
-  }
-}
-
-// GET - Retrieve memories for a user
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
+    const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
-    const type = searchParams.get('type');
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const source = searchParams.get('source');
+    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : 100;
     
-    // Validate userId
     if (!userId) {
       return NextResponse.json(
-        { error: 'userId is required' },
+        { error: 'User ID is required' },
         { status: 400 }
       );
     }
+
+    // For testing purposes
+    if (userId === 'test-user-id' && process.env.NODE_ENV === 'development') {
+      // Generate mock memories
+      const mockMemories = Array.from({ length: 5 }, (_, i) => ({
+        id: `memory-${i}`,
+        content: `This is a test memory #${i} from a ${i % 2 === 0 ? 'daily dump' : 'Omi device'}`,
+        createdAt: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString(), // each a day apart
+        pseudonym: 'Test User',
+        analysis: {
+          mood: ['happy', 'reflective', 'calm', 'excited', 'curious'][i % 5],
+          topics: [`topic-${i}-1`, `topic-${i}-2`],
+          actionItems: i % 2 === 0 ? [`action-${i}-1`, `action-${i}-2`] : [],
+          sentiment: i % 2 === 0 ? 'positive' : 'neutral'
+        },
+        metadata: {
+          source: i % 2 === 0 ? 'daily_dump' : 'omi',
+          version: '1.0',
+          hasEmbedding: true
+        }
+      }));
+
+      // Filter by source if specified
+      const filteredMemories = source 
+        ? mockMemories.filter(memory => memory.metadata.source === source)
+        : mockMemories;
+
+      return NextResponse.json(filteredMemories);
+    }
+
+    const messagesCollection = await astraDb.collection("messages");
     
-    // Build query
-    const query: Record<string, any> = {
-      userId,
-      dataType: 'memory'
-    };
+    // Build the query based on parameters
+    const query: any = {};
     
-    // Add type filter if provided
-    if (type) {
-      query.type = type;
+    // Base query to fetch both user-specific memories AND universal pod memories
+    query.$or = [
+      // The user's own memories
+      { userId },
+      // Universal pod memories (from Omi)
+      { 
+        userId: DEFAULT_USER_ID,
+        "metadata.universalPodMemory": true
+      }
+    ];
+    
+    // Initial $and array for additional filters
+    const andConditions = [];
+    
+    // Include memories from all allowed types
+    andConditions.push({
+      $or: [
+        { type: "daily_dump" },
+        { type: "omi_memory" },
+        // Handle legacy documents that might not have a type field
+        { $and: [{ content: { $exists: true } }, { type: { $exists: false } }] }
+      ]
+    });
+    
+    // Filter by source if specified
+    if (source) {
+      andConditions.push({ "metadata.source": source });
     }
     
-    // Get collection
-    const collection = await getMessagesCollection();
+    // Add the $and conditions if we have any
+    if (andConditions.length > 0) {
+      query.$and = andConditions;
+    }
     
-    // Execute query
-    const cursor = collection.find(query);
-    const memories = await cursor.limit(limit).toArray();
-    
-    // Format memories for response
-    const formattedMemories = memories.map(memory => ({
-      id: memory._id,
-      type: memory.type,
-      content: memory.content,
-      keywords: memory.keywords || [],
-      createdAt: memory.createdAt,
-      isProcessed: memory.isProcessed || false,
-      metadata: memory.metadata || {}
-    }));
-    
-    // Return memories
-    return NextResponse.json(formattedMemories);
-    
-  } catch (error: any) {
+    console.log('Memory query:', JSON.stringify(query, null, 2));
+
+    // Update how we query the database
+    // Instead of chaining .limit() which seems to not be supported anymore
+    const findOptions = {
+      limit: limit
+    };
+
+    try {
+      // Use find with options instead of chaining
+      const cursor = messagesCollection.find(query, findOptions);
+      
+      // Get all documents and sort in memory
+      const memories = await cursor.toArray();
+      
+      if (!memories || !Array.isArray(memories)) {
+        console.error('Invalid memories response from DB:', memories);
+        return NextResponse.json(
+          { error: 'Invalid response from database' },
+          { status: 500 }
+        );
+      }
+      
+      console.log(`Found ${memories.length} memories for user ${userId}`);
+      
+      // Filter out duplicates by content
+      const uniqueMemories = Array.from(
+        memories.reduce((map, memory) => {
+          // Use content as key for detecting duplicates
+          // If we already have this content, only keep the newer one
+          if (!map.has(memory.content) || new Date(memory.createdAt) > new Date(map.get(memory.content).createdAt)) {
+            map.set(memory.content, memory);
+          }
+          return map;
+        }, new Map()).values()
+      );
+      
+      console.log(`Filtered to ${uniqueMemories.length} unique memories after removing duplicates`);
+      
+      // Sort by date after removing duplicates
+      const sortedMemories = uniqueMemories.sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+        return dateB - dateA; // Sort in descending order
+      });
+
+      // Format the memories for display
+      const formattedMemories = sortedMemories.map(memory => ({
+        id: memory._id,
+        content: memory.content,
+        createdAt: memory.createdAt,
+        pseudonym: memory.pseudonym || 'User',
+        analysis: memory.analysis || {},
+        metadata: memory.metadata || {
+          source: memory.type || 'daily_dump',
+          version: '1.0',
+          hasEmbedding: !!memory.$vector
+        }
+      }));
+
+      return NextResponse.json(formattedMemories);
+    } catch (dbError) {
+      console.error('Database query error:', dbError);
+      return NextResponse.json(
+        { error: 'Database query failed: ' + (dbError.message || 'Unknown error') },
+        { status: 500 }
+      );
+    }
+  } catch (error) {
     console.error('Error fetching memories:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch memories', message: error.message },
+      { error: 'Failed to fetch memories' },
       { status: 500 }
     );
   }

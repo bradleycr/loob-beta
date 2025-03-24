@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">6.59% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/182</span>
+                <span class='fraction'>12/182</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">6.77% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/177</span>
+                <span class='fraction'>12/177</span>
             </div>
         
             
@@ -590,24 +590,24 @@
 <a name='L525'></a><a href='#L525'>525</a>
 <a name='L526'></a><a href='#L526'>526</a>
 <a name='L527'></a><a href='#L527'>527</a>
-<a name='L528'></a><a href='#L528'>528</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<a name='L528'></a><a href='#L528'>528</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -656,8 +656,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -694,7 +694,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -1117,24 +1117,24 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { useState, useEffect } from <span class="cstat-no" title="statement not covered" >'react';</span>
-import { motion, AnimatePresence } from <span class="cstat-no" title="statement not covered" >'framer-motion';</span>
-import <span class="cstat-no" title="statement not covered" >'./Bubble.css';</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import './Bubble.css';
 import { SurveyModal } from './SurveyModal';
 import { LoobricateProfile } from './LoobricateProfile';
-import Link from <span class="cstat-no" title="statement not covered" >"next/link";</span>
+import Link from "next/link";
 import {forwardRef, JSXElementConstructor, useMemo, RefObject} from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { LoobricateData } from '../types/loobricate';
 import type { Survey } from '../types/survey';
-import { VenueProfile as OfferingProfile } from <span class="cstat-no" title="statement not covered" >'./VenueProfile';</span>
-import { CampCard } from <span class="cstat-no" title="statement not covered" >'./CampCard';</span>
-import LLMResponseFormatter from <span class="cstat-no" title="statement not covered" >'../lib/LLMResponseFormatter';</span>
+import { VenueProfile as OfferingProfile } from './VenueProfile';
+import { CampCard } from './CampCard';
+import LLMResponseFormatter from '../lib/LLMResponseFormatter';
 import Collapsible from 'react-collapsible';
-import { CollapsibleThinking } from <span class="cstat-no" title="statement not covered" >'./CollapsibleThinking';</span>
-import <span class="cstat-no" title="statement not covered" >'./CollapsibleThinking.css';</span>
-import useConfiguration from <span class="cstat-no" title="statement not covered" >'../app/hooks/useConfiguration';</span>
+import { CollapsibleThinking } from './CollapsibleThinking';
+import './CollapsibleThinking.css';
+import useConfiguration from '../app/hooks/useConfiguration';
 &nbsp;
 interface InteractiveElement {
   type: 'survey' | 'loobricate' | 'link' | 'action' | 'choice';
@@ -1183,7 +1183,7 @@ const InteractiveChoice: React.FC&lt;{
   element: InteractiveElement;
   onClick: () =&gt; void;
   isSelected: boolean;
-}&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({</span> element, onClick, isSelected }) =&gt; {</span>
+}&gt; = <span class="fstat-no" title="function not covered" >({</span> element, onClick, isSelected }) =&gt; {
   const variants = <span class="cstat-no" title="statement not covered" >{</span>
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
@@ -1221,7 +1221,7 @@ const InteractiveChoice: React.FC&lt;{
   );
 };
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >Bubble: JSXElementConstructor&lt;BubbleProps&gt; = <span class="cstat-no" title="statement not covered" >f</span>orwardRef(function <span class="fstat-no" title="function not covered" >Bubble({</span> content, icon }, ref) {</span>
+export const <span class="cstat-no" title="statement not covered" >Bubble: JSXElementConstructor&lt;BubbleProps&gt; = f</span>orwardRef(function <span class="fstat-no" title="function not covered" >Bubble({</span> content, icon }, ref) {
   const { role } = <span class="cstat-no" title="statement not covered" >content;</span>
   const isUser = <span class="cstat-no" title="statement not covered" >role === "user";</span>
   const [activeModal, setActiveModal] = <span class="cstat-no" title="statement not covered" >useState&lt;InteractiveElement | null&gt;(null);</span>
@@ -1651,7 +1651,7 @@ export const <span class="cstat-no" title="statement not covered" >Bubble: JSXEl
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T07:42:08.402Z
+                at 2025-03-24T11:14:51.778Z
             </div>
         <script src="../prettify.js"></script>
         <script>

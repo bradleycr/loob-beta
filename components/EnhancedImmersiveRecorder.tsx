@@ -107,6 +107,29 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
         console.log(`Repackaged iOS audio to ${audioType} for better compatibility`);
       }
 
+      // Ensure Android mobile devices use a properly typed format that Whisper accepts
+      if (isMobile && !isIOS) {
+        // Android devices should use webm or mp3 formats for best compatibility
+        if (!audioType.includes('webm') && !audioType.includes('mp3')) {
+          // Prefer webm for Whisper API
+          audioType = 'audio/webm';
+          processedBlob = new Blob([audioBlob], { type: audioType });
+          console.log(`Repackaged Android audio to ${audioType} for better Whisper compatibility`);
+        }
+      }
+
+      // Whisper API prefers these formats for best results (in order of preference)
+      const preferredWhisperFormats = ['audio/webm', 'audio/mp3', 'audio/mp4', 'audio/m4a', 'audio/wav'];
+      const isPreferredFormat = preferredWhisperFormats.some(format => audioType.includes(format.split('/')[1]));
+      
+      if (!isPreferredFormat) {
+        // If not a preferred format, use a safe default based on device
+        const safeFormat = isIOS ? 'audio/mp4' : 'audio/webm';
+        processedBlob = new Blob([audioBlob], { type: safeFormat });
+        console.log(`Converting to Whisper-preferred format: ${safeFormat}`);
+        audioType = safeFormat;
+      }
+
       // Log details about the audio we're about to transcribe
       console.log('Processing audio recording:', { 
         originalType: audioBlob.type || 'none',

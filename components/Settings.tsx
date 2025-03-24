@@ -9,6 +9,8 @@ import dynamic from 'next/dynamic';
 import "./Settings.css";
 import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic } from 'react-icons/fa';
 import { SmorgasbordModal } from './SmorgasbordModal';
+import { OmiAccountLink } from './OmiAccountLink';
+import { TelegramLinkModal } from './TelegramLinkModal';
 
 // Dynamic imports to reduce initial bundle size
 const GameOfLife = dynamic(() => import('./GameOfLife').then(mod => ({ default: mod.GameOfLife })), {
@@ -225,8 +227,10 @@ export const Settings: React.FC<Props> = ({
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [showLLMTester, setShowLLMTester] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
-  const [linkCode, setLinkCode] = useState<TelegramLinkCode | null>(null);
-  const [linkCodeError, setLinkCodeError] = useState<string | null>(null);
+  const [showOmiLink, setShowOmiLink] = useState(false);
+  const [telegramCode, setTelegramCode] = useState<TelegramLinkCode | null>(null);
+  const [telegramLinkError, setTelegramLinkError] = useState<string | null>(null);
+  const [isGeneratingTelegramCode, setIsGeneratingTelegramCode] = useState(false);
   const [showSimeticWisp, setShowSimeticWisp] = useState(false);
 
   useEffect(() => {
@@ -329,10 +333,12 @@ export const Settings: React.FC<Props> = ({
     window.location.reload();
   };
 
-  // Function to generate a new linking code
   const generateTelegramLinkCode = async () => {
+    setIsGeneratingTelegramCode(true);
+    setTelegramLinkError(null);
+    
     try {
-      const response = await fetch('/api/telegram/generate-link-code', {
+      const response = await fetch('/api/telegram/link-code', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -340,19 +346,18 @@ export const Settings: React.FC<Props> = ({
         body: JSON.stringify({ userId }),
       });
       
+      const data = await response.json();
+      
       if (!response.ok) {
-        throw new Error('Failed to generate link code');
+        throw new Error(data.message || 'Failed to generate linking code');
       }
       
-      const data = await response.json();
-      setLinkCode({
-        code: data.code,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes from now
-      });
-      setLinkCodeError(null);
+      setTelegramCode(data);
     } catch (error) {
-      setLinkCodeError('Failed to generate link code. Please try again.');
-      console.error('Error generating link code:', error);
+      console.error('Error generating Telegram link code:', error);
+      setTelegramLinkError(error instanceof Error ? error.message : 'Unknown error occurred');
+    } finally {
+      setIsGeneratingTelegramCode(false);
     }
   };
 
@@ -474,56 +479,53 @@ export const Settings: React.FC<Props> = ({
         <div className="space-y-4">
           <div className="flex flex-col gap-4">
             {!isAnonymous && (
-              // Telegram Integration Section
-              <div className="bg-gray-800 p-4 rounded-md">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-medium">Telegram Integration</h3>
-                  <FaTelegram className="text-2xl text-blue-400" />
+              <>
+                {/* Telegram Integration Section */}
+                <div className="bg-gray-800 p-4 rounded-md">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-medium">Telegram Integration</h3>
+                    <FaTelegram className="text-2xl text-blue-400" />
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <button 
+                      className="base-button w-full flex items-center justify-center gap-2"
+                      onClick={() => {
+                        setShowTelegramLink(true);
+                        generateTelegramLinkCode();
+                      }}
+                    >
+                      <FaTelegram />
+                      Link Telegram Account
+                    </button>
+                  </div>
                 </div>
-                
-                <div className="space-y-4">
-                  <button 
-                    className="base-button w-full flex items-center justify-center gap-2"
-                    onClick={() => {
-                      setShowTelegramLink(true);
-                      generateTelegramLinkCode();
-                    }}
-                  >
-                    <FaTelegram />
-                    Link Telegram Account
-                  </button>
 
-                  {showTelegramLink && (
-                    <div className="mt-4 p-4 bg-gray-700 rounded-lg">
-                      {linkCodeError ? (
-                        <div className="text-red-400 mb-2">{linkCodeError}</div>
-                      ) : linkCode ? (
-                        <>
-                          <div className="text-sm text-gray-300 mb-2">
-                            Your linking code (expires in {formatTimeRemaining(linkCode.expiresAt)}):
-                          </div>
-                          <div className="bg-gray-800 p-3 rounded font-mono text-lg text-center mb-3">
-                            {linkCode.code}
-                          </div>
-                          <div className="text-sm text-gray-400">
-                            Send this code to the Loob bot on Telegram to link your account.
-                          </div>
-                          <button 
-                            className="base-button w-full mt-3"
-                            onClick={generateTelegramLinkCode}
-                          >
-                            Generate New Code
-                          </button>
-                        </>
-                      ) : (
-                        <div className="text-center text-gray-400">
-                          Generating code...
-                        </div>
-                      )}
-                    </div>
-                  )}
+                {/* Omi Integration Section */}
+                <div className="bg-gray-800 p-4 rounded-md">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-medium">Omi Integration</h3>
+                    <svg className="text-2xl text-purple-400 w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                    </svg>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <p className="text-gray-300 mb-3">
+                      Connect your Omi device to sync memories and transcriptions with your Memory Bank.
+                    </p>
+                    <button 
+                      className="base-button w-full flex items-center justify-center gap-2"
+                      onClick={() => setShowOmiLink(true)}
+                    >
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                      </svg>
+                      Link Omi Account
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
 
             <div className="bg-gray-800 p-4 rounded-md">
@@ -1358,6 +1360,23 @@ export const Settings: React.FC<Props> = ({
           <div className="modal-overlay visible">
             <SimeticWisp onClose={() => setShowSimeticWisp(false)} />
           </div>
+        )}
+
+        {/* TelegramLink Modal */}
+        {showTelegramLink && (
+          <TelegramLinkModal
+            telegramCode={telegramCode}
+            isLoading={isGeneratingTelegramCode}
+            error={telegramLinkError}
+            onClose={() => setShowTelegramLink(false)}
+          />
+        )}
+        
+        {/* Omi Link Modal */}
+        {showOmiLink && (
+          <OmiAccountLink
+            onClose={() => setShowOmiLink(false)}
+          />
         )}
       </div>
     </>

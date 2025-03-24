@@ -242,13 +242,14 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       return null;
     }
     
-    // Special case for iOS - prefer formats known to work on iOS
+    // Special case for iOS - prefer formats known to work on iOS with Whisper API
     if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      console.log('iOS device detected, prioritizing iOS-compatible formats');
+      console.log('iOS device detected, prioritizing iOS-compatible formats for Whisper');
       
-      // Try prioritized list of formats for iOS
+      // Try prioritized list of formats for iOS that work well with Whisper
       const iOSFormats = [
         'audio/mp4',
+        'audio/m4a', // Add m4a explicitly
         'audio/x-m4a',
         'audio/aac',
         'video/mp4', // Sometimes iOS uses this for audio
@@ -260,25 +261,54 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // Check each format in order
       for (const format of iOSFormats) {
         if (MediaRecorder.isTypeSupported(format)) {
-          console.log(`Found supported iOS format: ${format}`);
+          console.log(`Found supported iOS format for Whisper: ${format}`);
           return format;
         }
       }
       
       // Special fallback for iOS Safari which may not report format support correctly
-      console.log('No explicitly supported iOS format found, using audio/mp4 fallback');
+      // audio/mp4 has the best compatibility with Whisper API for iOS
+      console.log('No explicitly supported iOS format found, using audio/mp4 fallback for Whisper');
       return 'audio/mp4';
+    }
+
+    // For Android devices
+    if (/Android/.test(navigator.userAgent)) {
+      console.log('Android device detected, prioritizing Android-compatible formats for Whisper');
+      
+      // Android prioritized formats - webm works best with Whisper
+      const androidMimeTypes = [
+        'audio/webm',
+        'audio/webm;codecs=opus', // Good quality but check compatibility 
+        'audio/ogg;codecs=opus',
+        'audio/mp3',
+        'audio/aac',
+        'audio/wav'
+      ];
+      
+      // Find first supported type
+      for (const format of androidMimeTypes) {
+        if (MediaRecorder.isTypeSupported(format)) {
+          console.log(`Found supported Android format for Whisper: ${format}`);
+          return format;
+        }
+      }
+      
+      // Fallback for Android
+      console.log('No explicitly supported Android format found, using audio/webm fallback for Whisper');
+      return 'audio/webm';
     }
 
     // For other mobile devices
     if (isMobile()) {
-      console.log('Mobile device detected, prioritizing mobile-compatible formats');
+      console.log('Other mobile device detected, prioritizing mobile-compatible formats for Whisper');
       
-      // Mobile prioritized formats
+      // Mobile prioritized formats that work well with Whisper
       const mobileMimeTypes = [
-        'audio/webm;codecs=opus', // Best quality on most mobile
-        'audio/webm',
+        'audio/webm', // Best compatibility with Whisper for most mobile browsers
+        'audio/webm;codecs=opus', 
         'audio/mp4',
+        'audio/mp3',
         'audio/aac',
         'audio/ogg;codecs=opus',
         'audio/ogg',
@@ -289,17 +319,21 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // Find first supported type
       for (const format of mobileMimeTypes) {
         if (MediaRecorder.isTypeSupported(format)) {
-          console.log(`Found supported mobile format: ${format}`);
+          console.log(`Found supported mobile format for Whisper: ${format}`);
           return format;
         }
       }
+      
+      // Fallback for generic mobile
+      return 'audio/webm';
     }
 
-    // Desktop formats (prioritize quality)
-    console.log('Desktop device detected, prioritizing quality formats');
+    // Desktop formats (prioritize quality and Whisper compatibility)
+    console.log('Desktop device detected, prioritizing quality formats for Whisper');
     const desktopMimeTypes = [
-      'audio/webm;codecs=opus', // Best quality on desktop
-      'audio/webm',
+      'audio/webm', // Best overall for Whisper API
+      'audio/webm;codecs=opus', 
+      'audio/mp3',
       'audio/ogg;codecs=opus',
       'audio/mp4',
       'audio/wav',
@@ -309,13 +343,13 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     // Find first supported desktop format
     for (const format of desktopMimeTypes) {
       if (MediaRecorder.isTypeSupported(format)) {
-        console.log(`Found supported desktop format: ${format}`);
+        console.log(`Found supported desktop format for Whisper: ${format}`);
         return format;
       }
     }
 
     // Ultimate fallback - accept whatever format the browser gives us
-    console.warn('No explicitly supported format found, using browser default');
+    console.warn('No explicitly supported format found, using audio/webm as default for Whisper');
     return 'audio/webm';
   };
 
@@ -821,14 +855,34 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
               const totalSize = chunksRef.current.reduce((size, chunk) => size + chunk.size, 0);
               console.log(`Total recorded audio size: ${totalSize} bytes`);
               
-              // iOS and some browsers need specific MIME types
+              // Device detection for optimal format selection
               const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+              const isMobile = /Mobile|Android|webOS/.test(navigator.userAgent);
               let finalMimeType = recordingFormat;
               
-              // Ensure we have a valid MIME type - default to mp4 for iOS, webm otherwise
+              // Ensure we have a valid MIME type that's compatible with Whisper API
+              // Whisper handles these formats best: 'mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'wav', 'webm'
               if (!finalMimeType || finalMimeType === '') {
-                finalMimeType = isIOS ? 'audio/mp4' : 'audio/webm';
-                console.log(`Empty MIME type detected, using ${finalMimeType}`);
+                // Use device-specific optimal formats for Whisper
+                if (isIOS) {
+                  finalMimeType = 'audio/mp4';
+                } else if (isMobile) {
+                  finalMimeType = 'audio/webm';
+                } else {
+                  finalMimeType = 'audio/webm';
+                }
+                console.log(`Empty MIME type detected, using ${finalMimeType} for Whisper compatibility`);
+              }
+              
+              // Ensure format is optimal for current platform
+              if (isIOS && !finalMimeType.includes('mp4') && !finalMimeType.includes('m4a')) {
+                // iOS recordings work best with mp4/m4a format for Whisper
+                finalMimeType = 'audio/mp4';
+                console.log(`Optimizing iOS recording format to ${finalMimeType} for Whisper compatibility`);
+              } else if (isMobile && !isIOS && !finalMimeType.includes('webm')) {
+                // Android devices work best with webm for Whisper
+                finalMimeType = 'audio/webm';
+                console.log(`Optimizing Android recording format to ${finalMimeType} for Whisper compatibility`);
               }
               
               // Create the final blob with all chunks combined
@@ -838,7 +892,10 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
                 format: finalMimeType,
                 size: audioBlob.size,
                 chunkCount: chunksRef.current.length,
-                duration: recordingDuration
+                duration: recordingDuration,
+                isIOS,
+                isMobile,
+                originalFormat: recordingFormat
               });
               
               // If recording is too large, log a warning

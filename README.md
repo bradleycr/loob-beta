@@ -2,6 +2,10 @@
 
 ![Loob Platform](Looblabs.png)
 
+## Loob
+
+Loob is a knowledge companion platform that helps you integrate your digital and real-world experiences, focusing on enhanced memory and social context across Burning Man camps and events.
+
 ## Vision
 
 Loob is an in dev ecosystem play designed to revitalize community spaces and strengthen social resilience in a post-COVID world. By creating a first-of-its-kind post-digital lending library, we're REDUCING FRICTION for underground communities and experience designers worldwide to access, share, and manage resources.
@@ -35,6 +39,21 @@ A peer-to-peer database connecting communities with:
 - Integrated chat system with AI assistance
 - NFC integration for "PHYGITAL" interaction
 - Anonymous browsing and engagementcapabilities
+
+### Memory Bank
+Store and retrieve memories from your digital life
+
+### Burn Camp Profiles
+Connect with theme camps and track your Burn journey
+
+### Profile Management
+Manage your profile with discoveries, memories, and camp connections
+
+### Daily Dumps & Quests
+Record your daily thoughts and get personalized quests
+
+### Omi Pod Integration
+Universal Pod memories accessible to all Loob users
 
 ## Technology Stack
 
@@ -248,4 +267,72 @@ Built with 💜 for underground communities worldwide
 ## 🛡️ License
 Loob will be potentially licensed under the **GNU Affero General Public License (AGPL-3.0)**. Any modifications or forks **must also be open-source** and released under the same license.  NOTE: License TBA!
 Read the full license [here](LICENSE). 
+
+## Omi Pod Integration
+
+Loob integrates with Omi devices to store and display Pod memories. These memories are universal and accessible to all Loob users.
+
+### Webhook Setup
+
+The Omi webhook endpoint is available at:
+```
+https://www.loob.life/api/omi-webhook
+```
+
+This endpoint accepts POST requests with the Omi memory payload and stores them in the Memory Bank.
+
+### Memory Format
+
+The webhook accepts the complete Omi memory format:
+
+```json
+{
+  "id": 42,
+  "created_at": "2024-07-22T23:59:45.910559+00:00",
+  "started_at": "2024-07-21T22:34:43.384323+00:00",
+  "finished_at": "2024-07-21T22:35:43.384323+00:00",
+  "transcript_segments": [
+    {
+      "text": "Segment text",
+      "speaker": "SPEAKER_00",
+      "speakerId": 0,
+      "is_user": false,
+      "start": 10.0,
+      "end": 20.0
+    }
+  ],
+  "structured": {
+    "title": "Conversation Title",
+    "overview": "Brief overview...",
+    "emoji": "🗣️",
+    "category": "personal",
+    "action_items": [
+      {
+        "description": "Action item description",
+        "completed": false
+      }
+    ],
+    "events": []
+  }
+}
+```
+
+### Features
+
+- **Universal Pod Memories**: All Omi memories are visible to all users in the Pod Memories tab
+- **Rich Conversation Display**: Speaker information is rendered with proper formatting
+- **Structured Data**: Title, emoji, and action items are extracted and displayed
+- **Action Items**: Original action items from the Omi API are preserved and displayed
+
+### Profile Page
+
+The Profile page is designed to enhance your Burn experience:
+
+- **My Camps**: Manage your Burn theme camps and art car connections
+- **Recent Discoveries**: Track your latest experiences and found art
+- **Memory Bank Access**: Quick access to your personal and universal Pod memories
+- **Companion Management**: Connect with your knowledge companions
+- **Omi Pod Integration**: Connect your Omi device to store conversation memories
+
+The design embraces the Playa aesthetic with a dust-overlay effect, Burn-themed gradients, and cross-platform responsiveness for both desktop and mobile experiences.
 

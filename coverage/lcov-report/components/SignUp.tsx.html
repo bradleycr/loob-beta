@@ -23,16 +23,16 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">7.04% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/71</span>
+                <span class='fraction'>5/71</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/47</span>
+                <span class='fraction'>0/48</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">7.46% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/67</span>
+                <span class='fraction'>5/67</span>
             </div>
         
             
@@ -314,20 +314,18 @@
 <a name='L249'></a><a href='#L249'>249</a>
 <a name='L250'></a><a href='#L250'>250</a>
 <a name='L251'></a><a href='#L251'>251</a>
-<a name='L252'></a><a href='#L252'>252</a>
-<a name='L253'></a><a href='#L253'>253</a>
-<a name='L254'></a><a href='#L254'>254</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L252'></a><a href='#L252'>252</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -495,8 +493,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -511,7 +507,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -568,19 +564,19 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { useState } from <span class="cstat-no" title="statement not covered" >'react';</span>
-import { useGlobalState } from <span class="cstat-no" title="statement not covered" >'./GlobalStateContext';</span>
-import <span class="cstat-no" title="statement not covered" >'./SignUp.css'; // Import the new CSS file</span>
+import React, { useState } from 'react';
+import { useGlobalState } from './GlobalStateContext';
+import './SignUp.css'; // Import the new CSS file
 &nbsp;
 interface LoobrarySignUpProps {
   onBack: () =&gt; void;
   onExplore: () =&gt; void;
 }
 &nbsp;
-const LoobrarySignUp: React.FC&lt;LoobrarySignUpProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({</span> onBack, onExplore }) =&gt; {</span>
+const LoobrarySignUp: React.FC&lt;LoobrarySignUpProps&gt; = <span class="fstat-no" title="function not covered" >({</span> onBack, onExplore }) =&gt; {
   const { setUserState } = <span class="cstat-no" title="statement not covered" >useGlobalState();</span>
   const [currentPhase, setCurrentPhase] = <span class="cstat-no" title="statement not covered" >useState(1); /</span>/ Tracks current phase of the form
   const [formData, setFormData] = <span class="cstat-no" title="statement not covered" >useState({</span>
@@ -710,118 +706,116 @@ const LoobrarySignUp: React.FC&lt;LoobrarySignUpProps&gt; = <span class="cstat-n
     }
   };
 &nbsp;
-  // Render Phase 1: Create Pseudonym and Password
-  const renderPhase1 = () =&gt; (
-    &lt;&gt;
-      &lt;h2 className="title"&gt;Create a Loob Account&lt;/h2&gt;
-      &lt;form&gt;
-        &lt;input
-          type="text"
-          name="pseudonym"
-          placeholder="Enter a pseudonym"
-          aria-label="Pseudonym"
-          value={formData.pseudonym}
-          onChange={handleInputChange}
-          required
-          className="inputField"
-        /&gt;
-        &lt;input
-          type="password"
-          name="password"
-          placeholder="Enter a password"
-          aria-label="Password"
-          value={formData.password}
-          onChange={handleInputChange}
-          required
-          className="inputField"
-        /&gt;
-        {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; &lt;</span>p className="error"&gt;{error}&lt;/p&gt;}
-        &lt;button type="button" onClick={handleNext} className="actionButton"&gt;
-          Next
-        &lt;/button&gt;
-      &lt;/form&gt;
-    &lt;/&gt;
-  );
-&nbsp;
-  // Render Phase 2: Email and Phone Number
-  const renderPhase2 = () =&gt; (
-    &lt;&gt;
-      &lt;h2 className="title"&gt;Contact Info&lt;/h2&gt;
-      &lt;p className="description"&gt;Email so we can contact you about your Loobrary card. Phone number if you want to join our Telegram group.&lt;/p&gt;
-      &lt;form onSubmit={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; <span class="cstat-no" title="statement not covered" >e.preventDefault()}&gt;</span>
-        &lt;input
-          type="email"
-          name="email"
-          placeholder="Enter an email"
-          aria-label="Email"
-          value={formData.email}
-          onChange={handleInputChange}
-          required
-          disabled={isSubmitting}
-          className="inputField"
-        /&gt;
-        &lt;input
-          type="tel"
-          name="phone"
-          placeholder="Enter your phone number (optional)"
-          aria-label="Phone"
-          value={formData.phone}
-          onChange={handleInputChange}
-          disabled={isSubmitting}
-          className="inputField"
-        /&gt;
-        {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; &lt;</span>p className="error"&gt;{error}&lt;/p&gt;}
-        &lt;div className="buttonGroup"&gt;
-          &lt;button
-            type="button"
-            onClick={handlePreviousPhase}
-            disabled={isSubmitting}
-            className="actionButton secondary"
-          &gt;
-            Back
-          &lt;/button&gt;
-          &lt;button
-            type="button"
-            onClick={handleNext}
-            disabled={isSubmitting}
-            className="actionButton"
-          &gt;
-            {isSubmitting ? 'Creating Account...' : 'Submit'}
-          &lt;/button&gt;
-        &lt;/div&gt;
-      &lt;/form&gt;
-    &lt;/&gt;
-  );
-&nbsp;
-  // Render Phase 3: Thank You Page
-  const renderPhase3 = () =&gt; (
-    &lt;div className="finalPhase"&gt;
-      &lt;h2 className="mainTitle"&gt;Thanks.&lt;/h2&gt;
-      &lt;p className="superSubtitle"&gt;Welcome to Loob. Take a look around.&lt;/p&gt;
-      &lt;button onClick={onExplore} className="actionButton"&gt;
-        Explore Loob
-      &lt;/button&gt;
-    &lt;/div&gt;
-  );
-&nbsp;
   return (
     &lt;div className="signupScreen"&gt;
-      {/* Back Button */}
-      &lt;button type="button" className="topBackButton" onClick={onBack}&gt;
-        X
-      &lt;/button&gt;
-&nbsp;
-      {/* Form Container */}
+      {/* Form Container with integrated back button in header */}
       &lt;div className="formContainer"&gt;
-        {currentPhase === 1 &amp;&amp; renderPhase1()}
-        {currentPhase === 2 &amp;&amp; renderPhase2()}
-        {currentPhase === 3 &amp;&amp; submissionSuccess &amp;&amp; renderPhase3()}
+        &lt;div className="formHeader"&gt;
+          &lt;h2 className="title"&gt;
+            {currentPhase === 1 ? "Create a Loob Account" : 
+             currentPhase === 2 ? "Contact Info" : 
+             "Thanks"}
+          &lt;/h2&gt;
+          &lt;button 
+            type="button" 
+            className="backButton" 
+            onClick={onBack}
+            aria-label="Go back to login screen"
+          &gt;
+            &lt;svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"&gt;
+              &lt;path d="M6 18L18 6M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/&gt;
+            &lt;/svg&gt;
+          &lt;/button&gt;
+        &lt;/div&gt;
+&nbsp;
+        {<span class="branch-0 cbranch-no" title="branch not covered" >currentPhase === 1 &amp;&amp; (</span>
+          &lt;form&gt;
+            &lt;input
+              type="text"
+              name="pseudonym"
+              placeholder="Enter a pseudonym"
+              aria-label="Pseudonym"
+              value={formData.pseudonym}
+              onChange={handleInputChange}
+              required
+              className="inputField"
+            /&gt;
+            &lt;input
+              type="password"
+              name="password"
+              placeholder="Enter a password"
+              aria-label="Password"
+              value={formData.password}
+              onChange={handleInputChange}
+              required
+              className="inputField"
+            /&gt;
+            {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; &lt;</span>p className="error"&gt;{error}&lt;/p&gt;}
+            &lt;button type="button" onClick={handleNext} className="actionButton"&gt;
+              Next
+            &lt;/button&gt;
+          &lt;/form&gt;
+        )}
+        
+        {<span class="branch-0 cbranch-no" title="branch not covered" >currentPhase === 2 &amp;&amp; (</span>
+          &lt;form onSubmit={<span class="fstat-no" title="function not covered" >(e</span>) =&gt; <span class="cstat-no" title="statement not covered" >e.preventDefault()}&gt;</span>
+            &lt;input
+              type="email"
+              name="email"
+              placeholder="Enter an email"
+              aria-label="Email"
+              value={formData.email}
+              onChange={handleInputChange}
+              required
+              disabled={isSubmitting}
+              className="inputField"
+            /&gt;
+            &lt;input
+              type="tel"
+              name="phone"
+              placeholder="Enter your phone number (optional)"
+              aria-label="Phone"
+              value={formData.phone}
+              onChange={handleInputChange}
+              disabled={isSubmitting}
+              className="inputField"
+            /&gt;
+            {<span class="branch-0 cbranch-no" title="branch not covered" >error &amp;&amp; &lt;</span>p className="error"&gt;{error}&lt;/p&gt;}
+            &lt;div className="buttonGroup"&gt;
+              &lt;button
+                type="button"
+                onClick={handlePreviousPhase}
+                disabled={isSubmitting}
+                className="actionButton secondary"
+              &gt;
+                Back
+              &lt;/button&gt;
+              &lt;button
+                type="button"
+                onClick={handleNext}
+                disabled={isSubmitting}
+                className="actionButton"
+              &gt;
+                {isSubmitting ? 'Creating Account...' : 'Submit'}
+              &lt;/button&gt;
+            &lt;/div&gt;
+          &lt;/form&gt;
+        )}
+        
+        {currentPhase === 3 &amp;&amp; submissionSuccess &amp;&amp; (
+          &lt;div className="finalPhase"&gt;
+            &lt;h2 className="mainTitle"&gt;Thanks.&lt;/h2&gt;
+            &lt;button onClick={onExplore} className="actionButton"&gt;
+              Explore Loob
+            &lt;/button&gt;
+          &lt;/div&gt;
+        )}
       &lt;/div&gt;
     &lt;/div&gt;
   );
 };
 &nbsp;
-<span class="cstat-no" title="statement not covered" >export default <span class="cstat-no" title="statement not covered" >L</span>oobrarySignUp;</span>
+<span class="cstat-no" title="statement not covered" >export default L</span>oobrarySignUp;
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -829,7 +823,7 @@ const LoobrarySignUp: React.FC&lt;LoobrarySignUpProps&gt; = <span class="cstat-n
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T07:42:08.402Z
+                at 2025-03-24T11:14:51.778Z
             </div>
         <script src="../prettify.js"></script>
         <script>

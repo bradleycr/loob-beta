@@ -138,30 +138,43 @@ export async function POST(req: NextRequest) {
       }, { status: 413 });
     }
     
-    // Determine file type and extension
-    // First use the file's actual type, then fallback to form data mimeType, then guess based on device
-    let fileType = audioFile.type || mimeType || (isIOS ? 'audio/mp4' : 'audio/webm');
+    // Enhance file extension detection with better format detection
+    let fileType = audioFile.type || mimeType || '';
     
-    // iOS sometimes sends audio with video MIME types
-    if (isIOS && fileType.includes('video/mp4')) {
-      console.log('⚠️ Converting iOS video/mp4 to audio/mp4');
-      fileType = 'audio/mp4';
+    // For empty or unknown types, try to detect from file name
+    if (!fileType || fileType === 'application/octet-stream') {
+      if (audioFile.name) {
+        const nameParts = audioFile.name.split('.');
+        if (nameParts.length > 1) {
+          const ext = nameParts.pop()?.toLowerCase();
+          if (ext === 'webm') fileType = 'audio/webm';
+          else if (ext === 'm4a') fileType = 'audio/mp4';
+          else if (ext === 'mp3') fileType = 'audio/mpeg';
+          else if (ext === 'wav') fileType = 'audio/wav';
+          else if (ext === 'ogg') fileType = 'audio/ogg';
+          
+          console.log(`Inferred file type ${fileType} from filename extension`);
+        }
+      }
     }
     
-    // Get the file extension
-    const extension = getFileExtension(fileType);
-    
-    if (!extension) {
-      console.error(`❌ Unsupported file type: ${fileType}`);
-      return NextResponse.json({ error: 'Unsupported file type' }, { status: 415 });
+    // Still no type? Use device info to determine
+    if (!fileType || fileType === 'application/octet-stream') {
+      if (isIOS) {
+        fileType = 'audio/mp4';
+        console.log('Defaulting to audio/mp4 for iOS device with unknown type');
+      } else if (isMobileDevice) {
+        fileType = 'audio/webm';
+        console.log('Defaulting to audio/webm for mobile device with unknown type');
+      } else {
+        fileType = 'audio/webm';
+        console.log('Defaulting to audio/webm for unknown type');
+      }
     }
     
-    // Create temp directory for processing
-    const tempDir = os.tmpdir();
-    const tempFilePath = path.join(
-      tempDir, 
-      `audio-${sessionId}-${Date.now()}.${extension}`
-    );
+    // Get file extension from determined type
+    let extension = getFileExtension(fileType);
+    const tempFilePath = path.join(os.tmpdir(), `${uuidv4()}.${extension}`);
     
     // Write file to disk
     try {
@@ -226,19 +239,40 @@ export async function POST(req: NextRequest) {
       
       console.log(`Setting OpenAI request timeout to ${Math.round(fileTimeoutMs/1000)} seconds`);
       
-      // Prepare transcription options with the file stream
-      const transcriptionOptions = {
-        file: fs.createReadStream(tempFilePath),
+      // Create an OpenAI API client
+      const openai = new OpenAI({
+        apiKey: openAIKey,
+        timeout: OPENAI_TIMEOUT,
+        maxRetries: 2
+      });
+      
+      // Basic transcription options
+      const transcriptionOptions: any = {
         model: whisperModel,
-        language: 'en',
+        file: fs.createReadStream(tempFilePath),
         response_format: 'json'
       };
       
-      // Initialize the OpenAI client with proper timeout
-      const openai = new OpenAI({
-        apiKey: openAIKey,
-        timeout: timeoutInteger  // Integer timeout in milliseconds
-      });
+      // For mobile devices, explicitly set content format
+      if (isMobileDevice) {
+        try {
+          // Ensure file has proper format hint for Whisper
+          const isMP3 = fileType.includes('mp3');
+          const isM4A = fileType.includes('m4a') || fileType.includes('mp4');
+          const isWAV = fileType.includes('wav');
+          const isWEBM = fileType.includes('webm');
+          
+          // Add specific format hints for Whisper API
+          if (isMP3) transcriptionOptions.content_type = 'audio/mp3';
+          else if (isM4A || isIOS) transcriptionOptions.content_type = 'audio/mp4';
+          else if (isWAV) transcriptionOptions.content_type = 'audio/wav';
+          else if (isWEBM) transcriptionOptions.content_type = 'audio/webm';
+          
+          console.log(`Adding content_type hint for Whisper API: ${transcriptionOptions.content_type}`);
+        } catch (e) {
+          console.warn('Error adding content type hint:', e);
+        }
+      }
       
       try {
         // Direct API call, relying on the client's built-in timeout mechanism

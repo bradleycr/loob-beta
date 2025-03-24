@@ -89,13 +89,18 @@ export async function GET(req: Request) {
 
     const messagesCollection = await astraDb.collection("messages");
     
+    // Use find with options object instead of chaining limit
+    const findOptions = {
+      limit: 100 // Default limit to 100 records
+    };
+    
     // Use find to get all matching documents
     const cursor = messagesCollection.find({
       $and: [
         { userId }, // Match the specific userId
         { type: "daily_dump" } // Only get daily dumps
       ]
-    });
+    }, findOptions);
 
     // Get all documents and sort in memory
     const dumps = await cursor.toArray();

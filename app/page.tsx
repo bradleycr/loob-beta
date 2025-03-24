@@ -49,6 +49,11 @@ const LoobricateProfile = dynamic(() => import('../components/LoobricateProfile'
   loading: () => <LoadingComponent name="Loobricate Profile" />
 });
 
+const MemoryBank = dynamic(() => import('../components/MemoryBank').then(mod => ({ default: mod.MemoryBank })), {
+  ssr: false,
+  loading: () => <LoadingComponent name="Memory Bank" />
+});
+
 const CompanionSelection = dynamic(() => import('../components/CompanionSelection').then(mod => ({ default: mod.CompanionSelection })), {
   ssr: false,
   loading: () => <LoadingComponent name="Companion Selection" />
@@ -64,7 +69,7 @@ const VenueProfile = dynamic(() => import('../components/VenueProfile').then(mod
   loading: () => <LoadingComponent name="Venue Profile" />
 });
 
-export type ViewType = 'Profile' | 'Map' | 'Chat' | 'NFCReader' | 'AddEntry' | 'LoobricateProfile' | 'EditEntry';
+export type ViewType = 'Profile' | 'Map' | 'Chat' | 'NFCReader' | 'AddEntry' | 'LoobricateProfile' | 'EditEntry' | 'MemoryBank';
 
 const PageContent = () => {
   const [mounted, setMounted] = useState(false);
@@ -195,6 +200,15 @@ const PageContent = () => {
             />
           </div>
         ) : null;
+      case 'MemoryBank':
+        return (
+          <div className="memory-bank-container scroll-enabled">
+            <MemoryBank 
+              onClose={() => setView('Profile')}
+              setView={setView}
+            />
+          </div>
+        );
       default:
         return (
           <div className="profile-container scroll-enabled">

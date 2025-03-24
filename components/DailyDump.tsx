@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useGlobalState } from './GlobalStateContext';
-import { DailyDumpArchive } from './DailyDumpArchive';
+import { MemoryBank } from './MemoryBank';
 import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
 
 interface DailyDumpProps {
@@ -26,7 +26,7 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showArchive, setShowArchive] = useState(false);
+  const [showMemoryBank, setShowMemoryBank] = useState(false);
   const [showImmersiveRecorder, setShowImmersiveRecorder] = useState(false);
 
   useEffect(() => {
@@ -39,8 +39,16 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
   if (!isOpen) return null;
 
   // Show archive if requested
-  if (showArchive) {
-    return <DailyDumpArchive onClose={() => setShowArchive(false)} />;
+  if (showMemoryBank) {
+    return <MemoryBank 
+      onClose={() => setShowMemoryBank(false)} 
+      setView={(view: string) => {
+        setShowMemoryBank(false);
+        if (onClose) onClose();
+        // Assume parent has access to global navigation
+        window.dispatchEvent(new CustomEvent('setView', { detail: { view } }));
+      }} 
+    />;
   }
   
   // Show immersive recorder if active
@@ -147,11 +155,11 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
           </h2>
           <div className="header-buttons">
             <button
-              aria-label="view archive"
+              aria-label="view memory bank"
               className="btn-secondary"
-              onClick={() => setShowArchive(true)}
+              onClick={() => setShowMemoryBank(true)}
             >
-              View Archive
+              View Memory Bank
             </button>
             <button
               aria-label="close"
@@ -162,86 +170,84 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
             </button>
           </div>
         </div>
-        <div className="settings-content">
-          <div className="welcome-message mb-6 text-gray-200">
-            <p className="mb-2">
-              Welcome to your personal thought space! This is a safe place designed for you to unload whatever's on your mind today.
-            </p>
-            <p>
-              Think of it as your digital journal - a place to capture your thoughts, feelings, and experiences. 
-              By sharing, you help your companions understand you better, enabling them to grow and evolve alongside you.
-            </p>
-          </div>
 
-          {isRecording && (
-            <div 
-              role="status" 
-              aria-label="recording status"
-              className="processing-message"
-            >
-              Recording in progress...
-            </div>
-          )}
-          {isProcessing && (
-            <div 
-              role="status" 
-              aria-label="processing status"
-              className="processing-message"
-            >
-              Processing audio...
-            </div>
-          )}
-          <div className="audio-section">
-            <div className="audio-controls-wrapper">
-              {/* Single audio recording button that opens the immersive recorder */}
-              <button 
-                onClick={() => setShowImmersiveRecorder(true)}
-                className="audio-recorder-button"
-                aria-label="Record voice message"
+        <div className="modal-body">
+          {saveSuccess ? (
+            <div className="success-container">
+              <div className="success-icon">✓</div>
+              <p className="success-message">Your thoughts have been saved!</p>
+              <button
+                onClick={() => {
+                  setSaveSuccess(false);
+                  if (onDumpComplete) onDumpComplete();
+                }}
+                className="btn-primary"
               >
-                <div className="audio-button-content">
-                  <svg 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    viewBox="0 0 24 24" 
-                    fill="currentColor" 
-                    className="w-6 h-6"
-                  >
-                    <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-                    <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-                  </svg>
-                  <span className="ml-2">Record Your Thoughts</span>
-                </div>
+                Close
               </button>
             </div>
-          </div>
-          <div className="form-group">
-            <textarea
-              aria-label="dump text"
-              className="form-control"
-              placeholder="What's on your mind?"
-              value={dumpText}
-              onChange={(e) => setDumpText(e.target.value)}
-              maxLength={2000}
-            />
-            <div role="status" className="character-count" aria-live="polite">
-              {dumpText.length}/2000 characters
-            </div>
-          </div>
-          {error && (
-            <div role="alert" className="error-message">
-              {error}
-            </div>
+          ) : (
+            <>
+              <div className="audio-section">
+                <div className="audio-controls-wrapper">
+                  {/* Single audio recording button that opens the immersive recorder */}
+                  <button 
+                    onClick={() => setShowImmersiveRecorder(true)}
+                    className="audio-recorder-button"
+                    aria-label="Record voice message"
+                  >
+                    <div className="audio-button-content">
+                      <svg 
+                        xmlns="http://www.w3.org/2000/svg" 
+                        viewBox="0 0 24 24" 
+                        fill="currentColor" 
+                        className="w-6 h-6"
+                      >
+                        <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+                        <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
+                      </svg>
+                      <span className="ml-2">Record Your Thoughts</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+              <div className="form-group">
+                <textarea
+                  aria-label="dump text"
+                  className="form-control"
+                  placeholder="What's on your mind?"
+                  value={dumpText}
+                  onChange={(e) => setDumpText(e.target.value)}
+                  maxLength={2000}
+                />
+                <div role="status" className="character-count" aria-live="polite">
+                  {dumpText.length}/2000 characters
+                </div>
+              </div>
+              {error && (
+                <div role="alert" className="error-message">
+                  {error}
+                </div>
+              )}
+              <div className="button-container">
+                <button
+                  aria-label="save"
+                  className="btn-primary"
+                  onClick={handleSave}
+                  disabled={!dumpText.trim() || isSaving}
+                >
+                  {isSaving ? "Saving..." : "Save"}
+                </button>
+                <button
+                  aria-label="cancel"
+                  className="btn-secondary"
+                  onClick={onClose}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
           )}
-          <div className="button-group">
-            <button
-              aria-label="save dump"
-              className="btn-accent"
-              onClick={handleSave}
-              disabled={isSaving || !dumpText.trim()}
-            >
-              {isSaving ? 'Saving...' : 'Save Dump'}
-            </button>
-          </div>
         </div>
       </div>
       

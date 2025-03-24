@@ -527,245 +527,399 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       <section className="profile-header">
         <div className="profile-header-content">
           <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
+          <p className="text-sm text-center text-gray-300 mb-4">
+            {user.isAnonymous 
+              ? 'Viewing as guest' 
+              : `Loobricating since ${hasLoadedInitialData ? new Date(user.createdAt || Date.now()).toLocaleDateString() : '...'}`
+            }
+          </p>
           
-          {/* Connected Loobricates */}
-          <div className="connected-loobricates-container">
-            <h2 className="section-title">Connected Loobricates</h2>
-            <div className="loobricates-grid">
-              {connectedLoobricates.map((loobricate) => (
-                <div
-                  key={loobricate.id}
-                  className="loobricate-card"
-                  onClick={() => handleLoobricateClick(loobricate)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      handleLoobricateClick(loobricate);
-                    }
-                  }}
-                  aria-label={`View ${loobricate.name} profile`}
-                >
-                  <div className="loobricate-avatar">
-                    {loobricate.profilePhoto ? (
-                      <img 
-                        src={loobricate.profilePhoto} 
-                        alt={loobricate.name} 
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="loobricate-avatar-placeholder">
-                        {loobricate.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="loobricate-name">
-                    {loobricate.name}
-                    {loobricate.admins && 
-                     Array.isArray(loobricate.admins) && 
-                     user.userId && 
-                     loobricate.admins.some(adminId => adminId === user.userId) && (
-                      <span className="admin-badge">Admin</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {connectedLoobricates.length === 0 && (
-                <div className="empty-loobricates">
-                  <p>No connected loobricates yet</p>
-                  <button 
-                    className="add-loobricate-btn"
-                    onClick={() => setView('AddEntry')}
-                  >
-                    <FaPlus /> Add Your First Loobricate
-                  </button>
-                </div>
-              )}
-            </div>
+          {/* Action Buttons */}
+          <div className="buttons-container">
+            <button 
+              className="daily-dump-button"
+              onClick={() => setShowDailyDumpModal(true)}
+              disabled={isLoading}
+            >
+              Unload Your Mind
+            </button>
+            <button 
+              className="daily-quest-button"
+              onClick={() => setShowDailyQuestModal(true)}
+              disabled={isLoading || hasDumpedToday}
+            >
+              Daily Quest {hasDumpedToday ? '(Completed)' : ''}
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Main Content Area */}
-      <div className="profile-content-container">
-        <section className="recent-discoveries-section">
-          <h2 className="section-title">Recent Discoveries</h2>
-          {recentDiscoveries.length > 0 ? (
-            <div className="discoveries-list">
-              {recentDiscoveries.map((discovery) => (
-                <div key={discovery.id} className="discovery-card">
-                  <div className="discovery-content">
-                    <h3>{discovery.title}</h3>
-                    <p className="discovery-date">
-                      {new Date(discovery.dateVisited).toLocaleDateString()}
-                    </p>
+      {/* Main Content - 2-column layout on larger screens */}
+      <div className="profile-content-container md:grid md:grid-cols-3 md:gap-4 p-4">
+        {/* Column 1: Camps & Loobricates */}
+        <div className="md:col-span-2 space-y-6">
+          {/* My Camps Section */}
+          <section className="profile-section">
+            <h2 className="section-title flex items-center gap-2">
+              <span>👥</span> My Camps
+            </h2>
+            
+            {/* Camps list */}
+            <div className="loobricates-grid">
+              {connectedLoobricates
+                .filter(loobricate => loobricate.type === 'community' || loobricate.type === 'venue')
+                .map((loobricate) => (
+                  <div
+                    key={loobricate.id}
+                    className="loobricate-card"
+                    onClick={() => handleLoobricateClick(loobricate)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        handleLoobricateClick(loobricate);
+                      }
+                    }}
+                    aria-label={`View ${loobricate.name} profile`}
+                  >
+                    <div className="loobricate-avatar mb-2">
+                      {loobricate.profilePhoto ? (
+                        <img 
+                          src={loobricate.profilePhoto} 
+                          alt={loobricate.name} 
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="loobricate-avatar-placeholder">
+                          {loobricate.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                    <div className="loobricate-name">
+                      {loobricate.name}
+                      {loobricate.admins && 
+                       Array.isArray(loobricate.admins) && 
+                       user.userId && 
+                       loobricate.admins.some(adminId => adminId === user.userId) && (
+                        <span className="admin-badge">Admin</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-400 mt-1 text-center">
+                      {loobricate.type === 'community' ? 'Community' : 'Venue'}
+                    </div>
                   </div>
-                  <div className="discovery-actions">
-                    <button 
-                      className="action-btn map-btn"
-                      onClick={() => toggleView && toggleView("Map")}
-                      aria-label="View on map"
-                    >
-                      <FaMapMarkerAlt /> Map
-                    </button>
-                  </div>
+                ))}
+                
+              {/* Add new camp button */}
+              <div 
+                className="loobricate-card add-card"
+                onClick={() => setView('AddEntry')}
+                role="button"
+                tabIndex={0}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    setView('AddEntry');
+                  }
+                }}
+              >
+                <div className="add-icon text-2xl mb-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
                 </div>
-              ))}
+                <div className="font-medium">Add Camp</div>
+                <div className="text-xs text-gray-400 mt-1">Join or create a community</div>
+              </div>
             </div>
-          ) : (
-            <div className="empty-state">
-              <p>You have no recent discoveries yet.</p>
-              <button 
-                className="explore-btn"
-                onClick={() => toggleView && toggleView("Map")}
-              >
-                Explore Map
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Entries Section */}
-        <section className="entries-section">
-          <div className="section-header">
-            <h2 className="section-title">Your Entries</h2>
-            <div className="filter-controls">
-              <button
-                onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-                className="sort-control"
-                aria-label="Toggle sort order"
-              >
-                <FaSort /> {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
-              </button>
-              <div className="filter-dropdown">
+          </section>
+          
+          {/* Recent Discoveries Section */}
+          <section className="profile-section">
+            <h2 className="section-title flex items-center gap-2">
+              <span>✨</span> Recent Discoveries
+            </h2>
+            
+            {recentDiscoveries && recentDiscoveries.length > 0 ? (
+              <div className="discoveries-grid">
+                {recentDiscoveries.map((discovery, index) => (
+                  <div key={index} className="discovery-card">
+                    <div className="discovery-title">
+                      {discovery.title || discovery.name || 'Unnamed Discovery'}
+                    </div>
+                    <div className="discovery-type text-xs text-gray-400 mb-2">
+                      {discovery.type || 'Location'}
+                    </div>
+                    <div className="discovery-description text-sm text-gray-300">
+                      {discovery.description || 'No description available'}
+                    </div>
+                    <div className="discovery-date text-xs text-gray-500 mt-2">
+                      Discovered: {new Date(discovery.discoveredAt || discovery.createdAt || Date.now()).toLocaleDateString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-discoveries">
+                <p className="text-gray-400">No discoveries yet</p>
+                <p className="text-sm text-gray-500 mt-2">
+                  Explore to discover amazing communities, art, and events!
+                </p>
+                <button 
+                  className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                  onClick={() => setView('Map')}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg> 
+                  Explore Map
+                </button>
+              </div>
+            )}
+          </section>
+          
+          {/* User Entries / Offerings Section */}
+          <section className="profile-section">
+            <div className="section-header flex justify-between items-center mb-4">
+              <h2 className="section-title flex items-center gap-2">
+                <span>🔄</span> My Offerings
+              </h2>
+              <div className="entry-controls flex gap-2">
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
-                  className="filter-select"
-                  aria-label="Filter by type"
+                  className="filter-select bg-gray-800 text-white rounded px-2 py-1 text-sm border border-gray-700"
                 >
                   <option value="all">All Types</option>
-                  <option value="venue">Venues</option>
-                  <option value="talent">Talent</option>
                   <option value="gear">Gear</option>
+                  <option value="venue">Venue</option>
+                  <option value="talent">Talent</option>
                 </select>
-                <FaFilter className="filter-icon" />
+                <button
+                  onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
+                  className="sort-button flex items-center bg-gray-800 hover:bg-gray-700 text-white rounded px-2 py-1 text-sm border border-gray-700"
+                >
+                  <FaSort className="mr-1" />
+                  {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
+                </button>
               </div>
             </div>
-          </div>
 
-          {isEntriesLoading ? (
-            <div className="loading-state">
-              <div className="loading-spinner"></div>
-              <p>Loading entries...</p>
-            </div>
-          ) : getFilteredAndSortedEntries().length > 0 ? (
-            <div className="entries-grid">
-              {getFilteredAndSortedEntries().map((entry) => (
-                <div key={entry.id} className="entry-card">
-                  <div className="entry-header">
-                    <div className="entry-type-badge">{entry.offeringType}</div>
-                    <button
-                      className="edit-btn"
-                      onClick={() => {
-                        setEditingEntry(entry);
-                        setIsEditModalOpen(true);
-                      }}
-                      aria-label={`Edit ${entry.title}`}
-                    >
-                      <FaEdit />
-                    </button>
-                  </div>
-                  
-                  {entry.photos && entry.photos.length > 0 ? (
-                    <div className="entry-image">
-                      <img src={entry.photos[0]} alt={entry.title} />
-                    </div>
-                  ) : (
-                    <div className="entry-image-placeholder">
-                      <FaImage />
-                    </div>
-                  )}
-                  
-                  <div className="entry-details">
-                    <h3 className="entry-title">{entry.title}</h3>
-                    <p className="entry-description">{entry.description}</p>
-                    
-                    {entry.location && (
-                      <div className="entry-location">
-                        <FaMapMarkerAlt />
-                        <span>
-                          {typeof entry.location === 'string' 
-                            ? entry.location 
-                            : `${entry.location.lat.toFixed(4)}, ${entry.location.lon.toFixed(4)}`}
-                        </span>
+            {/* Entries list */}
+            {isEntriesLoading ? (
+              <div className="loading-container py-8 flex justify-center">
+                <div className="loading-spinner"></div>
+              </div>
+            ) : entries.length > 0 ? (
+              <div className="entries-grid">
+                {entries
+                  .filter(entry => filterType === 'all' || entry.offeringType === filterType)
+                  .sort((a, b) => {
+                    const dateA = new Date(a.createdAt).getTime();
+                    const dateB = new Date(b.createdAt).getTime();
+                    return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+                  })
+                  .map(entry => (
+                    <div key={entry.id} className="entry-card">
+                      <div className="entry-header flex justify-between items-start">
+                        <div>
+                          <h3 className="entry-title mb-1">{entry.title}</h3>
+                          <span className="entry-type-badge">
+                            {entry.offeringType}
+                          </span>
+                        </div>
+                        <button
+                          className="edit-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingEntry(entry);
+                            setIsEditModalOpen(true);
+                          }}
+                          aria-label="Edit entry"
+                        >
+                          <FaEdit />
+                        </button>
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="empty-state">
-              <p>You haven't created any entries yet.</p>
+                      
+                      <div className="entry-image">
+                        {entry.photos && entry.photos.length > 0 ? (
+                          <img
+                            src={entry.photos[0]}
+                            alt={entry.title}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
+                            <FaImage className="text-3xl text-gray-600" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="entry-details p-3">
+                        <p className="entry-description text-sm text-gray-300 line-clamp-2">
+                          {entry.description}
+                        </p>
+                        {entry.location && (
+                          <div className="entry-location mt-2">
+                            <FaMapMarkerAlt className="mr-1" />
+                            <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <div className="empty-offerings">
+                <p className="text-gray-400">No offerings yet</p>
+                <p className="text-sm text-gray-500 mt-2">
+                  Share your skills, gear, or venues with the community!
+                </p>
+                <button 
+                  className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                  onClick={() => setView('AddEntry')}
+                >
+                  <FaPlus className="inline mr-2" /> Add Offering
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+        
+        {/* Column 2: Memory Access & Integrations */}
+        <div className="mt-6 md:mt-0">
+          {/* Memory Bank Access */}
+          <section className="memory-bank-section profile-section mb-6">
+            <h2 className="section-title flex items-center gap-2">
+              <span>🧠</span> Memory Access
+            </h2>
+            
+            <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
+              <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
+              
               <button 
-                className="add-entry-btn"
-                onClick={() => setView('AddEntry')}
+                onClick={() => setView('MemoryBank')}
+                className="w-full text-center py-3 px-4 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium mb-3 transition-colors"
               >
-                <FaPlus /> Create Your First Entry
+                View Memory Bank
               </button>
+              
+              <p className="text-xs text-gray-400">
+                Your Memory Bank contains your personal thoughts, discoveries, and shared pod memories.
+              </p>
             </div>
-          )}
-        </section>
-      </div>
-
-      {/* Floating Companion Interaction Bar */}
-      <div className="companion-interaction-bar" role="complementary" aria-label="Companion interaction">
-        <div className="companion-interaction-content">
-          <div className="interaction-info">
-            <h3>Share With Your Companions</h3>
-            <p>Help your companions understand you better</p>
-          </div>
-          <div className="interaction-actions">
-            <button 
-              className="dump-btn"
-              onClick={() => setShowDailyDumpModal(true)}
-              aria-label="Share thoughts with companions"
-            >
-              Unload Your Mind
-            </button>
+            
+            <div className="memory-stats grid grid-cols-2 gap-3">
+              <div className="stat-card">
+                <div className="stat-value text-xl font-bold text-gray-200">
+                  {entries.length}
+                </div>
+                <div className="stat-label text-xs text-gray-400">
+                  Memories Stored
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-value text-xl font-bold text-gray-200">
+                  {recentDiscoveries.length}
+                </div>
+                <div className="stat-label text-xs text-gray-400">
+                  Recent Discoveries
+                </div>
+              </div>
+            </div>
+          </section>
+          
+          {/* Companion Information Section */}
+          <section className="companions-section profile-section mb-6">
+            <h2 className="section-title flex items-center gap-2">
+              <span>👤</span> Companions
+            </h2>
+            
+            <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
+              <p className="text-gray-300 mb-2">Your companions can access your shared memories and help guide your journey.</p>
+              <p className="text-xs text-gray-400">
+                Companions can assist with discovery, memory organization, and more.
+              </p>
+            </div>
             
             <button 
-              className={`quest-btn ${!hasDumpedToday ? 'disabled' : ''}`}
-              onClick={() => hasDumpedToday && setShowDailyQuestModal(true)}
-              disabled={!hasDumpedToday}
-              aria-label="View daily quest"
-              title={!hasDumpedToday ? "You need to share your thoughts first" : "View your daily quest"}
+              onClick={() => setView('Companions')}
+              className="w-full text-center py-2 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
             >
-              Daily Quest
-              {!hasDumpedToday && <span className="quest-tooltip">Share thoughts first</span>}
+              Manage Companions
             </button>
-          </div>
+          </section>
+          
+          {/* Omi Integration Section - Compact Version */}
+          <section className="omi-integration-section profile-section">
+            <div className="flex justify-between items-center mb-2">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <span>🎙️</span> Omi Integration
+              </h2>
+              <button 
+                className="text-gray-300 hover:text-gray-100 text-xs"
+                onClick={() => setShowDiscoveryHint(!showDiscoveryHint)}
+              >
+                {showDiscoveryHint ? 'Hide' : 'How to connect'}
+              </button>
+            </div>
+            
+            {showDiscoveryHint && (
+              <div className="bg-gray-800/50 p-3 rounded-lg mb-3 text-xs">
+                <ol className="list-decimal pl-4 space-y-1 text-gray-300">
+                  <li>Open Omi app → Settings → Integrations</li>
+                  <li>Select "Custom Webhook"</li>
+                  <li>Enter the webhook URL below</li>
+                </ol>
+              </div>
+            )}
+            
+            <div className="space-y-2">
+              <div className="flex">
+                <code className="flex-grow bg-gray-800/70 p-2 rounded-l text-xs font-mono overflow-x-auto whitespace-nowrap">
+                  {process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/omi-webhook` : 'https://www.loob.life/api/omi-webhook'}
+                </code>
+                <button 
+                  onClick={() => {
+                    const url = process.env.NEXT_PUBLIC_APP_URL 
+                      ? `${process.env.NEXT_PUBLIC_APP_URL}/api/omi-webhook`
+                      : 'https://www.loob.life/api/omi-webhook';
+                    
+                    navigator.clipboard.writeText(url);
+                    setErrorMessage('Webhook URL copied!');
+                    setTimeout(() => setErrorMessage(null), 2000);
+                  }}
+                  className="bg-gray-700 hover:bg-gray-600 rounded-r px-3 text-xs"
+                >
+                  Copy
+                </button>
+              </div>
+              <p className="text-xs text-gray-400">
+                Connect Omi to store pod memories in your Memory Bank.
+              </p>
+            </div>
+          </section>
         </div>
       </div>
 
-      {/* Modals */}
+      {/* Modals - Remain Unchanged */}
       {showDailyDumpModal && (
         <DailyDump 
-          isOpen={showDailyDumpModal}
-          onClose={() => setShowDailyDumpModal(false)}
+          onClose={() => setShowDailyDumpModal(false)} 
           onDumpComplete={() => {
-            setHasDumpedToday(true);
             setShowDailyDumpModal(false);
+            setHasDumpedToday(true);
+            refreshEntries();
           }}
+          isOpen={showDailyDumpModal}
         />
       )}
 
       {showDailyQuestModal && (
         <DailyQuest 
-          hasDumpedToday={hasDumpedToday}
-          onOpenDump={() => setShowDailyDumpModal(true)}
-          onClose={() => setShowDailyQuestModal(false)}
+          onClose={() => setShowDailyQuestModal(false)} 
+          isOpen={showDailyQuestModal} 
         />
       )}
 

@@ -53,12 +53,22 @@ export async function getAstraDbInstance(): Promise<AstraDB> {
 // Use the getter function internally
 export const astraDb = {
   async collection(collectionName: string) {
-    const instance = await getAstraDbInstance();
-    return instance.collection(collectionName);
+    try {
+      const instance = await getAstraDbInstance();
+      return instance.collection(collectionName);
+    } catch (error) {
+      console.error(`Error accessing collection ${collectionName}:`, error);
+      throw new Error(`Failed to access AstraDB collection: ${collectionName}`);
+    }
   },
   async createCollection(collectionName: string, options: any) {
-    const instance = await getAstraDbInstance();
-    return instance.createCollection(collectionName, options);
+    try {
+      const instance = await getAstraDbInstance();
+      return instance.createCollection(collectionName, options);
+    } catch (error) {
+      console.error(`Error creating collection ${collectionName}:`, error);
+      throw new Error(`Failed to create AstraDB collection: ${collectionName}`);
+    }
   }
 } as AstraDB;
 
