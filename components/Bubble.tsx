@@ -200,8 +200,11 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       while ((match = campCardRegex.exec(messageContent)) !== null) {
         try {
           console.log('Found camp card match:', match[1].substring(0, 100) + '...');
-          // Try to handle the old format, but don't worry if it fails
-          /* Rest of the old parsing logic */
+          // Try to parse the JSON data from the camp card
+          const campData = JSON.parse(match[1]);
+          if (campData) {
+            matches.push(campData);
+          }
         } catch (e) {
           console.error('Error parsing camp card data:', e);
         }
@@ -216,7 +219,12 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   };
 
   // Clean message content by removing camp-card tags but preserving thinking content
-  const cleanMessageContent = (messageContent: string) => {
+  const cleanMessageContent = (messageContent: string): string => {
+    if (!messageContent || typeof messageContent !== 'string') {
+      console.warn('cleanMessageContent received non-string input:', messageContent);
+      return '';
+    }
+    
     console.log('Cleaning message content, length before:', messageContent.length);
     
     // Aggressively remove all camp card data
@@ -240,19 +248,19 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     return cleaned;
   };
 
-  // Helper function to extract and render thinking content
-  const extractThinkingContent = (html: string): (string | JSX.Element)[] => {
+  // Extract thinking content for collapsible display
+  const extractThinkingContent = (html: string): string[] => {
     console.log('Extracting thinking content with showThinking:', showThinking);
     
     if (!showThinking) {
       console.log('showThinking is disabled, skipping extraction');
-      return [html];
+      return [];
     }
     
     console.log('Extracting thinking content:', html.substring(0, 100) + '...');
     
-    // Array to collect content parts (strings for regular HTML, JSX for ThinkingContent)
-    const contentParts: (string | JSX.Element)[] = [];
+    // Array to collect content parts
+    const contentParts: string[] = [];
     
     // Check if we're dealing with streaming content (incomplete tags)
     const hasOpeningTag = html.includes('<think>');
@@ -272,23 +280,14 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       // Split content at the opening <think> tag
       const parts = html.split('<think>');
       
-      // The first part is regular content
-      if (parts[0]) {
-        contentParts.push(parts[0]);
-      }
-      
       // Everything after the <think> tag is thinking content
       if (parts.length > 1) {
         const thinkingContent = parts[1].trim();
         console.log('Streaming thinking content, length:', thinkingContent.length);
         
-        contentParts.push(
-          <CollapsibleThinking 
-            key={`thinking-streaming`} 
-            content={thinkingContent}
-            isStreaming={true}
-          />
-        );
+        if (thinkingContent) {
+          contentParts.push(thinkingContent);
+        }
       }
       
       return contentParts;
@@ -296,108 +295,36 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     
     // Handle completed <think> tags
     const rawThinkPattern = /<think>([\s\S]*?)<\/think>/g;
-
-    // Debug log to see if we're finding raw think tags
-    console.log('Looking for raw <think> tags in content');
-    const hasThinkTags = hasOpeningTag && hasClosingTag;
-    if (hasThinkTags) {
-      console.log('Raw think tags found via string includes check');
-    }
-
-    if (rawThinkPattern.test(html)) {
-      console.log('Raw think tags found via regex test');
-      
-      // Reset regex state after test
-      rawThinkPattern.lastIndex = 0;
-      
-      let lastIndex = 0;
-      let match;
-      
-      while ((match = rawThinkPattern.exec(html)) !== null) {
-        // Add content before this match
-        if (match.index > lastIndex) {
-          contentParts.push(html.substring(lastIndex, match.index));
-        }
-        
-        // Add the thinking content as a CollapsibleThinking component
-        if (match[1]) {
-          const thinkingContent = match[1].trim();
-          console.log('Found raw thinking content, length:', thinkingContent.length);
-          console.log('First 50 chars of thinking content:', thinkingContent.substring(0, 50));
-          
-          contentParts.push(
-            <CollapsibleThinking 
-              key={`thinking-${contentParts.length}`} 
-              content={thinkingContent} 
-            />
-          );
-        }
-        
-        lastIndex = match.index + match[0].length;
-      }
-      
-      // Add any remaining content after the last match
-      if (lastIndex < html.length) {
-        contentParts.push(html.substring(lastIndex));
-      }
-      
-      return contentParts;
-    }
+    let match;
     
-    // Second priority: try multiple patterns for detecting thinking content in transformed HTML
-    const patterns = [
-      /\<div class="thinking-content"[^>]*>([\s\S]*?)<\/div>/g,
-      /\<div class='thinking-content'[^>]*>([\s\S]*?)<\/div>/g,
-      /\<div data-thinking="true"[^>]*>([\s\S]*?)<\/div>/g,
-      /\<details>([\s\S]*?)<\/details>/g
-    ];
-    
-    let foundMatches = false;
-    for (const pattern of patterns) {
-      let matches = Array.from(html.matchAll(pattern));
-      if (matches.length > 0) {
-        foundMatches = true;
-        let lastIndex = 0;
-        
-        matches.forEach((match, i) => {
-          // Add content before this match
-          if (match.index && match.index > lastIndex) {
-            contentParts.push(html.substring(lastIndex, match.index));
-          }
-          
-          // Add the thinking content as a CollapsibleThinking component
-          contentParts.push(
-            <CollapsibleThinking 
-              key={`thinking-${i}`} 
-              content={match[1]} 
-            />
-          );
-          
-          lastIndex = match.index! + match[0].length;
-        });
-        
-        // Add any remaining content
-        if (lastIndex < html.length) {
-          contentParts.push(html.substring(lastIndex));
+    while ((match = rawThinkPattern.exec(html)) !== null) {
+      if (match[1]) {
+        const thinkingContent = match[1].trim();
+        if (thinkingContent) {
+          contentParts.push(thinkingContent);
         }
-        
-        console.log(`Found ${matches.length} thinking sections with pattern: ${pattern}`);
-        break; // Exit the loop after finding matches
       }
     }
     
-    // If no matches were found with any pattern, return the original HTML
-    if (!foundMatches) {
-      console.warn('No thinking sections found with any pattern:', html.substring(0, 100) + '...');
+    // If nothing found with the above patterns, try these alternatives
+    if (contentParts.length === 0) {
+      const patterns = [
+        /\<div class="thinking-content"[^>]*>([\s\S]*?)<\/div>/g,
+        /\<div class='thinking-content'[^>]*>([\s\S]*?)<\/div>/g,
+        /\<div data-thinking="true"[^>]*>([\s\S]*?)<\/div>/g,
+        /\<details>([\s\S]*?)<\/details>/g
+      ];
       
-      // Last resort: check for thinking-content anywhere in the string
-      if (html.includes('thinking-content') || html.includes('data-thinking="true"') || html.includes('<think>')) {
-        console.log('Found thinking-content text or think tags, but regex failed to match properly');
-        // Just to be safe, add the original HTML
-        contentParts.push(html);
-      } else {
-        // No thinking content detected at all
-        contentParts.push(html);
+      for (const pattern of patterns) {
+        let matches = Array.from(html.matchAll(pattern));
+        if (matches.length > 0) {
+          matches.forEach(match => {
+            if (match[1]) {
+              contentParts.push(match[1].trim());
+            }
+          });
+          break; // Exit the loop after finding matches
+        }
       }
     }
     
@@ -405,123 +332,182 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   };
 
   const renderContent = (contentData: any) => {
-    if (!contentData) return null;
-
-    if (React.isValidElement(contentData)) {
+    // If content is a React node (not a string), return it directly
+    if (typeof contentData !== 'string') {
       return contentData;
     }
 
-    // Handle structured JSON content
-    if (typeof contentData === 'object' && !Array.isArray(contentData)) {
-      // Special case for content with role and content properties (message object)
-      if (contentData.role && contentData.content) {
-        return renderContent(contentData.content);
-      }
-      
-      // Handle thinking content extraction
-      if (contentData.thinking) {
-        const thinkingContent = contentData.thinking;
-        const mainContent = contentData.content || '';
-        
-        // If it's structured but not JSON, return as is
-        if (typeof mainContent !== 'string') {
-          return mainContent;
-        }
-        
-        return (
-          <>
-            <div className="message-text" dangerouslySetInnerHTML={{ __html: LLMResponseFormatter.enhanceMarkdown(mainContent) }} />
-            <CollapsibleThinking thinking={thinkingContent} />
-          </>
-        );
-      }
-      
-      // Handle camp card extraction
-      if (contentData.campCard) {
-        const campContent = contentData.content || '';
-        const campData = contentData.campCard;
-        
-        return (
-          <>
-            <div className="message-text" dangerouslySetInnerHTML={{ __html: LLMResponseFormatter.enhanceMarkdown(campContent) }} />
-            <CampCard campData={campData} />
-          </>
-        );
-      }
-
-      // If it's structured but not JSON, return as is
-      return contentData;
+    // Clean up content and extract thinking blocks
+    const messageContent = cleanMessageContent(contentData);
+    
+    // Parse for camp cards
+    const campCardsArray = parseCampCards(messageContent);
+    
+    // Update the camp cards state if cards were found
+    if (campCardsArray.length > 0) {
+      setCampCards(campCardsArray);
     }
-
-    // Handle regular text content
-    if (typeof contentData === 'string') {
-      return <div className="message-text" dangerouslySetInnerHTML={{ __html: LLMResponseFormatter.enhanceMarkdown(contentData) }} />;
+    
+    // Regular expression to find <thinking> blocks
+    const thinkingRegex = /<thinking>([\s\S]*?)<\/thinking>/g;
+    let cleanedContent = messageContent.replace(thinkingRegex, '').trim();
+    
+    // Look for retry buttons
+    if (cleanedContent.includes('<retry-button')) {
+      cleanedContent = LLMResponseFormatter.formatRetryButtons(cleanedContent);
     }
+    
+    // Extract thinking content for collapsible display
+    let thinkingContent = '';
+    if (showThinking) {
+      const formattedContent = LLMResponseFormatter.enhanceMarkdown(messageContent);
+      const thinkingBlocks = extractThinkingContent(formattedContent);
+      if (thinkingBlocks.length > 0) {
+        thinkingContent = thinkingBlocks.join('\n\n');
+      }
+    }
+    
+    // Process formatted content with markdown and custom components
+    const formattedMessageContent = LLMResponseFormatter.enhanceMarkdown(cleanedContent);
+    
+    return (
+      <>
+        {/* First display thinking blocks if they exist and showThinking is enabled */}
+        {showThinking && thinkingContent && (
+          <div className="mb-2">
+            <CollapsibleThinking 
+              content={thinkingContent}
+              isStreaming={false}
+            />
+          </div>
+        )}
+        
+        {/* Main message content with markdown formatting */}
+        <div 
+          className="message-content" 
+          dangerouslySetInnerHTML={{ __html: formattedMessageContent }}
+        />
+        
+        {/* Display feedback if it exists */}
+        {feedback && (
+          <motion.div 
+            className="feedback-message mt-2 text-sm text-green-400"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {feedback}
+          </motion.div>
+        )}
+        
+        {/* Display camp cards if they exist */}
+        {campCards.length > 0 && (
+          <div className="camp-cards-container mt-3 grid gap-3 grid-cols-1">
+            {campCards.map((camp, index) => (
+              <CampCard 
+                key={`camp-${index}`} 
+                data={camp}
+                className="w-full"
+              />
+            ))}
+          </div>
+        )}
+        
+        {/* Display selected offering if it exists */}
+        {selectedOffering && offeringData && (
+          <div className="mt-3">
+            <OfferingProfile 
+              data={offeringData} 
+              onClose={() => {
+                setSelectedOffering(null);
+                setOfferingData(null);
+              }} 
+            />
+          </div>
+        )}
+      </>
+    );
+  };
 
-    // Fallback for other content types
-    return contentData;
+  // Enhanced bubble animation variants
+  const bubbleVariants = {
+    initial: { 
+      opacity: 0,
+      y: 20,
+      scale: 0.95
+    },
+    animate: { 
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: { 
+        duration: 0.3,
+        ease: "easeOut"
+      }
+    },
+    exit: { 
+      opacity: 0,
+      scale: 0.95,
+      transition: { duration: 0.2 }
+    }
   };
 
   return (
-    <div 
-      ref={ref as RefObject<HTMLDivElement>} 
-      className="block mt-4 md:mt-6 pb-[7px] w-full"
+    <motion.div
+      className={`flex w-full my-1 ${isUser ? 'justify-end' : 'justify-start'}`}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      variants={bubbleVariants}
+      ref={ref as RefObject<HTMLDivElement>}
     >
-      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-        {!isUser && (
-          <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center self-end mb-1 mr-2">
-            {icon === '/favicon.ico' ? (
-              <img src="/favicon.ico" alt="Loob" className="w-full h-full object-contain" />
+      <div 
+        className={`bubble-container flex max-w-[94%] md:max-w-[80%] ${
+          isUser ? 'flex-row-reverse' : 'flex-row'
+        } items-end gap-1.5`}
+      >
+        {/* Assistant icon */}
+        {!isUser && icon && (
+          <div className="flex-shrink-0 h-8 w-8 overflow-hidden rounded-full bg-[#2a2b36] flex items-center justify-center">
+            {icon.startsWith('/') ? (
+              <img src={icon} alt="Assistant" className="h-6 w-6 object-contain" />
             ) : (
-              <span className="text-2xl">{icon || '🤖'}</span>
+              <span className="text-xl">{icon}</span>
             )}
           </div>
         )}
-        <motion.div 
-          className={`talk-bubble${isUser ? ' user' : ' agent'} p-2 md:p-4`}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
+        
+        {/* Message bubble with enhanced styling for better integration */}
+        <div 
+          className={`message-bubble p-3 rounded-2xl backdrop-blur-sm ${
+            isUser
+              ? 'user-message bg-gradient-to-br from-[#ff7eb3]/90 to-[#ff9a9e]/90 text-gray-900'
+              : 'assistant-message bg-[#2a2b36]/80 hover:bg-[#2d2f3d]/90 text-gray-100'
+          } text-sm md:text-base transition-colors duration-200`}
         >
-          {content.processing ? (
-            <div className="w-6 h-6 flex items-center justify-center">
-              <div className="dot-flashing" />
-            </div>
-          ) : (
-            renderContent(content.content)
-          )}
-          <svg width="12" height="7" viewBox="0 0 12 7" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0.730278 0.921112C-3.49587 0.921112 12 0.921112 12 0.921112V5.67376C12 6.8181 9.9396 7.23093 9.31641 6.27116C6.83775 2.45382 3.72507 0.921112 0.730278 0.921112Z" />
-          </svg>
-        </motion.div>
-      </div>
-      {content.url ? (
-        <div className="flex justify-end mt-3">
-          <div className="flex items-center gap-2">
-            <span className="text-sm">Source:</span>
-            <Link href={content?.url} target="_blank">
-              <div className="chatbot-faq-link flex items-center px-2 py-0.5">
-                <svg width="14" height="7" viewBox="0 0 14 7" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M10.3333 0.127197H7.66665V1.46053H10.3333C11.4333 1.46053 12.3333 2.36053 12.3333 3.46053C12.3333 4.56053 11.4333 5.46053 10.3333 5.46053H7.66665V6.79386H10.3333C12.1733 6.79386 13.6666 5.30053 13.6666 3.46053C13.6666 1.62053 12.1733 0.127197 10.3333 0.127197ZM6.33331 5.46053H3.66665C2.56665 5.46053 1.66665 4.56053 1.66665 3.46053C1.66665 2.36053 2.56665 1.46053 3.66665 1.46053H6.33331V0.127197H3.66665C1.82665 0.127197 0.333313 1.62053 0.333313 3.46053C0.333313 5.30053 1.82665 6.79386 3.66665 6.79386H6.33331V5.46053ZM4.33331 2.79386H9.66665V4.1272H4.33331V2.79386Z" />
-                </svg>
-                <span className="text-xs font-semibold pl-1.5">Astra DB FAQs</span>
-              </div>
-            </Link>
+          <div className="message-text">
+            {renderContent(content.content)}
           </div>
         </div>
-      ) :
-        null
-      }
-      {selectedOffering && offeringData && (
-        <OfferingProfile
-          offering={offeringData}
-          onClose={() => {
-            setSelectedOffering(null);
-            setOfferingData(null);
-          }}
-        />
-      )}
-    </div>
-  )
-})
-
+      </div>
+      
+      {/* Modals */}
+      <AnimatePresence>
+        {activeModal?.type === 'survey' && modalData.survey && (
+          <SurveyModal
+            isOpen={true}
+            onClose={() => setActiveModal(null)}
+            survey={modalData.survey}
+          />
+        )}
+        {activeModal?.type === 'loobricate' && modalData.loobricate && (
+          <LoobricateProfile
+            isOpen={true}
+            onClose={() => setActiveModal(null)}
+            loobricate={modalData.loobricate}
+          />
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+});

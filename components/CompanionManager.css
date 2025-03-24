@@ -147,112 +147,70 @@ button:active:not(:disabled) {
 }
 
 /* Ensure trait tags don't get cut off on mobile */
-.text-xs {
+.text-xs, .text-[10px] {
   font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Improve card spacing on mobile */
-button[class*="servitor-card"] {
-  min-height: 250px;
+.p-3.bg-[#2a2b36].rounded-lg.h-full {
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.5rem;
   margin-bottom: 0.5rem;
+  overflow: hidden;
 }
 
-/* Ensure trait tags container has proper spacing */
-div[class*="servitor-traits"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-  padding: 0.5rem;
-  width: 100%;
-}
-
-/* Improve text readability on mobile */
-.text-sm {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-/* Fix for active companion indicator to prevent overlap */
-div.text-xs.px-2.py-0.5.rounded-full.bg-\[\#ff9494\]\/20.text-\[\#ff9494\],
-div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Make sure active indicator is visible */
+.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
   z-index: 10;
   white-space: nowrap;
-  min-width: 60px;
+  min-width: 50px;
   text-align: center;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
-@media (max-width: 640px) {
-  .text-xl {
-    font-size: 1.25rem;
-    line-height: 1.75rem;
+/* Improve line clamping on mobile */
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-height: 4.5em;
+  word-break: break-word;
+}
+
+/* Mobile optimizations for companion card layout */
+@media (max-width: 768px) {
+  .grid {
+    grid-gap: 0.75rem;
   }
   
-  .text-5xl {
-    font-size: 3rem;
-  }
-  
-  button[class*="servitor-card"] {
-    padding: 1rem;
-  }
-  
-  div[class*="servitor-traits"] {
-    padding: 0.25rem;
-  }
-  
-  /* Optimize modal size for mobile */
-  .fixed > div {
-    height: 90vh !important;
-    margin: 0;
-  }
-  
-  /* Make text more readable on smaller screens */
-  .text-sm {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-  }
-  
-  /* Ensure buttons are easier to tap */
-  button {
-    min-height: 44px;
-  }
-  
-  /* More compact design for mobile */
-  .p-4 {
+  .p-3.bg-[#2a2b36].rounded-lg.h-full {
     padding: 0.75rem;
   }
   
-  /* Ensure trait tags don't overflow */
-  .flex-wrap {
-    margin-top: 0.25rem;
+  .mb-2.flex.items-center.w-full {
+    margin-bottom: 0.5rem;
   }
   
-  /* Optimize card spacing */
-  .grid {
-    gap: 0.5rem !important;
+  .text-gray-300.text-xs.mb-2.line-clamp-3 {
+    margin-bottom: 0.5rem;
+    font-size: 0.7rem;
   }
   
-  /* Ensure active indicator is properly positioned on mobile */
-  div.text-xs.px-2.py-0.5.rounded-full.bg-\[\#ff9494\]\/20.text-\[\#ff9494\],
-  div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
-    top: 5px;
-    right: 5px;
-    min-width: 50px;
-    font-size: 0.65rem;
-    padding: 2px 8px;
+  .w-10.h-10.bg-\[\#1a1b26\].rounded-full {
+    width: 2rem;
+    height: 2rem;
+  }
+  
+  .flex-1.min-w-0 {
+    min-width: 0;
+    max-width: calc(100% - 3rem);
   }
 }
 
@@ -427,5 +385,52 @@ button.animate-fadeIn {
   .fixed.inset-0 > div {
     margin: auto;
     max-height: calc(100vh - 40px);
+  }
+}
+
+/* Ensure favicon images render correctly */
+img[src="/favicon.ico"] {
+  object-fit: contain !important;
+  width: 80% !important;
+  height: 80% !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.flex-shrink-0.w-10.h-10.bg-\[\#1a1b26\].rounded-full img,
+.w-16.h-16.bg-\[\#1a1b26\].rounded-full img,
+.w-8.h-8.relative.flex.items-center.justify-center img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: inline-block;
+}
+
+/* Fix icon rendering on iOS */
+@supports (-webkit-touch-callout: none) {
+  img[src="/favicon.ico"] {
+    transform: scale(0.8);
+  }
+}
+
+/* Ensure proper spacing in mobile mode */
+@media (max-width: 768px) {
+  .text-gray-300.text-xs.mb-2.line-clamp-3 {
+    margin-bottom: 0.5rem;
+    font-size: 0.7rem;
+    max-height: 5em !important; /* Allow a bit more height on mobile */
+  }
+  
+  .mb-2.flex.items-center.w-full {
+    margin-bottom: 0.5rem;
+    min-height: 2.5rem;
+  }
+
+  .mt-auto.w-full.flex.flex-wrap.gap-1.justify-center {
+    margin-top: 0.25rem;
+  }
+  
+  img[src="/favicon.ico"] {
+    object-position: center;
   }
 } 

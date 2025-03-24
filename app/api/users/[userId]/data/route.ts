@@ -8,8 +8,9 @@ export async function GET(
   context: { params: { userId: string } }
 ) {
   try {
-    // Get userId from params
-    const { userId } = context.params;
+    // Properly await the params before accessing userId
+    const params = await Promise.resolve(context.params);
+    const { userId } = params;
     
     // Basic validation of userId
     if (!userId) {

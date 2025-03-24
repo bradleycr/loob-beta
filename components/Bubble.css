@@ -1239,4 +1239,137 @@ input:checked + .thinking-toggle-slider:before {
 /* Style standalone camp mentions */
 .markdown-content p:has(span.camp-name-highlight) {
   margin: 1rem 0;
+}
+
+/* Add these styles for the new message bubble design */
+.message-bubble {
+  position: relative;
+  max-width: 100%;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+
+.user-message {
+  margin-left: auto;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.assistant-message {
+  margin-right: auto;
+  border-bottom-left-radius: 0.25rem;
+}
+
+/* Style the message text for better readability */
+.message-text {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: inherit;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Improve the bubble container layout */
+.bubble-container {
+  margin: 0.5rem 0;
+  width: 100%;
+}
+
+/* Enhance animations for bubble appearance */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-bubble {
+  animation: fadeInUp 0.3s ease-out;
+}
+
+/* Mobile optimizations */
+@media (max-width: 768px) {
+  .message-bubble {
+    font-size: 0.95rem;
+    padding: 0.75rem;
+  }
+  
+  .message-text {
+    font-size: 0.95rem;
+  }
+}
+
+/* Fix conflicting styles from old talk-bubble */
+.talk-bubble {
+  display: none !important; /* Hide the old talk-bubble to prevent conflicts */
+}
+
+/* Enhance link styling within messages */
+.message-text a {
+  color: #ff9a9e;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 154, 158, 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: all 0.2s ease;
+}
+
+.message-text a:hover {
+  text-decoration-color: rgba(255, 154, 158, 0.8);
+  text-decoration-thickness: 2px;
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .user-message {
+    background-image: linear-gradient(135deg, rgba(255, 126, 179, 0.9), rgba(255, 154, 158, 0.9));
+    color: #1a1a1a;
+  }
+  
+  .assistant-message {
+    background-color: rgba(42, 43, 54, 0.8);
+    color: rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* Special style for code blocks within messages */
+.message-text pre {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 0.5rem 0;
+  overflow-x: auto;
+}
+
+.message-text code {
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.9em;
+  padding: 0.2em 0.4em;
+  border-radius: 0.25em;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.user-message .message-text code {
+  background-color: rgba(0, 0, 0, 0.15);
+  color: #1a1a1a;
+}
+
+.assistant-message .message-text code {
+  background-color: rgba(0, 0, 0, 0.25);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+/* Improved styling for message content */
+.message-content {
+  width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Add subtle hover effect to assistant messages */
+.assistant-message:hover {
+  background-color: rgba(45, 47, 61, 0.9);
 } 

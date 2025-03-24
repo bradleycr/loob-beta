@@ -1277,19 +1277,20 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   return (
     <div className="chat-modal-container w-full h-full flex flex-col">
       <div className="chatbot-section">
-        {/* Chat Header with Companion Button */}
-        <div className="flex items-center justify-between mb-2 px-2 py-2 bg-[#1e1f2d] rounded-lg relative z-10">
+        {/* Chat Header with Companion Button - Updated to remove visual separation */}
+        <div className="flex items-center justify-between px-3 py-3 relative z-10">
           <button
             onClick={() => setShowCompanionManager(true)}
             className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3 visible"
           >
             <div className="flex items-center gap-2">
               {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
-                <div className="w-8 h-8 relative flex items-center justify-center">
+                <div className="w-8 h-8 relative flex items-center justify-center overflow-hidden rounded-full">
                   <img 
                     src="/favicon.ico" 
                     alt="Loob" 
-                    className="w-full h-full object-contain transform group-hover:scale-110 transition-transform duration-300"
+                    className="w-7 h-7 object-contain transform group-hover:scale-110 transition-transform duration-300"
+                    style={{objectFit: 'contain'}}
                   />
                 </div>
               ) : (
@@ -1333,7 +1334,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           </div>
         </div>
 
-        {/* Chat Messages Section */}
+        {/* Chat Messages Section - Adjusted margin to create more unified appearance */}
         <div 
           ref={messagesContainerRef}
           className="native-scroll-container flex-1"
@@ -1342,7 +1343,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           tabIndex={-1} 
           data-testid="chat-messages-container"
         >
-          <div className="w-full flex flex-col px-0">
+          <div className="w-full flex flex-col px-1 pt-1"> {/* Added slight padding for better spacing */}
             {showIntroMessage && (
               <div ref={latestMessageRef}>
                 <Bubble
@@ -1363,8 +1364,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                     content: renderMessageContent(message)
                   }}
                   icon={message.role === 'user' ? undefined : (
-                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? 
-                      '/favicon.ico' : activeCompanion?.icon || '🤖'
+                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'
                   )}
                 />
               </div>
@@ -1387,7 +1387,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           </div>
         </div>
 
-        {/* Bottom Controls Section - Fixed Position on Mobile */}
+        {/* Bottom Controls Section - Removed visual separation */}
         <div className="mobile-controls-wrapper">
           {/* Prompt Suggestions */}
           <PromptSuggestionsRow 
@@ -1432,14 +1432,14 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
             </div>
           </div>
 
-          {/* Input and Send Button */}
+          {/* Input and Send Button - Adjusted for more unified appearance */}
           <div className="chatbot-input-container">
-            <form className="flex w-full gap-0.5" onSubmit={handleSend}>
+            <form className="flex w-full gap-1" onSubmit={handleSend}>
               <input
                 onChange={handleInputChange}
                 value={input}
                 disabled={inputDisabled}
-                className={`chatbot-input flex-1 text-base md:text-base outline-none bg-gray-100 rounded-md p-3 
+                className={`chatbot-input flex-1 text-base md:text-base outline-none rounded-2xl p-3 
                   ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
                   no-zoom-fix`}
                 placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
@@ -1450,7 +1450,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
               <button 
                 type="submit" 
                 disabled={!input.trim() || inputDisabled}
-                className="send-button px-4 py-2 rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
+                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70"
               >
                 {isLoading ? 'Sending...' : 'Send'}
               </button>

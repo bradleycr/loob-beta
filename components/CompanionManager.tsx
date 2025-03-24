@@ -224,17 +224,22 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               hover:border-[#ff9494]/70 transition-colors duration-200 cursor-pointer`}
               onClick={() => handleCompanionSelect(baseLoobCompanion)}
             >
-              <img 
-                src="/favicon.ico" 
-                alt="Loob"
-                className="w-10 h-10 mr-3 object-contain"
-              />
+              <div className="flex-shrink-0 w-10 h-10 bg-[#1a1b26] rounded-full flex items-center justify-center mr-3">
+                <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                  <img 
+                    src="/favicon.ico" 
+                    alt="Loob"
+                    className="w-8 h-8 object-contain"
+                    style={{objectFit: 'contain'}}
+                  />
+                </div>
+              </div>
               <div className="flex-grow">
                 <h3 className="text-white font-medium text-sm">Loob</h3>
                 <p className="text-gray-400 text-xs">Your essential LOOB guide</p>
               </div>
               {effectiveActiveCompanion?.id === 'base-loob' && (
-                <div className="text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494]">
+                <div className="text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494] whitespace-nowrap">
                   Active
                 </div>
               )}
@@ -244,7 +249,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
             <div className="text-center mb-4 p-3 bg-[#2a2b36] rounded-lg">
               <p className="text-gray-300 text-sm mb-2">
                 <span className="text-[#ff9494]">Log in</span> to unlock all companions 
-                <span className="text-xs text-gray-400 ml-1">
+                <span className="block text-xs text-gray-400 mt-1">
                   (Logis, Harmoni, Nexus, Ash)
                 </span>
               </p>
@@ -421,7 +426,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 
                 {/* Active indicator - ensure it doesn't overlap with content */}
                 {effectiveActiveCompanion?.id === companion.id && (
-                  <div className="absolute top-2 right-2 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-[10px] sm:text-xs rounded-full">
+                  <div className="absolute top-2 right-2 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-[10px] sm:text-xs rounded-full whitespace-nowrap z-10">
                     Active
                   </div>
                 )}
@@ -432,12 +437,23 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                     {/* Icon and name row */}
                     <div className="mb-2 flex items-center w-full">
                       <div className="flex-shrink-0 w-10 h-10 bg-[#1a1b26] rounded-full flex items-center justify-center mr-3">
-                        <span className="text-2xl">{companion.icon}</span>
+                        {companion.icon === '/favicon.ico' ? (
+                          <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                            <img 
+                              src="/favicon.ico" 
+                              alt="Loob"
+                              className="w-8 h-8 object-contain"
+                              style={{objectFit: 'contain'}}
+                            />
+                          </div>
+                        ) : (
+                          <span className="text-2xl">{companion.icon}</span>
+                        )}
                       </div>
-                      <div>
-                        <h3 className="text-white font-medium text-base">{companion.name}</h3>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-white font-medium text-base truncate">{companion.name}</h3>
                         {companion.level && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-[#ff9494]/10 text-[#ff9494] rounded-full">
+                          <span className="text-[10px] px-1.5 py-0.5 bg-[#ff9494]/10 text-[#ff9494] rounded-full inline-block">
                             Level {companion.level}
                           </span>
                         )}
@@ -445,7 +461,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                     </div>
                     
                     {/* Description */}
-                    <p className="text-gray-300 text-xs mb-2 line-clamp-3">
+                    <p className="text-gray-300 text-xs mb-2 line-clamp-3 w-full">
                       {companion.description}
                     </p>
                     
@@ -455,7 +471,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                         {companion.traits.slice(0, 3).map((trait, i) => (
                           <span 
                             key={i} 
-                            className="text-[10px] px-2 py-0.5 bg-gray-700 text-gray-300 rounded-full"
+                            className="text-[10px] px-2 py-0.5 bg-gray-700 text-gray-300 rounded-full whitespace-nowrap"
                           >
                             {trait}
                           </span>
@@ -469,9 +485,20 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 <div className="hidden md:block p-4 bg-[#2a2b36] rounded-lg h-full">
                   <div className="h-full flex flex-col items-center">
                     <div className="w-16 h-16 bg-[#1a1b26] rounded-full flex items-center justify-center mb-3 relative group">
-                      <span className="text-5xl transform transition-transform duration-300">
-                        {companion.icon}
-                      </span>
+                      {companion.icon === '/favicon.ico' ? (
+                        <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                          <img 
+                            src="/favicon.ico" 
+                            alt="Loob"
+                            className="w-12 h-12 object-contain transform transition-transform duration-300"
+                            style={{objectFit: 'contain'}}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-5xl transform transition-transform duration-300">
+                          {companion.icon}
+                        </span>
+                      )}
                       <div className="absolute inset-0 bg-[#ff9494]/0 group-hover:bg-[#ff9494]/10 rounded-full transition-colors duration-300"></div>
                     </div>
                     
