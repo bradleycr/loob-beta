@@ -3,10 +3,21 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import './reset-password.css';
 
-export const ResetPasswordPage = () => {
+// Import motion components with dynamic import to avoid SSR issues
+const MotionWrapper = dynamic(
+  () => import('framer-motion').then((mod) => ({ 
+    default: ({ children, ...props }) => {
+      const { motion } = mod;
+      return <motion.div {...props}>{children}</motion.div>;
+    }
+  })),
+  { ssr: false }
+);
+
+export default function ResetPasswordPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token');
@@ -18,6 +29,7 @@ export const ResetPasswordPage = () => {
   const [isResetting, setIsResetting] = useState(false);
   const [isTokenValid, setIsTokenValid] = useState(false);
   const [isValidating, setIsValidating] = useState(true);
+  const [isMounted, setIsMounted] = useState(false);
 
   // Custom styles for the success screen
   const styles = {
@@ -35,8 +47,15 @@ export const ResetPasswordPage = () => {
     }
   };
 
+  // Handle client-side mounting
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   // Validate the token on mount
   useEffect(() => {
+    if (!isMounted) return;
+    
     const validateToken = async () => {
       if (!token) {
         setError('Missing reset token. Please check your reset link.');
@@ -57,7 +76,7 @@ export const ResetPasswordPage = () => {
     };
 
     validateToken();
-  }, [token]);
+  }, [token, isMounted]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +120,19 @@ export const ResetPasswordPage = () => {
       setIsResetting(false);
     }
   };
+
+  // Show loading state while the component is not mounted yet
+  if (!isMounted) {
+    return (
+      <div className="resetPasswordContainer">
+        <div className="gridBackground" />
+        <div className="resetPasswordCard">
+          <div className="loadingSpinner" data-testid="loading-spinner"></div>
+          <div className="text-center mt-4">Loading...</div>
+        </div>
+      </div>
+    );
+  }
 
   if (isValidating) {
     return (
@@ -153,25 +185,27 @@ export const ResetPasswordPage = () => {
         {success ? (
           <div className="successMessage">
             <div style={styles.successIconContainer}>
-              <motion.div 
-                style={styles.customSuccessIcon}
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-              >
-                <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="40" cy="40" r="38" fill="url(#gradient)" />
-                  <path d="M28 40L36 48L52 32" stroke="#1a1a1a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-                  <defs>
-                    <linearGradient id="gradient" x1="0" y1="0" x2="80" y2="80" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#ffb88c" />
-                      <stop offset="33%" stopColor="#ff9a9e" />
-                      <stop offset="66%" stopColor="#fad0c4" />
-                      <stop offset="100%" stopColor="#ffd1ff" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              </motion.div>
+              {isMounted && (
+                <MotionWrapper
+                  style={styles.customSuccessIcon}
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ duration: 0.5, ease: "easeOut" }}
+                >
+                  <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="40" cy="40" r="38" fill="url(#gradient)" />
+                    <path d="M28 40L36 48L52 32" stroke="#1a1a1a" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                    <defs>
+                      <linearGradient id="gradient" x1="0" y1="0" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#ffb88c" />
+                        <stop offset="33%" stopColor="#ff9a9e" />
+                        <stop offset="66%" stopColor="#fad0c4" />
+                        <stop offset="100%" stopColor="#ffd1ff" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                </MotionWrapper>
+              )}
             </div>
             {success}
             <div className="redirectText">Redirecting to login page... get ready for frictionless burns!</div>
@@ -225,6 +259,4 @@ export const ResetPasswordPage = () => {
       </div>
     </div>
   );
-};
-
-export default ResetPasswordPage; 
+} 

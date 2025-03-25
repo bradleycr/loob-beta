@@ -5,16 +5,25 @@ import { GlobalStateProvider } from "../components/GlobalStateContext";
 import { ModalProvider } from "../components/ModalContext";
 import { createBrowserClient } from '@supabase/ssr';
 import { usePathname } from 'next/navigation';
-import { SplashScreen } from "../components/SplashScreen";
-import { Header } from "../components/Header";
-import { Footer } from "../components/Footer";
 import dynamic from 'next/dynamic';
 import "./globals.css";
 import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
-import Head from 'next/head';
 import { cn } from "../lib/utils";
 import { ViewType } from "./page";
 import Script from 'next/script';
+
+// Import SplashScreen with dynamic import to avoid SSR issues
+const SplashScreen = dynamic(() => import("../components/SplashScreen").then(mod => ({ default: mod.SplashScreen })), {
+  ssr: false
+});
+
+const Header = dynamic(() => import("../components/Header").then(mod => ({ default: mod.Header })), {
+  ssr: false
+});
+
+const Footer = dynamic(() => import("../components/Footer").then(mod => ({ default: mod.Footer })), {
+  ssr: false
+});
 
 // PWA Service Worker Registration
 const registerServiceWorker = () => {
@@ -160,6 +169,26 @@ const comfortaa = Comfortaa({
   adjustFontFallback: true
 });
 
+// Client-side only viewport height setter
+const ViewportHeightSetter = () => {
+  useEffect(() => {
+    const setViewportHeight = () => {
+      if (typeof window !== 'undefined') {
+        requestAnimationFrame(() => {
+          const vh = window.innerHeight * 0.01;
+          document.documentElement.style.setProperty('--vh', `${vh}px`);
+        });
+      }
+    };
+    
+    setViewportHeight();
+    window.addEventListener('resize', setViewportHeight);
+    return () => window.removeEventListener('resize', setViewportHeight);
+  }, []);
+  
+  return null;
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -179,42 +208,28 @@ export default function RootLayout({
   const isAdminRoute = pathname?.startsWith('/admin') || false;
 
   // Initialize Supabase client
-  const supabase = createBrowserClient(
+  const supabase = typeof window !== 'undefined' ? createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+  ) : null;
 
   useEffect(() => {
     // Register service worker for PWA
     registerServiceWorker();
     
     setIsMounted(true);
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
     
     // Skip splash screen for special routes
     if (isSpecialRoute) {
       setShowSplash(false);
       setHideContent(false);
     }
-    
-    return () => window.removeEventListener('resize', setViewportHeight);
   }, [isSpecialRoute]);
 
   const handleSplashComplete = () => {
     setShowSplash(false);
     setTimeout(() => setHideContent(false), 150); // Small delay to ensure smooth transition
   };
-
-  function setViewportHeight() {
-    // Function to set correct viewport height for mobile devices
-    if (typeof window !== 'undefined') {
-      requestAnimationFrame(() => {
-        const vh = window.innerHeight * 0.01;
-        document.documentElement.style.setProperty('--vh', `${vh}px`);
-      });
-    }
-  }
 
   // PWA meta tags
   const pwaMetaTags = (
@@ -265,7 +280,10 @@ export default function RootLayout({
         inter.className
       )}>
         <GlobalStateProvider>
-          {!isSpecialRoute && (
+          {/* Add ViewportHeightSetter for client-side height calculations */}
+          <ViewportHeightSetter />
+          
+          {isMounted && !isSpecialRoute && (
             <div 
               className="fixed top-0 left-0 h-screen w-screen" 
               style={{ 
@@ -278,7 +296,7 @@ export default function RootLayout({
             </div>
           )}
           
-          {(!hideContent || isSpecialRoute) && (
+          {(isMounted && (!hideContent || isSpecialRoute)) && (
             <ModalProvider>
               <div className="app-container flex flex-col min-h-screen h-screen-dynamic overflow-hidden">
                 <AppContent isAdminRoute={isAdminRoute} supabase={supabase}>
@@ -353,6 +371,8 @@ function AppContent({
   
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
     const checkIfMobile = () => {
       setIsMobile(window.innerWidth < 768);
     };
@@ -369,6 +389,8 @@ function AppContent({
   
   // Apply mobile view class to body when in mobile mode
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    
     if (isMobile) {
       document.body.classList.add('mobile-view');
     } else {
@@ -395,34 +417,10 @@ function AppContent({
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
 
-  // Set the viewport height function for mobile devices
-  useEffect(() => {
-    function setViewportHeight() {
-      requestAnimationFrame(() => {
-        const vh = window.innerHeight * 0.01;
-        document.documentElement.style.setProperty('--vh', `${vh}px`);
-        
-        // Don't disable scrolling or interactions for any view
-        document.documentElement.style.overflow = '';
-        document.body.style.overflow = '';
-        document.body.style.position = '';
-        document.body.style.width = '';
-        document.body.style.height = '';
-      });
-    }
-    
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
-    window.addEventListener('orientationchange', setViewportHeight);
-    
-    return () => {
-      window.removeEventListener('resize', setViewportHeight);
-      window.removeEventListener('orientationchange', setViewportHeight);
-    };
-  }, [view]);
-
   // Set data attribute for the current view
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    
     document.body.setAttribute('data-current-view', view);
   }, [view]);
 
