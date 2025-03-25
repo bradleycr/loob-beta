@@ -169,6 +169,13 @@ export default function RootLayout({
   const [isMounted, setIsMounted] = useState(false);
   const [hideContent, setHideContent] = useState(true);
   const pathname = usePathname();
+  
+  // Define special routes that should bypass the splash screen
+  const isSpecialRoute = 
+    pathname?.startsWith('/reset-password') || 
+    pathname?.startsWith('/telegram-auth') ||
+    pathname?.includes('token=');
+    
   const isAdminRoute = pathname?.startsWith('/admin') || false;
 
   // Initialize Supabase client
@@ -184,8 +191,15 @@ export default function RootLayout({
     setIsMounted(true);
     setViewportHeight();
     window.addEventListener('resize', setViewportHeight);
+    
+    // Skip splash screen for special routes
+    if (isSpecialRoute) {
+      setShowSplash(false);
+      setHideContent(false);
+    }
+    
     return () => window.removeEventListener('resize', setViewportHeight);
-  }, []);
+  }, [isSpecialRoute]);
 
   const handleSplashComplete = () => {
     setShowSplash(false);
@@ -251,18 +265,20 @@ export default function RootLayout({
         inter.className
       )}>
         <GlobalStateProvider>
-          <div 
-            className="fixed top-0 left-0 h-screen w-screen" 
-            style={{ 
-              zIndex: showSplash ? 9999 : -1,
-              pointerEvents: showSplash ? 'auto' : 'none',
-              visibility: showSplash ? 'visible' : 'hidden'
-            }}
-          >
-            {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
-          </div>
+          {!isSpecialRoute && (
+            <div 
+              className="fixed top-0 left-0 h-screen w-screen" 
+              style={{ 
+                zIndex: showSplash ? 9999 : -1,
+                pointerEvents: showSplash ? 'auto' : 'none',
+                visibility: showSplash ? 'visible' : 'hidden'
+              }}
+            >
+              {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+            </div>
+          )}
           
-          {!hideContent && (
+          {(!hideContent || isSpecialRoute) && (
             <ModalProvider>
               <div className="app-container flex flex-col min-h-screen h-screen-dynamic overflow-hidden">
                 <AppContent isAdminRoute={isAdminRoute} supabase={supabase}>
@@ -327,6 +343,13 @@ function AppContent({
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [showCompanionSelection, setShowCompanionSelection] = useState(false);
+  const pathname = usePathname();
+  
+  // Define special routes that should have minimal UI
+  const isSpecialRoute = 
+    pathname?.startsWith('/reset-password') || 
+    pathname?.startsWith('/telegram-auth') ||
+    pathname?.includes('token=');
   
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -404,7 +427,8 @@ function AppContent({
   }, [view]);
 
   const renderAppContent = () => {
-    if (isAdminRoute) {
+    // For admin routes or special routes like reset-password, just render the children
+    if (isAdminRoute || isSpecialRoute) {
       return children;
     }
 
