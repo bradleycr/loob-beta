@@ -347,7 +347,7 @@ export const SimeticWisp: React.FC<Props> = ({ onClose }) => {
       });
       renderer.setClearColor(settings.backgroundColor, 1);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+      renderer.setSize(canvasRef.current?.clientWidth || window.innerWidth, canvasRef.current?.clientHeight || window.innerHeight);
       rendererRef.current = renderer;
 
       // Initialize particle system

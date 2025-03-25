@@ -5,13 +5,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useGlobalState } from "./GlobalStateContext";
 import LoobrarySignUp from "./SignUp";
 import { CompanionSelection } from './CompanionSelection';
+import ForgotPassword from './ForgotPassword';
 import "./SplashScreen.css";
 import Image from 'next/image';
 
 export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => void }> = ({ onClose, onComplete }) => {
   const { setUserState, setSessionId } = useGlobalState();
   const [mounted, setMounted] = useState(false);
-  const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "companionPhase" | "closing">("introPhase");
+  const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "forgotPasswordPhase" | "companionPhase" | "closing">("introPhase");
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
@@ -262,63 +263,106 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
         {/* Only show the tagline on the login phase */}
         {phase === "loginPhase" && <div className="splashSubtitle">frictionless burns</div>}
 
-        {phase === "loginPhase" && (
-          <div className="inputContainer">
-            <input
-              type="text"
-              placeholder="Enter your pseudonym"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="pseudonymInput"
-              disabled={loading}
-            />
-            <input
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="pseudonymInput"
-              disabled={loading}
-            />
-            {loginError && <p className="error">{loginError}</p>}
-            <button
-              className="actionButton"
-              onClick={handleLogin}
-              disabled={loading}
+        <AnimatePresence mode="wait">
+          {phase === "loginPhase" && (
+            <motion.div 
+              className="inputContainer"
+              key="login-form"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
             >
-              {loading ? "Logging in..." : "Log In"}
-            </button>
-            <button
-              className="actionButton secondary"
-              onClick={handleStayAnonymous}
-              disabled={loading}
+              <input
+                type="text"
+                placeholder="Enter your pseudonym"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="pseudonymInput"
+                disabled={loading}
+              />
+              <input
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pseudonymInput"
+                disabled={loading}
+              />
+              {loginError && <p className="error">{loginError}</p>}
+              <button
+                className="actionButton"
+                onClick={handleLogin}
+                disabled={loading}
+              >
+                {loading ? "Logging in..." : "Log In"}
+              </button>
+              <button
+                className="actionButton secondary"
+                onClick={handleStayAnonymous}
+                disabled={loading}
+              >
+                Stay Anonymous
+              </button>
+              <p className="createAccountText">
+                <span className="linkText" onClick={() => setPhase("signupPhase")}>
+                  Sign up
+                </span> or <span className="linkText" onClick={() => setPhase("forgotPasswordPhase")}>
+                  Forgot password?
+                </span>
+              </p>
+            </motion.div>
+          )}
+
+          {phase === "signupPhase" && (
+            <motion.div
+              key="signup-form"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
             >
-              Stay Anonymous
-            </button>
-            <p className="createAccountText" onClick={() => setPhase("signupPhase")}>
-              Don't have an account? <span className="linkText">Sign up</span>
-            </p>
-          </div>
-        )}
+              <LoobrarySignUp
+                onBack={() => setPhase("loginPhase")}
+                onExplore={handleSignUpComplete}
+              />
+            </motion.div>
+          )}
 
-        {phase === "signupPhase" && (
-          <LoobrarySignUp
-            onBack={() => setPhase("loginPhase")}
-            onExplore={handleSignUpComplete}
-          />
-        )}
+          {phase === "forgotPasswordPhase" && (
+            <motion.div
+              key="forgot-password-form"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+            >
+              <ForgotPassword
+                onBack={() => setPhase("loginPhase")}
+              />
+            </motion.div>
+          )}
 
-        {phase === "companionPhase" && (
-          <CompanionSelection
-            isOpen={true}
-            onClose={() => {
-              console.log('[SplashScreen] Companion selection closed');
-              setPhase("closing");
-              setTimeout(() => handleCompletion(), 1000);
-            }}
-            onSelect={handleCompanionSelected}
-          />
-        )}
+          {phase === "companionPhase" && (
+            <motion.div
+              key="companion-selection"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+            >
+              <CompanionSelection
+                isOpen={true}
+                onClose={() => {
+                  console.log('[SplashScreen] Companion selection closed');
+                  setPhase("closing");
+                  setTimeout(() => handleCompletion(), 1000);
+                }}
+                onSelect={handleCompanionSelected}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </motion.div>
   );
