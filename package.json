@@ -12,6 +12,9 @@
     },
     "path-scurry": {
       "lru-cache": "10.2.0"
+    },
+    "ai": {
+      "react": "^19.0.0"
     }
   },
   "scripts": {
@@ -100,7 +103,7 @@
     "@types/react-color": "^3.0.13",
     "@types/react-webcam": "^3.0.0",
     "@vercel/kv": "^3.0.0",
-    "ai": "^2.2.37",
+    "ai": "^3.0.0",
     "axios": "^1.8.1",
     "babel-plugin-glsl": "^1.0.0",
     "babylonjs": "^7.35.0",
