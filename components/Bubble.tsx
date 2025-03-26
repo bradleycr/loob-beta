@@ -497,7 +497,18 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           <SurveyModal
             isOpen={true}
             onClose={() => setActiveModal(null)}
-            surveys={[modalData.survey]}
+            surveys={[{
+              ...modalData.survey,
+              description: modalData.survey.description || 'No description provided',
+              type: modalData.survey.studyType ? 
+                (modalData.survey.studyType.toLowerCase().includes('private') ? 'private' : 'public') : 
+                'public',
+              duration: modalData.survey.expiresAt ? 
+                `Expires ${new Date(modalData.survey.expiresAt).toLocaleDateString()}` : 
+                '10-15 minutes',
+              reward: modalData.survey.compensation || 'Participation credit',
+              url: modalData.survey.surveyUrl || '#'
+            }]}
             onSelect={() => setActiveModal(null)}
           />
         )}
