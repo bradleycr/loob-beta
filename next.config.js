@@ -27,7 +27,7 @@ const nextConfig = {
       'date-fns'
     ],
     // Packages that should be completely excluded from the server build
-    serverComponentsExternalPackages: ['canvas', 'sharp']
+    serverComponentsExternalPackages: ['sharp']
   },
   
   // Configure image behavior
