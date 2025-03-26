@@ -6,79 +6,15 @@ import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom } from 'react-icons/fa';
-import { 
-  BsArrowLeft, BsArrowRight, BsGear, BsShield, BsHouseDoor, 
-  BsPalette, BsLock, BsUnlock, BsMoon, BsSun, BsArrowClockwise
-} from 'react-icons/bs';
-import { HiOutlineLogout } from 'react-icons/hi';
-import { cn } from '../lib/utils';
-import { useRouter } from 'next/navigation';
+import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom } from 'react-icons/fa';
 
-// Define component interfaces for type safety
-interface StickDashboardProps {
-  onClose: () => void;
-}
-
-interface LLMTesterProps {
-  onClose: () => void;
-}
-
-interface SmorgasbordModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-interface TelegramLinkModalProps {
-  telegramCode: {code: string; expiresAt: string} | null;
-  isLoading: boolean;
-  error: string | null;
-  onClose: () => void;
-}
-
-interface OmiAccountLinkProps {
-  onClose: () => void;
-}
-
-// Helper function to handle typing of dynamic components
-function createDynamicComponent<T>(importFunc: () => Promise<any>): React.ComponentType<T> {
-  return dynamic(importFunc, {
-    ssr: false,
-    loading: () => <div className="loading-placeholder">Loading component...</div>
-  }) as React.ComponentType<T>;
-}
-
-// Dynamically import all tool components to reduce initial bundle size
-// Commented out temporarily
-/*
-// @ts-ignore - Type checking disabled for dynamic imports
-const StickDashboard = dynamic(() => import('./StickDashboard'), {
-  ssr: false,
-  loading: () => <div className="loading-placeholder">Loading Stick Dashboard...</div>
-});
-*/
-
-// @ts-ignore - Type checking disabled for dynamic imports
-const LLMTester = dynamic(() => import('./LLMTester'), {
-  ssr: false,
-  loading: () => <div className="loading-placeholder">Loading LLM Tester...</div>
-});
-
-// Dynamically import modal components to reduce initial bundle size
-// @ts-ignore - Type checking disabled for dynamic imports
-const SmorgasbordModal = dynamic(() => import('./SmorgasbordModal'), {
-  ssr: false,
-  loading: () => <div className="loading-placeholder">Loading Smorgasbord...</div>
-});
-
-// @ts-ignore - Type checking disabled for dynamic imports
-const OmiAccountLink = dynamic(() => import('./OmiAccountLink'), {
+// Only keep the essential dynamic imports
+const OmiAccountLink = dynamic(() => import('./OmiAccountLink').then(mod => ({ default: mod.OmiAccountLink })), {
   ssr: false,
   loading: () => <div className="loading-placeholder">Loading Omi Link...</div>
 });
 
-// @ts-ignore - Type checking disabled for dynamic imports
-const TelegramLinkModal = dynamic(() => import('./TelegramLinkModal'), {
+const TelegramLinkModal = dynamic(() => import('./TelegramLinkModal').then(mod => ({ default: mod.TelegramLinkModal })), {
   ssr: false,
   loading: () => <div className="loading-placeholder">Loading Telegram Link...</div>
 });
@@ -115,13 +51,8 @@ export const Settings: React.FC<Props> = ({
   const [selectedUseRag, setSelectedUseRag] = useState(useRag);
   const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
   const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
-  // Comment out the StickDashboard-related state
-  // const [showStickDashboard, setShowStickDashboard] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('general');
   const [showJoinInfo, setShowJoinInfo] = useState(false);
-  const [showSmorgasbord, setShowSmorgasbord] = useState(false);
-  const [showSmorgasbordModal, setShowSmorgasbordModal] = useState(false);
-  const [showLLMTester, setShowLLMTester] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
   
@@ -141,7 +72,6 @@ export const Settings: React.FC<Props> = ({
   }, [isOpen, llm, useRag, similarityMetric, showThinking]);
 
   const llmOptions = [
-    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" },
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
@@ -150,6 +80,7 @@ export const Settings: React.FC<Props> = ({
     { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "groq-mixtral-8x7b" },
     { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "groq-llama2-70b" },
     { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "groq-gemma-7b" },
+    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" }
   ];
 
   const handleSave = () => {
@@ -170,31 +101,6 @@ export const Settings: React.FC<Props> = ({
     // Close the settings modal
     onClose();
   };
-
-  const tools = [
-    /*
-    {
-      id: 'stick-magic',
-      title: 'Stick Magic',
-      description: 'Access video frame extraction and other stick-related tools',
-      onClick: () => setShowStickDashboard(true),
-    },
-    */
-    {
-      id: 'relationship-smorgasbord',
-      title: 'Relationship Smorgasbord',
-      description: 'Customize and explore your relationship preferences',
-      icon: <FaHeart />,
-      onClick: () => setShowSmorgasbordModal(true),
-    },
-    {
-      id: 'llm-tester',
-      title: 'Test LLM Configuration',
-      description: 'Test all configured LLM models and their response times',
-      icon: <FaRobot />,
-      onClick: () => setShowLLMTester(true),
-    },
-  ];
 
   const handleSignIn = () => {
     window.location.reload();
@@ -300,6 +206,33 @@ export const Settings: React.FC<Props> = ({
                 Select the LLM model to use for chat interactions. Changes will take effect after saving.
               </div>
             </div>
+
+            <div className="bg-gray-800 p-4 rounded-md">
+              <h3 className="text-lg font-medium mb-3">Thinking Toggle</h3>
+              <div className="toggle-switch">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={selectedShowThinking}
+                    onChange={(e) => {
+                      const newValue = e.target.checked;
+                      // Explicitly set as boolean to ensure consistency
+                      setSelectedShowThinking(Boolean(newValue));
+                      
+                      // For immediate visual feedback, also update localStorage
+                      localStorage.setItem('showThinking', String(newValue));
+                    }}
+                  />
+                  <span className="slider round"></span>
+                </label>
+                <span className="toggle-label">
+                  {selectedShowThinking ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+              <div className="mt-3 text-sm text-gray-400">
+                Show model reasoning in collapsible sections. Only affects models that use thinking tags like DeepSeek.
+              </div>
+            </div>
           </div>
         </div>
       )
@@ -371,26 +304,6 @@ export const Settings: React.FC<Props> = ({
         </div>
       )
     },
-    {
-      id: 'tools',
-      title: 'Toys & Tools',
-      icon: <FaTools className="text-lg" />,
-      content: (
-        <div className="space-y-4">
-          {tools.map(tool => (
-            <div key={tool.id} className="tool-item" onClick={tool.onClick}>
-              <div className="flex items-center justify-between p-3 bg-gray-800 rounded-lg hover:bg-gray-700 cursor-pointer transition-colors">
-                <div>
-                  <h3 className="text-md font-medium">{tool.title}</h3>
-                  <p className="text-sm text-gray-400">{tool.description}</p>
-                </div>
-                <span className="text-lg">→</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-    }
   ];
 
   return (
@@ -444,36 +357,16 @@ export const Settings: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Modals - Only render when needed */}
-        {/* {showStickDashboard && <StickDashboard onClose={() => setShowStickDashboard(false)} />} */}
-        {showSmorgasbordModal && (
-          // Forcefully cast component as any to bypass TypeScript prop validation
-          (SmorgasbordModal as any)({
-            isOpen: showSmorgasbordModal,
-            onClose: () => setShowSmorgasbordModal(false)
-          })
-        )}
-        {showLLMTester && (
-          // Forcefully cast component as any to bypass TypeScript prop validation
-          (LLMTester as any)({
-            onClose: () => setShowLLMTester(false)
-          })
-        )}
+        {/* Only keep essential modals */}
         {showTelegramLink && (
-          // Forcefully cast component as any to bypass TypeScript prop validation
-          (TelegramLinkModal as any)({
-            telegramCode,
-            isLoading: isGeneratingTelegramCode,
-            error: telegramLinkError,
-            onClose: () => setShowTelegramLink(false)
-          })
+          <TelegramLinkModal
+            telegramCode={telegramCode}
+            isLoading={isGeneratingTelegramCode}
+            error={telegramLinkError}
+            onClose={() => setShowTelegramLink(false)}
+          />
         )}
-        {showOmiLink && (
-          // Forcefully cast component as any to bypass TypeScript prop validation
-          (OmiAccountLink as any)({
-            onClose: () => setShowOmiLink(false)
-          })
-        )}
+        {showOmiLink && <OmiAccountLink onClose={() => setShowOmiLink(false)} />}
       </div>
     </>
   );
