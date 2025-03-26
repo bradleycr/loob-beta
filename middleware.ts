@@ -3,6 +3,16 @@ import type { NextRequest } from 'next/server'
 
 // This middleware runs on both edge and Node.js runtimes
 export async function middleware(request: NextRequest) {
+  // During server-side runs such as build time, skip handling API routes
+  // to prevent browser-specific code from executing
+  if (process.env.NODE_ENV === 'production' &&
+      !globalThis.window &&
+      (request.nextUrl.pathname.startsWith('/api/') ||
+      request.nextUrl.pathname.includes('/api/auth'))) {
+    console.log('Skipping API route in middleware during SSR/SSG:', request.nextUrl.pathname);
+    return NextResponse.next();
+  }
+
   try {
     const pathname = request.nextUrl.pathname;
     
@@ -73,5 +83,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: '/admin/:path*'
-} 
+  matcher: [
+    // Skip all internal paths (_next)
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+}; 

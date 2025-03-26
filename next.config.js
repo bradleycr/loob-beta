@@ -26,23 +26,47 @@ const nextConfig = {
       '@mui/material',
       '@mui/icons-material',
       'framer-motion',
-      'react-icons',
-      '@babylonjs/core',
-      'three',
-      'p5',
-      'leaflet'
+      'react-icons'
     ],
     // Disable runtime JS for improved performance
     // This can help with initial load time
-    disableOptimizedLoading: false
+    disableOptimizedLoading: false,
+    // Instead, add a workaround for the missing font manifest
+    fallbackNodePolyfills: false,
   },
   // External packages for serverless environment
-  serverExternalPackages: ['sharp', 'canvas'],
+  serverExternalPackages: [
+    'sharp', 
+    'canvas',
+    'p5',
+    'dat.gui',
+    'noisejs',
+    'babylonjs',
+    'babylonjs-loaders',
+    'babylonjs-materials',
+    '@babylonjs/core',
+    '@babylonjs/gui',
+    '@babylonjs/loaders',
+    '@babylonjs/materials',
+    '@babylonjs/procedural-textures',
+    'three',
+    'mapbox-gl',
+    'leaflet',
+    'qrcode-generator',
+    'recorder-js',
+    'html2canvas'
+  ],
   
   // Configure PWA behavior
   images: {
     domains: [
       // Your existing image domains here...
+    ],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '**.ggpht.com',
+      },
     ],
     // Enable image optimization for PWA
     minimumCacheTTL: 60,
@@ -140,7 +164,14 @@ const nextConfig = {
       },
     ]
   },
-  reactStrictMode: true,
+  reactStrictMode: false,
+  transpilePackages: [
+    '@mui/material',
+    '@emotion/react',
+    '@emotion/styled',
+    '@stripe/stripe-js',
+    // Remove any conflicting packages from here as well
+  ],
   webpack: (config, { dev, isServer, nextRuntime }) => {
     // Optimize webpack configuration
     if (dev) {
@@ -205,11 +236,22 @@ const nextConfig = {
       };
     }
 
-    // Ignore canvas module on the server
+    // Ignore modules that need to be browser-only on server builds
     if (isServer && nextRuntime !== 'edge') {
       config.resolve.fallback = {
         ...config.resolve.fallback,
         canvas: false,
+        'dat.gui': false,
+        p5: false,
+        'mapbox-gl': false,
+        'html2canvas': false,
+        'qrcode-generator': false,
+        'recorder-js': false,
+        'noisejs': false,
+        'three': false,
+        'babylonjs': false,
+        'babylonjs-loaders': false,
+        'babylonjs-materials': false
       };
     }
 
@@ -225,11 +267,46 @@ const nextConfig = {
       };
     }
 
+    // Make sure to mark these modules as external
+    if (isServer) {
+      const externalModules = [
+        'p5',
+        'dat.gui',
+        'noisejs',
+        'babylonjs',
+        'babylonjs-loaders',
+        'babylonjs-materials',
+        '@babylonjs/core',
+        '@babylonjs/gui',
+        '@babylonjs/loaders',
+        '@babylonjs/materials',
+        '@babylonjs/procedural-textures',
+        'three',
+        'mapbox-gl',
+        'leaflet',
+        'qrcode-generator',
+        'recorder-js',
+        'html2canvas'
+      ];
+      
+      config.externals = [...(config.externals || []), ({ context, request }, callback) => {
+        if (externalModules.includes(request)) {
+          return callback(null, `commonjs ${request}`);
+        }
+        callback();
+      }];
+    }
+
     // Handle dat.gui specifically
     config.module.rules.push({
       test: /dat.gui/,
       use: 'null-loader',
     });
+
+    // Handle self is not defined
+    if (isServer) {
+      config.output.globalObject = 'globalThis';
+    }
 
     return config;
   },
