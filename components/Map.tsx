@@ -1,397 +1,16 @@
 "use client";
 
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-  MutableRefObject,
-  useContext,
-} from "react";
-import maplibregl, { Marker as MapLibreMarker } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import "./Map.css";
-import { checkPermission, requestLocationPermission, getPermissionInstructions } from '../utils/permissions';
-import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaUserCircle } from 'react-icons/fa';
-import { GlobalStateContext, Loobricate, GlobalState } from './GlobalStateContext';
-import { Toggle } from './Toggle';
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import dynamic from 'next/dynamic';
 import 'leaflet/dist/leaflet.css';
+import "./Map.css";
 import './PlayaMapGlobal.css';
+import { GlobalStateContext } from './GlobalStateContext';
 
 // Import Leaflet types but not the actual library (which would cause SSR issues)
-import type { LatLngBounds, LatLng, Icon, Marker as LeafletMarker, LatLngBoundsExpression, Map as LeafletMap } from 'leaflet';
+import type { Map as LeafletMap } from 'leaflet';
 
-// Child components with their prop types
-import { VibeEntity } from "./VibeEntity";
-import { OfferingProfile } from "./OfferingProfile";
-import { MapOverlay } from "./MapOverlay";
-import { AddVenueModal } from "./AddVenueModal";
-import { LoobCache } from './LoobCache';
-import { LoobricateProfile } from './LoobricateProfile';
-import { SurveyModal } from './SurveyModal';
-import { LoobricateVisual } from './LoobricateVisual';
-import { PlayaMapManager } from './PlayaMapManager';
-
-// Dynamically import PlayaMap to avoid SSR issues
-const DynamicPlayaMap = dynamic(
-  () => import('./PlayaMap').then((mod) => ({ 
-    default: (props: any) => <mod.PlayaMap {...props} /> 
-  })),
-  { ssr: false }
-);
-
-// Types
-export type VisualView = "Today";
-
-export interface Node {
-  id: string;
-  lat: number;
-  lon: number;
-  label: string;     // e.g. "Berghain"
-  type: string;      // e.g. "Venue", "Gear", etc.
-  details: string;   // e.g. description or details
-  contact?: string;   // e.g. "mailto:someone@example.com"
-  visualType?: VisualView | string; // "Today" or other string values
-  description?: string;
-  photos?: string[];
-  author?: {
-    id: string;
-    name: string;
-  };
-  metadata?: {
-    createdAt: string;
-    updatedAt: string;
-  };
-  createdAt?: string;  // Add these as optional
-  updatedAt?: string;  // Add these as optional
-  location?: string;
-  pseudonym?: string;
-  email?: string;
-  phone?: string;
-  tags?: string[];
-  loobricates?: string[];
-  isLoobricate?: boolean;
-  members?: string[];
-  dataType?: string;
-  title?: string;    // Add title property
-  profilePhoto?: string;
-  profilePhotoPath?: string;
-  coverPhoto?: string;
-  coverPhotoPath?: string;
-  photoUrls?: string[];
-}
-
-interface MapNode extends Node {
-  isLoobricate?: boolean;
-  dataType?: 'loobricate' | 'userEntry';
-}
-
-// Add these new interfaces after the existing Node interface
-interface ClusterNode extends Node {
-  children: Node[];
-  clusterSize: number;
-}
-
-interface ProcessedNodes {
-  loobricates: ClusterNode[];
-  orphanedNodes: Node[];
-}
-
-// Berlin center (longitude, latitude)
-const DEFAULT_LOCATION: [number, number] = [13.405, 52.52];
-const MAP_PITCH = 75;
-const INITIAL_ZOOM = 10;  // More zoomed out view
-
-// Add these constants at the top level
-const GEOLOCATION_OPTIONS = {
-    enableHighAccuracy: true,
-  timeout: 5000,
-  maximumAge: 0, // Always get fresh position
-};
-
-// Add this type
-type GeolocationPermissionState = 'prompt' | 'granted' | 'denied';
-
-// Add this type at the top with other interfaces
-interface LocationError {
-  type: 'permission' | 'unavailable' | 'timeout';
-  message: string;
-  code?: number;
-}
-
-// Add this to your Map component's JSX return statement, before the closing div
-const MAP_STYLE: maplibregl.StyleSpecification = {
-  version: 8 as 8,  // Type assertion to literal type '8'
-  sources: {
-    "osm-tiles": {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-    }
-  },
-  layers: [
-    {
-      id: "osm-tiles",
-      type: "raster",
-      source: "osm-tiles",
-      minzoom: 0,
-      maxzoom: 19,
-    }
-  ]
-};
-
-// Add this at the top with other constants
-const INITIAL_MAP_STATE = {
-  center: DEFAULT_LOCATION,
-  zoom: INITIAL_ZOOM,
-  pitch: 0, // Start with top-down view
-  bearing: 0,
-  maxBounds: [[-10, 35], [40, 65]] as [[number, number], [number, number]], // Type assertion for bounds
-  minZoom: 4,
-  maxZoom: 19,
-  fadeDuration: 0
-};
-
-// Add this after the INITIAL_MAP_STATE declaration and before the smoothlyUpdatePosition function
-const destroyMapAndCleanup = (map: maplibregl.Map | null): void => {
-  if (!map) return;
-  
-  try {
-    // First remove all markers from the map
-    const markers = document.querySelectorAll('.maplibregl-marker');
-    markers.forEach(marker => {
-      if (marker.parentNode) {
-        marker.parentNode.removeChild(marker);
-      }
-    });
-    
-    // Remove controls if the map still has a container
-    try {
-      const container = map.getContainer();
-      container.querySelectorAll('.maplibregl-ctrl').forEach(ctrl => {
-        if (ctrl.parentNode) {
-          ctrl.parentNode.removeChild(ctrl);
-        }
-      });
-    } catch (e) {
-      // Container might already be gone
-    }
-    
-    // Remove the map
-    try {
-      map.remove();
-    } catch (e) {
-      console.error('Error removing map:', e);
-      // Manual cleanup if remove function fails
-      try {
-        const container = map.getContainer();
-        if (container && container.parentNode) {
-          container.innerHTML = '';
-          container.classList.remove('maplibregl-map');
-          container.parentNode.removeChild(container);
-        }
-      } catch (innerError) {
-        console.error('Error during manual map cleanup:', innerError);
-      }
-    }
-    
-    // Remove any remaining map-related elements from the DOM
-    document.querySelectorAll('.maplibregl-canary, .maplibregl-canvas-container').forEach(el => {
-      if (el.parentNode) {
-        el.parentNode.removeChild(el);
-      }
-    });
-  } catch (e) {
-    console.error('Error during map cleanup:', e);
-  }
-};
-
-// Add this function to calculate smooth movement
-const smoothlyUpdatePosition = (
-  currentPos: [number, number],
-  newPos: [number, number],
-  map: maplibregl.Map,
-  marker: maplibregl.Marker
-) => {
-  const start = currentPos;
-  const end = newPos;
-  const steps = 60; // 60fps for 1 second
-  let step = 0;
-
-  const animate = () => {
-    step++;
-    
-    const progress = step / steps;
-    const lat = start[1] + (end[1] - start[1]) * progress;
-    const lng = start[0] + (end[0] - start[0]) * progress;
-    
-    marker.setLngLat([lng, lat]);
-    
-    if (map.getCenter().lng.toFixed(6) === lng.toFixed(6) && 
-        map.getCenter().lat.toFixed(6) === lat.toFixed(6)) {
-      map.setCenter([lng, lat]);
-    }
-
-    if (step < steps) {
-      requestAnimationFrame(animate);
-    }
-  };
-
-  animate();
-};
-
-// Add this helper function before the Map component
-const processNodesIntoClusters = (nodes: MapNode[]): ProcessedNodes => {
-  const loobricateMap = new globalThis.Map<string, ClusterNode>();
-  const orphanedNodes: Node[] = [];
-
-  // First pass: identify all loobricates
-  nodes.filter(node => node.isLoobricate).forEach(loobricate => {
-    loobricateMap.set(loobricate.id, {
-      ...loobricate,
-      children: [],
-      clusterSize: 0
-    });
-  });
-
-  // Second pass: associate other nodes with their loobricates
-  nodes.filter(node => !node.isLoobricate).forEach(node => {
-    if (node.loobricates && node.loobricates.length > 0) {
-      // Find the first valid loobricate for this node
-      const loobricate = node.loobricates.find(id => loobricateMap.has(id));
-      if (loobricate) {
-        const cluster = loobricateMap.get(loobricate);
-        if (cluster) {
-          cluster.children.push(node);
-          cluster.clusterSize++;
-        }
-      } else {
-        orphanedNodes.push(node);
-      }
-    } else {
-      orphanedNodes.push(node);
-    }
-  });
-
-  return {
-    loobricates: Array.from(loobricateMap.values()),
-    orphanedNodes
-  };
-};
-
-// Update the calculateOrbitalPosition function to create a tighter, more organized cluster
-const calculateOrbitalPosition = (
-  center: [number, number],
-  index: number,
-  total: number,
-  radius: number
-): [number, number] => {
-  // Calculate the number of rings needed based on total items
-  const itemsPerRing = 6; // Maximum items in the outer ring
-  const ringIndex = Math.floor(index / itemsPerRing);
-  const itemsInThisRing = Math.min(itemsPerRing, total - ringIndex * itemsPerRing);
-  const itemIndexInRing = index % itemsPerRing;
-  
-  // Calculate the angle for this item in its ring
-  const angle = (itemIndexInRing / itemsInThisRing) * 2 * Math.PI;
-  
-  // Increase radius for outer rings
-  const ringRadius = radius * (ringIndex + 1) * 0.5;
-  
-  // Calculate position with latitude correction
-  const lon = center[0] + (ringRadius * Math.cos(angle)) / Math.cos(center[1] * Math.PI / 180);
-  const lat = center[1] + ringRadius * Math.sin(angle);
-  
-  return [lon, lat];
-};
-
-// Add these utility functions at the top of the file, after the imports
-const calculateCenterFromNodes = (nodes: MapNode[]): [number, number] => {
-  if (nodes.length === 0) return DEFAULT_LOCATION;
-  
-  const validNodes = nodes.filter(node => node.lat && node.lon);
-  if (validNodes.length === 0) return DEFAULT_LOCATION;
-
-  const sum = validNodes.reduce((acc, node) => ({
-    lat: acc.lat + node.lat,
-    lon: acc.lon + node.lon
-  }), { lat: 0, lon: 0 });
-
-  return [
-    sum.lon / validNodes.length,
-    sum.lat / validNodes.length
-  ];
-};
-
-const requestLocation = (): Promise<[number, number]> => {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('Geolocation not supported'));
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve([position.coords.longitude, position.coords.latitude]);
-      },
-      (error) => {
-        reject(error);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0
-      }
-    );
-  });
-};
-
-// Add this interface for the Map component props
-interface MapProps {
-  onShowLoobricate?: (loobricate: any) => void;
-}
-
-// Add this function before the Map component
-const getStableCoords = (index: number): [number, number] => {
-  // Use a deterministic pattern based on index
-  const angle = (index / 10) * Math.PI * 2;
-  const radius = 0.1;
-  return [
-    13.405 + Math.cos(angle) * radius,
-    52.52 + Math.sin(angle) * radius
-  ];
-};
-
-// Camp marker types for PlayaMap
-export interface CampMarker {
-  id: string;
-  name: string;
-  description: string;
-  latitude: number;
-  longitude: number;
-  location_string: string;
-  landmark?: string;
-  playa_location?: {
-    frontage: string;
-    intersection: string;
-    intersection_type: string;
-    dimensions?: string;
-    exact_location?: string;
-  };
-  uid?: string;
-  year?: number;
-  color?: string;
-  url?: string;
-  contact_email?: string;
-  hometown?: string;
-}
-
-// Burning Man's approximate geographic location
-const PLAYA_CENTER: [number, number] = [40.786, -119.206];
-
-// Dynamically import react-leaflet components (disable SSR)
+// Dynamically import each react-leaflet component separately
 const MapContainer = dynamic(
   () => import('react-leaflet').then(mod => mod.MapContainer),
   { ssr: false }
@@ -421,6 +40,33 @@ const Popup = dynamic(
   () => import('react-leaflet').then(mod => mod.Popup),
   { ssr: false }
 );
+
+// Camp marker types for PlayaMap
+export interface CampMarker {
+  id: string;
+  name: string;
+  description: string;
+  latitude: number;
+  longitude: number;
+  location_string: string;
+  landmark?: string;
+  playa_location?: {
+    frontage: string;
+    intersection: string;
+    intersection_type: string;
+    dimensions?: string;
+    exact_location?: string;
+  };
+  uid?: string;
+  year?: number;
+  color?: string;
+  url?: string;
+  contact_email?: string;
+  hometown?: string;
+}
+
+// Burning Man's approximate geographic location
+const PLAYA_CENTER: [number, number] = [40.786, -119.206];
 
 // Create a canvas-based fallback for the playa map
 const FallbackPlayaMap = dynamic(
@@ -513,7 +159,7 @@ const cleanupLeaflet = () => {
       // Find all Leaflet containers in the DOM
       const containers = document.querySelectorAll('.leaflet-container');
       
-      // For each container, attempt to get the map instance and remove it
+      // For each container, attempt to remove the map
       containers.forEach((container) => {
         try {
           if (container.parentNode) {
@@ -521,11 +167,11 @@ const cleanupLeaflet = () => {
             container.classList.remove('leaflet-container');
           }
         } catch (e) {
-          console.error('Error accessing leaflet container:', e);
+          console.error('Error cleaning up leaflet container:', e);
         }
       });
       
-      // Final cleanup: remove any Leaflet-related elements from the DOM
+      // Remove any remaining Leaflet-related elements from the DOM
       const leafletElements = document.querySelectorAll(
         '.leaflet-control, .leaflet-pane, .leaflet-marker-pane, .leaflet-overlay-pane'
       );
@@ -541,18 +187,8 @@ const cleanupLeaflet = () => {
   }
 };
 
-export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
-  const globalState = useContext(GlobalStateContext);
-  if (!globalState) throw new Error('Map must be used within a GlobalStateProvider');
-  
-  const state = globalState as GlobalState;
-  
-  // References
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any | null>(null);
-  const isMountedRef = useRef(true);
-  
-  // State declarations
+const Map: React.FC = () => {
+  // State
   const [isMapLoading, setIsMapLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -564,6 +200,10 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   const [filter, setFilter] = useState<string>('all');
   const [selectedCamp, setSelectedCamp] = useState<CampMarker | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  
+  // Refs
+  const mapRef = useRef<LeafletMap | null>(null);
+  const isMountedRef = useRef(true);
   
   // Playa Map boundaries
   const imageBounds = [
@@ -591,13 +231,14 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
     fixLeafletMarkerIcons();
   }, []);
   
-  // Load map data
+  // Load camp data from API
   useEffect(() => {
     setIsMapLoading(true);
     
     async function fetchData() {
       try {
-        const response = await fetch('/api/mapData?mapType=burningman');
+        // Use same API endpoint as ChatModal uses to get data
+        const response = await fetch('/api/usersandloobricates');
         
         if (!response.ok) {
           throw new Error(`API error: ${response.status}`);
@@ -607,28 +248,42 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
         
         if (isMountedRef.current) {
           // Process camp data
-          const campData = data.map((camp: any) => {
-            const lat = typeof camp.latitude === 'string' ? parseFloat(camp.latitude) : camp.latitude;
-            const lng = typeof camp.longitude === 'string' ? parseFloat(camp.longitude) : camp.longitude;
-            
-            return {
-              id: camp.id || camp.uid || `camp-${Math.random().toString(36).substring(2, 9)}`,
-              name: camp.name || 'Unnamed Camp',
-              description: camp.description || 'No description available',
-              latitude: lat || PLAYA_CENTER[0], 
-              longitude: lng || PLAYA_CENTER[1],
-              location_string: camp.location_string || 'Unknown Location',
-              landmark: camp.landmark,
-              playa_location: camp.location || camp.playa_location,
-              uid: camp.uid,
-              year: camp.year || 2024,
-              color: getCampColor(camp),
-              url: camp.url,
-              contact_email: camp.contact_email,
-              hometown: camp.hometown
-            };
-          }).filter((camp: CampMarker) => camp.name && camp.location_string);
+          const campData = data
+            .filter((entry: any) => 
+              entry.type === 'venue' || 
+              entry.offeringType === 'venue' || 
+              entry.location_string
+            )
+            .map((camp: any) => {
+              // Extract coordinates, ensuring we have numbers
+              const lat = typeof camp.latitude === 'string' ? parseFloat(camp.latitude) : camp.latitude;
+              const lng = typeof camp.longitude === 'string' ? parseFloat(camp.longitude) : camp.longitude;
+              
+              return {
+                id: camp.id || camp.uid || `camp-${Math.random().toString(36).substring(2, 9)}`,
+                name: camp.name || camp.title || 'Unnamed Camp',
+                description: camp.description || 'No description available',
+                latitude: lat || PLAYA_CENTER[0], 
+                longitude: lng || PLAYA_CENTER[1],
+                location_string: camp.location_string || 'Unknown Location',
+                landmark: camp.landmark,
+                playa_location: camp.location || camp.playa_location,
+                uid: camp.uid,
+                year: camp.year || 2024,
+                color: getCampColor(camp),
+                url: camp.url,
+                contact_email: camp.contact_email,
+                hometown: camp.hometown
+              };
+            })
+            .filter((camp: CampMarker) => 
+              camp.name && 
+              camp.location_string && 
+              camp.latitude && 
+              camp.longitude
+            );
           
+          console.log(`Loaded ${campData.length} camps from API`);
           setCamps(campData);
           setFilteredCamps(campData);
           setIsMapLoading(false);
@@ -850,7 +505,7 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
         )}
         
         {/* Map Container */}
-        {!isMapLoading && !error && (
+        {!isMapLoading && !error && typeof window !== 'undefined' && (
           <MapContainer
             key={`playa-map-${Date.now()}`}
             center={PLAYA_CENTER}
@@ -1095,6 +750,24 @@ export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
           @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
+          }
+
+          /* Responsive styles for different screen sizes */
+          @media (min-width: 768px) {
+            .camp-drawer {
+              width: 350px;
+              right: auto;
+              border-top-left-radius: 0;
+              border-top-right-radius: 15px;
+              border-bottom-right-radius: 15px;
+              height: 100%;
+              bottom: 0;
+              transform: translateX(-100%);
+            }
+            
+            .camp-drawer.open {
+              transform: translateX(0);
+            }
           }
         `}</style>
       </div>
