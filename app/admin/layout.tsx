@@ -1,20 +1,15 @@
-'use client'
+"use client";
 
-import { AdminSidebar } from './components/Sidebar'
+import { ReactNode } from 'react';
+import { ProtectedRoute } from '../../components/ProtectedRoute';
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-screen bg-gray-900">
-      <AdminSidebar />
-      <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-900">
-        <div className="container mx-auto px-6 py-8">
-          {children}
-        </div>
-      </main>
-    </div>
-  )
+    <ProtectedRoute type="admin" redirectTo="/admin/login">
+      <div className="admin-layout">
+        {/* Admin header, sidebar, etc. could go here */}
+        <main>{children}</main>
+      </div>
+    </ProtectedRoute>
+  );
 } 

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useRef } from 'react';
 import * as BABYLON from '@babylonjs/core';
 

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
 import { useGlobalState } from '../context/GlobalStateContext';
 import type { ViewType } from '../page';

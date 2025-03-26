@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
 import styles from './ResourceUploadTooltip.module.css';
 import { FaInfoCircle } from 'react-icons/fa';

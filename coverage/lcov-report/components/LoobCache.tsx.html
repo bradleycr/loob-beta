@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">4.95% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>5/101</span>
+                <span class='fraction'>0/101</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">5.68% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>5/88</span>
+                <span class='fraction'>0/88</span>
             </div>
         
             
@@ -349,8 +349,8 @@
 <a name='L284'></a><a href='#L284'>284</a>
 <a name='L285'></a><a href='#L285'>285</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
-<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -374,26 +374,26 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -633,8 +633,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { useEffect, useState, useRef } from 'react';
-import maplibregl from 'maplibre-gl';
+import React, { useEffect, useState, useRef } from <span class="cstat-no" title="statement not covered" >'react';</span>
+import maplibregl from <span class="cstat-no" title="statement not covered" >'maplibre-gl';</span>
 import { Node } from './Map';
 &nbsp;
 interface LoobCacheProps {
@@ -658,13 +658,13 @@ interface LoobTreasure {
 }
 &nbsp;
 // Mock community hotspots (could come from your actual venues/events data)
-const MOCK_HOTSPOTS: Array&lt;{location: [number, number], weight: number}&gt; = [
+const MOCK_HOTSPOTS: Array&lt;{location: [number, number], weight: number}&gt; = <span class="cstat-no" title="statement not covered" >[</span>
   { location: [13.405, 52.52], weight: 0.8 }, // Example: Berghain area
   { location: [13.454, 52.51], weight: 0.7 }, // Example: RAW Gelände
   { location: [13.428, 52.498], weight: 0.9 }, // Example: Club der Visionäre
 ];
 &nbsp;
-const PLACEMENT_PARAMS = {
+const PLACEMENT_PARAMS = <span class="cstat-no" title="statement not covered" >{</span>
   MIN_DISTANCE_BETWEEN_CACHES: 100, // meters
   MAX_CACHES_PER_AREA: 5,
   DIFFICULTY_RANGES: {
@@ -677,7 +677,7 @@ const PLACEMENT_PARAMS = {
   MAX_ACTIVE_TREASURES: 10
 };
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >LoobCache: React.FC&lt;LoobCacheProps&gt; = <span class="fstat-no" title="function not covered" >(</span>{</span> currentLocation, onLoobFound, mapInstance }) =&gt; {
+export const <span class="cstat-no" title="statement not covered" >LoobCache: React.FC&lt;LoobCacheProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span> currentLocation, onLoobFound, mapInstance }) =&gt; {</span>
   const [nearbyTreasures, setNearbyTreasures] = <span class="cstat-no" title="statement not covered" >useState&lt;LoobTreasure[]&gt;([]);</span>
   const [lastCheck, setLastCheck] = <span class="cstat-no" title="statement not covered" >useState&lt;Date&gt;(new Date());</span>
   const markersRef = <span class="cstat-no" title="statement not covered" >useRef&lt;maplibregl.Marker[]&gt;([]);</span>
@@ -922,7 +922,7 @@ export const <span class="cstat-no" title="statement not covered" >LoobCache: Re
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../prettify.js"></script>
         <script>

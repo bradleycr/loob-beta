@@ -17,14 +17,16 @@
 
 /* Horizontal layout for options */
 .options-horizontal-container {
-  position: absolute;
-  bottom: 100px; /* Position above chat input */
+  position: relative;
+  bottom: auto;
   width: 100%;
   max-width: 600px;
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 12px;
-  padding: 0 16px;
+  padding: 20px;
+  z-index: 1001;
 }
 
 .option-card {
@@ -410,19 +412,21 @@
   background-color: rgba(255, 82, 82, 0.25);
 }
 
-/* Mobile optimizations */
+/* Media queries for mobile and tablet */
 @media (max-width: 480px) {
   .options-horizontal-container {
-    bottom: 80px;
+    flex-direction: row;
+    padding: 12px;
+    flex-wrap: wrap;
     gap: 8px;
-    padding: 0 12px;
+    justify-content: center;
+    bottom: auto;
   }
   
   .option-card {
     width: 100px;
     height: 100px;
-    padding: 10px;
-    gap: 8px;
+    padding: 8px;
   }
   
   .option-icon {
@@ -430,37 +434,40 @@
   }
   
   .option-card h3 {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
   }
   
   .close-overlay-button.floating {
-    top: -45px;
-    width: 32px;
-    height: 32px;
-    font-size: 1.3rem;
+    top: 16px;
+    right: 16px;
   }
 }
 
-/* Extra small screens */
 @media (max-width: 350px) {
   .options-horizontal-container {
-    gap: 6px;
-    padding: 0 8px;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
   }
   
   .option-card {
-    width: 90px;
-    height: 90px;
-    padding: 8px;
-    gap: 6px;
+    width: 90%;
+    max-width: 140px;
+    height: 80px;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 8px 16px;
   }
   
   .option-icon {
     font-size: 1.5rem;
+    margin-right: 12px;
   }
   
   .option-card h3 {
-    font-size: 0.7rem;
+    font-size: 0.85rem;
+    text-align: left;
   }
 }
 

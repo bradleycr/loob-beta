@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import CompanionInfoModal from './CompanionInfoModal';
@@ -290,12 +292,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   // Add Ash to available companions even if not explicitly discovered
   // For logged-in users, show base Loob, Ash, and any other discovered companions
-  const ashCompanion = defaultCompanions.find(c => c.id === 'ash');
-  
-  // Type-safe approach to building availableCompanions array
   const availableCompanions: Companion[] = [
     baseLoobCompanion,
-    ...(ashCompanion ? [ashCompanion] : []),
+    defaultCompanions.find(c => c.id === 'ash')!,  // Always include Ash
     ...defaultCompanions.filter(companion => {
       // Don't duplicate Ash in the list
       if (companion.id === 'ash') return false;
@@ -308,14 +307,12 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       // If the discoveredCompanions are objects with IDs
       if (typeof discoveredCompanions[0] === 'object' && discoveredCompanions[0] !== null) {
         return discoveredCompanions.some(
-          (discovered: any) => discovered && discovered.id === companion.id
+          discovered => discovered && discovered.id === companion.id
         );
       }
       
       // If the discoveredCompanions are just IDs (strings)
-      return discoveredCompanions.some(
-        (discovered: any) => typeof discovered === 'string' && discovered === companion.id
-      );
+      return discoveredCompanions.includes(companion.id);
     })
   ];
 
@@ -328,32 +325,13 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         const userState = localStorage.getItem('userState');
         if (userState) {
           const parsedState = JSON.parse(userState);
-          
-          // Ensure discoveredCompanions is an array
-          const existingDiscovered = Array.isArray(parsedState.discoveredCompanions) 
-            ? parsedState.discoveredCompanions 
-            : [];
-          
-          // Store only the ID of the companion for consistency
-          const selectedCompanionId = selectedCompanion.id;
-          
-          // Check if companion ID is already discovered
-          const isAlreadyDiscovered = existingDiscovered.some(
-            (discovered: any) => 
-              (typeof discovered === 'string' && discovered === selectedCompanionId) ||
-              (typeof discovered === 'object' && discovered && discovered.id === selectedCompanionId)
-          );
-          
-          // Only add to discovered companions if not already there
-          const updatedDiscovered = isAlreadyDiscovered 
-            ? existingDiscovered 
-            : [...existingDiscovered, selectedCompanionId]; // Add just the ID, not the whole object
+          const existingDiscovered = parsedState.discoveredCompanions || [];
 
-          // Create new state with updated discovered companions
+          // Create new state with merged discovered companions
           const newState = {
             activeCompanion: selectedCompanion,
             hasChosenCompanion: true,
-            discoveredCompanions: updatedDiscovered
+            discoveredCompanions: [...existingDiscovered, selectedCompanion]
           };
 
           // Update localStorage

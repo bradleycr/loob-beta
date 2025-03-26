@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { uploadImage } from '../lib/supabase/client';
 import { useGlobalState } from './GlobalStateContext';

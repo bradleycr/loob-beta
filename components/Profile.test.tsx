@@ -1,3 +1,5 @@
+'use client';
+
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Profile } from './Profile';
 import { AuthContext } from '../contexts/AuthContext';

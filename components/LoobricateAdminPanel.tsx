@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { FaTimes, FaUserPlus, FaUserMinus, FaCamera, FaImage } from 'react-icons/fa';
 import './LoobricateAdminPanel.css';

@@ -1434,6 +1434,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                     setShowImmersiveRecorder(true);
                   } else {
                     // Use our enhanced recorder for normal recording
+                    // This should show the options selection UI first
                     setShowEnhancedRecorder(true);
                   }
                 }}

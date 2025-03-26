@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useRef, useEffect } from "react";
 import * as THREE from 'three';
 import { useGlobalState } from './GlobalStateContext';
@@ -30,8 +32,8 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
   onClose,
   onRecordingComplete,
 }) => {
-  // Return null early if not open - IMPORTANT: Do this BEFORE any hooks
-  if (!isOpen) return null;
+  // IMPORTANT: Remove the early return and DO NOT conditionally call hooks
+  // if (!isOpen) return null;
   
   const { activeCompanion, setIsRecording } = useGlobalState();
   const [error, setError] = useState<string | null>(null);
@@ -954,209 +956,218 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
     rendererRef.current.render(sceneRef.current, cameraRef.current);
   };
 
-  // Core effect that runs once on mount and handles recording initialization
+  // Instead of early return, initialize the component normally
+  // and then conditionally render the content based on isOpen state
   useEffect(() => {
-    let cleanupFn: (() => void) | undefined;
-    
-    async function initialize() {
-      try {
-        // Check microphone permission
-        const permState = await checkPermission('microphone');
-        if (permState === 'denied') {
-          setError(getPermissionInstructions('microphone'));
-          return;
-        }
-        
-        // Get audio stream with improved settings for iOS compatibility
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        const audioConstraints: MediaTrackConstraints = {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        };
-        
-        // iOS-specific constraints if needed
-        if (isIOS) {
-          // Some iOS devices perform better with these specific settings
-          audioConstraints.sampleRate = 44100;
-          audioConstraints.channelCount = 1;
-        }
-        
-        console.log('Getting user media with constraints:', audioConstraints);
-        
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: audioConstraints
-        });
-        streamRef.current = stream;
-        
-        // Log stream tracks for debugging
-        console.log('Audio stream obtained:', {
-          tracks: stream.getAudioTracks().map(track => ({
-            id: track.id,
-            kind: track.kind,
-            label: track.label,
-            enabled: track.enabled,
-            muted: track.muted,
-            settings: track.getSettings()
-          }))
-        });
-        
-        // Set up audio context and analyzer
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        audioContextRef.current = audioContext;
-        
-        const analyser = audioContext.createAnalyser();
-        analyserRef.current = analyser;
-        // Increased FFT size for better frequency resolution
-        analyser.fftSize = 256;
-        analyser.minDecibels = -90;
-        analyser.maxDecibels = -10;
-        // Improved smoothing for less jagged visualization
-        analyser.smoothingTimeConstant = 0.8;
-        
-        const microphone = audioContext.createMediaStreamSource(stream);
-        microphone.connect(analyser);
-        
-        const bufferLength = analyser.frequencyBinCount;
-        dataArrayRef.current = new Uint8Array(bufferLength);
-        
-        // Get optimal supported MIME type
-        const mimeType = getSupportedMimeType();
-        console.log(`Using MIME type: ${mimeType} for recording`);
-        
-        // Create recorder with explicit options
-        let recorderOptions: MediaRecorderOptions = { 
-          mimeType: mimeType,
-          audioBitsPerSecond: 128000 // 128kbps for good quality but reasonable file size
-        };
-        
-        // Special handling for iOS
-        if (isIOS) {
-          console.log('Setting up iOS-specific recorder options');
-          // For iOS, sometimes simpler options work better
-          recorderOptions = { mimeType }; 
-        }
-        
+    // Only initialize recording when the component is open
+    if (isOpen) {
+      let cleanupFn: (() => void) | undefined;
+      
+      async function initialize() {
         try {
-          const recorder = new MediaRecorder(stream, recorderOptions);
-          mediaRecorderRef.current = recorder;
-          console.log('MediaRecorder created successfully with options:', recorderOptions);
-        } catch (e) {
-          console.warn('Failed to create MediaRecorder with options:', recorderOptions, e);
-          // Fallback to default options
-          console.log('Trying MediaRecorder with default options');
-          const recorder = new MediaRecorder(stream);
-          mediaRecorderRef.current = recorder;
-        }
-        
-        if (!mediaRecorderRef.current) {
-          throw new Error('Failed to initialize MediaRecorder');
-        }
-        
-        // Set up data handling
-        chunksRef.current = [];
-        mediaRecorderRef.current.ondataavailable = (event) => {
-          console.log('Data available event:', {
-            size: event.data?.size,
-            type: event.data?.type,
-            timeStamp: event.timeStamp
+          // Check microphone permission
+          const permState = await checkPermission('microphone');
+          if (permState === 'denied') {
+            setError(getPermissionInstructions('microphone'));
+            return;
+          }
+          
+          // Get audio stream with improved settings for iOS compatibility
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+          const audioConstraints: MediaTrackConstraints = {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          };
+          
+          // iOS-specific constraints if needed
+          if (isIOS) {
+            // Some iOS devices perform better with these specific settings
+            audioConstraints.sampleRate = 44100;
+            audioConstraints.channelCount = 1;
+          }
+          
+          console.log('Getting user media with constraints:', audioConstraints);
+          
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: audioConstraints
+          });
+          streamRef.current = stream;
+          
+          // Log stream tracks for debugging
+          console.log('Audio stream obtained:', {
+            tracks: stream.getAudioTracks().map(track => ({
+              id: track.id,
+              kind: track.kind,
+              label: track.label,
+              enabled: track.enabled,
+              muted: track.muted,
+              settings: track.getSettings()
+            }))
           });
           
-          if (event.data && event.data.size > 0) {
-            chunksRef.current.push(event.data);
+          // Set up audio context and analyzer
+          const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          audioContextRef.current = audioContext;
+          
+          const analyser = audioContext.createAnalyser();
+          analyserRef.current = analyser;
+          // Increased FFT size for better frequency resolution
+          analyser.fftSize = 256;
+          analyser.minDecibels = -90;
+          analyser.maxDecibels = -10;
+          // Improved smoothing for less jagged visualization
+          analyser.smoothingTimeConstant = 0.8;
+          
+          const microphone = audioContext.createMediaStreamSource(stream);
+          microphone.connect(analyser);
+          
+          const bufferLength = analyser.frequencyBinCount;
+          dataArrayRef.current = new Uint8Array(bufferLength);
+          
+          // Get optimal supported MIME type
+          const mimeType = getSupportedMimeType();
+          console.log(`Using MIME type: ${mimeType} for recording`);
+          
+          // Create recorder with explicit options
+          let recorderOptions: MediaRecorderOptions = { 
+            mimeType: mimeType,
+            audioBitsPerSecond: 128000 // 128kbps for good quality but reasonable file size
+          };
+          
+          // Special handling for iOS
+          if (isIOS) {
+            console.log('Setting up iOS-specific recorder options');
+            // For iOS, sometimes simpler options work better
+            recorderOptions = { mimeType }; 
           }
-        };
-        
-        // Start recording - WITHOUT timeslice parameter to avoid continuous chunking
-        // This will only trigger ondataavailable when stop() is called
-        console.log('Starting MediaRecorder - will collect data only when stopped');
-        mediaRecorderRef.current.start();
-        recordingStartTimeRef.current = Date.now();
-        setIsRecording(true);
-        
-        // Set up timer
-        timerIntervalRef.current = setInterval(() => {
-          if (recordingStartTimeRef.current) {
-            const duration = Date.now() - recordingStartTimeRef.current;
-            setRecordingDuration(duration);
-            
-            // Auto-stop after 3 minutes (180 seconds)
-            if (duration >= 180000) {
-              console.log('Maximum recording duration reached (3 minutes), auto-stopping');
-              stopRecording();
-            }
-          }
-        }, 100); // Keep the timer precision at 100ms for responsive UI
-        
-        // Initialize visualization
-        cleanupFn = initVisualization();
-        
-        // Set up audio analysis
-        function updateAudioLevel() {
-          if (!analyserRef.current || !dataArrayRef.current) return;
           
           try {
-            // Get frequency data
-            analyserRef.current.getByteFrequencyData(dataArrayRef.current);
-            
-            // Focus on voice frequencies (300Hz-3400Hz)
-            const minBin = Math.floor(300 * analyserRef.current.fftSize / (44100));
-            const maxBin = Math.min(Math.floor(3400 * analyserRef.current.fftSize / (44100)), dataArrayRef.current.length - 1);
-            
-            // Calculate weighted average with smoother response curve
-            let sum = 0;
-            let weightSum = 0;
-            
-            for (let i = minBin; i <= maxBin; i++) {
-              // Bell curve weighting centered on human voice frequencies
-              const binFreq = i * 44100 / analyserRef.current.fftSize;
-              // Broader curve for better responsiveness
-              const weight = Math.exp(-0.5 * Math.pow((binFreq - 1200) / 1200, 2)); // Wider curve
-              
-              sum += dataArrayRef.current[i] * weight;
-              weightSum += weight;
-            }
-            
-            const voiceAverage = weightSum > 0 ? sum / weightSum : 0;
-            
-            // More responsive non-linear scaling for clearer audio reaction
-            const normalizedLevel = Math.pow(voiceAverage / 255, 0.7) * 0.9; // Higher scale factor, less aggressive curve
-            
-            // Slightly faster transitions for more noticeable audio reactivity
-            const prevLevel = audioLevelRef.current;
-            
-            // Faster increase, still smooth decrease
-            const increaseSmoothingFactor = 0.85; // Faster to increase (was 0.96)
-            const decreaseSmoothingFactor = 0.96; // Still smooth decrease (was 0.98)
-            
-            const smoothingFactor = normalizedLevel > prevLevel ? 
-              increaseSmoothingFactor : decreaseSmoothingFactor;
-            
-            audioLevelRef.current = prevLevel * smoothingFactor + normalizedLevel * (1 - smoothingFactor);
-            
-            // Schedule next update
-            requestAnimationFrame(updateAudioLevel);
-          } catch (error) {
-            console.error('Error analyzing audio:', error);
+            const recorder = new MediaRecorder(stream, recorderOptions);
+            mediaRecorderRef.current = recorder;
+            console.log('MediaRecorder created successfully with options:', recorderOptions);
+          } catch (e) {
+            console.warn('Failed to create MediaRecorder with options:', recorderOptions, e);
+            // Fallback to default options
+            console.log('Trying MediaRecorder with default options');
+            const recorder = new MediaRecorder(stream);
+            mediaRecorderRef.current = recorder;
           }
+          
+          if (!mediaRecorderRef.current) {
+            throw new Error('Failed to initialize MediaRecorder');
+          }
+          
+          // Set up data handling
+          chunksRef.current = [];
+          mediaRecorderRef.current.ondataavailable = (event) => {
+            console.log('Data available event:', {
+              size: event.data?.size,
+              type: event.data?.type,
+              timeStamp: event.timeStamp
+            });
+            
+            if (event.data && event.data.size > 0) {
+              chunksRef.current.push(event.data);
+            }
+          };
+          
+          // Start recording - WITHOUT timeslice parameter to avoid continuous chunking
+          // This will only trigger ondataavailable when stop() is called
+          console.log('Starting MediaRecorder - will collect data only when stopped');
+          mediaRecorderRef.current.start();
+          recordingStartTimeRef.current = Date.now();
+          setIsRecording(true);
+          
+          // Set up timer
+          timerIntervalRef.current = setInterval(() => {
+            if (recordingStartTimeRef.current) {
+              const duration = Date.now() - recordingStartTimeRef.current;
+              setRecordingDuration(duration);
+              
+              // Auto-stop after 3 minutes (180 seconds)
+              if (duration >= 180000) {
+                console.log('Maximum recording duration reached (3 minutes), auto-stopping');
+                stopRecording();
+              }
+            }
+          }, 100); // Keep the timer precision at 100ms for responsive UI
+          
+          // Initialize visualization
+          cleanupFn = initVisualization();
+          
+          // Set up audio analysis
+          function updateAudioLevel() {
+            if (!analyserRef.current || !dataArrayRef.current) return;
+            
+            try {
+              // Get frequency data
+              analyserRef.current.getByteFrequencyData(dataArrayRef.current);
+              
+              // Focus on voice frequencies (300Hz-3400Hz)
+              const minBin = Math.floor(300 * analyserRef.current.fftSize / (44100));
+              const maxBin = Math.min(Math.floor(3400 * analyserRef.current.fftSize / (44100)), dataArrayRef.current.length - 1);
+              
+              // Calculate weighted average with smoother response curve
+              let sum = 0;
+              let weightSum = 0;
+              
+              for (let i = minBin; i <= maxBin; i++) {
+                // Bell curve weighting centered on human voice frequencies
+                const binFreq = i * 44100 / analyserRef.current.fftSize;
+                // Broader curve for better responsiveness
+                const weight = Math.exp(-0.5 * Math.pow((binFreq - 1200) / 1200, 2)); // Wider curve
+                
+                sum += dataArrayRef.current[i] * weight;
+                weightSum += weight;
+              }
+              
+              const voiceAverage = weightSum > 0 ? sum / weightSum : 0;
+              
+              // More responsive non-linear scaling for clearer audio reaction
+              const normalizedLevel = Math.pow(voiceAverage / 255, 0.7) * 0.9; // Higher scale factor, less aggressive curve
+              
+              // Slightly faster transitions for more noticeable audio reactivity
+              const prevLevel = audioLevelRef.current;
+              
+              // Faster increase, still smooth decrease
+              const increaseSmoothingFactor = 0.85; // Faster to increase (was 0.96)
+              const decreaseSmoothingFactor = 0.96; // Still smooth decrease (was 0.98)
+              
+              const smoothingFactor = normalizedLevel > prevLevel ? 
+                increaseSmoothingFactor : decreaseSmoothingFactor;
+              
+              audioLevelRef.current = prevLevel * smoothingFactor + normalizedLevel * (1 - smoothingFactor);
+              
+              // Schedule next update
+              requestAnimationFrame(updateAudioLevel);
+            } catch (error) {
+              console.error('Error analyzing audio:', error);
+            }
+          }
+          
+          // Start audio analysis
+          updateAudioLevel();
+          
+        } catch (error) {
+          console.error('Error starting recording:', error);
+          setError('Could not start recording. Please check your microphone permission.');
         }
-        
-        // Start audio analysis
-        updateAudioLevel();
-        
-      } catch (error) {
-        console.error('Error starting recording:', error);
-        setError('Could not start recording. Please check your microphone permission.');
       }
+      
+      initialize();
+      
+      return () => {
+        if (cleanupFn) cleanupFn();
+        cleanupRecording();
+      };
     }
-    
-    initialize();
-    
-    return () => {
-      if (cleanupFn) cleanupFn();
-      cleanupRecording();
-    };
-  }, []);
+  }, [isOpen]); // Only reinitialize when isOpen changes
+
+  // Return null conditionally, but AFTER all hooks have been defined
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <div className="immersive-audio-overlay">

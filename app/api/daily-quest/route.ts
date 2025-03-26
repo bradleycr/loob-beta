@@ -1,4 +1,3 @@
-// import '../../../lib/polyfill';
 import { NextRequest, NextResponse } from 'next/server';
 import { AstraDB } from "@datastax/astra-db-ts";
 import OpenAI from "openai";

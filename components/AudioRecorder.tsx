@@ -1,8 +1,11 @@
+'use client';
+
 import React, { useState, useRef, useEffect } from "react";
 import styles from "./AudioRecorder.module.css";
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
 import { useGlobalState } from './GlobalStateContext';
 import debounce from 'lodash/debounce';
+import { isBrowser, getSafeMediaRecorder, getSafeUserMedia } from '../utils/client-utils';
 
 interface AudioRecorderProps {
   onRecordingComplete: (audioBlob: Blob) => void;
@@ -12,9 +15,10 @@ interface AudioRecorderProps {
   stopRecording?: () => void;
   onCancel?: () => void;
   autoStart?: boolean;
+  mediaRecorder?: typeof MediaRecorder; // Optional prop for injection
 }
 
-// Add WebKit AudioContext type
+// Add WebKit AudioContext type safely
 declare global {
   interface Window {
     webkitAudioContext: typeof AudioContext;
@@ -40,6 +44,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   stopRecording: onStopRecording,
   onCancel,
   autoStart = false,
+  mediaRecorder: injectedMediaRecorder,
 }) => {
   const { isRecording, setIsRecording } = useGlobalState();
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +71,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
   const animationFrameRef = useRef<number | null>(null);
 
-  const isMobile = () => {
+  const isMobileDevice = () => {
+    if (!isBrowser()) return false;
     return /iPhone|iPad|iPod|Android|Mobile|webOS/i.test(navigator.userAgent);
   };
 
@@ -236,14 +242,17 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   };
 
   const getSupportedMimeType = (): string | null => {
+    // Use injected MediaRecorder if provided, otherwise check if available in window
+    const MediaRecorderClass = injectedMediaRecorder || (isBrowser() ? window.MediaRecorder : undefined);
+    
     // First check if MediaRecorder is available
-    if (typeof MediaRecorder === 'undefined') {
+    if (typeof MediaRecorderClass === 'undefined') {
       console.warn('MediaRecorder not available in this browser');
       return null;
     }
     
     // Special case for iOS - prefer formats known to work on iOS with Whisper API
-    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+    if (isBrowser() && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
       console.log('iOS device detected, prioritizing iOS-compatible formats for Whisper');
       
       // Try prioritized list of formats for iOS that work well with Whisper
@@ -260,7 +269,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       
       // Check each format in order
       for (const format of iOSFormats) {
-        if (MediaRecorder.isTypeSupported(format)) {
+        if (MediaRecorderClass.isTypeSupported(format)) {
           console.log(`Found supported iOS format for Whisper: ${format}`);
           return format;
         }
@@ -273,7 +282,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     }
 
     // For Android devices
-    if (/Android/.test(navigator.userAgent)) {
+    if (isBrowser() && /Android/.test(navigator.userAgent)) {
       console.log('Android device detected, prioritizing Android-compatible formats for Whisper');
       
       // Android prioritized formats - webm works best with Whisper
@@ -288,7 +297,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       
       // Find first supported type
       for (const format of androidMimeTypes) {
-        if (MediaRecorder.isTypeSupported(format)) {
+        if (MediaRecorderClass.isTypeSupported(format)) {
           console.log(`Found supported Android format for Whisper: ${format}`);
           return format;
         }
@@ -300,7 +309,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     }
 
     // For other mobile devices
-    if (isMobile()) {
+    if (isMobileDevice()) {
       console.log('Other mobile device detected, prioritizing mobile-compatible formats for Whisper');
       
       // Mobile prioritized formats that work well with Whisper
@@ -318,7 +327,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       
       // Find first supported type
       for (const format of mobileMimeTypes) {
-        if (MediaRecorder.isTypeSupported(format)) {
+        if (MediaRecorderClass.isTypeSupported(format)) {
           console.log(`Found supported mobile format for Whisper: ${format}`);
           return format;
         }
@@ -342,7 +351,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     
     // Find first supported desktop format
     for (const format of desktopMimeTypes) {
-      if (MediaRecorder.isTypeSupported(format)) {
+      if (MediaRecorderClass.isTypeSupported(format)) {
         console.log(`Found supported desktop format for Whisper: ${format}`);
         return format;
       }
@@ -598,8 +607,8 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       }
 
       // Get audio stream with optimized constraints for device
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      const isMobile = /Mobile|Android|webOS/.test(navigator.userAgent);
+      const isIOS = isBrowser() && /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const isMobile = isBrowser() && /Mobile|Android|webOS/.test(navigator.userAgent);
       
       // Configure audio constraints based on device type
       const audioConstraints: MediaTrackConstraints = {
@@ -635,20 +644,26 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // Get audio stream with optimized constraints
       let stream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        // Use our safe wrapper instead of direct navigator.mediaDevices call
+        stream = await getSafeUserMedia({
           audio: audioConstraints
         });
+        
+        if (!stream) {
+          throw new Error('Could not initialize media stream');
+        }
       } catch (streamError) {
         console.error('Stream error:', streamError);
         // Handle specific stream errors
-        if (streamError.name === 'NotAllowedError') {
+        const error = streamError as DOMException;
+        if (error.name === 'NotAllowedError') {
           throw new Error('Microphone permission was denied. Please allow access in your browser settings.');
-        } else if (streamError.name === 'NotFoundError') {
+        } else if (error.name === 'NotFoundError') {
           throw new Error('No microphone was found on your device.');
-        } else if (streamError.name === 'NotReadableError') {
+        } else if (error.name === 'NotReadableError') {
           throw new Error('Your microphone is being used by another application. Please close other apps and try again.');
         } else {
-          throw new Error(`Could not access microphone: ${streamError.message}`);
+          throw new Error(`Could not access microphone: ${error.message}`);
         }
       }
       
@@ -657,7 +672,11 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // Create audio context with safe disposal pattern
       let audioContext;
       try {
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const AudioContextClass = isBrowser() ? (window.AudioContext || window.webkitAudioContext) : null;
+        if (!AudioContextClass) {
+          throw new Error('AudioContext not supported in this environment');
+        }
+        audioContext = new AudioContextClass();
       } catch (ctxError) {
         console.error('Audio context error:', ctxError);
         throw new Error('Could not initialize audio processing. Your browser may not support this feature.');
@@ -691,21 +710,27 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
         audioBitsPerSecond: isIOS || isMobile ? 128000 : 256000
       };
       
+      // Use the injected MediaRecorder or get it from the window
+      const MediaRecorderClass = injectedMediaRecorder || (isBrowser() ? window.MediaRecorder : undefined);
+      if (!MediaRecorderClass) {
+        throw new Error('MediaRecorder not available in this environment');
+      }
+      
       let recorder: MediaRecorder;
       try {
-        recorder = new MediaRecorder(stream, recorderOptions);
+        recorder = new MediaRecorderClass(stream, recorderOptions);
         console.log('MediaRecorder initialized with options:', recorderOptions);
       } catch (e) {
         console.warn('Failed to initialize with options, falling back to defaults', e);
         try {
           // Try without mimeType for maximum compatibility
-          recorder = new MediaRecorder(stream, {
+          recorder = new MediaRecorderClass(stream, {
             audioBitsPerSecond: isIOS || isMobile ? 128000 : 256000
           });
           console.log('MediaRecorder initialized without mime type');
         } catch (fallbackError) {
           console.warn('Failed with audioBitsPerSecond only, using basic initialization', fallbackError);
-          recorder = new MediaRecorder(stream);
+          recorder = new MediaRecorderClass(stream);
           console.log('MediaRecorder initialized with default options');
         }
       }
@@ -962,7 +987,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       // ... start recording ...
     } catch (error) {
       console.error('Error starting recording:', error);
-      handleIOSError(error);
+      handleIOSError(error as Error);
     }
   };
 

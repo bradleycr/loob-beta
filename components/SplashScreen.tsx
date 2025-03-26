@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGlobalState } from "./GlobalStateContext";
+import { useAuth } from "../hooks/useAuth";
 import LoobrarySignUp from "./SignUp";
 import { CompanionSelection } from './CompanionSelection';
 import ForgotPassword from './ForgotPassword';
@@ -10,13 +11,12 @@ import "./SplashScreen.css";
 import Image from 'next/image';
 
 export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => void }> = ({ onClose, onComplete }) => {
-  const { setUserState, setSessionId } = useGlobalState();
+  const { setSessionId } = useGlobalState();
+  const { login, error: loginError, isLoading, updateCompanion } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [phase, setPhase] = useState<"introPhase" | "loginPhase" | "signupPhase" | "forgotPasswordPhase" | "companionPhase" | "closing">("introPhase");
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [loginError, setLoginError] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
   const [selectedCompanion, setSelectedCompanion] = useState(null);
 
   // Handle completion callback (works with both prop names)
@@ -50,49 +50,13 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
 
   const handleLogin = async () => {
     console.log('[SplashScreen] Attempting login');
-    setLoginError("");
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pseudonym: username.trim(), password }),
-      });
-
-      const data = await response.json();
-      console.log('[SplashScreen] Login response:', data);
-
-      if (!response.ok) {
-        throw new Error(data.error || "Login failed");
-      }
-
-      // Check if user has a previously chosen companion
-      const hasExistingCompanion = data.user.activeCompanion || data.user.hasChosenCompanion;
-      console.log('[SplashScreen] User has existing companion:', hasExistingCompanion);
-
-      const userData = {
-        userId: data.user._id,
-        pseudonym: data.user.pseudonym,
-        email: data.user.email || null,
-        phone: data.user.phone || null,
-        isAnonymous: false,
-        hasChosenCompanion: hasExistingCompanion,
-        activeCompanion: data.user.activeCompanion || null,
-        discoveredCompanions: data.user.discoveredCompanions || [],
-        connectedLoobricates: data.user.connectedLoobricates || []
-      };
-
-      console.log('[SplashScreen] Setting user state:', userData);
-      setUserState(userData);
+    
+    const result = await login(username, password);
+    
+    if (result.success) {
+      console.log('[SplashScreen] Login successful');
       
-      const newSessionId = generateSessionId();
-      setSessionId(newSessionId);
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('userState', JSON.stringify(userData));
-      console.log('[SplashScreen] User state saved to localStorage');
-
-      if (!hasExistingCompanion) {
+      if (!result.hasExistingCompanion) {
         console.log('[SplashScreen] Moving to companion selection phase');
         // Transition to companion selection if no existing companion
         setPhase("companionPhase");
@@ -101,13 +65,8 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
         setPhase("closing");
         setTimeout(() => handleCompletion(), 1000);
       }
-
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('[SplashScreen] Login error:', errorMessage);
-      setLoginError(errorMessage);
-    } finally {
-      setLoading(false);
+    } else {
+      console.error('[SplashScreen] Login error:', result.error);
     }
   };
 
@@ -176,29 +135,17 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
     setSelectedCompanion(companion);
     
     try {
-      const userStateStr = localStorage.getItem('userState');
-      console.log('[SplashScreen] Current user state from storage:', userStateStr);
+      const success = updateCompanion(companion);
       
-      const userState = JSON.parse(userStateStr || '{}');
-      const updatedState = {
-        ...userState,
-        hasChosenCompanion: true,
-        activeCompanion: companion
-      };
-      
-      console.log('[SplashScreen] Updating user state with companion:', updatedState);
-      setUserState(updatedState);
-      localStorage.setItem('userState', JSON.stringify(updatedState));
-      
-      setPhase("closing");
-      setTimeout(() => handleCompletion(), 1000);
+      if (success) {
+        setPhase("closing");
+        setTimeout(() => handleCompletion(), 1000);
+      } else {
+        console.error('[SplashScreen] Failed to update companion');
+      }
     } catch (error) {
       console.error('[SplashScreen] Error updating companion:', error);
     }
-  };
-
-  const generateSessionId = () => {
-    return `session-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   };
 
   if (!mounted) {
@@ -246,8 +193,8 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
             <Image 
               src="/LoobLogo.png"
               alt="Loob Logo"
-              width={64}
-              height={64}
+              width={70}
+              height={70}
               priority={true}
             />
             <h1 className="splashTitle" style={{ margin: 0 }}>Loob</h1>
@@ -292,7 +239,7 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="pseudonymInput"
-                disabled={loading}
+                disabled={isLoading}
               />
               <input
                 type="password"
@@ -300,20 +247,20 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="pseudonymInput"
-                disabled={loading}
+                disabled={isLoading}
               />
               {loginError && <p className="error">{loginError}</p>}
               <button
                 className="actionButton"
                 onClick={handleLogin}
-                disabled={loading}
+                disabled={isLoading}
               >
-                {loading ? "Logging in..." : "Log In"}
+                {isLoading ? "Logging in..." : "Log In"}
               </button>
               <button
                 className="actionButton secondary"
                 onClick={handleStayAnonymous}
-                disabled={loading}
+                disabled={isLoading}
               >
                 Stay Anonymous
               </button>

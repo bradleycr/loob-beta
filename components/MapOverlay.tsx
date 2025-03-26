@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useMemo, useState, useCallback } from "react";
 import { FaMapMarkerAlt, FaUser, FaTools } from "react-icons/fa";
 import "./MapOverlay.css";

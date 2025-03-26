@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
 import { useGlobalState } from './GlobalStateContext';
@@ -30,10 +32,17 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   // Early return if not open
   if (!isOpen) return null;
   
-  // Reset component when closed
+  // Reset component when opened or closed
   useEffect(() => {
-    if (!isOpen) {
-      resetComponentState();
+    if (isOpen) {
+      // Always start with options phase when component is opened
+      setPhase('options');
+      setSelectedOption(null);
+      setShowRecorder(false);
+      setTranscription('');
+      setIsProcessing(false);
+      setError(null);
+      setMemoryData(null);
     }
   }, [isOpen]);
 

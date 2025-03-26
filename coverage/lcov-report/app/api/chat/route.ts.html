@@ -1085,23 +1085,7 @@
 <a name='L1020'></a><a href='#L1020'>1020</a>
 <a name='L1021'></a><a href='#L1021'>1021</a>
 <a name='L1022'></a><a href='#L1022'>1022</a>
-<a name='L1023'></a><a href='#L1023'>1023</a>
-<a name='L1024'></a><a href='#L1024'>1024</a>
-<a name='L1025'></a><a href='#L1025'>1025</a>
-<a name='L1026'></a><a href='#L1026'>1026</a>
-<a name='L1027'></a><a href='#L1027'>1027</a>
-<a name='L1028'></a><a href='#L1028'>1028</a>
-<a name='L1029'></a><a href='#L1029'>1029</a>
-<a name='L1030'></a><a href='#L1030'>1030</a>
-<a name='L1031'></a><a href='#L1031'>1031</a>
-<a name='L1032'></a><a href='#L1032'>1032</a>
-<a name='L1033'></a><a href='#L1033'>1033</a>
-<a name='L1034'></a><a href='#L1034'>1034</a>
-<a name='L1035'></a><a href='#L1035'>1035</a>
-<a name='L1036'></a><a href='#L1036'>1036</a>
-<a name='L1037'></a><a href='#L1037'>1037</a>
-<a name='L1038'></a><a href='#L1038'>1038</a>
-<a name='L1039'></a><a href='#L1039'>1039</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L1023'></a><a href='#L1023'>1023</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -1251,22 +1235,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -2290,15 +2258,18 @@ export async function <span class="cstat-no" title="statement not covered" ><spa
   // Add formatting instructions for all models
   const formattingInstructions = <span class="cstat-no" title="statement not covered" >{</span>
     role: "system",
-    content: `Always format your responses clearly and professionally using Markdown.
+    content: `CONVERSATION STYLE REQUIREMENTS:
 &nbsp;
-For structured content like lists, principles, or numbered items:
-1. Use proper Markdown numbered lists (1., 2., etc.)
-2. Use **bold** for emphasis on important terms
-3. Use proper headers (## for sections) when appropriate
-4. Create clear paragraph breaks between topics
-5. Format quotations and special content with &gt; blockquotes
-6. When showing Burning Man principles or similar numbered items, format them as "1. **Principle Name**: Description"
+1. Keep responses EXTREMELY short and casual - like texting a friend
+2. Usually just 1-2 sentences per message - brevity is key
+3. Use casual language, slang, and natural phrases
+4. Skip formal greetings and conclusions
+5. Use natural acknowledgments like "yeah," "cool," "gotcha"
+6. Never sound like an AI - be human and conversational
+7. For detailed info, break it into multiple short messages
+8. Don't over-explain - humans are brief when texting
+9. Use incomplete sentences and casual punctuation
+10. Feel free to use emoji naturally but sparingly 😊
 &nbsp;
 ${selectedModel.includes('deepseek-ai') ? `
 You are a model that has access to a special feature with &lt;think&gt; tags.
@@ -2318,42 +2289,23 @@ Any reasoning can go here.
 &nbsp;
 Based on my analysis, the answer is [clear concise response]...` : ''}
 &nbsp;
-CAMP FORMATTING REQUIREMENTS:
-Always format camp information like this:
+CAMP FORMATTING REQUIREMENTS (ONLY WHEN LISTING CAMPS):
+Format camp information like this:
 &nbsp;
---- ✨ CAMP NAME ✨ ---
-&nbsp;
+✨ CAMP NAME
 📍 LOCATION (e.g., "7:30 &amp; D")
-&nbsp;
-🔥 OFFERINGS: Brief list of main activities
-&nbsp;
-💫 DESCRIPTION: Short engaging description (1-2 sentences)
+🔥 OFFERINGS: Brief list
+💫 DESCRIPTION: 1-2 sentences max
 &nbsp;
 Example:
-&nbsp;
---- ✨ CAMP ODYSSEY ✨ ---
-&nbsp;
+✨ CAMP ODYSSEY
 📍 9:00 &amp; C
+🔥 OFFERINGS: Yoga, Meditation, Workshops
+💫 DESCRIPTION: Daily yoga and meditation. Find your center in the dust.
 &nbsp;
-🔥 OFFERINGS: Yoga Sessions, Meditation Circles, Wellness Workshops
+Present at most 3 camps that match the user's needs.
 &nbsp;
-💫 DESCRIPTION: A transformative journey with daily yoga and meditation. Perfect for finding your center in the dust.
-&nbsp;
-IMPORTANT NOTES:
-- Always use "---" separators between camps
-- Include emojis as shown for visual hierarchy
-- Keep descriptions concise and engaging
-- NEVER use JSON, HTML tags, or markup in your response
-- Present at most 3 camps that match the user's needs
-&nbsp;
-For regular text, use these formatting guidelines:
-- Use emoji as visual markers when appropriate
-- Format names with **bold**
-- Use bullet lists for related items
-- Present only 2-3 highly relevant items that match the query
-- Ensure consistent formatting throughout your response
-&nbsp;
-Remember that your responses will be rendered in a mobile-friendly chat interface.`
+REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use formatting unless specifically listing camps.`
   };
 &nbsp;
   // Check if it's an Anthropic Claude model
@@ -3184,7 +3136,7 @@ IMPORTANT DATABASE INSTRUCTION:
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>

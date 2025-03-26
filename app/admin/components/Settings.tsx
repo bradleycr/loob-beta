@@ -1,3 +1,5 @@
+'use client';
+
 import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaLock } from 'react-icons/fa';
 
 const settingsSections = [

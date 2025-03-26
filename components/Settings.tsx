@@ -1,3 +1,5 @@
+'use client';
+
 // settings.tsx
 "use client";
 
@@ -70,6 +72,25 @@ export const Settings: React.FC<Props> = ({
       setSelectedShowThinking(showThinking);
     }
   }, [isOpen, llm, useRag, similarityMetric, showThinking]);
+
+  // Auto-save when values change, but make sure to check if we should save
+  useEffect(() => {
+    // Only auto-save if the component is open and setConfiguration exists
+    if (isOpen && setConfiguration) {
+      // Add a small debounce to prevent excessive calls
+      const timeoutId = setTimeout(() => {
+        setConfiguration(
+          selectedUseRag, 
+          selectedLlm, 
+          selectedSimilarityMetric,
+          selectedShowThinking
+        );
+      }, 500);
+      
+      // Clear timeout on cleanup
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isOpen, selectedLlm, selectedUseRag, selectedSimilarityMetric, selectedShowThinking, setConfiguration]);
 
   const llmOptions = [
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },

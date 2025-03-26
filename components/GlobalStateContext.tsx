@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import type { ViewType } from '../app/page';
+import type { ViewType } from './HomePage';
 
 export interface Companion {
   id: string;
@@ -267,7 +267,8 @@ export const GlobalStateProvider: React.FC<{
           }
           
           if (parsedState?.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
-            // First set the basic user state
+            // First set the basic user state without triggering rerenders of effects
+            // Use a functional update to avoid dependency on current state
             setUserStateData(prev => ({
               ...prev,
               ...parsedState as User,
@@ -281,6 +282,7 @@ export const GlobalStateProvider: React.FC<{
               
               if (response.ok && data.user) {
                 // Update user state with fresh data
+                // Use functional update to avoid dependency on current state
                 setUserStateData(prev => ({
                   ...prev,
                   pseudonym: data.user.pseudonym || prev.pseudonym,
@@ -295,6 +297,7 @@ export const GlobalStateProvider: React.FC<{
 
                 // Fetch and set connected loobricates
                 const loobricates = await fetchConnectedLoobricates(parsedState.userId);
+                // Use functional update to avoid dependency on current state
                 setUserStateData(prev => ({
                   ...prev,
                   connectedLoobricates: loobricates,
@@ -313,6 +316,7 @@ export const GlobalStateProvider: React.FC<{
             console.log('Invalid stored user state, clearing...');
             localStorage.removeItem('userState');
             localStorage.removeItem('isLoggedIn');
+            // Use functional update to avoid dependency on current state
             setUserStateData(prev => ({
               ...prev,
               userId: '',
@@ -329,6 +333,7 @@ export const GlobalStateProvider: React.FC<{
           }
         } else {
           console.log('No stored user state found or user not logged in');
+          // Use functional update to avoid dependency on current state
           setUserStateData(prev => ({
             ...prev,
             userId: '',
@@ -346,6 +351,7 @@ export const GlobalStateProvider: React.FC<{
 
         if (!parsedState?.userId || parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
           const loobricates = await fetchConnectedLoobricates(null);
+          // Use functional update to avoid dependency on current state
           setUserStateData(prev => ({
             ...prev,
             connectedLoobricates: loobricates
@@ -360,16 +366,23 @@ export const GlobalStateProvider: React.FC<{
     };
 
     initializeState();
-  }, [initialState]);
+  }, [initialState]); // Only depend on initialState, not the current state values
 
   // Persist state changes to localStorage, but only after initialization
   useEffect(() => {
     if (!isInitialized || isLoading) return;
 
     if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX)) {
-      console.log('Persisting user state to localStorage:', userState);
-      localStorage.setItem('userState', JSON.stringify(userState));
-      localStorage.setItem('isLoggedIn', 'true');
+      // Check if the state we're about to save is different from what's already in localStorage
+      const existingState = localStorage.getItem('userState');
+      const newStateJSON = JSON.stringify(userState);
+      
+      // Only save if the state has actually changed
+      if (existingState !== newStateJSON) {
+        console.log('Persisting user state to localStorage:', userState);
+        localStorage.setItem('userState', newStateJSON);
+        localStorage.setItem('isLoggedIn', 'true');
+      }
     } else if (!userState.userId) {
       // Clear storage if no userId
       localStorage.removeItem('userState');

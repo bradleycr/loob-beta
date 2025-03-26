@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import QRCode from 'react-qr-code';

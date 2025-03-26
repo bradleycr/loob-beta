@@ -1,3 +1,5 @@
+'use client';
+
 import { CollectionDetail } from '../../components/CollectionDetail'
 import { SchemaViewer } from '../../components/SchemaViewer'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'

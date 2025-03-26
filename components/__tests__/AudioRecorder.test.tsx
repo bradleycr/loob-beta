@@ -1,3 +1,5 @@
+'use client';
+
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../../test/setup';
 import { AudioRecorder } from '../AudioRecorder';

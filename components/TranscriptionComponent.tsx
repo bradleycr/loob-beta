@@ -1,3 +1,5 @@
+'use client';
+
 // components/TranscriptionComponent.tsx
 import { useState } from 'react';
 

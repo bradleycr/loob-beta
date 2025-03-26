@@ -77,7 +77,18 @@ export async function GET(request: Request) {
       longitude: doc.longitude || doc.location?.lon
     }));
 
-    return NextResponse.json({ entries: normalizedListings }, { status: 200 });
+    // Enable caching for this response - cache for 60 seconds
+    // This helps reduce duplicate requests while still keeping data relatively fresh
+    return NextResponse.json(
+      { entries: normalizedListings }, 
+      { 
+        status: 200,
+        headers: {
+          'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          'Vary': 'Accept, Authorization, Cookie'
+        }
+      }
+    );
   } catch (error) {
     console.error('Error fetching user listings:', error);
     return NextResponse.json(

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useState } from 'react';
 import { ViewType } from '../app/page';
 import { FaUser, FaMap, FaComment, FaQrcode, FaPlus } from 'react-icons/fa';

@@ -113,10 +113,6 @@ export const ResetPasswordPage = () => {
   const goToLogin = () => {
     // Clear any stored user data to ensure no auto-login
     localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('userState');
-    localStorage.removeItem('sessionId');
-    
-    // We need to navigate to the root URL where the login page is
     router.push('/');
   };
 

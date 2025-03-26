@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">19.35% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>6/31</span>
+                <span class='fraction'>0/31</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">20% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>6/30</span>
+                <span class='fraction'>0/30</span>
             </div>
         
             
@@ -236,20 +236,10 @@
 <a name='L171'></a><a href='#L171'>171</a>
 <a name='L172'></a><a href='#L172'>172</a>
 <a name='L173'></a><a href='#L173'>173</a>
-<a name='L174'></a><a href='#L174'>174</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -257,7 +247,19 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -411,7 +413,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">"use client";
 &nbsp;
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from <span class="cstat-no" title="statement not covered" >"react";</span>
 import {
   UserIcon,
   MapIcon,
@@ -419,18 +421,19 @@ import {
   QrCodeIcon,
   PlusCircleIcon,
   ArrowLeftIcon,
-} from "@heroicons/react/24/outline";
-import "./Header.css";
-import Image from 'next/image';
-import { Settings } from './Settings';
+} from <span class="cstat-no" title="statement not covered" >"@heroicons/react/24/outline";</span>
+import <span class="cstat-no" title="statement not covered" >"./Header.css";</span>
+import Image from <span class="cstat-no" title="statement not covered" >'next/image';</span>
+import { Settings } from <span class="cstat-no" title="statement not covered" >'./Settings';</span>
+import { ViewType } from '../app/page';
 &nbsp;
 interface HeaderProps {
-  toggleView: (view: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile") =&gt; void;
-  activeView: "Chat" | "Profile" | "Map" | "NFCReader" | "AddEntry" | "LoobricateProfile";
+  toggleView: (view: ViewType) =&gt; void;
+  activeView: ViewType;
   onConfigureClick: () =&gt; void;
 }
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >Header: React.FC&lt;HeaderProps&gt; = <span class="fstat-no" title="function not covered" >(</span>{</span>
+export const <span class="cstat-no" title="statement not covered" >Header: React.FC&lt;HeaderProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span></span>
   toggleView,
   activeView,
 }) =&gt; {
@@ -471,7 +474,7 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
   
   return (
     &lt;&gt;
-      &lt;header className="header-container"&gt;
+      &lt;header className="header-container" style={{ zIndex: 50 }}&gt;
         {/* Left Section */}
         &lt;div className={`left-icons ${isMobile ? 'mobile-left-icons' : ''}`}&gt;
           {showBackButton ? (
@@ -525,10 +528,10 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
             onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >t</span>oggleView("Chat")}</span>
           &gt;
             &lt;Image 
-              src="/favicon.ico"
+              src="/icons/icon-32x32.png"
               alt="Loob"
-              width={24}
-              height={24}
+              width={26}
+              height={26}
               className="h-6 w-6 mr-2"
             /&gt;
             {!isMobile &amp;&amp; "Chat"}
@@ -589,7 +592,7 @@ export const <span class="cstat-no" title="statement not covered" >Header: React
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../prettify.js"></script>
         <script>

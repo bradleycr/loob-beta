@@ -1,19 +1,68 @@
-/**
- * NextAuth Route Configuration
- * 
- * This file is a placeholder for the NextAuth route handler.
- * The actual implementation is provided at runtime via dynamic import
- * to avoid issues during static build of Next.js.
- */
+import NextAuth from 'next-auth';
+import { NextAuthOptions } from 'next-auth';
+import CredentialsProvider from 'next-auth/providers/credentials';
+import { getCollection } from '../../../../lib/astraDB';
 
-// Simplified handler to return a message during build
-export function GET() {
-  return new Response('NextAuth API - Authentication Endpoint');
-}
+export const authOptions: NextAuthOptions = {
+  providers: [
+    CredentialsProvider({
+      name: 'Credentials',
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" }
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          throw new Error('Please enter an email and password');
+        }
 
-export function POST() {
-  return new Response('NextAuth API - Authentication Endpoint');
-}
+        try {
+          const users = await getCollection('users');
+          const user = await users.findOne({ email: credentials.email });
 
-// The real implementation will be loaded at runtime
-// See app/providers/AuthProvider.tsx for the client-side implementation 
+          if (!user) {
+            throw new Error('No user found with this email');
+          }
+
+          // In a real application, you would verify the password hash here
+          // For now, we'll just check if the password matches
+          if (user.password !== credentials.password) {
+            throw new Error('Invalid password');
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+          };
+        } catch (error) {
+          console.error('Auth error:', error);
+          throw new Error('Authentication failed');
+        }
+      }
+    })
+  ],
+  session: {
+    strategy: 'jwt',
+  },
+  pages: {
+    signIn: '/login',
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.id as string;
+      }
+      return session;
+    },
+  },
+};
+
+const handler = NextAuth(authOptions);
+export { handler as GET, handler as POST }; 

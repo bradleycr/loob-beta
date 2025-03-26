@@ -124,12 +124,21 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   });
 
   // Add function to refresh entries
-  const refreshEntries = useCallback(async () => {
+  const refreshEntries = useCallback(async (force = false) => {
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
+    
+    // Skip refresh if we're already loading data unless forced
+    if (isEntriesLoading && !force) return;
     
     try {
       setIsEntriesLoading(true);
-      const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`);
+      const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`, {
+        // Add cache control headers to leverage browser caching
+        headers: {
+          'Cache-Control': force ? 'no-cache' : 'max-age=60'
+        }
+      });
+      
       if (!response.ok) throw new Error('Failed to fetch user entries');
       
       const data = await response.json();
@@ -142,17 +151,19 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     } finally {
       setIsEntriesLoading(false);
     }
-  }, [user.isAnonymous, user.userId, user.pseudonym]);
+  }, [user.isAnonymous, user.userId, user.pseudonym, isEntriesLoading]);
 
-  // Add effect to refresh entries periodically
+  // Add effect to refresh entries periodically with a longer interval
   useEffect(() => {
+    // Only fetch and set up polling if the profile is actively being viewed
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
 
     // Initial refresh
-    refreshEntries();
+    refreshEntries(true);
 
-    // Set up periodic refresh every 30 seconds
-    const refreshInterval = setInterval(refreshEntries, 30000);
+    // Set up periodic refresh every 2 minutes instead of 30 seconds
+    // This reduces API calls significantly while keeping data reasonably fresh
+    const refreshInterval = setInterval(() => refreshEntries(), 120000);
 
     return () => clearInterval(refreshInterval);
   }, [refreshEntries, user.isAnonymous, user.userId, user.pseudonym]);
@@ -351,14 +362,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     }
   };
 
-  // Add effect to load entries when view becomes active
-  useEffect(() => {
-    // Force refresh entries when component mounts
-    if (!user.isAnonymous && user.userId && !user.userId.startsWith('anon-') && user.pseudonym) {
-      refreshEntries();
-    }
-  }, []); // Empty dependency array to run only on mount
-
   // Handle modal close
   const handleModalClose = () => {
     setSelectedLoobricate(null);
@@ -499,23 +502,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       setIsUpdating(false);
     }
   };
-
-  // Update the useEffect for loading entries
-  useEffect(() => {
-    const loadEntries = async () => {
-      try {
-        const response = await fetch('/api/user-listings');
-        if (response.ok) {
-          const data = await response.json();
-          setEntries(data.entries || []);
-        }
-      } catch (error) {
-        console.error('Failed to load entries:', error);
-      }
-    };
-    
-    loadEntries();
-  }, []);
 
   // Add a helper function to get the user join date
   const getUserJoinDate = () => {

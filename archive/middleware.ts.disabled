@@ -1,0 +1,47 @@
+// THIS FILE IS TEMPORARILY DISABLED
+// Rename to middleware.ts when needed
+
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+// This middleware runs on both edge and Node.js runtimes
+export function middleware(request: NextRequest) {
+  // Skip middleware for password reset routes
+  if (request.nextUrl.pathname.startsWith('/reset-password')) {
+    return NextResponse.next();
+  }
+  
+  // Skip middleware for Telegram login routes
+  if (request.nextUrl.pathname.startsWith('/telegram-login')) {
+    return NextResponse.next();
+  }
+  
+  // Check for token in URL for password reset flow
+  if (request.nextUrl.search.includes('token=')) {
+    return NextResponse.next();
+  }
+
+  // Only run authentication check on admin routes
+  if (request.nextUrl.pathname.startsWith('/admin')) {
+    // Skip middleware for login page
+    if (request.nextUrl.pathname === '/admin/login') {
+      return NextResponse.next()
+    }
+
+    const adminSession = request.cookies.get('admin_session')?.value
+
+    if (!adminSession) {
+      return NextResponse.redirect(new URL('/admin/login', request.url))
+    }
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    '/admin/:path*',
+    '/reset-password/:path*',
+    '/telegram-login/:path*'
+  ]
+} 

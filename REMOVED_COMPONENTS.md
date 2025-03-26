@@ -1,26 +1,15 @@
 # Removed Components
 
-This document tracks components that have been removed from the codebase for reference.
+The following components have been removed from the codebase:
 
-## Game of Life
+## SimeticWisp Component and Related Files
 
-The Game of Life component was removed as it was no longer needed in the application.
-
-Removed files:
-- `components/GameOfLife.tsx`
-- `components/GameOfLife.css`
-- `components/__tests__/GameOfLife.test.tsx`
-
-## Simetic Wisp
-
-The Simetic Wisp components were removed as they were no longer needed.
-
-Removed files:
 - `components/SimeticWisp.tsx`
 - `components/SimeticWispControls.tsx`
+- `components/shaders/SimeticWispShader.ts`
+- `components/SimeticWisp.test.tsx`
 - `components/__tests__/SimeticWisp.test.tsx`
 - `components/__tests__/SimeticWispControls.test.tsx`
-- `components/shaders/SimeticWispShader.ts`
 
 References to these components have also been removed from:
 

@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">7.05% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>11/156</span>
+                <span class='fraction'>0/156</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">7.28% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>11/151</span>
+                <span class='fraction'>0/151</span>
             </div>
         
             
@@ -783,23 +783,23 @@
 <a name='L718'></a><a href='#L718'>718</a>
 <a name='L719'></a><a href='#L719'>719</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1031,7 +1031,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1501,23 +1501,23 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">'use client';
 &nbsp;
-import React, { useState, useEffect, useCallback } from 'react';
-import './LoobricateProfile.css';
-import { VibeEntity } from './VibeEntity';
+import React, { useState, useEffect, useCallback } from <span class="cstat-no" title="statement not covered" >'react';</span>
+import <span class="cstat-no" title="statement not covered" >'./LoobricateProfile.css';</span>
+import { VibeEntity } from <span class="cstat-no" title="statement not covered" >'./VibeEntity';</span>
 import type { LoobricateData } from '../types/loobricate';
 import type { Loobricate } from './GlobalStateContext';
-import { LoobricateAdminPanel } from './LoobricateAdminPanel';
-import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
-import { useGlobalState } from './GlobalStateContext';
-import { uploadImage } from '../lib/supabase/client';
+import { LoobricateAdminPanel } from <span class="cstat-no" title="statement not covered" >'./LoobricateAdminPanel';</span>
+import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from <span class="cstat-no" title="statement not covered" >'react-icons/fa';</span>
+import { useGlobalState } from <span class="cstat-no" title="statement not covered" >'./GlobalStateContext';</span>
+import { uploadImage } from <span class="cstat-no" title="statement not covered" >'../lib/supabase/client';</span>
 import type { Node } from './Map';
-import { VenueProfile as OfferingProfile } from './VenueProfile';
+import { VenueProfile as OfferingProfile } from <span class="cstat-no" title="statement not covered" >'./VenueProfile';</span>
 import { Offering } from '../types/offering';
-import { ListingsCards } from './ListingsCards';
+import { ListingsCards } from <span class="cstat-no" title="statement not covered" >'./ListingsCards';</span>
 import { Listing } from './ListingCard';
 &nbsp;
 // Sub-components for better organization
-const ProfileHeader = <span class="fstat-no" title="function not covered" >({ </span>
+const ProfileHeader = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({ </span></span>
   currentLoobricate, 
   isAdmin, 
   onPhotoUpload, 
@@ -1749,7 +1749,7 @@ const LoginModal = ({
   &lt;/div&gt;
 );
 &nbsp;
-export const <span class="cstat-no" title="statement not covered" >LoobricateProfile: React.FC&lt;LoobricateProfileProps&gt; = <span class="fstat-no" title="function not covered" >(</span>{</span>
+export const <span class="cstat-no" title="statement not covered" >LoobricateProfile: React.FC&lt;LoobricateProfileProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span></span>
   loobricate,
   onClose,
   isAdmin = <span class="branch-0 cbranch-no" title="branch not covered" >false,</span>
@@ -2224,7 +2224,7 @@ export const <span class="cstat-no" title="statement not covered" >LoobricatePro
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../prettify.js"></script>
         <script>

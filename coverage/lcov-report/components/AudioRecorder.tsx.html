@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">2.3% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>11/477</span>
+                <span class='fraction'>0/477</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">2.14% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>10/466</span>
+                <span class='fraction'>0/466</span>
             </div>
         
             
@@ -1161,11 +1161,11 @@
 <a name='L1096'></a><a href='#L1096'>1096</a>
 <a name='L1097'></a><a href='#L1097'>1097</a>
 <a name='L1098'></a><a href='#L1098'>1098</a>
-<a name='L1099'></a><a href='#L1099'>1099</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<a name='L1099'></a><a href='#L1099'>1099</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1185,17 +1185,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -2259,11 +2259,11 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { useState, useRef, useEffect } from "react";
-import styles from "./AudioRecorder.module.css";
-import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
-import { useGlobalState } from './GlobalStateContext';
-import debounce from 'lodash/debounce';
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import React, { useState, useRef, useEffect } from <span class="cstat-no" title="statement not covered" >"react";</span>
+import styles from <span class="cstat-no" title="statement not covered" >"./AudioRecorder.module.css";</span>
+import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from <span class="cstat-no" title="statement not covered" >'../utils/permissions';</span>
+import { useGlobalState } from <span class="cstat-no" title="statement not covered" >'./GlobalStateContext';</span>
+import debounce from <span class="cstat-no" title="statement not covered" >'lodash/debounce';</span>
 &nbsp;
 interface AudioRecorderProps {
   onRecordingComplete: (audioBlob: Blob) =&gt; void;
@@ -2283,17 +2283,17 @@ declare global {
 }
 &nbsp;
 // Constants for audio chunking and longer recordings
-const CHUNK_DURATION = 60000; // 60 seconds per chunk - better for Whisper processing
-const MAX_RECORDING_DURATION = 600000; // 10 minutes total recording 
-const CHUNK_INTERVAL = 2000; // Get data every 2 seconds to reduce API calls
-const CHUNK_SIZE = 1024 * 32; // 32KB chunks for better quality with manageable memory
+const CHUNK_DURATION = <span class="cstat-no" title="statement not covered" >60000; /</span>/ 60 seconds per chunk - better for Whisper processing
+const MAX_RECORDING_DURATION = <span class="cstat-no" title="statement not covered" >600000; /</span>/ 10 minutes total recording 
+const CHUNK_INTERVAL = <span class="cstat-no" title="statement not covered" >2000; /</span>/ Get data every 2 seconds to reduce API calls
+const CHUNK_SIZE = <span class="cstat-no" title="statement not covered" >1024 * 32; /</span>/ 32KB chunks for better quality with manageable memory
 &nbsp;
 /**
  * AudioRecorder Component
  * A mobile-friendly audio recording component with visual feedback
  * and comprehensive error handling for various device scenarios.
  */
-export const AudioRecorder: React.FC&lt;AudioRecorderProps&gt; = <span class="fstat-no" title="function not covered" >({</span>
+export const <span class="cstat-no" title="statement not covered" >AudioRecorder: React.FC&lt;AudioRecorderProps&gt; = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >(</span>{</span></span>
   onRecordingComplete,
   onError,
   className = <span class="branch-0 cbranch-no" title="branch not covered" >"",</span>
@@ -3364,7 +3364,7 @@ const MicrophoneIcon = ({ className }: { className?: string }) =&gt; (
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../prettify.js"></script>
         <script>

@@ -126,9 +126,9 @@
 }
 
 .splashScreen .pseudonymInput:focus {
-  border-color: var(--primary-color, #FF93A4);
+  border-color: #f9a8d4 !important; /* pink-300 */
   outline: none;
-  box-shadow: 0 0 0 1px rgba(255, 147, 164, 0.5);
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2); /* pink-300 with opacity */
 }
 
 /* Button Group */
@@ -328,7 +328,7 @@
 
 /* Error Message */
 .error {
-  color: var(--error-color, #FF93A4);
+  color: var(--error-color, #FF4D4D);
   font-size: 0.875rem;
   margin: 0.5rem 0;
   text-align: center;
@@ -531,9 +531,9 @@
 }
 
 .pseudonymInput:focus {
-  border-color: var(--primary-color, #FF93A4);
+  border-color: var(--primary-color, #FF4D4D);
   outline: none;
-  box-shadow: 0 0 0 1px rgba(255, 147, 164, 0.5);
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb, 255, 77, 77), 0.2);
 }
 
 .actionButton {

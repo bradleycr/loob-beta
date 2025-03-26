@@ -12,7 +12,7 @@ import {
 import "./Header.css";
 import Image from 'next/image';
 import { Settings } from './Settings';
-import { ViewType } from '../app/page';
+import { ViewType } from './HomePage';
 
 interface HeaderProps {
   toggleView: (view: ViewType) => void;
@@ -115,11 +115,11 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => toggleView("Chat")}
           >
             <Image 
-              src="/icons/icon-32x32.png"
+              src="/favicon.ico"
               alt="Loob"
-              width={26}
-              height={26}
-              className="h-6 w-6 mr-2"
+              width={28}
+              height={28}
+              className="h-7 w-7 mr-2"
             />
             {!isMobile && "Chat"}
           </button>

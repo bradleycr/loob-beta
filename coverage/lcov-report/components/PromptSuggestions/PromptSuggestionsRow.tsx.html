@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">54.54% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>6/11</span>
+                <span class='fraction'>0/11</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">54.54% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>6/11</span>
+                <span class='fraction'>0/11</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line medium'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -135,13 +135,11 @@
 <a name='L70'></a><a href='#L70'>70</a>
 <a name='L71'></a><a href='#L71'>71</a>
 <a name='L72'></a><a href='#L72'>72</a>
-<a name='L73'></a><a href='#L73'>73</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<a name='L73'></a><a href='#L73'>73</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -168,13 +166,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -207,11 +207,11 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { PromptSuggestionButton } from "./PromptSuggestionButton";
-import { useGlobalState } from "../GlobalStateContext";
-import { motion, AnimatePresence } from "framer-motion";
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { PromptSuggestionButton } from <span class="cstat-no" title="statement not covered" >"./PromptSuggestionButton";</span>
+import { useGlobalState } from <span class="cstat-no" title="statement not covered" >"../GlobalStateContext";</span>
+import { motion, AnimatePresence } from <span class="cstat-no" title="statement not covered" >"framer-motion";</span>
 &nbsp;
-const companionPrompts = {
+const companionPrompts = <span class="cstat-no" title="statement not covered" >{</span>
   'logis': [
     "Help me plan an event layout",
     "Track equipment inventory",
@@ -240,13 +240,13 @@ const companionPrompts = {
 };
 &nbsp;
 // Default prompts for anonymous users (same as base-loob but without resource management)
-const defaultPrompts = [
+const defaultPrompts = <span class="cstat-no" title="statement not covered" >[</span>
   "How do I use LOOB?",
   "Tell me about LOOBRARY",
   "What can LOOB do?"
 ];
 &nbsp;
-const PromptSuggestionsRow = <span class="fstat-no" title="function not covered" >({</span> onPromptClick, hasMessages = <span class="branch-0 cbranch-no" title="branch not covered" >false </span>}) =&gt; {
+const PromptSuggestionsRow = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >({</span> onPromptClick, hasMessages = <span class="branch-0 cbranch-no" title="branch not covered" >false </span>}) =&gt; {</span>
   const { activeCompanion, isAnonymous } = <span class="cstat-no" title="statement not covered" >useGlobalState();</span>
   
   const prompts = <span class="cstat-no" title="statement not covered" >(!isAnonymous &amp;&amp; activeCompanion?.id) </span>
@@ -286,7 +286,7 @@ export { <span class="cstat-no" title="statement not covered" >PromptSuggestions
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-24T11:14:51.778Z
+                at 2025-03-26T10:13:23.554Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
