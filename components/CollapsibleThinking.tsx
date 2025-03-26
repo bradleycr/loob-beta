@@ -13,22 +13,17 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
   showFullModal = false,
   isStreaming = false
 }) => {
-  const [isExpanded, setIsExpanded] = useState(isStreaming); // Auto-expand if streaming
+  // Always start collapsed, regardless of streaming state
+  const [isExpanded, setIsExpanded] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const [processedContent, setProcessedContent] = useState<string>(content);
-  const [isAutoExpanded, setIsAutoExpanded] = useState(isStreaming);
+  const [isAutoExpanded, setIsAutoExpanded] = useState(false);
   
   useEffect(() => {
     // Debug the content being received
     console.log('CollapsibleThinking received content:', 
       content?.length > 100 ? content.substring(0, 100) + '...' : content);
-    
-    // Auto-expand if this is streaming content
-    if (isStreaming && !isAutoExpanded) {
-      setIsExpanded(true);
-      setIsAutoExpanded(true);
-    }
     
     // Process the content to clean it up and make it more readable
     let cleanedContent = content;
@@ -114,13 +109,6 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
     setIsExpanded(!isExpanded);
   };
   
-  // Open the full modal view
-  const openModal = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsModalOpen(true);
-    document.body.style.overflow = 'hidden'; // Prevent scrolling when modal is open
-  };
-  
   // Close the modal
   const closeModal = () => {
     setIsModalOpen(false);
@@ -171,19 +159,13 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
                 dangerouslySetInnerHTML={{ __html: processedContent }}
               />
               
-              <button 
-                className="view-in-modal-button"
-                onClick={openModal}
-                aria-label="View full reasoning in modal"
-              >
-                View in full screen
-              </button>
+              {/* Removed "View in full screen" button */}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
       
-      {/* Modal for full-screen viewing */}
+      {/* Modal for full-screen viewing (kept for future use but not accessible) */}
       <AnimatePresence>
         {isModalOpen && (
           <motion.div

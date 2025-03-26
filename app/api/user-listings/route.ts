@@ -8,7 +8,12 @@ const astraDb = new AstraDB(
 );
 
 async function getCollection(): Promise<Collection> {
-  return astraDb.collection('library');
+  try {
+    return astraDb.collection('library');
+  } catch (error) {
+    console.error('Error connecting to AstraDB collection:', error);
+    throw new Error('Failed to connect to database collection');
+  }
 }
 
 function getRandomBerlinLocation() {
@@ -59,33 +64,49 @@ export async function GET(request: Request) {
     console.log('User Listings Query:', JSON.stringify(query, null, 2));
     console.log('User Listings Options:', JSON.stringify(options, null, 2));
 
-    const documents = await collection.find(query, options).toArray();
+    // Add a timeout and error handling for the database query
+    const queryTimeout = new Promise<null>((_, reject) => {
+      setTimeout(() => reject(new Error('Database query timeout')), 5000);
+    });
+    
+    const documentsPromise = collection.find(query, options).toArray();
+    const documents = await Promise.race([documentsPromise, queryTimeout]) as any[];
+    
+    if (!documents) {
+      throw new Error('Failed to retrieve documents');
+    }
+    
     console.log('Raw User Documents:', JSON.stringify(documents, null, 2));
 
     const processPhotoUrl = (url: string) => {
-      if (url?.startsWith('http')) return url;
+      if (!url) return '';
+      if (url.startsWith('http')) return url;
       return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${url}`;
     };
 
     const normalizedListings = documents.map(doc => ({
       id: doc._id.toString(),
-      title: doc.title,
-      description: doc.description,
-      offeringType: doc.offeringType || doc.type,
+      title: doc.title || 'Untitled',
+      description: doc.description || '',
+      offeringType: doc.offeringType || doc.type || 'unknown',
       photos: Array.isArray(doc.photos) ? doc.photos.map(processPhotoUrl) : [],
       createdAt: doc.createdAt || doc.metadata?.createdAt || new Date().toISOString(),
       status: doc.status || 'active',
       pseudonym: doc.pseudonym || userPseudonym,
       location: doc.location || getRandomBerlinLocation(),
-      latitude: doc.latitude || doc.location?.lat,
-      longitude: doc.longitude || doc.location?.lon
+      latitude: doc.latitude || (typeof doc.location === 'object' ? doc.location?.lat : undefined),
+      longitude: doc.longitude || (typeof doc.location === 'object' ? doc.location?.lon : undefined)
     }));
 
     return NextResponse.json({ entries: normalizedListings }, { status: 200 });
   } catch (error) {
     console.error('Error fetching user listings:', error);
+    // Return a more descriptive error with the error message for debugging
     return NextResponse.json(
-      { error: 'Failed to fetch user listings' },
+      { 
+        error: 'Failed to fetch user listings', 
+        details: error instanceof Error ? error.message : 'Unknown error'
+      },
       { status: 500 }
     );
   }
