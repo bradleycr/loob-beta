@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useGlobalState } from './GlobalStateContext';
 import { MemoryBank } from './MemoryBank';
 import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
@@ -28,6 +28,7 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
   const [error, setError] = useState<string | null>(null);
   const [showMemoryBank, setShowMemoryBank] = useState(false);
   const [showImmersiveRecorder, setShowImmersiveRecorder] = useState(false);
+  const modalContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (transcription) {
@@ -35,6 +36,18 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
     }
   }, [transcription]);
 
+  // Prevent background scrolling when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+  
   // Early return if not open
   if (!isOpen) return null;
 
@@ -146,24 +159,24 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
       role="dialog"
       aria-modal="true"
       aria-labelledby="daily-dump-title"
-      className="modal-overlay visible"
+      className="daily-dump-modal-overlay"
     >
-      <div className="modal-content">
-        <div className="modal-header">
-          <h2 id="daily-dump-title" className="gradient-title text-2xl">
+      <div className="daily-dump-container" ref={modalContentRef}>
+        <div className="daily-dump-header">
+          <h2 id="daily-dump-title" className="daily-dump-title">
             Your Thought Space
           </h2>
-          <div className="header-buttons">
+          <div className="daily-dump-header-buttons">
             <button
               aria-label="view memory bank"
-              className="btn-secondary"
+              className="daily-dump-btn-secondary"
               onClick={() => setShowMemoryBank(true)}
             >
               View Memory Bank
             </button>
             <button
               aria-label="close"
-              className="close-button"
+              className="daily-dump-close-button"
               onClick={onClose}
             >
               ×
@@ -171,32 +184,32 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
           </div>
         </div>
 
-        <div className="modal-body">
+        <div className="daily-dump-body">
           {saveSuccess ? (
-            <div className="success-container">
-              <div className="success-icon">✓</div>
-              <p className="success-message">Your thoughts have been saved!</p>
+            <div className="daily-dump-success-container">
+              <div className="daily-dump-success-icon">✓</div>
+              <p className="daily-dump-success-message">Your thoughts have been saved!</p>
               <button
                 onClick={() => {
                   setSaveSuccess(false);
                   if (onDumpComplete) onDumpComplete();
                 }}
-                className="btn-primary"
+                className="daily-dump-btn-primary"
               >
                 Close
               </button>
             </div>
           ) : (
             <>
-              <div className="audio-section">
-                <div className="audio-controls-wrapper">
+              <div className="daily-dump-audio-section">
+                <div className="daily-dump-audio-controls-wrapper">
                   {/* Single audio recording button that opens the immersive recorder */}
                   <button 
                     onClick={() => setShowImmersiveRecorder(true)}
-                    className="audio-recorder-button"
+                    className="daily-dump-audio-recorder-button"
                     aria-label="Record voice message"
                   >
-                    <div className="audio-button-content">
+                    <div className="daily-dump-audio-button-content">
                       <svg 
                         xmlns="http://www.w3.org/2000/svg" 
                         viewBox="0 0 24 24" 
@@ -211,28 +224,28 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
                   </button>
                 </div>
               </div>
-              <div className="form-group">
+              <div className="daily-dump-form-group">
                 <textarea
                   aria-label="dump text"
-                  className="form-control"
+                  className="daily-dump-textarea"
                   placeholder="What's on your mind?"
                   value={dumpText}
                   onChange={(e) => setDumpText(e.target.value)}
                   maxLength={2000}
                 />
-                <div role="status" className="character-count" aria-live="polite">
+                <div role="status" className="daily-dump-character-count" aria-live="polite">
                   {dumpText.length}/2000 characters
                 </div>
               </div>
               {error && (
-                <div role="alert" className="error-message">
+                <div role="alert" className="daily-dump-error-message">
                   {error}
                 </div>
               )}
-              <div className="button-container">
+              <div className="daily-dump-button-container">
                 <button
                   aria-label="save"
-                  className="btn-primary"
+                  className="daily-dump-btn-primary"
                   onClick={handleSave}
                   disabled={!dumpText.trim() || isSaving}
                 >
@@ -240,7 +253,7 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
                 </button>
                 <button
                   aria-label="cancel"
-                  className="btn-secondary"
+                  className="daily-dump-btn-secondary"
                   onClick={onClose}
                 >
                   Cancel
@@ -252,16 +265,140 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
       </div>
       
       <style jsx>{`
-        .audio-section {
+        .daily-dump-modal-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(0, 0, 0, 0.8);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 1000;
+          padding: 1rem;
+          overflow-y: auto;
+          touch-action: none;
+        }
+        
+        .daily-dump-container {
+          background: linear-gradient(to bottom right, #1a1a1a, #2d2d2d);
+          color: white;
+          border-radius: 1rem;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+          width: 100%;
+          max-width: 42rem;
+          max-height: 90vh;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          display: flex;
+          flex-direction: column;
+          position: relative;
+          z-index: 1001;
+          overflow: hidden;
+        }
+        
+        .daily-dump-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 1.5rem;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+          z-index: 1002;
+          position: relative;
+        }
+        
+        .daily-dump-title {
+          font-size: 1.5rem;
+          font-weight: 600;
+          background: linear-gradient(to right, #e6b3cc, #ffccb3);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          margin: 0;
+        }
+        
+        .daily-dump-header-buttons {
+          display: flex;
+          gap: 1rem;
+          align-items: center;
+        }
+        
+        .daily-dump-btn-secondary {
+          padding: 0.5rem 1rem;
+          background: rgba(255, 255, 255, 0.1);
+          color: white;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          border-radius: 0.5rem;
+          font-weight: 500;
+          transition: all 0.2s;
+          cursor: pointer;
+        }
+        
+        .daily-dump-btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .daily-dump-btn-primary {
+          padding: 0.5rem 1rem;
+          background: linear-gradient(to right, #e6b3cc, #ffccb3);
+          color: #1a1a1a;
+          border: none;
+          border-radius: 0.5rem;
+          font-weight: 500;
+          transition: all 0.2s;
+          cursor: pointer;
+        }
+        
+        .daily-dump-btn-primary:hover:not(:disabled) {
+          background: linear-gradient(to right, #e6b3cc, #ffccb3);
+          transform: translateY(-1px);
+          box-shadow: 0 4px 8px rgba(230, 179, 204, 0.3);
+        }
+        
+        .daily-dump-btn-primary:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        
+        .daily-dump-close-button {
+          font-size: 1.5rem;
+          color: rgba(255, 255, 255, 0.6);
+          background: none;
+          border: none;
+          transition: color 0.2s;
+          width: 32px;
+          height: 32px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0;
+          border-radius: 50%;
+          cursor: pointer;
+          z-index: 1003;
+        }
+        
+        .daily-dump-close-button:hover {
+          color: white;
+          background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .daily-dump-body {
+          padding: 1.5rem;
+          overflow-y: auto;
+          flex: 1;
+          z-index: 1001;
+        }
+        
+        .daily-dump-audio-section {
           margin: 1rem 0;
         }
         
-        .audio-controls-wrapper {
+        .daily-dump-audio-controls-wrapper {
           display: flex;
           justify-content: center;
         }
         
-        .audio-recorder-button {
+        .daily-dump-audio-recorder-button {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -274,78 +411,155 @@ export const DailyDump: React.FC<DailyDumpProps> = ({ onClose, onDumpComplete, i
           transition: all 0.2s ease;
           width: auto;
           min-width: 220px;
-          -webkit-tap-highlight-color: transparent; /* Remove tap highlight on mobile */
+          cursor: pointer;
+          z-index: 1002;
+          position: relative;
+          -webkit-tap-highlight-color: transparent;
         }
         
-        /* Only apply hover effects on non-touch devices */
         @media (hover: hover) {
-          .audio-recorder-button:hover {
+          .daily-dump-audio-recorder-button:hover {
             background: linear-gradient(to right, rgba(230, 179, 204, 0.3), rgba(255, 204, 179, 0.3));
             transform: translateY(-2px);
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
           }
         }
         
-        /* Active state for both mobile and desktop */
-        .audio-recorder-button:active {
+        .daily-dump-audio-recorder-button:active {
           background: linear-gradient(to right, rgba(230, 179, 204, 0.4), rgba(255, 204, 179, 0.4));
           transform: translateY(1px);
         }
         
-        .audio-button-content {
+        .daily-dump-audio-button-content {
           display: flex;
           align-items: center;
           justify-content: center;
         }
         
-        .processing-message {
+        .daily-dump-form-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          position: relative;
+          z-index: 1001;
+        }
+        
+        .daily-dump-textarea {
+          width: 100%;
+          min-height: 150px;
+          padding: 0.75rem;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 0.5rem;
+          color: white;
+          resize: vertical;
+          transition: border-color 0.2s;
+          font-family: inherit;
+          line-height: 1.5;
+        }
+        
+        .daily-dump-textarea:focus {
+          outline: none;
+          border-color: rgba(230, 179, 204, 0.5);
+          box-shadow: 0 0 0 2px rgba(230, 179, 204, 0.25);
+        }
+        
+        .daily-dump-character-count {
+          text-align: right;
+          font-size: 0.75rem;
+          color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .daily-dump-button-container {
+          display: flex;
+          justify-content: flex-end;
+          gap: 1rem;
+          margin-top: 1rem;
+          position: relative;
+          z-index: 1002;
+        }
+        
+        .daily-dump-error-message {
+          background: rgba(239, 68, 68, 0.1);
+          border: 1px solid rgba(239, 68, 68, 0.2);
+          color: #ef4444;
+          padding: 1rem;
+          border-radius: 0.5rem;
           text-align: center;
           margin: 1rem 0;
-          padding: 8px;
-          background-color: rgba(60, 60, 60, 0.3);
-          border-radius: 8px;
-          font-size: 0.9rem;
+        }
+        
+        .daily-dump-success-container {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          padding: 2rem 0;
+        }
+        
+        .daily-dump-success-icon {
+          width: 64px;
+          height: 64px;
+          background: rgba(34, 197, 94, 0.1);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 2rem;
+          color: #22c55e;
+          border: 2px solid rgba(34, 197, 94, 0.2);
+        }
+        
+        .daily-dump-success-message {
+          font-size: 1.2rem;
+          text-align: center;
           color: #f5f5f5;
         }
         
         /* Mobile-specific styles */
         @media (max-width: 767px) {
-          .modal-content {
+          .daily-dump-container {
             width: 95%;
-            max-height: 90vh;
-            overflow-y: auto;
-            padding: 16px;
+            max-height: 85vh;
             border-radius: 12px;
           }
           
-          .modal-header {
-            padding: 12px 0;
+          .daily-dump-header {
+            padding: 1rem;
           }
           
-          .header-buttons {
+          .daily-dump-header-buttons {
             gap: 8px;
           }
           
-          .close-button {
+          .daily-dump-close-button {
             width: 36px;
             height: 36px;
             font-size: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
             background-color: rgba(60, 60, 60, 0.3);
-            border-radius: 50%;
             margin-left: 8px;
           }
           
-          .audio-recorder-button {
+          .daily-dump-audio-recorder-button {
             width: 100%;
             min-width: unset;
             padding: 14px 20px;
           }
           
-          .form-group textarea {
+          .daily-dump-textarea {
             min-height: 120px;
+          }
+          
+          .daily-dump-button-container {
+            flex-direction: column-reverse;
+          }
+          
+          .daily-dump-btn-primary,
+          .daily-dump-btn-secondary {
+            width: 100%;
+            padding: 0.75rem;
+            text-align: center;
           }
         }
       `}</style>

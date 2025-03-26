@@ -6,27 +6,26 @@ import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTools, FaGamepad, FaHeart, FaRobot, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom } from 'react-icons/fa';
+import { 
+  BsArrowLeft, BsArrowRight, BsGear, BsShield, BsHouseDoor, 
+  BsPalette, BsLock, BsUnlock, BsMoon, BsSun, BsArrowClockwise
+} from 'react-icons/bs';
+import { HiOutlineLogout } from 'react-icons/hi';
+import useConversations from '../app/hooks/useConversations';
+import useConfiguration from '../app/hooks/useConfiguration';
+import { cn } from '../lib/utils';
+import { useRouter } from 'next/navigation';
 
 // Dynamically import all tool components to reduce initial bundle size
-const StickDashboard = dynamic(() => import('./StickDashboard').then(mod => ({ default: mod })), {
+const StickDashboard = dynamic(() => import('./StickDashboard').then(mod => ({ default: mod.StickDashboard })), {
   ssr: false,
   loading: () => <div className="loading-placeholder">Loading Stick Dashboard...</div>
-});
-
-const GameOfLife = dynamic(() => import('./GameOfLife').then(mod => ({ default: mod.GameOfLife })), {
-  ssr: false,
-  loading: () => <div className="loading-placeholder">Loading Game of Life...</div>
 });
 
 const LLMTester = dynamic(() => import('./LLMTester').then(mod => ({ default: mod.LLMTester })), {
   ssr: false,
   loading: () => <div className="loading-placeholder">Loading LLM Tester...</div>
-});
-
-const SimeticWisp = dynamic(() => import('./SimeticWisp').then(mod => ({ default: mod.SimeticWisp })), {
-  ssr: false,
-  loading: () => <div className="loading-placeholder">Loading Simetic Wisp...</div>
 });
 
 // Dynamically import modal components to reduce initial bundle size
@@ -80,16 +79,14 @@ export const Settings: React.FC<Props> = ({
   const [showStickDashboard, setShowStickDashboard] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('general');
   const [showJoinInfo, setShowJoinInfo] = useState(false);
-  const [showGameOfLife, setShowGameOfLife] = useState(false);
   const [showSmorgasbord, setShowSmorgasbord] = useState(false);
   const [showSmorgasbordModal, setShowSmorgasbordModal] = useState(false);
   const [showLLMTester, setShowLLMTester] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
-  const [showSimeticWisp, setShowSimeticWisp] = useState(false);
   
   // States for Telegram linking - lazily initialized when needed
-  const [telegramCode, setTelegramCode] = useState<{code: string; expiresAt: Date} | null>(null);
+  const [telegramCode, setTelegramCode] = useState<{code: string; expiresAt: string} | null>(null);
   const [telegramLinkError, setTelegramLinkError] = useState<string | null>(null);
   const [isGeneratingTelegramCode, setIsGeneratingTelegramCode] = useState(false);
 
@@ -104,6 +101,7 @@ export const Settings: React.FC<Props> = ({
   }, [isOpen, llm, useRag, similarityMetric, showThinking]);
 
   const llmOptions = [
+    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" },
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
@@ -112,7 +110,6 @@ export const Settings: React.FC<Props> = ({
     { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "groq-mixtral-8x7b" },
     { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "groq-llama2-70b" },
     { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "groq-gemma-7b" },
-    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" }
   ];
 
   const handleSave = () => {
@@ -142,13 +139,6 @@ export const Settings: React.FC<Props> = ({
       onClick: () => setShowStickDashboard(true),
     },
     {
-      id: 'game-of-life',
-      title: 'Game of Life',
-      description: 'Play Conway\'s Game of Life simulation',
-      icon: <FaGamepad />,
-      onClick: () => setShowGameOfLife(true),
-    },
-    {
       id: 'relationship-smorgasbord',
       title: 'Relationship Smorgasbord',
       description: 'Customize and explore your relationship preferences',
@@ -161,13 +151,6 @@ export const Settings: React.FC<Props> = ({
       description: 'Test all configured LLM models and their response times',
       icon: <FaRobot />,
       onClick: () => setShowLLMTester(true),
-    },
-    {
-      id: 'simetic-wisp',
-      title: 'Simetic Wisp',
-      description: 'Customize an audio-reactive 3D wisp',
-      icon: <FaMagic />,
-      onClick: () => setShowSimeticWisp(true),
     },
   ];
 
@@ -273,33 +256,6 @@ export const Settings: React.FC<Props> = ({
               />
               <div className="mt-3 text-sm text-gray-400">
                 Select the LLM model to use for chat interactions. Changes will take effect after saving.
-              </div>
-            </div>
-
-            <div className="bg-gray-800 p-4 rounded-md">
-              <h3 className="text-lg font-medium mb-3">Thinking Toggle</h3>
-              <div className="toggle-switch">
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={selectedShowThinking}
-                    onChange={(e) => {
-                      const newValue = e.target.checked;
-                      // Explicitly set as boolean to ensure consistency
-                      setSelectedShowThinking(Boolean(newValue));
-                      
-                      // For immediate visual feedback, also update localStorage
-                      localStorage.setItem('showThinking', String(newValue));
-                    }}
-                  />
-                  <span className="slider round"></span>
-                </label>
-                <span className="toggle-label">
-                  {selectedShowThinking ? 'Enabled' : 'Disabled'}
-                </span>
-              </div>
-              <div className="mt-3 text-sm text-gray-400">
-                Show model reasoning in collapsible sections. Only affects models that use thinking tags like DeepSeek.
               </div>
             </div>
           </div>
@@ -448,7 +404,6 @@ export const Settings: React.FC<Props> = ({
 
         {/* Modals - Only render when needed */}
         {showStickDashboard && <StickDashboard onClose={() => setShowStickDashboard(false)} />}
-        {showGameOfLife && <GameOfLife onClose={() => setShowGameOfLife(false)} />}
         {showSmorgasbordModal && <SmorgasbordModal isOpen={showSmorgasbordModal} onClose={() => setShowSmorgasbordModal(false)} />}
         {showLLMTester && <LLMTester onClose={() => setShowLLMTester(false)} />}
         {showTelegramLink && (
@@ -460,7 +415,6 @@ export const Settings: React.FC<Props> = ({
           />
         )}
         {showOmiLink && <OmiAccountLink onClose={() => setShowOmiLink(false)} />}
-        {showSimeticWisp && <SimeticWisp onClose={() => setShowSimeticWisp(false)} />}
       </div>
     </>
   );

@@ -20,13 +20,13 @@
   --text-secondary: rgba(255, 255, 255, 0.7);
   
   /* Brand Colors */
-  --primary-color: #FF4D4D;
-  --primary-color-dark: #CC3D3D;
+  --primary-color: #FF93A4;
+  --primary-color-dark: #E57C8C;
   --accent-color: #4DFFFF;
-  --error-color: #FF4D4D;
+  --error-color: #FF93A4;
   
   /* RGB Values for opacity operations */
-  --primary-rgb: 255, 77, 77;
+  --primary-rgb: 255, 147, 164;
   --accent-rgb: 77, 255, 255;
   
   /* Spacing */

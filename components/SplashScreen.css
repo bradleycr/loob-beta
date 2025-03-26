@@ -126,9 +126,9 @@
 }
 
 .splashScreen .pseudonymInput:focus {
-  border-color: #f9a8d4 !important; /* pink-300 */
+  border-color: var(--primary-color, #FF93A4);
   outline: none;
-  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2); /* pink-300 with opacity */
+  box-shadow: 0 0 0 1px rgba(255, 147, 164, 0.5);
 }
 
 /* Button Group */
@@ -328,7 +328,7 @@
 
 /* Error Message */
 .error {
-  color: var(--error-color, #FF4D4D);
+  color: var(--error-color, #FF93A4);
   font-size: 0.875rem;
   margin: 0.5rem 0;
   text-align: center;
@@ -531,9 +531,9 @@
 }
 
 .pseudonymInput:focus {
-  border-color: var(--primary-color, #FF4D4D);
+  border-color: var(--primary-color, #FF93A4);
   outline: none;
-  box-shadow: 0 0 0 2px rgba(var(--primary-rgb, 255, 77, 77), 0.2);
+  box-shadow: 0 0 0 1px rgba(255, 147, 164, 0.5);
 }
 
 .actionButton {
@@ -660,13 +660,27 @@
   padding: 2rem;
 }
 
-/* Splash Title - Using same style as mainTitle */
+/* App Logo Styling */
+.appLogo {
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Header Container */
+.headerContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2rem;
+  gap: 1rem;
+}
+
+/* Splash Title */
 .splashTitle {
-  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
-  font-size: 3.5rem;
-  color: var(--text-primary, #FFFFFF);
-  text-shadow: 0 0 1px rgba(255, 255, 255, 0.7), 0 0 3px rgba(255, 255, 255, 0.3);
-  margin: 0;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Nunito', 'Varela Round', sans-serif;
+  font-size: 2.5rem;
   font-weight: 900;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
   background-size: 400% 400%;
@@ -674,9 +688,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  letter-spacing: 1px;
-  line-height: 1.2;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -699,10 +711,6 @@
 
 /* Improve sign-up form responsiveness */
 @media (max-width: 768px) {
-  .splashTitle {
-    font-size: 2.5rem;
-  }
-  
   .splashSubtitle {
     font-size: 1rem;
     margin-bottom: 1.5rem;
@@ -716,10 +724,6 @@
 }
 
 @media (max-width: 480px) {
-  .splashTitle {
-    font-size: 2rem;
-  }
-  
   .splashSubtitle {
     font-size: 0.9rem;
     margin-bottom: 1rem;

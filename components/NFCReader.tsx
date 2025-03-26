@@ -72,17 +72,19 @@ export const NFCReader: React.FC = () => {
     <div className="nfc-reader-container flex flex-col items-center justify-center min-h-screen px-4 py-6 w-full max-w-screen-md mx-auto" style={{ minHeight: 'calc(var(--vh, 1vh) * 100)' }}>
       {/* Scanning Animation */}
       <div className="relative flex items-center justify-center w-40 h-40 my-4">
-        {/* Pulsing Animation */}
-        <div
-          className={`absolute w-full h-full rounded-full border-4 ${
-            isScanning ? "animate-ping border-gradient" : "border-transparent"
-          }`}
-        ></div>
-        {/* Main Button with Gradient */}
-        <div className="relative z-10 w-28 h-28 rounded-full bg-gradient-to-r from-pink-300 to-orange-300 flex items-center justify-center shadow-lg">
+        {/* Enhanced Pulsing Animation - Multiple rings for layered effect */}
+        {isScanning && (
+          <>
+            <div className="absolute w-full h-full rounded-full border-2 border-primary animate-ping opacity-20" style={{ animationDuration: '1.5s' }}></div>
+            <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-primary animate-ping opacity-30" style={{ animationDuration: '2s' }}></div>
+            <div className="absolute w-[80%] h-[80%] rounded-full border-2 border-primary animate-ping opacity-40" style={{ animationDuration: '2.5s' }}></div>
+          </>
+        )}
+        {/* Main Button with App Theme Gradient */}
+        <div className="relative z-10 w-28 h-28 rounded-full bg-gradient-to-r from-primary to-secondary flex items-center justify-center shadow-lg">
           <button
             onClick={handleScanClick}
-            className="bg-black text-white font-semibold rounded-full px-6 py-3 focus:outline-none focus:ring-2 focus:ring-pink-300 touch-target"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-full font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary/50 disabled:opacity-50 disabled:cursor-not-allowed bg-black/80 text-white hover:bg-black/90 text-sm"
             disabled={isScanning}
             aria-label={isScanning ? "Scanning in progress" : "Scan NFC"}
           >
@@ -93,7 +95,7 @@ export const NFCReader: React.FC = () => {
 
       {/* Status Message */}
       <div className="mt-4 text-center w-full max-w-xs px-2">
-        {isScanning && <p className="text-pink-500">Searching for NFC chip...</p>}
+        {isScanning && <p className="text-primary font-medium">Searching for NFC chip...</p>}
         {!isScanning && !chipFound && nfcMessage === null && (
           <p className="text-gray-500">Click the button to start scanning.</p>
         )}

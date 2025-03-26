@@ -33,7 +33,7 @@ export const Chat: React.FC = () => {
       console.error('Chat error:', error);
       setMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: 'Sorry, I encountered an error. Please try again.' 
+        content: 'Oops, something went wrong. Can you try again?' 
       }]);
     } finally {
       setIsLoading(false);

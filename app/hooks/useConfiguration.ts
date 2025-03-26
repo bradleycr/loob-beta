@@ -34,7 +34,7 @@ const useConfiguration = () => {
   };
 
   const [useRag, setUseRag] = useState<boolean>(() => getLocalStorageValue('useRag', 'true') === 'true');
-  const [llm, setLlm] = useState<string>(() => getLocalStorageValue('llm', 'gpt-3.5-turbo'));
+  const [llm, setLlm] = useState<string>(() => getLocalStorageValue('llm', 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free'));
   const [similarityMetric, setSimilarityMetric] = useState<SimilarityMetric>(
     () => getLocalStorageValue('similarityMetric', 'cosine') as SimilarityMetric
   );

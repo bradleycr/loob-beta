@@ -96,7 +96,7 @@ export const baseLoobCompanion: Companion = {
   name: 'Loob',
   description: 'Your essential companion for two key purposes: helping you navigate and understand LOOB, and managing your contributions to the LOOBRARY',
   systemPrompt: "Hi! I'm Loob, and I have two main roles:\n\n1. I'm your guide to understanding and using LOOB effectively. I can explain any feature or help you get started.\n\n2. I'm your dedicated assistant for adding resources to the LOOBRARY. I can help you contribute venues, gear, or talents through our streamlined upload process.\n\nWhat would you like help with?",
-  icon: '/favicon.ico',
+  icon: '/LoobLogo.png',
   traits: ['LOOB Guide', 'LOOBRARY Expert', 'Resource Manager'],
   level: 1,
   isBaseCompanion: true
@@ -227,7 +227,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               <div className="flex-shrink-0 w-10 h-10 bg-[#1a1b26] rounded-full flex items-center justify-center mr-3">
                 <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
                   <img 
-                    src="/favicon.ico" 
+                    src="/LoobLogo.png" 
                     alt="Loob"
                     className="w-8 h-8 object-contain"
                     style={{objectFit: 'contain'}}
@@ -277,9 +277,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 {isLoading ? (
                   <>
                     <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-[#ff9494]"></span>
-                    <span>Selecting...</span>
+                    <span>Summoning...</span>
                   </>
-                ) : 'Select Companion'}
+                ) : 'Summon Companion'}
               </button>
             </div>
           </div>
@@ -290,9 +290,12 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   // Add Ash to available companions even if not explicitly discovered
   // For logged-in users, show base Loob, Ash, and any other discovered companions
+  const ashCompanion = defaultCompanions.find(c => c.id === 'ash');
+  
+  // Type-safe approach to building availableCompanions array
   const availableCompanions: Companion[] = [
     baseLoobCompanion,
-    defaultCompanions.find(c => c.id === 'ash')!,  // Always include Ash
+    ...(ashCompanion ? [ashCompanion] : []),
     ...defaultCompanions.filter(companion => {
       // Don't duplicate Ash in the list
       if (companion.id === 'ash') return false;
@@ -305,12 +308,14 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       // If the discoveredCompanions are objects with IDs
       if (typeof discoveredCompanions[0] === 'object' && discoveredCompanions[0] !== null) {
         return discoveredCompanions.some(
-          discovered => discovered && discovered.id === companion.id
+          (discovered: any) => discovered && discovered.id === companion.id
         );
       }
       
       // If the discoveredCompanions are just IDs (strings)
-      return discoveredCompanions.includes(companion.id);
+      return discoveredCompanions.some(
+        (discovered: any) => typeof discovered === 'string' && discovered === companion.id
+      );
     })
   ];
 
@@ -323,13 +328,32 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         const userState = localStorage.getItem('userState');
         if (userState) {
           const parsedState = JSON.parse(userState);
-          const existingDiscovered = parsedState.discoveredCompanions || [];
+          
+          // Ensure discoveredCompanions is an array
+          const existingDiscovered = Array.isArray(parsedState.discoveredCompanions) 
+            ? parsedState.discoveredCompanions 
+            : [];
+          
+          // Store only the ID of the companion for consistency
+          const selectedCompanionId = selectedCompanion.id;
+          
+          // Check if companion ID is already discovered
+          const isAlreadyDiscovered = existingDiscovered.some(
+            (discovered: any) => 
+              (typeof discovered === 'string' && discovered === selectedCompanionId) ||
+              (typeof discovered === 'object' && discovered && discovered.id === selectedCompanionId)
+          );
+          
+          // Only add to discovered companions if not already there
+          const updatedDiscovered = isAlreadyDiscovered 
+            ? existingDiscovered 
+            : [...existingDiscovered, selectedCompanionId]; // Add just the ID, not the whole object
 
-          // Create new state with merged discovered companions
+          // Create new state with updated discovered companions
           const newState = {
             activeCompanion: selectedCompanion,
             hasChosenCompanion: true,
-            discoveredCompanions: [...existingDiscovered, selectedCompanion]
+            discoveredCompanions: updatedDiscovered
           };
 
           // Update localStorage
@@ -437,10 +461,10 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                     {/* Icon and name row */}
                     <div className="mb-2 flex items-center w-full">
                       <div className="flex-shrink-0 w-10 h-10 bg-[#1a1b26] rounded-full flex items-center justify-center mr-3">
-                        {companion.icon === '/favicon.ico' ? (
+                        {companion.icon === '/LoobLogo.png' ? (
                           <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
                             <img 
-                              src="/favicon.ico" 
+                              src="/LoobLogo.png" 
                               alt="Loob"
                               className="w-8 h-8 object-contain"
                               style={{objectFit: 'contain'}}
@@ -485,10 +509,10 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 <div className="hidden md:block p-4 bg-[#2a2b36] rounded-lg h-full">
                   <div className="h-full flex flex-col items-center">
                     <div className="w-16 h-16 bg-[#1a1b26] rounded-full flex items-center justify-center mb-3 relative group">
-                      {companion.icon === '/favicon.ico' ? (
+                      {companion.icon === '/LoobLogo.png' ? (
                         <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
                           <img 
-                            src="/favicon.ico" 
+                            src="/LoobLogo.png" 
                             alt="Loob"
                             className="w-12 h-12 object-contain transform transition-transform duration-300"
                             style={{objectFit: 'contain'}}
@@ -560,9 +584,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               {isLoading ? (
                 <>
                   <span className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white"></span>
-                  <span>Selecting...</span>
+                  <span>Summoning...</span>
                 </>
-              ) : 'Select Companion'}
+              ) : 'Summon Companion'}
             </button>
           </div>
         </div>

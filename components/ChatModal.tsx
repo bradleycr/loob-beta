@@ -89,32 +89,32 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   if (!isReturningUser) {
     switch (activeCompanion.id) {
       case 'logis':
-        return "Greetings, I am Logis. I'm designed to be analytical and help you develop clear, structured thinking. How can I assist you today?";
+        return "Hey! I'm Logis. Need help with planning stuff?";
       case 'harmoni':
-        return "Hey there, I'm Harmoni! I'm here to help you explore emotions and relationships. What's on your mind today?";
+        return "Hi! Harmoni here. What's up?";
       case 'nexus':
-        return "Hello, I'm Nexus. I specialize in finding connections between ideas and concepts. What would you like to explore today?";
+        return "Hey, Nexus here. Working on something cool?";
       case 'ash':
-        return "Howdy, I'm Ash. I focus on practical problem-solving and getting things done. What challenge can I help you tackle today?";
+        return "Yo! I'm Ash. What can I help with?";
       default:
-        return "Hello, I'm your companion. How can I assist you today?";
+        return "Hey there! What's up?";
     }
   } 
   // Returning user messages - construct the greeting first
   else {
-    const greeting = username ? `Welcome back, ${username}! ` : 'Welcome back! ';
+    const greeting = username ? `Hey ${username}! ` : 'Hey! ';
     
     switch (activeCompanion.id) {
       case 'logis':
-        return `${greeting}It's good to see you again. I'm ready to continue our analytical discussions. What topic shall we explore today?`;
+        return `${greeting}Got something to work through?`;
       case 'harmoni':
-        return `${greeting}I've been looking forward to our next chat! What emotional landscape would you like to explore today?`;
+        return `${greeting}What's on your mind?`;
       case 'nexus':
-        return `${greeting}I'm excited to continue our journey of connecting ideas. What new connections shall we discover today?`;
+        return `${greeting}What are we exploring today?`;
       case 'ash':
-        return `${greeting}Ready to get back to work? What practical challenge are we tackling today?`;
+        return `${greeting}What's up?`;
       default:
-        return `${greeting}How can I assist you in our session today?`;
+        return `${greeting}How can I help?`;
     }
   }
 };
@@ -199,7 +199,23 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     retry: () => void;
   } | null>(null);
 
-  // Add useEffect for viewport handling - helps with iOS and other mobile browsers
+  // Use a more efficient scrollToBottom implementation
+  const scrollToBottom = useCallback(() => {
+    if (messagesContainerRef.current) {
+      const container = messagesContainerRef.current;
+      // Use requestAnimationFrame for smoother scrolling
+      requestAnimationFrame(() => {
+        // Use a smoother scroll with behavior: smooth for a better UX
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth'
+        });
+        setShowScrollButton(false);
+      });
+    }
+  }, []);
+
+  // Now place the viewport handling effect after scrollToBottom is defined
   useEffect(() => {
     // Function to update CSS variables for viewport height
     const updateViewportHeight = () => {
@@ -208,12 +224,36 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       document.documentElement.style.setProperty('--vh', `${vh}px`);
     };
 
+    // Function to handle virtual keyboard visibility
+    const handleVisualViewportResize = () => {
+      // When virtual keyboard appears, adjust the container height
+      const visibleHeight = window.visualViewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty('--visible-height', `${visibleHeight}px`);
+      
+      // Apply the adjustment to the chat container
+      const container = document.querySelector('.chat-modal-container');
+      if (container) {
+        container.setAttribute('style', `height: ${visibleHeight}px`);
+      }
+      
+      // Ensure bottom controls stay visible
+      const controlsWrapper = document.querySelector('.mobile-controls-wrapper');
+      if (controlsWrapper) {
+        controlsWrapper.setAttribute('style', 
+          `position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;`);
+      }
+      
+      // Scroll to bottom when keyboard appears
+      setTimeout(scrollToBottom, 100);
+    };
+
     // Initial call
     updateViewportHeight();
 
-    // Add event listener for resize and orientation changes
+    // Add event listeners
     window.addEventListener('resize', updateViewportHeight);
     window.addEventListener('orientationchange', updateViewportHeight);
+    window.visualViewport?.addEventListener('resize', handleVisualViewportResize);
 
     // Add classes to prevent unwanted scrolling
     document.body.classList.add('in-chat-view');
@@ -233,8 +273,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       
       window.removeEventListener('resize', updateViewportHeight);
       window.removeEventListener('orientationchange', updateViewportHeight);
+      window.visualViewport?.removeEventListener('resize', handleVisualViewportResize);
     };
-  }, []);
+  }, [scrollToBottom]);
 
   // Additional effect to ensure proper focus management for screen readers
   useEffect(() => {
@@ -288,22 +329,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     //   console.error('Error updating vibe entity:', error);
     // }
   };
-
-  // Use a more efficient scrollToBottom implementation
-  const scrollToBottom = useCallback(() => {
-    if (messagesContainerRef.current) {
-      const container = messagesContainerRef.current;
-      // Use requestAnimationFrame for smoother scrolling
-      requestAnimationFrame(() => {
-        // Use a smoother scroll with behavior: smooth for a better UX
-        container.scrollTo({
-          top: container.scrollHeight,
-          behavior: 'smooth'
-        });
-        setShowScrollButton(false);
-      });
-    }
-  }, []);
 
   // Use a memoized version of handleScroll
   const handleScroll = useCallback(() => {
@@ -733,9 +758,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         
         // Then, let the AI respond to it (this will trigger the chat processing)
         handlePrompt(data.transcription);
-      } catch (fetchError) {
+      } catch (fetchError: unknown) {
         // Handle AbortController timeout specifically
-        if (fetchError.name === 'AbortError') {
+        if (fetchError && typeof fetchError === 'object' && 'name' in fetchError && fetchError.name === 'AbortError') {
           console.error('Fetch request timed out after', fetchTimeoutMs/1000, 'seconds');
           throw new Error('Transcription request timed out. The server is taking too long to respond.');
         }
@@ -880,9 +905,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         
         // Start the resource upload flow with the transcribed content
         await handleResourceUploadFlow(data.transcription);
-      } catch (fetchError) {
+      } catch (fetchError: unknown) {
         // Handle AbortController timeout specifically
-        if (fetchError.name === 'AbortError') {
+        if (fetchError && typeof fetchError === 'object' && 'name' in fetchError && fetchError.name === 'AbortError') {
           console.error('Fetch request timed out after', fetchTimeoutMs/1000, 'seconds');
           throw new Error('Resource transcription request timed out. Please try a shorter recording.');
         }
@@ -1287,7 +1312,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
               {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
                 <div className="w-8 h-8 relative flex items-center justify-center overflow-hidden rounded-full">
                   <img 
-                    src="/favicon.ico" 
+                    src="/LoobLogo.png" 
                     alt="Loob" 
                     className="w-7 h-7 object-contain transform group-hover:scale-110 transition-transform duration-300"
                     style={{objectFit: 'contain'}}
@@ -1352,7 +1377,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                     role: "system",
                     content: getIntroMessage(activeCompanion as any, isAnonymous, pseudonym),
                   }}
-                  icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'}
+                  icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : activeCompanion?.icon || '🤖'}
                 />
               </div>
             )}
@@ -1364,7 +1389,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                     content: renderMessageContent(message)
                   }}
                   icon={message.role === 'user' ? undefined : (
-                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/favicon.ico' : activeCompanion?.icon || '🤖'
+                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : activeCompanion?.icon || '🤖'
                   )}
                 />
               </div>

@@ -115,10 +115,10 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => toggleView("Chat")}
           >
             <Image 
-              src="/favicon.ico"
+              src="/icons/icon-32x32.png"
               alt="Loob"
-              width={24}
-              height={24}
+              width={26}
+              height={26}
               className="h-6 w-6 mr-2"
             />
             {!isMobile && "Chat"}

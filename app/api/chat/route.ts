@@ -149,15 +149,18 @@ export async function createChatCompletionWithFallback(messages: any[], selected
   // Add formatting instructions for all models
   const formattingInstructions = {
     role: "system",
-    content: `Always format your responses clearly and professionally using Markdown.
+    content: `CONVERSATION STYLE REQUIREMENTS:
 
-For structured content like lists, principles, or numbered items:
-1. Use proper Markdown numbered lists (1., 2., etc.)
-2. Use **bold** for emphasis on important terms
-3. Use proper headers (## for sections) when appropriate
-4. Create clear paragraph breaks between topics
-5. Format quotations and special content with > blockquotes
-6. When showing Burning Man principles or similar numbered items, format them as "1. **Principle Name**: Description"
+1. Keep responses EXTREMELY short and casual - like texting a friend
+2. Usually just 1-2 sentences per message - brevity is key
+3. Use casual language, slang, and natural phrases
+4. Skip formal greetings and conclusions
+5. Use natural acknowledgments like "yeah," "cool," "gotcha"
+6. Never sound like an AI - be human and conversational
+7. For detailed info, break it into multiple short messages
+8. Don't over-explain - humans are brief when texting
+9. Use incomplete sentences and casual punctuation
+10. Feel free to use emoji naturally but sparingly 😊
 
 ${selectedModel.includes('deepseek-ai') ? `
 You are a model that has access to a special feature with <think> tags.
@@ -177,42 +180,23 @@ Any reasoning can go here.
 
 Based on my analysis, the answer is [clear concise response]...` : ''}
 
-CAMP FORMATTING REQUIREMENTS:
-Always format camp information like this:
+CAMP FORMATTING REQUIREMENTS (ONLY WHEN LISTING CAMPS):
+Format camp information like this:
 
---- ✨ CAMP NAME ✨ ---
-
+✨ CAMP NAME
 📍 LOCATION (e.g., "7:30 & D")
-
-🔥 OFFERINGS: Brief list of main activities
-
-💫 DESCRIPTION: Short engaging description (1-2 sentences)
+🔥 OFFERINGS: Brief list
+💫 DESCRIPTION: 1-2 sentences max
 
 Example:
-
---- ✨ CAMP ODYSSEY ✨ ---
-
+✨ CAMP ODYSSEY
 📍 9:00 & C
+🔥 OFFERINGS: Yoga, Meditation, Workshops
+💫 DESCRIPTION: Daily yoga and meditation. Find your center in the dust.
 
-🔥 OFFERINGS: Yoga Sessions, Meditation Circles, Wellness Workshops
+Present at most 3 camps that match the user's needs.
 
-💫 DESCRIPTION: A transformative journey with daily yoga and meditation. Perfect for finding your center in the dust.
-
-IMPORTANT NOTES:
-- Always use "---" separators between camps
-- Include emojis as shown for visual hierarchy
-- Keep descriptions concise and engaging
-- NEVER use JSON, HTML tags, or markup in your response
-- Present at most 3 camps that match the user's needs
-
-For regular text, use these formatting guidelines:
-- Use emoji as visual markers when appropriate
-- Format names with **bold**
-- Use bullet lists for related items
-- Present only 2-3 highly relevant items that match the query
-- Ensure consistent formatting throughout your response
-
-Remember that your responses will be rendered in a mobile-friendly chat interface.`
+REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use formatting unless specifically listing camps.`
   };
 
   // Check if it's an Anthropic Claude model

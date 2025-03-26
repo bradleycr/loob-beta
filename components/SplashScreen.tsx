@@ -208,10 +208,10 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
         <div className="content intro">
           <div className="centeredLogo">
             <Image 
-              src="/favicon.ico"
+              src="/LoobLogo.png"
               alt="Loob Logo"
-              width={48}
-              height={48}
+              width={80}
+              height={80}
               className="introLogo"
               priority={true}
               loading="eager"
@@ -221,6 +221,14 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
       </div>
     );
   }
+
+  const headerContainerStyle = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '2rem',
+    gap: '0.5rem'
+  };
 
   return (
     <motion.div 
@@ -233,9 +241,18 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
       <div className="gridBackground" />
       
       <div className="splashScreenContent">
-        <div className="appLogo">
-          <img src="/favicon.ico" alt="Loob" style={{ maxWidth: "80px" }} />
-        </div>
+        {phase !== "forgotPasswordPhase" && (
+          <div style={headerContainerStyle}>
+            <Image 
+              src="/LoobLogo.png"
+              alt="Loob Logo"
+              width={64}
+              height={64}
+              priority={true}
+            />
+            <h1 className="splashTitle" style={{ margin: 0 }}>Loob</h1>
+          </div>
+        )}
 
         {/* Developer Tools Section - Positioned at top right for desktop only */}
         <div className="devToolsCorner">
@@ -258,10 +275,6 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
             </a>
           </div>
         </div>
-
-        <div className="splashTitle">Loob</div>
-        {/* Only show the tagline on the login phase */}
-        {phase === "loginPhase" && <div className="splashSubtitle">frictionless burns</div>}
 
         <AnimatePresence mode="wait">
           {phase === "loginPhase" && (
@@ -336,6 +349,7 @@ export const SplashScreen: React.FC<{ onClose?: () => void, onComplete?: () => v
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
+              style={{ width: '100%' }}
             >
               <ForgotPassword
                 onBack={() => setPhase("loginPhase")}

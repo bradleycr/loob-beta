@@ -99,24 +99,25 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         }
       }}
     >
-      <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-xl w-full max-w-2xl p-6 relative overflow-y-auto max-h-[90vh] shadow-2xl">
-        {/* Close button */}
+      <div className="bg-[#1a1a24] text-white rounded-xl w-full max-w-2xl p-6 relative overflow-y-auto max-h-[90vh] shadow-2xl">
+        {/* Close button - Updated styling */}
         <button
-          className="absolute top-4 right-4 text-2xl text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white transition-colors"
+          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-black/20 text-white hover:bg-black/30 transition-colors focus:outline-none"
           onClick={onClose}
+          aria-label="Close"
         >
-          ×
+          <span className="text-lg leading-none">&times;</span>
         </button>
 
         {/* Header Section */}
         <div className="mb-6 text-center">
           <h2 className="text-3xl font-bold mb-2">{gear.name}</h2>
-          <p className="text-gray-600 dark:text-gray-400 text-lg">{gear.description}</p>
+          <p className="text-gray-400 text-lg">{gear.description}</p>
         </div>
 
         {/* Main Image Gallery */}
         {isLoadingImages ? (
-          <div className="w-full h-[400px] flex items-center justify-center bg-gray-100 dark:bg-gray-800 rounded-lg mb-8">
+          <div className="w-full h-[400px] flex items-center justify-center bg-[#22222e] rounded-lg mb-8">
             <CircularProgress />
           </div>
         ) : imageUrls.length > 0 ? (
@@ -190,7 +191,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         ) : null}
 
         {/* Status and Actions Section */}
-        <div className="flex items-center justify-between mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-between mb-6 p-4 bg-[#22222e] rounded-lg">
           <div className="flex items-center space-x-2">
             <span className={`w-3 h-3 rounded-full ${
               gear.status === 'available' ? 'bg-green-500' : 'bg-yellow-500'
@@ -199,7 +200,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
           </div>
           <button
             onClick={() => alert("Feature coming soon!")}
-            className="px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-lg transition-all"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-all focus:outline-none bg-primary text-white hover:bg-primary/90"
           >
             Add to Map
           </button>
@@ -211,14 +212,14 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
             <h3 className="text-lg font-bold">History</h3>
             <button
               onClick={() => setShowVibeEntity(!showVibeEntity)}
-              className="text-blue-500 hover:text-blue-600 transition-colors"
+              className="text-primary text-sm px-3 py-1 rounded-full border border-primary/30 hover:bg-primary/10 transition-colors"
             >
               {showVibeEntity ? 'Hide Vibe' : 'Show Vibe'}
             </button>
           </div>
           
           {showVibeEntity && (
-            <div className="relative h-40 mb-4 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
+            <div className="relative h-40 mb-4 rounded-lg overflow-hidden bg-[#22222e]">
               <VibeEntity 
                 entityId={gear.loobricateId}
                 className="gear-vibe-entity"
@@ -241,13 +242,13 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
             {gear.history.map((entry, index) => (
               <div 
                 key={index} 
-                className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg flex items-center justify-between"
+                className="p-3 bg-[#22222e] rounded-lg flex items-center justify-between"
               >
                 <div>
                   <span className="font-medium">{entry.action}</span>
-                  <span className="text-gray-500 dark:text-gray-400"> at {entry.location}</span>
+                  <span className="text-gray-400"> at {entry.location}</span>
                 </div>
-                <span className="text-sm text-gray-500 dark:text-gray-400">{entry.date}</span>
+                <span className="text-sm text-gray-400">{entry.date}</span>
               </div>
             ))}
           </div>

@@ -43,6 +43,8 @@ html, body {
   --border-radius-default: 4px;
   --padding-default: 0.5rem;
   --font-size-default: 1rem;
+  --vh: 1vh; /* Default viewport height variable */
+  --visible-height: 100vh; /* Variable for handling virtual keyboard */
 }
 
 /* ============= ChatModal Container Styles ============= */
@@ -51,6 +53,8 @@ html, body {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  /* Use custom viewport height to handle virtual keyboard */
+  height: calc(var(--visible-height, 100vh));
   position: relative;
   overflow: hidden;
   background-color: var(--background-unified);
@@ -824,6 +828,8 @@ body.in-chat-view {
     right: 0;
     bottom: 0;
     height: 100%;
+    /* Use custom variable for height with keyboard open */
+    height: calc(var(--visible-height, 100vh));
     padding: 0;
     background-color: var(--background-unified); /* Consistent background */
   }
@@ -835,6 +841,8 @@ body.in-chat-view {
     box-shadow: none;
     padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
     background-color: var(--background-unified); /* Consistent background */
+    /* Ensure the section doesn't extend beyond the visible viewport */
+    max-height: calc(var(--visible-height, 100vh));
   }
   
   .chat-content {
@@ -850,10 +858,12 @@ body.in-chat-view {
     right: 0;
     z-index: 10;
     height: auto;
-    padding-bottom: 0.5rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
     background-color: var(--background-unified); /* Match main background */
     backdrop-filter: none;
     border-top: none; /* Remove visual separation */
+    /* When virtual keyboard is visible, ensure controls stay visible */
+    position: sticky;
   }
   
   /* Ensure prompt suggestions correctly blend with the parent */
@@ -990,5 +1000,52 @@ body.in-chat-view {
       0 10px 25px -5px rgba(0, 0, 0, 0.4),
       0 5px 10px -5px rgba(0, 0, 0, 0.3),
       0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* Add specific styles for devices with notches or special screen areas */
+@supports (padding: max(0px)) {
+  .mobile-controls-wrapper {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
+  }
+  
+  .chat-modal-container {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+}
+
+/* Specific adjustments for when virtual keyboard is active */
+@media (max-height: 600px) {
+  .native-scroll-container {
+    /* Reduce message area when keyboard is visible to make room for input */
+    max-height: calc(var(--visible-height, 100vh) - 120px);
+  }
+  
+  .prompt-suggestions-row {
+    /* Hide suggestions when space is limited */
+    display: none;
+  }
+  
+  .mobile-controls-wrapper {
+    /* Ensure controls float on top of content */
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--background-unified);
+    z-index: 1000;
+  }
+}
+
+/* Fix for iOS devices to properly handle virtual keyboard */
+@media screen and (max-device-width: 768px) and (-webkit-min-device-pixel-ratio: 2) {
+  .chat-modal-container, 
+  .chatbot-section {
+    height: calc(var(--visible-height, 100vh));
+  }
+  
+  .chatbot-input {
+    /* Ensure input is visible and tappable */
+    font-size: 16px !important; /* Prevents iOS zoom on focus */
   }
 }

@@ -124,23 +124,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   });
 
   // Add function to refresh entries
-  const refreshEntries = useCallback(async (retryCount = 0) => {
+  const refreshEntries = useCallback(async () => {
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
     
     try {
       setIsEntriesLoading(true);
       const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`);
-      
-      if (response.status === 500 && retryCount < 3) {
-        // Retry with exponential backoff on server error
-        console.log(`Retrying fetch entries (attempt ${retryCount + 1})...`);
-        setTimeout(() => refreshEntries(retryCount + 1), 1000 * Math.pow(2, retryCount));
-        return;
-      }
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch user entries: ${response.status} ${response.statusText}`);
-      }
+      if (!response.ok) throw new Error('Failed to fetch user entries');
       
       const data = await response.json();
       if (data.entries) {
@@ -527,18 +517,27 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     loadEntries();
   }, []);
 
-  // Handle view change with proper validation
-  const handleViewChange = useCallback((newView: string) => {
-    // Validate view before changing
-    const validViews = ['Map', 'MemoryBank', 'AddEntry', 'Companions'];
-    if (validViews.includes(newView)) {
-      console.log(`Changing view to: ${newView}`);
-      setView(newView);
-    } else {
-      console.error(`Invalid view requested: ${newView}`);
-      setErrorMessage(`Cannot navigate to ${newView}`);
+  // Add a helper function to get the user join date
+  const getUserJoinDate = () => {
+    // If we haven't loaded initial data yet, return placeholder
+    if (!hasLoadedInitialData) return '...';
+    
+    // For anonymous users, return current date
+    if (user.isAnonymous) return new Date().toLocaleDateString();
+    
+    // For logged in users, use the date of their first entry or current date as fallback
+    if (entries && entries.length > 0) {
+      const oldestEntry = [...entries].sort((a, b) => 
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      )[0];
+      return new Date(oldestEntry.createdAt).toLocaleDateString();
     }
-  }, [setView]);
+    
+    // If no entries, use current date minus 1 month as an approximation
+    const approxDate = new Date();
+    approxDate.setMonth(approxDate.getMonth() - 1);
+    return approxDate.toLocaleDateString();
+  };
 
   if (isLoading) {
     return <LoadingState type="full" message="Loading profile..." isLoading={true} />;
@@ -553,40 +552,20 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           <p className="text-sm text-center text-gray-300 mb-4">
             {user.isAnonymous 
               ? 'Viewing as guest' 
-              : `Loobricating since ${new Date(user.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })}`
+              : `Loobricating since ${getUserJoinDate()}`
             }
           </p>
-          
-          {/* Action Buttons */}
-          <div className="buttons-container">
-            <button 
-              className="daily-dump-button"
-              onClick={() => setShowDailyDumpModal(true)}
-              disabled={isLoading || isEntriesLoading}
-              aria-label="Unload your mind"
-            >
-              <span className="button-text">Unload Your Mind</span>
-            </button>
-            <button 
-              className="daily-quest-button"
-              onClick={() => setShowDailyQuestModal(true)}
-              disabled={isLoading || isEntriesLoading || hasDumpedToday}
-              aria-label="Daily quest"
-            >
-              <span className="button-text">Daily Quest {hasDumpedToday ? '(Done)' : ''}</span>
-            </button>
-          </div>
         </div>
       </section>
 
       {/* Main Content - 2-column layout on larger screens */}
-      <div className="profile-content-container md:grid md:grid-cols-3 md:gap-6 p-4">
+      <div className="profile-content-container md:grid md:grid-cols-3 md:gap-4 p-4">
         {/* Column 1: Camps & Loobricates */}
         <div className="md:col-span-2 space-y-6">
           {/* My Camps Section */}
           <section className="profile-section">
             <h2 className="section-title flex items-center gap-2">
-              <span role="img" aria-hidden="true">👥</span> My Camps
+              <span>👥</span> My Camps
             </h2>
             
             {/* Camps list */}
@@ -638,15 +617,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               {/* Add new camp button */}
               <div 
                 className="loobricate-card add-card"
-                onClick={() => handleViewChange('AddEntry')}
+                onClick={() => setView('AddEntry')}
                 role="button"
                 tabIndex={0}
                 onKeyPress={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
-                    handleViewChange('AddEntry');
+                    setView('AddEntry');
                   }
                 }}
-                aria-label="Add a new camp"
               >
                 <div className="add-icon text-2xl mb-2">
                   <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -663,7 +641,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           {/* Recent Discoveries Section */}
           <section className="profile-section">
             <h2 className="section-title flex items-center gap-2">
-              <span role="img" aria-hidden="true">✨</span> Recent Discoveries
+              <span>✨</span> Recent Discoveries
             </h2>
             
             {recentDiscoveries && recentDiscoveries.length > 0 ? (
@@ -693,7 +671,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </p>
                 <button 
                   className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
-                  onClick={() => handleViewChange('Map')}
+                  onClick={() => setView('Map')}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
@@ -709,14 +687,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           <section className="profile-section">
             <div className="section-header flex justify-between items-center mb-4">
               <h2 className="section-title flex items-center gap-2">
-                <span role="img" aria-hidden="true">🔄</span> My Offerings
+                <span>🔄</span> My Offerings
               </h2>
               <div className="entry-controls flex gap-2">
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
                   className="filter-select bg-gray-800 text-white rounded px-2 py-1 text-sm border border-gray-700"
-                  aria-label="Filter by offering type"
                 >
                   <option value="all">All Types</option>
                   <option value="gear">Gear</option>
@@ -726,7 +703,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <button
                   onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
                   className="sort-button flex items-center bg-gray-800 hover:bg-gray-700 text-white rounded px-2 py-1 text-sm border border-gray-700"
-                  aria-label={`Sort by ${sortOrder === 'newest' ? 'oldest' : 'newest'} first`}
                 >
                   <FaSort className="mr-1" />
                   {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
@@ -737,59 +713,66 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             {/* Entries list */}
             {isEntriesLoading ? (
               <div className="loading-container py-8 flex justify-center">
-                <div className="loading-spinner" aria-label="Loading offerings"></div>
+                <div className="loading-spinner"></div>
               </div>
-            ) : getFilteredAndSortedEntries().length > 0 ? (
+            ) : entries.length > 0 ? (
               <div className="entries-grid">
-                {getFilteredAndSortedEntries().map(entry => (
-                  <div key={entry.id} className="entry-card">
-                    <div className="entry-header flex justify-between items-start">
-                      <div>
-                        <h3 className="entry-title mb-1">{entry.title}</h3>
-                        <span className="entry-type-badge">
-                          {entry.offeringType}
-                        </span>
+                {entries
+                  .filter(entry => filterType === 'all' || entry.offeringType === filterType)
+                  .sort((a, b) => {
+                    const dateA = new Date(a.createdAt).getTime();
+                    const dateB = new Date(b.createdAt).getTime();
+                    return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+                  })
+                  .map(entry => (
+                    <div key={entry.id} className="entry-card">
+                      <div className="entry-header flex justify-between items-start">
+                        <div>
+                          <h3 className="entry-title mb-1">{entry.title}</h3>
+                          <span className="entry-type-badge">
+                            {entry.offeringType}
+                          </span>
+                        </div>
+                        <button
+                          className="edit-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingEntry(entry);
+                            setIsEditModalOpen(true);
+                          }}
+                          aria-label="Edit entry"
+                        >
+                          <FaEdit />
+                        </button>
                       </div>
-                      <button
-                        className="edit-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingEntry(entry);
-                          setIsEditModalOpen(true);
-                        }}
-                        aria-label={`Edit ${entry.title}`}
-                      >
-                        <FaEdit />
-                      </button>
+                      
+                      <div className="entry-image">
+                        {entry.photos && entry.photos.length > 0 ? (
+                          <img
+                            src={entry.photos[0]}
+                            alt={entry.title}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
+                            <FaImage className="text-3xl text-gray-600" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="entry-details p-3">
+                        <p className="entry-description text-sm text-gray-300 line-clamp-2">
+                          {entry.description}
+                        </p>
+                        {entry.location && (
+                          <div className="entry-location mt-2">
+                            <FaMapMarkerAlt className="mr-1" />
+                            <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    
-                    <div className="entry-image">
-                      {entry.photos && entry.photos.length > 0 ? (
-                        <img
-                          src={entry.photos[0]}
-                          alt={entry.title}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
-                          <FaImage className="text-3xl text-gray-600" />
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="entry-details p-3">
-                      <p className="entry-description text-sm text-gray-300 line-clamp-2">
-                        {entry.description}
-                      </p>
-                      {entry.location && (
-                        <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
-                          <FaMapMarkerAlt className="mr-1 flex-shrink-0" />
-                          <span className="truncate">{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  ))}
               </div>
             ) : (
               <div className="empty-offerings">
@@ -799,7 +782,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </p>
                 <button 
                   className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
-                  onClick={() => handleViewChange('AddEntry')}
+                  onClick={() => setView('AddEntry')}
                 >
                   <FaPlus className="inline mr-2" /> Add Offering
                 </button>
@@ -813,20 +796,30 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           {/* Memory Bank Access */}
           <section className="memory-bank-section profile-section mb-6">
             <h2 className="section-title flex items-center gap-2">
-              <span role="img" aria-hidden="true">🧠</span> Memory Access
+              <span>🧠</span> Memory Access
             </h2>
             
             <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
               <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
               
-              <button 
-                onClick={() => handleViewChange('MemoryBank')}
-                className="w-full text-center py-3 px-4 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-medium mb-3 transition-colors"
-              >
-                View Memory Bank
-              </button>
+              <div className="buttons-container" style={{ marginTop: '0.5rem' }}>
+                <button 
+                  className="daily-dump-button"
+                  onClick={() => setShowDailyDumpModal(true)}
+                  disabled={isLoading}
+                >
+                  Unload Your Mind
+                </button>
+                <button 
+                  className="daily-quest-button"
+                  onClick={() => setShowDailyQuestModal(true)}
+                  disabled={isLoading || hasDumpedToday}
+                >
+                  Daily Quest {hasDumpedToday ? '(Completed)' : ''}
+                </button>
+              </div>
               
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-400 mt-3">
                 Your Memory Bank contains your personal thoughts, discoveries, and shared pod memories.
               </p>
             </div>
@@ -854,7 +847,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           {/* Companion Information Section */}
           <section className="companions-section profile-section mb-6">
             <h2 className="section-title flex items-center gap-2">
-              <span role="img" aria-hidden="true">👤</span> Companions
+              <span>👤</span> Companions
             </h2>
             
             <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
@@ -865,7 +858,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             </div>
             
             <button 
-              onClick={() => handleViewChange('Companions')}
+              onClick={() => setView('Profile')}
               className="w-full text-center py-2 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
             >
               Manage Companions
@@ -876,12 +869,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           <section className="omi-integration-section profile-section">
             <div className="flex justify-between items-center mb-2">
               <h2 className="text-lg font-semibold flex items-center gap-2">
-                <span role="img" aria-hidden="true">🎙️</span> Omi Integration
+                <span>🎙️</span> Omi Integration
               </h2>
               <button 
                 className="text-gray-300 hover:text-gray-100 text-xs"
                 onClick={() => setShowDiscoveryHint(!showDiscoveryHint)}
-                aria-label={showDiscoveryHint ? 'Hide connection instructions' : 'Show connection instructions'}
               >
                 {showDiscoveryHint ? 'Hide' : 'How to connect'}
               </button>
@@ -913,7 +905,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     setTimeout(() => setErrorMessage(null), 2000);
                   }}
                   className="bg-gray-700 hover:bg-gray-600 rounded-r px-3 text-xs"
-                  aria-label="Copy webhook URL"
                 >
                   Copy
                 </button>
@@ -926,21 +917,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         </div>
       </div>
 
-      {/* Error Message Display */}
-      {errorMessage && (
-        <div className="error-message">
-          {errorMessage}
-          <button 
-            onClick={() => setErrorMessage(null)} 
-            className="close-button"
-            aria-label="Close error message"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Modals */}
+      {/* Modals - Remain Unchanged */}
       {showDailyDumpModal && (
         <DailyDump 
           onClose={() => setShowDailyDumpModal(false)} 
@@ -956,7 +933,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       {showDailyQuestModal && (
         <DailyQuest 
           onClose={() => setShowDailyQuestModal(false)} 
-          isOpen={showDailyQuestModal} 
+          hasDumpedToday={hasDumpedToday}
+          onOpenDump={() => {
+            setShowDailyQuestModal(false);
+            setShowDailyDumpModal(true);
+          }}
         />
       )}
 

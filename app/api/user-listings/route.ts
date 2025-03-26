@@ -1,19 +1,10 @@
 import { NextResponse } from 'next/server';
-import { AstraDB, Collection } from '@datastax/astra-db-ts';
+import { Collection } from '@datastax/astra-db-ts';
+import { getCollection } from '../../../lib/astraDB';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
-
-async function getCollection(): Promise<Collection> {
-  try {
-    return astraDb.collection('library');
-  } catch (error) {
-    console.error('Error connecting to AstraDB collection:', error);
-    throw new Error('Failed to connect to database collection');
-  }
+// Remove direct AstraDB instance creation and use the getCollection function instead
+async function getLibraryCollection(): Promise<Collection> {
+  return getCollection('library');
 }
 
 function getRandomBerlinLocation() {
@@ -25,7 +16,7 @@ function getRandomBerlinLocation() {
 
 export async function GET(request: Request) {
   try {
-    const collection = await getCollection();
+    const collection = await getLibraryCollection();
     const { searchParams } = new URL(request.url);
     const userPseudonym = searchParams.get('pseudonym');
 
@@ -64,49 +55,33 @@ export async function GET(request: Request) {
     console.log('User Listings Query:', JSON.stringify(query, null, 2));
     console.log('User Listings Options:', JSON.stringify(options, null, 2));
 
-    // Add a timeout and error handling for the database query
-    const queryTimeout = new Promise<null>((_, reject) => {
-      setTimeout(() => reject(new Error('Database query timeout')), 5000);
-    });
-    
-    const documentsPromise = collection.find(query, options).toArray();
-    const documents = await Promise.race([documentsPromise, queryTimeout]) as any[];
-    
-    if (!documents) {
-      throw new Error('Failed to retrieve documents');
-    }
-    
+    const documents = await collection.find(query, options).toArray();
     console.log('Raw User Documents:', JSON.stringify(documents, null, 2));
 
     const processPhotoUrl = (url: string) => {
-      if (!url) return '';
-      if (url.startsWith('http')) return url;
+      if (url?.startsWith('http')) return url;
       return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${url}`;
     };
 
     const normalizedListings = documents.map(doc => ({
       id: doc._id.toString(),
-      title: doc.title || 'Untitled',
-      description: doc.description || '',
-      offeringType: doc.offeringType || doc.type || 'unknown',
+      title: doc.title,
+      description: doc.description,
+      offeringType: doc.offeringType || doc.type,
       photos: Array.isArray(doc.photos) ? doc.photos.map(processPhotoUrl) : [],
       createdAt: doc.createdAt || doc.metadata?.createdAt || new Date().toISOString(),
       status: doc.status || 'active',
       pseudonym: doc.pseudonym || userPseudonym,
       location: doc.location || getRandomBerlinLocation(),
-      latitude: doc.latitude || (typeof doc.location === 'object' ? doc.location?.lat : undefined),
-      longitude: doc.longitude || (typeof doc.location === 'object' ? doc.location?.lon : undefined)
+      latitude: doc.latitude || doc.location?.lat,
+      longitude: doc.longitude || doc.location?.lon
     }));
 
     return NextResponse.json({ entries: normalizedListings }, { status: 200 });
   } catch (error) {
     console.error('Error fetching user listings:', error);
-    // Return a more descriptive error with the error message for debugging
     return NextResponse.json(
-      { 
-        error: 'Failed to fetch user listings', 
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: 'Failed to fetch user listings' },
       { status: 500 }
     );
   }

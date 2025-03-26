@@ -193,19 +193,13 @@ const nextConfig = {
             priority: 20,
             reuseExistingChunk: true
           },
-          lib: {
+          // Simplified vendor chunk configuration to avoid dynamic naming issues
+          vendor: {
+            name: 'vendor',
             test: /[\\/]node_modules[\\/]/,
             chunks: 'all',
             priority: 10,
-            reuseExistingChunk: true,
-            name(module) {
-              // Safely extract package name
-              const packageNameMatch = module.context ? 
-                module.context.match(/[\\/]node_modules[\\/](.*?)([\\/]|$)/) : null;
-              return packageNameMatch ? 
-                `npm.${packageNameMatch[1].replace('@', '')}` : 
-                'npm.vendor';
-            }
+            reuseExistingChunk: true
           }
         }
       };
