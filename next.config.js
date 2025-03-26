@@ -25,14 +25,13 @@ const nextConfig = {
       'framer-motion',
       'react-icons',
       'date-fns'
-    ]
+    ],
+    // Packages that should be completely excluded from the server build
+    serverComponentsExternalPackages: ['canvas', 'sharp']
   },
   
   // External packages for serverless environment - server packages that should be bundled by webpack
   serverExternalPackages: [],
-
-  // Packages that should be completely excluded from the server build
-  serverComponentsExternalPackages: ['canvas', 'sharp'],
   
   // Configure image behavior
   images: {
