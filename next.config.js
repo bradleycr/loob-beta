@@ -172,7 +172,7 @@ const nextConfig = {
     '@stripe/stripe-js',
     // Remove any conflicting packages from here as well
   ],
-  webpack: (config, { dev, isServer, nextRuntime }) => {
+  webpack: (config, { dev, isServer, nextRuntime, webpack }) => {
     // Optimize webpack configuration
     if (dev) {
       // Disable some development features for faster builds
@@ -303,9 +303,43 @@ const nextConfig = {
       use: 'null-loader',
     });
 
-    // Handle self is not defined
+    // Add specific handling for Next.js API routes
     if (isServer) {
+      // Define a specific condition to detect API route files
+      const isApiRoute = (resource) => {
+        return resource.includes('/api/') || resource.includes('[...nextauth]');
+      };
+      
+      // Extend the rule set for API routes
+      config.module.rules.push({
+        test: /\.(js|ts|tsx)$/,
+        include: isApiRoute,
+        use: [
+          {
+            loader: 'babel-loader',
+            options: {
+              presets: ['next/babel'],
+              plugins: [
+                // Add any specific babel plugins for API routes if needed
+              ]
+            }
+          }
+        ]
+      });
+      
+      // Set global object for all server builds
       config.output.globalObject = 'globalThis';
+    }
+    
+    // Handle self is not defined (additional fix)
+    if (isServer) {
+      // Ensure proper globals in server context
+      config.plugins = config.plugins || [];
+      config.plugins.push(
+        new webpack.DefinePlugin({
+          'globalThis.self': 'globalThis',
+        })
+      );
     }
 
     return config;
