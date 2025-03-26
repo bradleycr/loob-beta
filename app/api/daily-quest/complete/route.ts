@@ -1,4 +1,4 @@
-import '../../../../lib/polyfill';
+// import '../../../../lib/polyfill';
 import { NextResponse } from 'next/server';
 import { AstraDB } from "@datastax/astra-db-ts";
 
