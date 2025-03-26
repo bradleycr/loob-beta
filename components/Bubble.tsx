@@ -230,35 +230,17 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     // Aggressively remove all camp card data
     let cleaned = messageContent.replace(/<camp-card\s+data=['"].*?['"]>([\s\S]*?)<\/camp-card>/g, '');
     
-    // Only if showThinking is enabled, remove thinking content from main display
-    // but make sure we're not removing ALL content when a message only contains thinking
+    // Aggressively remove all thinking content if showThinking is enabled
+    // We'll handle this separately in the render pipeline
     if (showThinking) {
-      console.log('showThinking is enabled, removing thinking content from main display');
+      console.log('showThinking is enabled, completely removing thinking content from main display');
+      cleaned = cleaned.replace(/<think>([\s\S]*?)<\/think>/g, '');
       
-      // Check if the whole message is inside thinking tags
-      const wholeMessageIsThinking = cleaned.trim().startsWith('<think>') && 
-                                    cleaned.trim().endsWith('</think>');
-      
-      if (wholeMessageIsThinking) {
-        // If the whole message is thinking, extract it but don't remove it completely
-        console.log('Whole message is thinking content, extracting but keeping content');
-        const thinkMatch = /<think>([\s\S]*?)<\/think>/g.exec(cleaned);
-        if (thinkMatch && thinkMatch[1]) {
-          // Keep the content without the tags
-          cleaned = thinkMatch[1].trim();
-        }
-      } else {
-        // Remove standard thinking tags
-        cleaned = cleaned.replace(/<think>([\s\S]*?)<\/think>/g, '');
-        
-        // Also clean up any partially rendered thinking tags when streaming
-        if (cleaned.includes('<think>') && !cleaned.includes('</think>')) {
-          console.log('Removing incomplete thinking tag');
-          const parts = cleaned.split('<think>');
-          if (parts.length > 0) {
-            cleaned = parts[0]; // Only keep content before the tag
-          }
-        }
+      // Also clean up any partially rendered thinking tags when streaming
+      if (cleaned.includes('<think>') && !cleaned.includes('</think>')) {
+        console.log('Removing incomplete thinking tag');
+        const parts = cleaned.split('<think>');
+        cleaned = parts[0]; // Only keep content before the tag
       }
     }
     
@@ -350,73 +332,13 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   };
 
   const renderContent = (contentData: any) => {
-    // If content is not provided or is null
-    if (!contentData) return null;
-
     // If content is a React node (not a string), return it directly
-    if (React.isValidElement(contentData)) {
-      return contentData;
-    }
-
-    // Special handling for message objects
-    if (typeof contentData === 'object' && contentData.role && contentData.content) {
-      return renderContent(contentData.content);
-    }
-
-    // Handle non-string content
     if (typeof contentData !== 'string') {
-      // Try to convert to string if possible
-      try {
-        contentData = String(contentData);
-      } catch (e) {
-        console.error('Unable to convert content to string:', e);
-        return <div className="error-message">Content format error</div>;
-      }
+      return contentData;
     }
 
     // Clean up content and extract thinking blocks
     const messageContent = cleanMessageContent(contentData);
-    
-    // Extract thinking content separately before deciding if we need a placeholder
-    const thinkingBlocks = showThinking ? extractThinkingContent(contentData) : [];
-    const hasThinkingContent = thinkingBlocks.length > 0;
-    
-    // If after cleaning we have an empty message but there's thinking content,
-    // show a preview of what's being processed
-    if (!messageContent.trim()) {
-      console.log('Message content is empty after cleaning, has thinking:', hasThinkingContent);
-      
-      if (hasThinkingContent) {
-        // Don't create a preview of the thinking content anymore, just show the "Thinking..." indicator
-        return (
-          <>
-            {/* Show thinking blocks in collapsible area */}
-            {showThinking && (
-              <div className="mb-2">
-                <CollapsibleThinking 
-                  content={thinkingBlocks.join('\n\n')}
-                  isStreaming={true}
-                />
-              </div>
-            )}
-            
-            {/* Show a processing indicator in the main content area */}
-            <div className="message-content">
-              <div className="assistant-processing">
-                <div className="processing-indicator">Thinking...</div>
-              </div>
-            </div>
-          </>
-        );
-      }
-      
-      // No thinking content and no visible content, show processing message
-      return <div className="message-content">
-        <div className="assistant-processing">
-          <div className="processing-indicator">Processing your request...</div>
-        </div>
-      </div>;
-    }
     
     // Parse for camp cards
     const campCardsArray = parseCampCards(messageContent);
@@ -426,21 +348,27 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       setCampCards(campCardsArray);
     }
     
-    // Look for retry buttons - handled separately without using formatRetryButtons
-    let processedContent = messageContent;
-    if (processedContent.includes('<retry-button')) {
-      // Simple replacement for retry buttons - just remove them for now
-      processedContent = processedContent.replace(/<retry-button.*?<\/retry-button>/g, '');
+    // Regular expression to find <thinking> blocks
+    const thinkingRegex = /<thinking>([\s\S]*?)<\/thinking>/g;
+    let cleanedContent = messageContent.replace(thinkingRegex, '').trim();
+    
+    // Look for retry buttons
+    if (cleanedContent.includes('<retry-button')) {
+      cleanedContent = LLMResponseFormatter.formatRetryButtons(cleanedContent);
     }
     
-    // We've already extracted thinking content above, now use it
+    // Extract thinking content for collapsible display
     let thinkingContent = '';
-    if (showThinking && hasThinkingContent) {
-      thinkingContent = thinkingBlocks.join('\n\n');
+    if (showThinking) {
+      const formattedContent = LLMResponseFormatter.enhanceMarkdown(messageContent);
+      const thinkingBlocks = extractThinkingContent(formattedContent);
+      if (thinkingBlocks.length > 0) {
+        thinkingContent = thinkingBlocks.join('\n\n');
+      }
     }
     
     // Process formatted content with markdown and custom components
-    const formattedMessageContent = LLMResponseFormatter.enhanceMarkdown(processedContent);
+    const formattedMessageContent = LLMResponseFormatter.enhanceMarkdown(cleanedContent);
     
     return (
       <>
@@ -489,7 +417,7 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
         {selectedOffering && offeringData && (
           <div className="mt-3">
             <OfferingProfile 
-              offering={offeringData}
+              offering={offeringData} 
               onClose={() => {
                 setSelectedOffering(null);
                 setOfferingData(null);
@@ -569,19 +497,8 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           <SurveyModal
             isOpen={true}
             onClose={() => setActiveModal(null)}
-            surveys={[{
-              id: modalData.survey.id,
-              title: modalData.survey.title,
-              description: modalData.survey.description || 'No description available',
-              type: modalData.survey.status === 'active' ? 'public' : 'private',
-              duration: modalData.survey.compensation ? '~15 minutes' : 'Unknown',
-              reward: modalData.survey.compensation || 'None',
-              url: modalData.survey.surveyUrl || '#'
-            }]}
-            onSelect={(survey) => {
-              console.log('Survey selected:', survey);
-              setActiveModal(null);
-            }}
+            surveys={[modalData.survey]}
+            onSelect={() => setActiveModal(null)}
           />
         )}
         {activeModal?.type === 'loobricate' && modalData.loobricate && (
