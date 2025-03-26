@@ -62,10 +62,9 @@
 /* Sliding Pill with Dynamic Gradient */
 .slider-pill {
   position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 50%;
+  top: 0.4rem;
+  height: calc(100% - 0.8rem);
+  width: calc(50% - 0.4rem);
   border-radius: 9999px;
   z-index: 0;
   transition: all 0.3s ease;
@@ -87,11 +86,11 @@
 }
 
 .slider-pill.active-chat {
-  left: 0;
+  left: 0.4rem;
 }
 
 .slider-pill.active-discover {
-  left: 50%;
+  left: calc(50% + 0.2rem);
 }
 
 /* Slider Buttons */
@@ -107,6 +106,9 @@
   line-height: 2rem;
   width: 50%;
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Active button - dark text for better contrast on gradient */
@@ -194,6 +196,21 @@
   .mobile-slider-container {
     max-width: 150px !important;
     padding: 0.3rem !important;
+  }
+  
+  /* Mobile specific pill adjustments */
+  .mobile-slider-container .slider-pill {
+    top: 0.3rem !important;
+    height: calc(100% - 0.6rem) !important;
+    width: calc(50% - 0.3rem) !important;
+  }
+  
+  .mobile-slider-container .slider-pill.active-chat {
+    left: 0.3rem !important;
+  }
+  
+  .mobile-slider-container .slider-pill.active-discover {
+    left: calc(50% + 0.15rem) !important;
   }
   
   .mobile-left-icons,

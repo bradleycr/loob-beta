@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useGlobalState } from '../../components/GlobalStateContext';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SplashScreen } from '../../components/SplashScreen';
+import { LoginScreen } from '../../components/LoginScreen';
 
 declare global {
   interface Window {
@@ -151,7 +151,7 @@ export default function TelegramLoginPage() {
   };
 
   if (showSplash) {
-    return <SplashScreen onClose={handleSplashClose} />;
+    return <LoginScreen onClose={handleSplashClose} />;
   }
 
   return (

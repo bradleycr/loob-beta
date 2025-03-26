@@ -112,23 +112,25 @@
 /* Input Field */
 .splashScreen .pseudonymInput {
   width: 100%;
-  padding: 0.75rem;
-  font-size: 1rem;
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  background: rgba(255, 255, 255, 0.05);
+  padding: 0.95rem;
+  font-size: 0.92rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary, #FFFFFF);
   text-align: center;
   outline: none;
-  transition: var(--transition-normal, 0.3s ease);
+  transition: var(--transition-normal, 0.25s ease);
   backdrop-filter: blur(5px);
-  margin-bottom: 0.25rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  letter-spacing: 0.3px;
 }
 
 .splashScreen .pseudonymInput:focus {
-  border-color: #f9a8d4 !important; /* pink-300 */
+  border-color: rgba(249, 168, 212, 0.5) !important; /* pink-300 */
   outline: none;
-  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2); /* pink-300 with opacity */
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.15); /* pink-300 with opacity */
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* Button Group */
@@ -146,8 +148,8 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
+  padding: 0.9rem 1.5rem;
+  font-size: 0.92rem;
   font-weight: var(--font-weight-semibold, 600);
   color: #1a1a1a;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
@@ -156,28 +158,29 @@
   border: none;
   border-radius: var(--radius-full, 9999px);
   cursor: pointer;
-  transition: var(--transition-normal, 0.3s ease);
+  transition: var(--transition-normal, 0.25s ease);
   height: fit-content;
-  min-height: 2.75rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  min-height: 2.85rem;
+  box-shadow: 0 4px 8px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   position: relative;
   max-width: 200px;
   width: 100%;
   margin: 0.25rem auto;
   display: block;
+  letter-spacing: 0.4px;
 }
 
 .splashScreen .actionButton:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   filter: brightness(1.05);
-  box-shadow: 0 6px 10px -1px rgba(0, 0, 0, 0.15), 0 3px 5px -1px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.15), 0 3px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 /* Secondary Button - "Stay Anonymous" Specifically */
 .splashScreen .actionButton.secondary {
   background: transparent;
-  color: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   margin: 0.25rem auto;
   display: block;
   max-width: 200px;
@@ -185,9 +188,10 @@
 }
 
 .splashScreen .actionButton.secondary:hover {
-  background: var(--background-secondary, #1A1A1A);
-  color: rgba(255, 255, 255, 0.9);
-  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.95);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-2px);
 }
 
 /* Background */
@@ -196,18 +200,21 @@
   inset: 0;
   background: radial-gradient(circle, rgba(249, 168, 212, 0.15) 0%, rgba(0, 0, 0, 0.8) 70%, transparent 100%); /* pink-300 with opacity */
   z-index: -1;
-  animation: pulseBackground 8s ease-in-out infinite;
+  animation: pulseBackground 10s ease-in-out infinite;
 }
 
 @keyframes pulseBackground {
   0% {
-    opacity: 0.8;
+    opacity: 0.7;
+    transform: scale(1);
   }
   50% {
-    opacity: 1;
+    opacity: 0.9;
+    transform: scale(1.03);
   }
   100% {
-    opacity: 0.8;
+    opacity: 0.7;
+    transform: scale(1);
   }
 }
 
@@ -345,8 +352,33 @@
 
 /* Link Text */
 .linkText {
-  color: #f9a8d4; /* pink-300 */
-  text-decoration: underline;
+  color: rgba(249, 168, 212, 0.9); /* pink-300 slightly transparent */
+  text-decoration: none;
+  position: relative;
+  padding-bottom: 1px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.linkText:after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  bottom: 0;
+  left: 0;
+  background-color: rgba(249, 168, 212, 0.5);
+  transform: scaleX(0);
+  transform-origin: bottom left;
+  transition: transform 0.3s ease;
+}
+
+.linkText:hover {
+  color: rgba(249, 168, 212, 1); /* full opacity on hover */
+}
+
+.linkText:hover:after {
+  transform: scaleX(1);
 }
 
 /* Title */
@@ -563,9 +595,10 @@
 }
 
 .splashScreen.closing {
-  background: rgba(var(--background-primary, #0F0F0F), 0.9);
-  transition: opacity 0.5s ease;
   opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease-in-out;
+  animation: fadeOutScale 0.6s ease-in-out forwards;
 }
 
 .splashScreen input,
@@ -650,14 +683,17 @@
 
 /* Splash Screen Content */
 .splashScreenContent {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  text-align: center;
-  max-width: 500px;
-  width: 90%;
-  padding: 2rem;
+  align-items: center;
+  height: 100%;
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
 /* App Logo Styling */
@@ -956,14 +992,33 @@ input[type="email"] {
 }
 
 .linkText {
-  color: #f9a8d4; /* pink-300 */
+  color: rgba(249, 168, 212, 0.9); /* pink-300 slightly transparent */
+  text-decoration: none;
+  position: relative;
+  padding-bottom: 1px;
   cursor: pointer;
   transition: color 0.2s ease;
-  text-decoration: underline;
+}
+
+.linkText:after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  bottom: 0;
+  left: 0;
+  background-color: rgba(249, 168, 212, 0.5);
+  transform: scaleX(0);
+  transform-origin: bottom left;
+  transition: transform 0.3s ease;
 }
 
 .linkText:hover {
-  color: #fbcfe8; /* pink-200 */
+  color: rgba(249, 168, 212, 1); /* full opacity on hover */
+}
+
+.linkText:hover:after {
+  transform: scaleX(1);
 }
 
 @media (max-width: 480px) {
@@ -986,5 +1041,110 @@ input[type="email"] {
   .backButton {
     padding: 0.6rem 1.25rem;
     font-size: 0.85rem;
+  }
+}
+
+/* Add a new keyframe animation for a smoother fade out with scale */
+@keyframes fadeOutScale {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
+/* Add a transition to the main splash content for smoother animations */
+.splashScreenContent {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Make sure transitions are smooth for AnimatePresence */
+.splashScreen .inputContainer,
+.splashScreen .motion-div {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Add styles for the transition-out phase */
+.splashScreen.transitionOut {
+  animation: scaleOut 0.5s ease-in-out forwards;
+}
+
+@keyframes scaleOut {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* Enhanced AppSplash animations */
+.appSplash {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: fixed;
+  inset: 0;
+  background-color: var(--background-primary, #0F0F0F);
+  color: var(--text-primary, #FFFFFF);
+  font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
+  overflow: hidden;
+  z-index: 1000;
+  padding: 1rem;
+  will-change: opacity, transform, filter;
+}
+
+.appSplash .centeredLogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  will-change: opacity, transform, filter;
+}
+
+.appSplash .introLogo {
+  width: 200px !important;
+  height: 200px !important;
+  filter: drop-shadow(0 0 20px rgba(249, 168, 212, 0.4));
+  will-change: opacity, transform, filter;
+}
+
+/* Burner glow animation */
+.burnerGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255, 154, 158, 0.35) 0%, rgba(0, 0, 0, 0) 70%);
+  z-index: -1;
+  animation: flamePulse 8s ease-in-out infinite;
+}
+
+@keyframes flamePulse {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 0.3;
+    transform: scale(0.97);
   }
 }

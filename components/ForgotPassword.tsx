@@ -61,14 +61,6 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
       height: '80px',
       filter: 'drop-shadow(0 4px 10px rgba(249, 168, 212, 0.5))',
       marginBottom: '0.5rem',
-    },
-    logoContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: '2rem',
-      gap: '0.75rem'
     }
   };
 
@@ -80,16 +72,6 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
       exit={{ opacity: 0, y: -10 }}
       transition={{ duration: 0.3 }}
     >
-      <div style={styles.logoContainer}>
-        <Image 
-          src="/LoobLogo.png" 
-          alt="Loob Logo" 
-          width={84} 
-          height={84} 
-          priority 
-        />
-      </div>
-      
       {success ? (
         <div className="successContainer">
           <div className="successIcon" style={styles.successIconContainer}>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
 import './globals.css';
 import { ClientLayout } from '../components/ClientLayout';
+import { GlobalStateProvider } from '../components/GlobalStateContext';
 
 // Font setup
 const inter = Inter({ subsets: ['latin'] });
@@ -75,9 +76,11 @@ export default function RootLayout({
         {pwaMetaTags}
       </head>
       <body className={`bg-background-primary text-text-primary min-h-screen h-screen flex flex-col overflow-hidden antialiased ${inter.className}`}>
-        <ClientLayout>
-          {children}
-        </ClientLayout>
+        <GlobalStateProvider>
+          <ClientLayout>
+            {children}
+          </ClientLayout>
+        </GlobalStateProvider>
       </body>
     </html>
   );

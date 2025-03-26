@@ -5,7 +5,7 @@ import { GlobalStateProvider, useGlobalState } from "../components/GlobalStateCo
 import { ModalProvider } from "../components/ModalContext";
 import { createBrowserClient } from '@supabase/ssr';
 import { usePathname } from 'next/navigation';
-import { SplashScreen } from "../components/SplashScreen";
+import { LoginScreen } from "../components/LoginScreen";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import dynamic from 'next/dynamic';
@@ -178,7 +178,7 @@ export default function ClientLayout({
         <main className="app-container">
           {/* Only display the splash screen if not on special routes and when it should be shown */}
           {!shouldBypassSplash() && showSplash && (
-            <SplashScreen onComplete={handleSplashComplete} />
+            <LoginScreen onComplete={handleSplashComplete} />
           )}
           
           {/* App content */}

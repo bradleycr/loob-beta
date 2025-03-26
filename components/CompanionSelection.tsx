@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Companion } from './CompanionManager';
 import { useGlobalState } from './GlobalStateContext';
@@ -136,8 +136,8 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [phase, setPhase] = useState<'intro' | 'selection' | 'ritual' | 'completion'>('intro');
   const [dialogText, setDialogText] = useState('Welcome, traveler! To begin your journey with Loob, you must choose a companion who will guide and assist you. Each has unique powers and abilities that resonate differently with each person.');
-  const [typedText, setTypedText] = useState('');
   const [isTyping, setIsTyping] = useState(true);
+  const [typedText, setTypedText] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [ritualProgress, setRitualProgress] = useState(0);
   const [tiltDirection, setTiltDirection] = useState({ x: 0, y: 0 });
@@ -145,6 +145,19 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   const [isReturningUser, setIsReturningUser] = useState(false);
   const [previousCompanion, setPreviousCompanion] = useState<Companion | null>(null);
   const [showJourneyTransition, setShowJourneyTransition] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  
+  // Detect mobile devices
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -173,6 +186,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     return () => clearInterval(timeoutId);
   }, [previousCompanion, isReturningUser]);
 
+  // Optimized typing effect
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
     
@@ -180,20 +194,29 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
       setIsTyping(true);
       setTypedText('');
       
-      for (let i = 0; i <= dialogText.length; i++) {
-        await new Promise(resolve => {
-          timeoutId = setTimeout(resolve, 20); // Slightly faster typing
-        });
-        setTypedText(dialogText.slice(0, i));
+      // For mobile devices, set the text immediately to avoid layout jitter
+      if (isMobile) {
+        setTypedText(dialogText);
+        // Small delay to show typing effect visually
+        timeoutId = setTimeout(() => {
+          setIsTyping(false);
+        }, 800);
+      } else {
+        // For desktop, use character-by-character typing
+        for (let i = 0; i <= dialogText.length; i++) {
+          await new Promise(resolve => {
+            timeoutId = setTimeout(resolve, 20);
+          });
+          setTypedText(dialogText.slice(0, i));
+        }
+        setIsTyping(false);
       }
-      
-      setIsTyping(false);
     };
 
     typeText();
 
     return () => clearTimeout(timeoutId);
-  }, [dialogText]);
+  }, [dialogText, isMobile]);
 
   useEffect(() => {
     const hasVisitedBefore = localStorage.getItem('loob_companion_selected');
@@ -226,24 +249,49 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     }
   }, [initialCompanion]);
 
-  // Add useEffect to prevent body scrolling when modal is open
+  // Add useEffect to prevent body scrolling when modal is open and ensure viewport is set correctly
   useEffect(() => {
     if (isOpen) {
       // Prevent body scrolling when modal is open
       document.body.style.overflow = 'hidden';
       
-      // Add viewport meta tag if it doesn't exist
-      if (!document.querySelector('meta[name="viewport"]')) {
+      // Fix viewport settings for mobile devices
+      const viewportMeta = document.querySelector('meta[name="viewport"]');
+      if (viewportMeta) {
+        viewportMeta.setAttribute('content', 
+          'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+      } else {
         const meta = document.createElement('meta');
         meta.name = 'viewport';
         meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
         document.head.appendChild(meta);
       }
+      
+      // Add touch-specific styles for mobile
+      document.documentElement.classList.add('companion-selection-open');
+      document.body.classList.add('companion-selection-open');
+
+      // Prevent pull-to-refresh on iOS
+      document.body.style.position = 'fixed';
+      document.body.style.width = '100%';
+      document.body.style.top = `-${window.scrollY}px`;
     }
     
     return () => {
       // Restore scrolling when modal closes
+      const scrollY = document.body.style.top;
       document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.width = '';
+      document.body.style.top = '';
+      
+      // Restore scroll position
+      if (scrollY) {
+        window.scrollTo(0, parseInt(scrollY || '0', 10) * -1);
+      }
+      
+      document.documentElement.classList.remove('companion-selection-open');
+      document.body.classList.remove('companion-selection-open');
     };
   }, [isOpen]);
 
@@ -440,7 +488,9 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     
     // After animation delay, complete the process
     setTimeout(() => {
-      onSelect(selectedCompanion);
+      if (selectedCompanion) {
+        onSelect(selectedCompanion);
+      }
       onClose();
     }, 3000); // 3 second delay for the animation
   };
@@ -457,7 +507,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
       <div className="companion-selection-container">
         {/* Animated background elements */}
         <div className="particle-container">
-          {[...Array(20)].map((_, i) => (
+          {[...Array(isMobile ? 10 : 20)].map((_, i) => (
             <div 
               key={i} 
               className="floating-particle"
@@ -491,6 +541,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
               >
                 <p className={`dialog-text ${isTyping ? 'typing' : ''}`}>
                   {typedText}
+                  {isTyping && isMobile ? null : isTyping ? <span className="typing-cursor">|</span> : null}
                 </p>
               </motion.div>
             </div>
@@ -526,9 +577,11 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5 }}
                 >
-                  <p className={`dialog-text-compact ${isTyping ? 'typing' : ''}`}>
+                  {/* Commented out narrative text to fit better on mobile */}
+                  {/* <p className={`dialog-text-compact ${isTyping ? 'typing' : ''}`}>
                     {typedText}
-                  </p>
+                    {isTyping && isMobile ? null : isTyping ? <span className="typing-cursor">|</span> : null}
+                  </p> */}
                 </motion.div>
                 
                 <div className="carousel-container">

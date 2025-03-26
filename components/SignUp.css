@@ -119,18 +119,16 @@
 }
 
 .mainTitle {
-  font-family: 'Modulus Pro', 'Rubik', sans-serif;
-  margin-bottom: 10px; /* Space below the main title */
-  font-weight: 700;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
   background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
   background-size: 400% 400%;
   animation: gradient-shift 15s ease infinite;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  text-align: center;
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  min-height: 2.5rem; /* Prevent layout shifts */
 }
 
 /* Animation for gradient shift */
@@ -236,28 +234,47 @@
 
 /* Final phase styling */
 .finalPhase {
-  text-align: center;
-  padding: 1rem;
-  min-height: 200px; /* Ensure consistent height */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  text-align: center;
+  padding: 1.5rem;
 }
 
-.finalPhase .mainTitle {
-  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
-  font-size: 2.5rem;
-  font-weight: 700;
+.mainTitle {
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  color: #ff8a9b;
+}
+
+.description {
+  font-size: 1rem;
+  margin-bottom: 1rem;
+  color: #f5f5f5;
+  line-height: 1.5;
+}
+
+.nextSteps {
+  font-size: 0.9rem;
   margin-bottom: 1.5rem;
-  text-align: center;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
-  background-size: 400% 400%;
-  animation: gradient-shift 15s ease infinite;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  min-height: 3rem; /* Fixed height */
+  color: #bbb;
+  line-height: 1.5;
+  max-width: 300px;
+}
+
+/* Enhance the action button for the final phase */
+.finalPhase .actionButton {
+  background: linear-gradient(135deg, #ff6585 0%, #ff8a9b 100%);
+  padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(255, 101, 133, 0.2);
+}
+
+.finalPhase .actionButton:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 101, 133, 0.3);
 }
 
 /* Error message styling */
@@ -330,4 +347,48 @@
     padding: 8px;
     height: 40px;
   }
+}
+
+/* Add celebration particles styles */
+.celebration-particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  animation: floatParticle ease-in-out forwards;
+}
+
+@keyframes floatParticle {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100px) translateX(var(--random-x, 20px)) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* Make content appear above particles */
+.finalPhase h2, 
+.finalPhase p, 
+.finalPhase button {
+  position: relative;
+  z-index: 1;
 } 

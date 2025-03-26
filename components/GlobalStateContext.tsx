@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react";
 import type { ViewType } from './HomePage';
 
 export interface Companion {
@@ -242,6 +242,8 @@ export const GlobalStateProvider: React.FC<{
     discoveredCompanions: initialState?.discoveredCompanions ?? [],
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
+  // Add a ref to track the last processed state
+  const lastProcessedStateRef = useRef<string>('');
 
   useEffect(() => {
     // Skip initialization if initialState is provided (for testing)
@@ -261,18 +263,22 @@ export const GlobalStateProvider: React.FC<{
         if (storedState && isLoggedIn === 'true') {
           try {
             parsedState = JSON.parse(storedState) as Partial<User>;
+            console.log('GlobalStateContext: Found stored user state', {
+              userId: parsedState?.userId,
+              isAnonymous: parsedState?.isAnonymous
+            });
           } catch (e) {
             console.error('Failed to parse stored state:', e);
             parsedState = null;
           }
           
-          if (parsedState?.userId && !parsedState.userId.startsWith(ANONYMOUS_PREFIX)) {
+          if (parsedState?.userId) {
             // First set the basic user state without triggering rerenders of effects
             // Use a functional update to avoid dependency on current state
             setUserStateData(prev => ({
               ...prev,
               ...parsedState as User,
-              isAnonymous: false
+              isAnonymous: parsedState?.isAnonymous ?? false
             }));
 
             // Then fetch fresh data
@@ -292,7 +298,7 @@ export const GlobalStateProvider: React.FC<{
                   activeLoobricate: data.user.activeLoobricate || prev.activeLoobricate,
                   hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
                   discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions,
-                  isAnonymous: false
+                  isAnonymous: parsedState?.isAnonymous ?? false
                 }));
 
                 // Fetch and set connected loobricates
@@ -377,16 +383,25 @@ export const GlobalStateProvider: React.FC<{
       const existingState = localStorage.getItem('userState');
       const newStateJSON = JSON.stringify(userState);
       
+      // Check if we've already processed this exact state
+      if (lastProcessedStateRef.current === newStateJSON) {
+        return; // Skip if we've already processed this exact state
+      }
+      
       // Only save if the state has actually changed
       if (existingState !== newStateJSON) {
         console.log('Persisting user state to localStorage:', userState);
         localStorage.setItem('userState', newStateJSON);
         localStorage.setItem('isLoggedIn', 'true');
+        // Update the ref to track this state as processed
+        lastProcessedStateRef.current = newStateJSON;
       }
     } else if (!userState.userId) {
       // Clear storage if no userId
       localStorage.removeItem('userState');
       localStorage.removeItem('isLoggedIn');
+      // Reset the processed state ref
+      lastProcessedStateRef.current = '';
     }
   }, [userState, isInitialized, isLoading]);
 

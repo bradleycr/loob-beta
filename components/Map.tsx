@@ -256,25 +256,25 @@ const Map: React.FC = () => {
             )
             .map((camp: any) => {
               // Extract coordinates, ensuring we have numbers
-              const lat = typeof camp.latitude === 'string' ? parseFloat(camp.latitude) : camp.latitude;
-              const lng = typeof camp.longitude === 'string' ? parseFloat(camp.longitude) : camp.longitude;
-              
-              return {
-                id: camp.id || camp.uid || `camp-${Math.random().toString(36).substring(2, 9)}`,
+            const lat = typeof camp.latitude === 'string' ? parseFloat(camp.latitude) : camp.latitude;
+            const lng = typeof camp.longitude === 'string' ? parseFloat(camp.longitude) : camp.longitude;
+            
+            return {
+              id: camp.id || camp.uid || `camp-${Math.random().toString(36).substring(2, 9)}`,
                 name: camp.name || camp.title || 'Unnamed Camp',
-                description: camp.description || 'No description available',
-                latitude: lat || PLAYA_CENTER[0], 
-                longitude: lng || PLAYA_CENTER[1],
-                location_string: camp.location_string || 'Unknown Location',
-                landmark: camp.landmark,
-                playa_location: camp.location || camp.playa_location,
-                uid: camp.uid,
-                year: camp.year || 2024,
-                color: getCampColor(camp),
-                url: camp.url,
-                contact_email: camp.contact_email,
-                hometown: camp.hometown
-              };
+              description: camp.description || 'No description available',
+              latitude: lat || PLAYA_CENTER[0], 
+              longitude: lng || PLAYA_CENTER[1],
+              location_string: camp.location_string || 'Unknown Location',
+              landmark: camp.landmark,
+              playa_location: camp.location || camp.playa_location,
+              uid: camp.uid,
+              year: camp.year || 2024,
+              color: getCampColor(camp),
+              url: camp.url,
+              contact_email: camp.contact_email,
+              hometown: camp.hometown
+            };
             })
             .filter((camp: CampMarker) => 
               camp.name && 

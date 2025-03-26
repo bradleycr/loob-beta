@@ -463,7 +463,6 @@ async function* togetherStreamParser(response: Response) {
             // For completed think content, yield with closing tag
             yield `<think>${thinkContent}</think>`;
           }
-          thinkContent = '';
         }
         
         // Handle any pending camp card content
@@ -480,53 +479,22 @@ async function* togetherStreamParser(response: Response) {
       if (searchForPartialTag) {
         searchForPartialTag = false;
         
-        // Complete the partial tag if it's there
+        // Various checks for partial tags
         if (buffer.startsWith('ink>') || buffer.startsWith('hink>') || buffer.startsWith('ink>')) {
           console.log('Detected partial opening <think> tag completion');
-          // We found the completion of a split <think> tag
           insideThinkTag = true;
           hasYieldedStreamingThink = false;
           buffer = buffer.substring(buffer.indexOf('>') + 1);
           continue;
         }
         
-        // Check for partial closing think tags
         if (buffer.startsWith('/think>') || buffer.startsWith('think>')) {
           console.log('Detected partial closing </think> tag completion');
-          // We found the completion of a split </think> tag
           
-          // Simply pass through the raw think tag with proper closing
           yield `<think>${thinkContent}</think>`;
           thinkContent = '';
           insideThinkTag = false;
           hasYieldedStreamingThink = false;
-          
-          // Process the rest of the buffer after the closing tag
-          buffer = buffer.substring(buffer.indexOf('>') + 1);
-          continue;
-        }
-        
-        // Check for partial camp card tags
-        if (buffer.startsWith('camp-card') || buffer.startsWith('amp-card')) {
-          console.log('Detected partial opening camp-card tag completion');
-          insideCampCardTag = true;
-          campCardData = '';
-          campCardContent = '';
-          buffer = buffer.substring(buffer.indexOf('data='));
-          continue;
-        }
-        
-        if (buffer.startsWith('/camp-card>') || buffer.startsWith('camp-card>')) {
-          console.log('Detected partial closing camp-card tag completion');
-          
-          // Process the camp card data if it exists
-          if (campCardData) {
-            yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
-          }
-          
-          insideCampCardTag = false;
-          campCardData = '';
-          campCardContent = '';
           
           buffer = buffer.substring(buffer.indexOf('>') + 1);
           continue;
@@ -535,7 +503,7 @@ async function* togetherStreamParser(response: Response) {
       
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
-
+      
       for (const line of lines) {
         if (line.trim() === '') continue;
         if (line.startsWith('data: ')) {
@@ -550,7 +518,6 @@ async function* togetherStreamParser(response: Response) {
                 // For completed think content, yield with closing tag
                 yield `<think>${thinkContent}</think>`;
               }
-              thinkContent = '';
             }
             
             // Handle any pending camp card content
@@ -637,101 +604,6 @@ async function* togetherStreamParser(response: Response) {
                   yield `<think>${contentChunk}`;
                   hasYieldedStreamingThink = true;
                 }
-              } else if (contentChunk.includes('<camp-card')) {
-                // Handle the start of a camp card
-                const parts = contentChunk.split('<camp-card');
-                
-                // Output any content before the camp-card tag
-                if (parts[0]) {
-                  yield parts[0];
-                }
-                
-                insideCampCardTag = true;
-                
-                // Process the remaining part to check for data attribute
-                const remainingContent = parts[1] || '';
-                
-                // If we have the full tag in this chunk, process it
-                if (remainingContent.includes('</camp-card>')) {
-                  // This is a complete camp card tag
-                  const fullTag = `<camp-card${remainingContent.split('</camp-card>')[0]}</camp-card>`;
-                  
-                  // Use regex to extract data
-                  const dataMatch = fullTag.match(/data=['"]({.*?})['"]/);
-                  if (dataMatch && dataMatch[1]) {
-                    yield fullTag;
-                  } else {
-                    yield parts[0] + remainingContent.split('</camp-card>')[1] || '';
-                  }
-                  
-                  insideCampCardTag = false;
-                } else if (remainingContent.includes('data=')) {
-                  // We have the opening and data attribute, but not the closing tag yet
-                  const dataStart = remainingContent.indexOf('data=');
-                  const quoteChar = remainingContent.charAt(dataStart + 5); // Get quote character (' or ")
-                  
-                  if (quoteChar === "'" || quoteChar === '"') {
-                    const dataEndPos = remainingContent.indexOf(quoteChar, dataStart + 6);
-                    
-                    if (dataEndPos > -1) {
-                      // We have complete data
-                      campCardData = remainingContent.substring(dataStart + 6, dataEndPos);
-                      
-                      // Check if we have content
-                      const closingBracketPos = remainingContent.indexOf('>', dataEndPos);
-                      if (closingBracketPos > -1) {
-                        campCardContent = remainingContent.substring(closingBracketPos + 1);
-                      }
-                    } else {
-                      // Data value starts but doesn't end in this chunk
-                      campCardData = remainingContent.substring(dataStart + 6);
-                    }
-                  }
-                }
-              } else if (contentChunk.includes('</camp-card>')) {
-                // We're closing a camp card tag
-                if (insideCampCardTag) {
-                  const parts = contentChunk.split('</camp-card>');
-                  
-                  // Add to the camp card content
-                  campCardContent += parts[0];
-                  
-                  // Output the complete camp card
-                  yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
-                  
-                  // Reset tracking
-                  insideCampCardTag = false;
-                  campCardData = '';
-                  campCardContent = '';
-                  
-                  // Yield any content after the closing tag
-                  if (parts[1]) {
-                    yield parts[1];
-                  }
-                } else {
-                  yield contentChunk;
-                }
-              } else if (insideCampCardTag) {
-                // We're inside a camp card tag
-                if (campCardData) {
-                  // If we already have the data, this must be content
-                  campCardContent += contentChunk;
-                } else {
-                  // This might contain the data attribute
-                  const dataMatch = contentChunk.match(/data=['"]({.*?})['"]/);
-                  if (dataMatch && dataMatch[1]) {
-                    campCardData = dataMatch[1];
-                    
-                    // Check if we also have content after the data
-                    const closingBracketPos = contentChunk.indexOf('>', contentChunk.indexOf(dataMatch[1]) + dataMatch[1].length);
-                    if (closingBracketPos > -1) {
-                      campCardContent = contentChunk.substring(closingBracketPos + 1);
-                    }
-                  } else {
-                    // Just add to the content for now
-                    campCardContent += contentChunk;
-                  }
-                }
               } else {
                 // Regular content
                 yield contentChunk;
@@ -739,33 +611,40 @@ async function* togetherStreamParser(response: Response) {
             }
           } catch (error) {
             console.error('Error parsing stream data:', error);
+            // Simply pass through any unparsable data
             yield line.slice(6);
           }
         }
       }
       
-      // Check for potential partial tags at the end of the buffer
-      const lastFiveChars = buffer.slice(-5);
-      if (lastFiveChars.includes('<')) {
-        // There might be a partial tag
-        if (lastFiveChars.includes('<th') || lastFiveChars.includes('</th')) {
+      // Check for partial tags at the end of the buffer
+      if (buffer.length > 0) {
+        // Check for partial opening think tag
+        if (buffer.endsWith('<') || buffer.endsWith('<t') || buffer.endsWith('<th') || 
+            buffer.endsWith('<thi') || buffer.endsWith('<thin')) {
+          console.log('Detected partial opening <think> tag');
           searchForPartialTag = true;
-          console.log('Detected potential partial think tag, waiting for next chunk');
-        } else if (lastFiveChars.includes('<ca') || lastFiveChars.includes('</ca')) {
+        }
+        
+        // Check for partial closing think tag
+        if (buffer.endsWith('<') || buffer.endsWith('</') || buffer.endsWith('</t') || 
+            buffer.endsWith('</th') || buffer.endsWith('</thi') || buffer.endsWith('</thin')) {
+          console.log('Detected partial closing </think> tag');
           searchForPartialTag = true;
-          console.log('Detected potential partial camp card tag, waiting for next chunk');
         }
       }
     }
   } catch (error) {
     console.error('Error in stream reading:', error);
+    // Yield error message to display to user
+    yield "\n\nError reading stream. Please try again.";
   } finally {
     reader.releaseLock();
   }
 }
 
-// Helper function to convert async generator to ReadableStream
-function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
+// Helper function to convert generator to stream
+function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<Uint8Array> {
   return new ReadableStream({
     async pull(controller) {
       try {
@@ -773,14 +652,18 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
         if (done) {
           controller.close();
         } else {
-          // Ensure value is a string before enqueueing
+          // Ensure value is properly encoded for text streams
           if (typeof value === 'string') {
-            controller.enqueue(value as unknown as T);
+            // Convert string to Uint8Array for proper streaming
+            const encoder = new TextEncoder();
+            controller.enqueue(encoder.encode(value));
+          } else if (value instanceof Uint8Array) {
+            controller.enqueue(value);
           } else if (value !== null && value !== undefined) {
-            // If value is an object, try to stringify it
+            // Try to convert other types to string
             try {
-              const stringValue = String(value);
-              controller.enqueue(stringValue as unknown as T);
+              const encoder = new TextEncoder();
+              controller.enqueue(encoder.encode(String(value)));
             } catch (e) {
               console.error('Error converting value to string:', e);
               controller.error(e);
@@ -788,11 +671,17 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<T> {
           }
         }
       } catch (error) {
+        console.error('Stream error:', error);
         controller.error(error);
       }
     },
     cancel() {
-      generator.return?.(undefined);
+      // Try to cancel the generator if possible
+      if (typeof generator.return === 'function') {
+        generator.return(undefined).catch(e => {
+          console.error('Error cancelling generator:', e);
+        });
+      }
     }
   });
 }
@@ -993,30 +882,48 @@ IMPORTANT DATABASE INSTRUCTION:
     // Create stream using fallback mechanism with selected model
     let stream;
     if (type === 'openai') {
-      stream = OpenAIStream(response as any, {
-        async onCompletion(completion) {
-          try {
-            const analysis = parseAnalysis(completion);
-            if (analysis) {
-              await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
-              // Trigger Pusher event for visualization
-              const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
-              await pusher.trigger("loob-channel", randomAction, {
-                message: "New message saved",
-              });
+      // Use OpenAIStream with proper error handling
+      try {
+        stream = OpenAIStream(response as any, {
+          async onCompletion(completion) {
+            try {
+              const analysis = parseAnalysis(completion);
+              if (analysis) {
+                await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
+                // Trigger Pusher event for visualization
+                const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
+                await pusher.trigger("loob-channel", randomAction, {
+                  message: "New message saved",
+                });
+              }
+            } catch (error) {
+              console.error("Error in completion handler:", error);
             }
-          } catch (error) {
-            console.error("Error in completion handler:", error);
-          }
-        },
-      });
+          },
+        });
+      } catch (e) {
+        console.error("Error creating OpenAIStream:", e);
+        // Fallback to basic response if streaming fails
+        return new Response("Error processing OpenAI stream. Please try again.", {
+          status: 500
+        });
+      }
     } else {
       // For all non-OpenAI models (Together.ai, etc.)
       const togetherStream = togetherStreamParser(response as Response);
       stream = generatorToStream(togetherStream);
     }
 
-    return new StreamingTextResponse(stream);
+    // Use try/catch around StreamingTextResponse to catch any errors
+    try {
+      return new StreamingTextResponse(stream);
+    } catch (streamError) {
+      console.error("Error creating StreamingTextResponse:", streamError);
+      // Fallback to basic response if StreamingTextResponse fails
+      return new Response("Error creating streaming response. Please try again.", {
+        status: 500
+      });
+    }
   } catch (error) {
     return createErrorResponse(error);
   }

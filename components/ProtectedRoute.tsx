@@ -3,7 +3,7 @@
 import { ReactNode, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '../hooks/useAuth';
-import { SplashScreen } from './SplashScreen';
+import { LoginScreen } from './LoginScreen';
 
 type ProtectedRouteProps = {
   children: ReactNode;
@@ -79,8 +79,8 @@ export const ProtectedRoute = ({
     
     // If anonymous not allowed, require authenticated
     if (!allowAnonymous && !isAuthenticated) {
-      // Show splash screen instead of redirecting
-      return <SplashScreen />;
+      // Show login screen instead of redirecting
+      return <LoginScreen />;
     }
   }
   

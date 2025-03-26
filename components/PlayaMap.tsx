@@ -10,34 +10,34 @@ import { FaTimes, FaSearch, FaChevronUp, FaChevronDown, FaCompass, FaMapMarkerAl
 // Import Leaflet types but not the actual library (which would cause SSR issues)
 import type { LatLngBounds, LatLng, Icon, Marker as LeafletMarker, LatLngBoundsExpression, Map as LeafletMap } from 'leaflet';
 
-// Dynamically import react-leaflet components (disable SSR)
+// Use the shared module to import react-leaflet components
 const MapContainer = dynamic(
-  () => import('react-leaflet').then(mod => mod.MapContainer),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.MapContainer),
   { ssr: false }
 );
 
 const ImageOverlay = dynamic(
-  () => import('react-leaflet').then(mod => mod.ImageOverlay),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.ImageOverlay),
   { ssr: false }
 );
 
 const Marker = dynamic(
-  () => import('react-leaflet').then(mod => mod.Marker),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.Marker),
   { ssr: false }
 );
 
 const Popup = dynamic(
-  () => import('react-leaflet').then(mod => mod.Popup),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.Popup),
   { ssr: false }
 );
 
 const TileLayer = dynamic(
-  () => import('react-leaflet').then(mod => mod.TileLayer),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.TileLayer),
   { ssr: false }
 );
 
 const ZoomControl = dynamic(
-  () => import('react-leaflet').then(mod => mod.ZoomControl),
+  () => import('./Map.reactLeafletComponents').then(mod => mod.ZoomControl),
   { ssr: false }
 );
 

@@ -63,6 +63,13 @@ html, body {
                  0 5px 5px rgba(0, 0, 0, 0.1);
   --card-glow: 0 0 20px rgba(255, 196, 188, 0.3);
   --text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  
+  /* Font sizes that scale better */
+  --font-size-xl: clamp(1.5rem, 4vw, 1.75rem);
+  --font-size-lg: clamp(1.25rem, 3vw, 1.5rem);
+  --font-size-md: clamp(1rem, 2.5vw, 1.125rem);
+  --font-size-sm: clamp(0.875rem, 2vw, 1rem);
+  --font-size-xs: clamp(0.75rem, 1.8vw, 0.875rem);
 }
 
 /* ============= CompanionSelection Styles ============= */
@@ -79,6 +86,16 @@ html, body {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  touch-action: pan-y;
+}
+
+/* Disable text selection on mobile */
+.companion-selection-open {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .companion-selection-container {
@@ -207,13 +224,14 @@ html, body {
 
 .dialog-text {
   color: #fff;
-  font-size: 1.25rem;
+  font-size: var(--font-size-lg);
   line-height: 1.6;
   font-weight: 400;
   letter-spacing: 0.02em;
   margin: 0;
   animation: fadeIn 0.5s ease-out forwards;
   text-shadow: var(--text-shadow);
+  min-height: 3.2em;
 }
 
 .dialog-text.typing {
@@ -221,9 +239,9 @@ html, body {
   position: relative;
 }
 
-.dialog-text.typing::after {
-  content: '|';
-  position: absolute;
+/* Replace the after with a span for better control */
+.typing-cursor {
+  display: inline-block;
   animation: blink 1s step-start infinite;
   opacity: 0.7;
 }
@@ -306,34 +324,23 @@ html, body {
 .compact-dialog {
   background: linear-gradient(135deg, rgba(42, 43, 54, 0.8), rgba(50, 51, 62, 0.75));
   border-radius: 16px;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgba(255, 196, 188, 0.2);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  margin: 0 auto 0.75rem;
-  max-width: 600px;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(255, 196, 188, 0.25);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  width: 100%;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  position: relative;
 }
 
 .dialog-text-compact {
   color: #fff;
-  font-size: 0.95rem;
-  line-height: 1.4;
-  font-weight: 400;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
   margin: 0;
   text-shadow: var(--text-shadow);
-}
-
-.dialog-text-compact.typing {
-  white-space: pre-wrap;
-  position: relative;
-}
-
-.dialog-text-compact.typing::after {
-  content: '|';
-  position: absolute;
-  animation: blink 1s step-start infinite;
-  opacity: 0.7;
+  min-height: 3em;
 }
 
 /* Pokemon-style Carousel - more compact layout */
@@ -449,12 +456,11 @@ html, body {
   }
   
   .compact-dialog {
-    padding: 0.5rem 0.75rem;
-    margin-bottom: 0.5rem;
+    padding: 0.75rem;
   }
   
   .dialog-text-compact {
-    font-size: 0.85rem;
+    font-size: var(--font-size-xs);
   }
   
   .carousel-container {
@@ -579,7 +585,7 @@ html, body {
   }
 
   .professor-section {
-    padding: 0.5rem;
+    padding: 0.75rem;
     gap: 1rem;
   }
 
@@ -589,10 +595,12 @@ html, body {
 
   .dialog-box {
     padding: 1.25rem;
+    border-radius: 20px;
   }
 
   .dialog-text {
-    font-size: 1.1rem;
+    font-size: var(--font-size-md);
+    min-height: 4.5em; /* Ensure consistent height to prevent layout jumps */
   }
 
   .companion-icon {
@@ -612,9 +620,10 @@ html, body {
     font-size: 0.85rem;
   }
   
-  .fancy-button {
+  .companion-selection-container .btn-primary,
+  .companion-selection-container .btn-accent {
     padding: 0.75rem 1.5rem;
-    font-size: 1rem;
+    font-size: var(--font-size-sm);
   }
 }
 
@@ -674,10 +683,12 @@ html, body {
   
   .dialog-box {
     padding: 1rem;
+    border-radius: 16px;
   }
   
   .dialog-text {
-    font-size: 1rem;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
   }
   
   .companion-icon-container {
@@ -716,10 +727,10 @@ html, body {
     height: 10px;
   }
   
-  .fancy-button {
-    margin-bottom: 70px;
-    padding: 0.65rem 1.5rem;
-    font-size: 1rem;
+  .companion-selection-container .btn-primary,
+  .companion-selection-container .btn-accent {
+    padding: 0.625rem 1.25rem;
+    font-size: var(--font-size-xs);
   }
   
   /* When thumbnails are at bottom, ensure button is above */
@@ -813,9 +824,10 @@ html, body {
     padding: 0.08rem 0.12rem;
   }
   
-  .fancy-button {
+  .companion-selection-container .btn-primary,
+  .companion-selection-container .btn-accent {
     padding: 0.5rem 1rem;
-    font-size: 0.85rem;
+    font-size: var(--font-size-xs);
     margin-bottom: 70px;
   }
   
@@ -1151,7 +1163,7 @@ html, body {
   }
   
   .dialog-text-compact {
-    font-size: 0.85rem;
+    font-size: var(--font-size-xs);
   }
   
   .carousel-container {
@@ -1187,9 +1199,17 @@ html, body {
   justify-content: center;
   z-index: 110; /* Ensure button appears above thumbnails */
   margin-bottom: 80px; /* More space from bottom to clear thumbnails */
-  padding: 0.75rem 2rem; /* Wider button */
-  font-size: 1.1rem; /* Larger text */
+  padding: 0.875rem 1.75rem;
+  font-size: var(--font-size-md);
   position: relative; /* Ensure z-index works */
+  border-radius: 50px;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent; /* Removes tap highlight on mobile */
 }
 
 .companion-selection-container .btn-primary {
@@ -1765,6 +1785,108 @@ html, body {
   }
   
   .companion-selection-content {
-    padding: 0.5rem 0.4rem;
+    padding: 0.75rem;
+  }
+  
+  .professor-avatar {
+    font-size: 2.5rem;
+  }
+  
+  .dialog-text {
+    font-size: var(--font-size-xs);
+  }
+}
+
+/* Smooth animations for all transitions */
+* {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: 0.3s;
+  transition-timing-function: ease;
+}
+
+/* Add smooth touch interactions for mobile */
+@media (hover: none) and (pointer: coarse) {
+  .companion-thumbnail,
+  .companion-card,
+  .companion-selection-container .btn-primary,
+  .companion-selection-container .btn-accent {
+    transition: transform 0.2s ease;
+    will-change: transform;
+  }
+  
+  .companion-thumbnail:active,
+  .companion-card:active,
+  .companion-selection-container .btn-primary:active,
+  .companion-selection-container .btn-accent:active {
+    transform: scale(0.97);
+  }
+}
+
+/* For iOS momentum scrolling and better native feel */
+html.companion-selection-open,
+body.companion-selection-open {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Improve hardware acceleration on mobile */
+.companion-selection-overlay,
+.companion-card,
+.companion-thumbnail,
+.btn-primary,
+.btn-accent,
+.journey-transition {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Fix for iOS button highlights */
+.companion-selection-overlay button {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Special iOS-specific overrides */
+@supports (-webkit-touch-callout: none) {
+  .companion-selection-container {
+    /* Fix for iOS height issue */
+    height: -webkit-fill-available;
+  }
+  
+  /* Improve touch response on iOS */
+  .companion-thumbnail, 
+  .companion-card,
+  .btn-primary,
+  .btn-accent {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+}
+
+/* Ensure touch targets are large enough on mobile */
+@media (max-width: 768px) {
+  .companion-thumbnail,
+  .btn-primary,
+  .btn-accent {
+    min-height: 44px; /* Apple's recommended minimum touch target size */
+    min-width: 44px;
+  }
+  
+  /* Reduce animation complexity on lower-end mobile devices */
+  .floating-particle {
+    animation-duration: 15s !important; /* Standardize for performance */
+    opacity: 0.2;
+  }
+  
+  /* Optimize rendering performance */
+  .particle-container {
+    will-change: opacity;
+    transform: translateZ(0);
   }
 } 

@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           ></div>
           <button
-            className={`slider-button flex items-center justify-center ${
+            className={`slider-button ${
               activeView === "Chat" ? "active" : ""
             }`}
             onClick={() => toggleView("Chat")}
@@ -117,21 +117,21 @@ export const Header: React.FC<HeaderProps> = ({
             <Image 
               src="/favicon.ico"
               alt="Loob"
-              width={28}
-              height={28}
-              className="h-7 w-7 mr-2"
+              width={24}
+              height={24}
+              className="h-6 w-6 mr-1"
             />
-            {!isMobile && "Chat"}
+            {!isMobile && <span className="ml-1">Chat</span>}
           </button>
 
           <button
-            className={`slider-button flex items-center justify-center ${
+            className={`slider-button ${
               activeView === "Map" || activeView === "LoobricateProfile" ? "active" : ""
             }`}
             onClick={() => toggleView("Map")}
           >
-            {!isMobile && "Explore"}
-            <MapIcon className="h-6 w-6 ml-2" />
+            {!isMobile && <span className="mr-1">Explore</span>}
+            <MapIcon className="h-6 w-6 ml-1" />
           </button>
         </div>
 

@@ -13,56 +13,7 @@ const nextConfig = {
   },
   // Packages that should be completely excluded from the server build
   serverExternalPackages: ['sharp'],
-  // Basic configuration without complex optimizations
-  experimental: {
-    // Enable server actions for form handling
-    serverActions: {
-      bodySizeLimit: '2mb',
-      allowedOrigins: ['localhost:3000', 'localhost:3001']
-    },
-    // Improve build output by properly chunking modules
-    optimizePackageImports: [
-      '@mui/material',
-      '@mui/icons-material',
-      'framer-motion',
-      'react-icons',
-      'date-fns'
-    ]
-  },
-  
-  // Configure image behavior
-  images: {
-    domains: [
-      // Your existing image domains here...
-    ]
-  },
-  
-  // Basic headers for security
-  async headers() {
-    return [
-      {
-        source: '/(.*)',
-        headers: [
-          {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
-          },
-          {
-            key: 'X-Frame-Options',
-            value: 'DENY',
-          },
-          {
-            key: 'X-XSS-Protection',
-            value: '1; mode=block',
-          }
-        ],
-      }
-    ]
-  },
-  
-  reactStrictMode: true,
-  
-  // Improved webpack configuration for better caching and chunks
+  // Performance optimizations for development
   webpack: (config, { isServer, dev }) => {
     // Handle browser-only modules
     if (isServer) {
@@ -93,6 +44,29 @@ const nextConfig = {
           Buffer: ['buffer', 'Buffer'],
         })
       );
+    }
+    
+    // Development performance optimizations
+    if (dev) {
+      // Reduce the number of modules that are processed during HMR
+      config.watchOptions = {
+        ignored: ['**/node_modules', '**/.git', '**/.next'],
+        aggregateTimeout: 300,
+        poll: 1000,
+      };
+      
+      // Add cache settings
+      config.cache = {
+        type: 'filesystem',
+        // Limit cache size
+        maxAge: 604800000, // 1 week
+      };
+      
+      // Reduce the number of builds in development
+      config.snapshot = {
+        ...config.snapshot,
+        managedPaths: [/^(.+?[\\/]node_modules[\\/])/, /^(.+?[\\/]app[\\/])/, /^(.+?[\\/]components[\\/])/],
+      };
     }
     
     // Optimize vendor chunk splitting
@@ -129,6 +103,64 @@ const nextConfig = {
     
     return config;
   },
+  
+  // Basic configuration without complex optimizations
+  experimental: {
+    // Enable server actions for form handling
+    serverActions: {
+      bodySizeLimit: '2mb',
+      allowedOrigins: ['localhost:3000', 'localhost:3001']
+    },
+    // Improve build output by properly chunking modules
+    optimizePackageImports: [
+      '@mui/material',
+      '@mui/icons-material',
+      'framer-motion',
+      'react-icons',
+      'date-fns'
+    ],
+    // Enabling turbopack can significantly improve dev performance
+    turbo: {
+      loaders: {
+        '.tsx': ['tsx']
+      },
+      rules: {
+        // Properly formatted rules 
+      }
+    }
+  },
+  
+  // Configure image behavior
+  images: {
+    domains: [
+      // Your existing image domains here...
+    ]
+  },
+  
+  // Basic headers for security
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block',
+          }
+        ],
+      }
+    ]
+  },
+  
+  reactStrictMode: true,
   
   // Security: Remove X-Powered-By header
   poweredByHeader: false

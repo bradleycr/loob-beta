@@ -1489,7 +1489,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       <ResourceUploadTooltip
         isVisible={showResourceTooltip}
         onClose={() => setShowResourceTooltip(false)}
-        audioButtonRef={audioButtonRef}
+        audioButtonRef={audioButtonRef as React.RefObject<HTMLDivElement>}
       />
 
       <ResourceUploadModal

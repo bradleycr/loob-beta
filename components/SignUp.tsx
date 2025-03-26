@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
-import { useGlobalState } from './GlobalStateContext';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import './SignUp.css'; // Import the new CSS file
 
 interface LoobrarySignUpProps {
@@ -10,7 +10,7 @@ interface LoobrarySignUpProps {
 }
 
 const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) => {
-  const { setUserState } = useGlobalState();
+  const { login } = useAuth();
   const [currentPhase, setCurrentPhase] = useState(1); // Tracks current phase of the form
   const [formData, setFormData] = useState({
     pseudonym: '', // User's pseudonym
@@ -21,6 +21,18 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
   const [error, setError] = useState<string>(''); // Stores error messages
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false); // Tracks submission state
   const [submissionSuccess, setSubmissionSuccess] = useState<boolean>(false); // Tracks successful submission
+
+  // Add effect for particle animation
+  useEffect(() => {
+    if (currentPhase === 3 && submissionSuccess) {
+      // Set random X values for each particle
+      const particles = document.querySelectorAll('.particle');
+      particles.forEach(particle => {
+        const randomX = (Math.random() * 100 - 50) + 'px';
+        (particle as HTMLElement).style.setProperty('--random-x', randomX);
+      });
+    }
+  }, [currentPhase, submissionSuccess]);
 
   // Validate Phase 1 Fields: Pseudonym and Password
   const validatePhase1 = () => {
@@ -73,7 +85,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
 
   // Handle Form Submission
   const handleSubmit = async () => {
-    if (isSubmitting) return; // Prevent double submissions
+    if (isSubmitting) return;
     setError('');
     setIsSubmitting(true);
 
@@ -96,27 +108,21 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
       const data = await response.json();
 
       if (response.ok) {
-        // Set user state with the ID from the API response
-        const userState = {
-          userId: data.user.id,
-          pseudonym: data.user.pseudonym,
-          email: data.user.email,
-          phone: data.user.phone,
-          isAnonymous: false,
-          connectedLoobricates: [],
-          discoveredCompanions: data.user.discoveredCompanions || [],
-          hasChosenCompanion: data.user.hasChosenCompanion || false,
-          activeCompanion: data.user.activeCompanion || null
-        };
+        // Use the login function from useAuth instead of setting state directly
+        const loginResult = await login({
+          pseudonym: formData.pseudonym,
+          password: formData.password,
+          isAnonymous: false
+        });
         
-        setUserState(userState);
-        
-        // Store login state
-        localStorage.setItem('isLoggedIn', 'true');
-        localStorage.setItem('userState', JSON.stringify(userState));
-
-        setSubmissionSuccess(true);
-        setCurrentPhase(3);
+        if (loginResult.success) {
+          setSubmissionSuccess(true);
+          setCurrentPhase(3);
+        } else {
+          // Login failed after successful signup
+          setError('Account created but login failed. Please try logging in manually.');
+          setIsSubmitting(false);
+        }
       } else {
         // Handle specific error cases
         if (data.code === 'duplicate_email') {
@@ -147,7 +153,7 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
           <h2 className="title">
             {currentPhase === 1 ? "Create a Loob Account" : 
              currentPhase === 2 ? "Contact Info" : 
-             "Thanks"}
+             submissionSuccess ? /* "Account Created!" */ "" : ""}
           </h2>
           <button 
             type="button" 
@@ -237,9 +243,32 @@ const LoobrarySignUp: React.FC<LoobrarySignUpProps> = ({ onBack, onExplore }) =>
         
         {currentPhase === 3 && submissionSuccess && (
           <div className="finalPhase">
-            <h2 className="mainTitle">Thanks.</h2>
+            <div className="celebration-particles">
+              {[...Array(20)].map((_, i) => (
+                <div 
+                  key={i}
+                  className="particle"
+                  style={{
+                    left: `${Math.random() * 100}%`,
+                    top: `${Math.random() * 100}%`,
+                    animationDuration: `${Math.random() * 3 + 2}s`,
+                    animationDelay: `${Math.random() * 0.5}s`,
+                    backgroundColor: `hsl(${Math.random() * 60 + 330}, 100%, 70%)`,
+                    width: `${Math.random() * 10 + 5}px`,
+                    height: `${Math.random() * 10 + 5}px`,
+                  }}
+                />
+              ))}
+            </div>
+            <h2 className="mainTitle">Account Created!</h2>
+            <p className="description">
+              Welcome to Loob! Your account has been successfully created.
+            </p>
+            <p className="nextSteps">
+              Next, you'll choose a companion to enhance your experience and guide you through the app.
+            </p>
             <button onClick={onExplore} className="actionButton">
-              Explore Loob
+              Choose Your Companion
             </button>
           </div>
         )}
