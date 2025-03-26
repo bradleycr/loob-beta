@@ -449,10 +449,31 @@ const processBurningManCamps = (text: string): string => {
 };
 
 /**
+ * Format retry buttons in the response
+ * @param text - Text that may contain retry button tags
+ * @returns Text with formatted retry buttons using CSS classes
+ */
+const formatRetryButtons = (text: string): string => {
+  // Look for retry button tags
+  return text.replace(
+    /<retry-button([^>]*)>(.*?)<\/retry-button>/g,
+    (match, attrs, content) => {
+      // Parse the attributes
+      const actionMatch = attrs.match(/action=["']([^"']*)["']/);
+      const action = actionMatch ? actionMatch[1] : '';
+      
+      // Generate a clean button
+      return `<button class="retry-button" data-action="${action || 'retry'}">${content || 'Try again'}</button>`;
+    }
+  );
+};
+
+/**
  * Main export for the LLM response formatting utility
  */
 export default {
   enhanceMarkdown,
+  formatRetryButtons,
   // Export additional utilities if they need to be used separately
   utils: {
     formatPrinciples,
@@ -461,6 +482,7 @@ export default {
     convertAsciiEmphasis,
     improveSpacing,
     formatThinkingContent,
-    formatCampInformation
+    formatCampInformation,
+    formatRetryButtons
   }
 }; 

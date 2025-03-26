@@ -70,7 +70,7 @@ describe('ForgotPassword Component', () => {
     
     // Success state should be shown
     await waitFor(() => {
-      expect(screen.getByText('If an account exists with that email, we've sent password reset instructions.')).toBeInTheDocument();
+      expect(screen.getByText('If an account exists with that email, we\'ve sent password reset instructions.')).toBeInTheDocument();
       expect(screen.getByText('Return to Login')).toBeInTheDocument();
     });
   });
@@ -118,7 +118,7 @@ describe('ForgotPassword Component', () => {
     
     // Wait for success state
     await waitFor(() => {
-      expect(screen.getByText('If an account exists with that email, we've sent password reset instructions.')).toBeInTheDocument();
+      expect(screen.getByText('If an account exists with that email, we\'ve sent password reset instructions.')).toBeInTheDocument();
     });
     
     fireEvent.click(screen.getByText('Return to Login'));
