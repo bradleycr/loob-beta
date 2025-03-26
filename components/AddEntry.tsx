@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaImage, FaTimes, FaExclamationCircle } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
-import { useAddressAutocomplete } from '../src/hooks/useAddressAutocomplete';
+import { useAddressAutocomplete } from '../hooks/useAddressAutocomplete';
 import { supabase, uploadImage } from '../lib/supabase/client';
 // Styles are managed via AddEntry.css and Tailwind classes
 
