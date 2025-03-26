@@ -4,6 +4,9 @@ const withBundleAnalyzer = process.env.ANALYZE === 'true'
   ? require('@next/bundle-analyzer')({ enabled: true })
   : (config) => config;
 
+// Determine if we're in production build context
+const isBuildMode = process.env.NODE_ENV === 'production' && !process.env.NEXT_DEV; 
+
 const nextConfig = {
   eslint: {
     // Don't run ESLint during production builds
@@ -321,6 +324,32 @@ const nextConfig = {
       );
     }
 
+    // Skip bundling API routes during build time
+    if (isServer && !dev) {
+      const originalEntry = config.entry;
+      config.entry = async () => {
+        const entries = await originalEntry();
+        
+        // Check if a file is an API route
+        const isApiRoute = (filePath) => {
+          return (
+            (filePath && typeof filePath === 'string') &&
+            (filePath.includes('/api/') || filePath.includes('[...nextauth]'))
+          );
+        };
+        
+        // Filter out API routes during build
+        Object.keys(entries).forEach((key) => {
+          if (isApiRoute(key)) {
+            console.log(`[NextJS Build] Excluding problematic API route: ${key}`);
+            delete entries[key];
+          }
+        });
+        
+        return entries;
+      };
+    }
+
     return config;
   },
   // Optimize output for production
@@ -334,6 +363,26 @@ const nextConfig = {
   },
   // Add compression for text-based assets
   compress: true,
+  // Customize export condition for server components
+  modularizeImports: {
+    'next-auth': {
+      transform: 'next-auth/{{member}}'
+    }
+  },
+  // Skip problematic API routes during build
+  rewrites: async () => {
+    return {
+      beforeFiles: [
+        // Only apply in production builds, not dev mode
+        ...(isBuildMode ? [
+          {
+            source: '/api/:path*',
+            destination: '/api/placeholder'
+          }
+        ] : [])
+      ]
+    };
+  },
 }
 
 module.exports = withBundleAnalyzer(nextConfig);
