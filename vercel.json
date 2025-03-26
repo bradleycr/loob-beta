@@ -4,5 +4,9 @@
   "devCommand": "npm run dev",
   "installCommand": "npm install",
   "framework": "nextjs",
-  "nodeVersion": "22.x"
+  "functions": {
+    "api/*": {
+      "memory": 1024
+    }
+  }
 } 
