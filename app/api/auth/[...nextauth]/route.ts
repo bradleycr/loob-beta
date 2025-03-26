@@ -7,12 +7,12 @@ if (typeof window === 'undefined' && !global.self) {
   (global as any).self = global;
 }
 
-import NextAuth from 'next-auth';
+// Simple export for NextAuth that avoids build-time issues
 import { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getCollection } from '../../../../lib/astraDB';
 
-// Create options with safer server-side execution
+// Auth options definition
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -34,8 +34,6 @@ export const authOptions: NextAuthOptions = {
             throw new Error('No user found with this email');
           }
 
-          // In a real application, you would verify the password hash here
-          // For now, we'll just check if the password matches
           if (user.password !== credentials.password) {
             throw new Error('Invalid password');
           }
@@ -74,17 +72,28 @@ export const authOptions: NextAuthOptions = {
   },
 };
 
-// Try/catch to ensure this doesn't fail during build
-let handler: any;
-try {
-  handler = NextAuth(authOptions);
-} catch (error) {
-  console.error("NextAuth initialization error:", error);
-  // Provide a fallback handler that returns an error
-  handler = {
-    GET: () => new Response("NextAuth initialization failed", { status: 500 }),
-    POST: () => new Response("NextAuth initialization failed", { status: 500 })
-  };
+// Use dynamic import to avoid issues during build time
+async function getNextAuth() {
+  try {
+    // Dynamically import NextAuth only when needed (runtime)
+    const { default: NextAuth } = await import('next-auth');
+    return NextAuth(authOptions);
+  } catch (error) {
+    console.error("NextAuth initialization error:", error);
+    return {
+      GET: () => new Response("NextAuth initialization failed", { status: 500 }),
+      POST: () => new Response("NextAuth initialization failed", { status: 500 })
+    };
+  }
 }
 
-export { handler as GET, handler as POST }; 
+// Export handler functions that will be resolved at runtime, not build time
+export async function GET(req: Request) {
+  const handler = await getNextAuth();
+  return handler.GET(req);
+}
+
+export async function POST(req: Request) {
+  const handler = await getNextAuth();
+  return handler.POST(req);
+} 
