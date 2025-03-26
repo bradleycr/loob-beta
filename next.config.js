@@ -28,11 +28,11 @@ const nextConfig = {
     ]
   },
   
-  // External packages for serverless environment
-  serverExternalPackages: [
-    'sharp', 
-    'canvas'
-  ],
+  // External packages for serverless environment - server packages that should be bundled by webpack
+  serverExternalPackages: [],
+
+  // Packages that should be completely excluded from the server build
+  serverComponentsExternalPackages: ['canvas', 'sharp'],
   
   // Configure image behavior
   images: {
@@ -109,6 +109,14 @@ const nextConfig = {
             name: 'vendor',
             test: /[\\/]node_modules[\\/]/,
             priority: 10,
+            chunks: 'all',
+            reuseExistingChunk: true,
+          },
+          // Add a specific cache group for react-leaflet to ensure it's in a single chunk
+          reactLeaflet: {
+            name: 'react-leaflet',
+            test: /[\\/]node_modules[\\/](react-leaflet|@react-leaflet)[\\/]/,
+            priority: 20, // Higher priority than vendor
             chunks: 'all',
             reuseExistingChunk: true,
           },
