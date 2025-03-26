@@ -30,9 +30,6 @@ const nextConfig = {
     serverComponentsExternalPackages: ['canvas', 'sharp']
   },
   
-  // External packages for serverless environment - server packages that should be bundled by webpack
-  serverExternalPackages: [],
-  
   // Configure image behavior
   images: {
     domains: [
