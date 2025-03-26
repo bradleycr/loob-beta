@@ -50,19 +50,18 @@ export const AppSplash: React.FC<AppSplashProps> = ({
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 9999
+        zIndex: 9999,
+        overflow: 'hidden'
       }}
     >
-      {/* Simple background */}
+      {/* Pulse background similar to login screen */}
       <div 
         style={{
           position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundImage: 'linear-gradient(to bottom right, #141420, #1d1d2e)',
-          opacity: 0.95
+          inset: 0,
+          background: 'radial-gradient(circle, rgba(249, 168, 212, 0.15) 0%, rgba(0, 0, 0, 0.8) 70%, transparent 100%)',
+          zIndex: -1,
+          animation: 'pulseBackground 8s ease-in-out infinite'
         }}
       />
       
