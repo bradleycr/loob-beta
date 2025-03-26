@@ -11,6 +11,8 @@ const nextConfig = {
     // Don't run type checking during production builds
     ignoreBuildErrors: true,
   },
+  // Packages that should be completely excluded from the server build
+  serverExternalPackages: ['sharp'],
   // Basic configuration without complex optimizations
   experimental: {
     // Enable server actions for form handling
@@ -25,9 +27,7 @@ const nextConfig = {
       'framer-motion',
       'react-icons',
       'date-fns'
-    ],
-    // Packages that should be completely excluded from the server build
-    serverComponentsExternalPackages: ['sharp']
+    ]
   },
   
   // Configure image behavior
