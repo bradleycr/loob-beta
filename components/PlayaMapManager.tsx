@@ -15,7 +15,7 @@ const LoadingStyles = () => (
 );
 
 // Dynamically import the PlayaMap component with no SSR
-const PlayaMap = dynamic(() => import('./PlayaMap'), { 
+const PlayaMap = dynamic(() => import('./PlayaMap').then(mod => mod.PlayaMap), { 
   ssr: false,
   loading: () => (
     <div style={{ 
@@ -26,11 +26,26 @@ const PlayaMap = dynamic(() => import('./PlayaMap'), {
       height: '100%', 
       backgroundColor: '#e5d8c0',
       display: 'flex',
+      flexDirection: 'column',
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 1000
     }}>
-      <div>Loading Playa Map...</div>
+      <LoadingStyles />
+      <div 
+        style={{ 
+          width: '40px', 
+          height: '40px', 
+          border: '4px solid rgba(0, 0, 0, 0.1)', 
+          borderRadius: '50%', 
+          borderLeftColor: '#900C3F', 
+          animation: 'spin 1s linear infinite',
+          marginBottom: '16px'
+        }} 
+      />
+      <div style={{ fontFamily: 'sans-serif', color: '#333', fontWeight: 'bold' }}>
+        Loading Playa Map...
+      </div>
     </div>
   )
 });

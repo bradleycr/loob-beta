@@ -8,7 +8,7 @@ import React, {
   MutableRefObject,
   useContext,
 } from "react";
-import maplibregl, { Marker } from "maplibre-gl";
+import maplibregl, { Marker as MapLibreMarker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./Map.css";
 import { checkPermission, requestLocationPermission, getPermissionInstructions } from '../utils/permissions';
@@ -16,6 +16,11 @@ import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaUserCircle } from
 import { GlobalStateContext, Loobricate, GlobalState } from './GlobalStateContext';
 import { Toggle } from './Toggle';
 import dynamic from 'next/dynamic';
+import 'leaflet/dist/leaflet.css';
+import './PlayaMapGlobal.css';
+
+// Import Leaflet types but not the actual library (which would cause SSR issues)
+import type { LatLngBounds, LatLng, Icon, Marker as LeafletMarker, LatLngBoundsExpression, Map as LeafletMap } from 'leaflet';
 
 // Child components with their prop types
 import { VibeEntity } from "./VibeEntity";
@@ -359,989 +364,740 @@ const getStableCoords = (index: number): [number, number] => {
   ];
 };
 
+// Camp marker types for PlayaMap
+export interface CampMarker {
+  id: string;
+  name: string;
+  description: string;
+  latitude: number;
+  longitude: number;
+  location_string: string;
+  landmark?: string;
+  playa_location?: {
+    frontage: string;
+    intersection: string;
+    intersection_type: string;
+    dimensions?: string;
+    exact_location?: string;
+  };
+  uid?: string;
+  year?: number;
+  color?: string;
+  url?: string;
+  contact_email?: string;
+  hometown?: string;
+}
+
+// Burning Man's approximate geographic location
+const PLAYA_CENTER: [number, number] = [40.786, -119.206];
+
+// Dynamically import react-leaflet components (disable SSR)
+const MapContainer = dynamic(
+  () => import('react-leaflet').then(mod => mod.MapContainer),
+  { ssr: false }
+);
+
+const ImageOverlay = dynamic(
+  () => import('react-leaflet').then(mod => mod.ImageOverlay),
+  { ssr: false }
+);
+
+const TileLayer = dynamic(
+  () => import('react-leaflet').then(mod => mod.TileLayer),
+  { ssr: false }
+);
+
+const ZoomControl = dynamic(
+  () => import('react-leaflet').then(mod => mod.ZoomControl),
+  { ssr: false }
+);
+
+const Marker = dynamic(
+  () => import('react-leaflet').then(mod => mod.Marker),
+  { ssr: false }
+);
+
+const Popup = dynamic(
+  () => import('react-leaflet').then(mod => mod.Popup),
+  { ssr: false }
+);
+
+// Create a canvas-based fallback for the playa map
+const FallbackPlayaMap = dynamic(
+  () => Promise.resolve(() => {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    
+    useEffect(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Draw desert background
+      const desertGradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      desertGradient.addColorStop(0, '#e5d8c0');
+      desertGradient.addColorStop(1, '#d4c4a8');
+      ctx.fillStyle = desertGradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw circular layout of Black Rock City
+      ctx.strokeStyle = '#8c7a5b';
+      ctx.lineWidth = 2;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const radius = Math.min(canvas.width, canvas.height) * 0.4;
+      
+      // Draw concentric circles for streets with labels
+      const streets = ['Esplanade', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+      for (let i = 0; i < streets.length; i++) {
+        const streetRadius = radius * (0.6 + (i * 0.04));
+        
+        // Draw the street circle
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, streetRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        // Add street label at 12 o'clock position
+        ctx.save();
+        ctx.fillStyle = '#8c7a5b';
+        ctx.font = '14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(streets[i], centerX, centerY - streetRadius - 5);
+        ctx.restore();
+      }
+      
+      // Add BRC text and compass
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 24px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Black Rock City', centerX, 40);
+      
+    }, []);
+    
+    return (
+      <canvas 
+        ref={canvasRef} 
+        width={1000} 
+        height={1000} 
+        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+      />
+    );
+  }),
+  { ssr: false }
+);
+
+// Fix for Leaflet marker icons with Next.js
+const fixLeafletMarkerIcons = () => {
+  if (typeof window !== 'undefined') {
+    // Import Leaflet here to avoid SSR issues
+    const L = require('leaflet');
+    
+    // @ts-ignore - Leaflet's icon imports need to be set up this way for Next.js
+    delete L.Icon.Default.prototype._getIconUrl;
+    L.Icon.Default.mergeOptions({
+      iconRetinaUrl: '/images/marker-icon-2x.png',
+      iconUrl: '/images/marker-icon.png',
+      shadowUrl: '/images/marker-shadow.png',
+    });
+  }
+};
+
+// Cleanup function for Leaflet maps
+const cleanupLeaflet = () => {
+  if (typeof window !== 'undefined') {
+    // Get Leaflet instance
+    const L = require('leaflet');
+    
+    try {
+      // Find all Leaflet containers in the DOM
+      const containers = document.querySelectorAll('.leaflet-container');
+      
+      // For each container, attempt to get the map instance and remove it
+      containers.forEach((container) => {
+        try {
+          if (container.parentNode) {
+            container.innerHTML = '';
+            container.classList.remove('leaflet-container');
+          }
+        } catch (e) {
+          console.error('Error accessing leaflet container:', e);
+        }
+      });
+      
+      // Final cleanup: remove any Leaflet-related elements from the DOM
+      const leafletElements = document.querySelectorAll(
+        '.leaflet-control, .leaflet-pane, .leaflet-marker-pane, .leaflet-overlay-pane'
+      );
+      
+      leafletElements.forEach(el => {
+        if (el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      });
+    } catch (e) {
+      console.error('Error during leaflet cleanup:', e);
+    }
+  }
+};
+
 export const Map: React.FC<MapProps> = ({ onShowLoobricate }) => {
   const globalState = useContext(GlobalStateContext);
   if (!globalState) throw new Error('Map must be used within a GlobalStateProvider');
   
   const state = globalState as GlobalState;
   
+  // References
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<{ [id: string]: maplibregl.Marker }>({});
-  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const watchIdRef = useRef<number | null>(null);
+  const mapRef = useRef<any | null>(null);
   const isMountedRef = useRef(true);
-
+  
   // State declarations
-  const [nodes, setNodes] = useState<MapNode[]>([]);
-  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
-  const [previewNode, setPreviewNode] = useState<Node | null>(null);
-  const [showPreviewPopup, setShowPreviewPopup] = useState(false);
-  const [popupPosition, setPopupPosition] = useState<{ x: number; y: number } | null>(null);
   const [isMapLoading, setIsMapLoading] = useState(true);
-  const [mapPitch, setMapPitch] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [camps, setCamps] = useState<CampMarker[]>([]);
+  const [filteredCamps, setFilteredCamps] = useState<CampMarker[]>([]);
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState<string>('all');
+  const [selectedCamp, setSelectedCamp] = useState<CampMarker | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   
-  // Profile states
-  const [showOfferingProfile, setShowOfferingProfile] = useState(false);
-  const [showLoobricateProfile, setShowLoobricateProfile] = useState(false);
-  const [activeNode, setActiveNode] = useState<Node | null>(null);
-  const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
+  // Playa Map boundaries
+  const imageBounds = [
+    [40.775, -119.215], // Southwest corner
+    [40.8, -119.195]    // Northeast corner
+  ] as [[number, number], [number, number]];
 
-  // Venue profile logic
-  const [showAddVenueModal, setShowAddVenueModal] = useState(false);
-
-  // Sidebar logic
-  const [sidebarActive, setSidebarActive] = useState(() => window.innerWidth > 768);
-
-  // Add new state for selected type and loobricate
-  const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [selectedLoobricate, setSelectedLoobricate] = useState<string | null>(null);
-
-  // Add new state for survey modal
-  const [showSurveyModal, setShowSurveyModal] = useState(false);
-
-  // Add state for randomized nodes
-  const [randomizedNodes, setRandomizedNodes] = useState<MapNode[]>([]);
-
-  // Add state for Burning Man mode toggle
-  const [isBurningManMode, setIsBurningManMode] = useState(false);
-
-  const availableSurveys = [
-    {
-      id: 'survey-1',
-      title: 'Community Feedback Survey',
-      description: 'Help us improve the Loob platform',
-      type: 'public' as const,
-      duration: '10 min',
-      reward: '50 LOOB',
-      url: '/surveys/community-feedback'
-    },
-    {
-      id: 'survey-2',
-      title: 'Research Study',
-      description: 'Participate in our latest research initiative',
-      type: 'private' as const,
-      duration: '15 min',
-      reward: '100 LOOB',
-      url: '/surveys/research-study'
-    }
-  ];
-
-  // Add debug logging for photo data
-  useEffect(() => {
-    if (previewNode) {
-      console.log("Preview node updated:", {
-        id: previewNode.id,
-        label: previewNode.label,
-        profilePhoto: previewNode.profilePhoto,
-        photoUrls: previewNode.photoUrls
-      });
-    }
-  }, [previewNode]);
-
-  /**
-   * 1) On mount, fetch data from /api/mapData
-   */
-  useEffect(() => {
-    let isMounted = true;
-
-    async function fetchData() {
-      try {
-        const libraryResponse = await fetch("/api/mapData");
-
-        if (!libraryResponse.ok) {
-          throw new Error(`Error fetching data`);
-        }
-
-        const libraryData = await libraryResponse.json();
-
-        if (!isMounted) return;
-
-        // Process all nodes with stable coordinates first
-        const allNodes = [
-          ...libraryData.map((entry: any, index: number) => {
-            const [lon, lat] = getStableCoords(index);
-            return {
-              id: entry.document_id || `stable-${index}`,
-              lat,
-              lon,
-              label: entry.title ?? "Untitled Entry",
-              type: entry.offeringType ?? "UserEntry",
-              details: entry.description ?? "No description provided.",
-              contact: entry.email ? `mailto:${entry.email}` : "No contact info",
-              visualType: "Today",
-              isLoobricate: false,
-              location: entry.location,
-              pseudonym: entry.pseudonym,
-              email: entry.email,
-              phone: entry.phone,
-              tags: entry.tags,
-              loobricates: entry.loobricates || [],
-              dataType: entry.dataType,
-              title: entry.title,
-              profilePhoto: entry.profilePhoto,
-              profilePhotoPath: entry.profilePhotoPath,
-              coverPhoto: entry.coverPhoto,
-              coverPhotoPath: entry.coverPhotoPath,
-              photoUrls: entry.photoUrls || [],
-            };
-          }),
-          ...state.connectedLoobricates
-            .filter(loobricate => loobricate.name?.trim())
-            .map((loobricate: Loobricate, index: number) => {
-              if (!loobricate.name?.trim()) return null;
-              const [lon, lat] = getStableCoords(libraryData.length + index);
-              return {
-                id: loobricate.id,
-                lat,
-                lon,
-                label: loobricate.name,
-                type: "Loobricate",
-                details: loobricate.description || "No description provided.",
-                contact: loobricate.email ? `mailto:${loobricate.email}` : "No contact info",
-                visualType: "Today",
-                isLoobricate: true,
-                location: loobricate.address,
-                members: loobricate.members || [],
-                admins: loobricate.admins || [],
-                tags: loobricate.tags || [],
-                dataType: "Loobricate",
-                title: loobricate.name,
-                profilePhoto: loobricate.profilePhoto,
-                profilePhotoPath: loobricate.profilePhotoPath,
-                coverPhoto: loobricate.coverPhoto,
-                coverPhotoPath: loobricate.coverPhotoPath,
-                photoUrls: loobricate.photoUrls,
-              };
-            })
-            .filter(Boolean)
-        ];
-
-        setNodes(allNodes);
-      } catch (err) {
-        console.error("Failed to fetch data:", err);
-      }
-    }
-
-    fetchData();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [state.connectedLoobricates]);
-
-  // Add effect to randomize coordinates after initial render
-  useEffect(() => {
-    function getRandomCoordsNearBerlin(seed: number): [number, number] {
-      // Use deterministic random based on seed
-      const rng = (seed: number) => {
-        const x = Math.sin(seed++) * 10000;
-        return x - Math.floor(x);
-      };
-      
-      const lon = 13.2 + rng(seed) * 0.5;
-      const lat = 52.4 + rng(seed + 1) * 0.4;
-      return [lon, lat];
-    }
-
-    // Use node.id or index for deterministic randomization
-    const randomizedNodes = nodes.map((node, index) => ({
-      ...node,
-      ...getRandomCoordsNearBerlin(node.id ? parseInt(node.id.replace(/\D/g, '')) : index)
-    }));
-
-    setRandomizedNodes(randomizedNodes);
-  }, [nodes]);
-
-  /**
-   * 2) Adjust sidebar on window resize
-   */
-  useEffect(() => {
-    const handleResize = () => setSidebarActive(window.innerWidth > 768);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
- /**
- * 3) Map initialization — run once with initial nodes
- */
-  const mapInstance = useRef<maplibregl.Map | null>(null);
-
-  useEffect(() => {
-    if (!mapContainerRef.current || mapInstance.current) return;
-    
-    // Set a flag on window to let other components know a map is being initialized
-    (window as any).mapInitInProgress = true;
-    
-    // Wait a small amount of time before initializing the map
-    // This helps prevent race conditions with other map instances being destroyed
-    setTimeout(() => {
-      if (!mapContainerRef.current || mapInstance.current) {
-        (window as any).mapInitInProgress = false;
-        return;
-      }
-      
-      // Check if there are any existing maplibre elements in the DOM
-      const existingMapElements = document.querySelectorAll('.maplibregl-canvas');
-      if (existingMapElements.length > 0) {
-        console.log('Found existing maplibre elements, cleaning up first');
-        existingMapElements.forEach(el => {
-          if (el.parentNode) {
-            // Check if parent exists and is an Element
-            const parentElement = el.parentNode;
-            const grandparentElement = parentElement.parentNode;
-            if (grandparentElement && grandparentElement instanceof HTMLElement) {
-              grandparentElement.innerHTML = '';
-            }
-          }
-        });
-      }
-
-      const initialCenter = calculateCenterFromNodes(nodes);
-      
-      try {
-        // Create a new map instance
-        const map = new maplibregl.Map({
-          container: mapContainerRef.current,
-          ...INITIAL_MAP_STATE,
-          style: MAP_STYLE,
-          center: initialCenter,
-          interactive: true,
-          dragRotate: false,
-          touchZoomRotate: true,
-          dragPan: true,
-          touchPitch: false,
-          maxTileCacheSize: 50,
-          preserveDrawingBuffer: false,
-          attributionControl: false,
-          antialias: true
-        });
-        
-        // Store reference to map instance
-        mapInstance.current = map;
-    
-        map.addControl(new maplibregl.NavigationControl({
-          showCompass: false,
-          showZoom: true,
-          visualizePitch: false
-        }), 'top-right');
-    
-        map.dragPan.enable();
-        map.touchZoomRotate.enable();
-    
-        // Only start loading animation after map is created
-        setIsMapLoading(true);
-    
-        map.once('load', () => {
-          setIsMapLoading(false);
-          startWatchingLocation(map);
-        });
-        
-        // Store the time this map was created
-        (window as any).mainMapCreatedAt = Date.now();
-        (window as any).mapInitInProgress = false;
-      } catch (error) {
-        console.error("Error initializing map:", error);
-        (window as any).mapInitInProgress = false;
-        setIsMapLoading(false);
-      }
-    }, 150); // Slightly longer delay to ensure DOM is ready
-
-    // Cleanup function to properly remove the map instance
-    return () => {
-      // Store timestamp when map was closed for coordination with other map components
-      (window as any).MAIN_MAP_CLOSED_AT = Date.now();
-      
-      if (watchIdRef.current) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
-      
-      // Clear markers
-      Object.values(markersRef.current).forEach((marker) => {
-        if (marker) {
-          marker.remove();
-        }
-      });
-      markersRef.current = {};
-      
-      // Clear user marker
-      if (userMarkerRef.current) {
-        userMarkerRef.current.remove();
-        userMarkerRef.current = null;
-      }
-      
-      // Use the improved cleanup function
-      destroyMapAndCleanup(mapInstance.current);
-      mapInstance.current = null;
-    };
-  }, []); // Empty dependency array since we're using refs
-
-  // Update mapInstanceRef when mapInstance changes
-  useEffect(() => {
-    mapInstanceRef.current = mapInstance.current;
-  }, [mapInstance.current]);
-
-  // Use randomizedNodes instead of nodes for rendering markers
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !randomizedNodes.length) return;
-
-    // Remove existing markers
-    Object.values(markersRef.current).forEach((marker) => marker.remove());
-    markersRef.current = {};
-
-    // Process nodes into clusters using randomizedNodes instead of nodes
-    const { loobricates, orphanedNodes } = processNodesIntoClusters(randomizedNodes);
-
-    // Create markers for each cluster
-    loobricates.forEach((cluster) => {
-      // Create the main loobricate marker
-      const markerEl = document.createElement("div");
-      markerEl.className = `map-marker loobricate-cluster size-${Math.min(5, Math.ceil(cluster.clusterSize / 2))}`;
-
-      // Create the main marker with proper anchoring and alignment
-      const marker = new maplibregl.Marker({
-        element: markerEl,
-        anchor: 'center',
-        pitchAlignment: 'map',
-        rotationAlignment: 'map'
-      })
-        .setLngLat([cluster.lon, cluster.lat])
-        .addTo(map);
-
-      markersRef.current[cluster.id] = marker;
-
-      // Add orbital markers for children
-      if (cluster.children.length > 0) {
-        const baseRadius = 0.0002; // Smaller fixed base radius for tighter clustering
-        
-        cluster.children.forEach((child, index) => {
-          const childMarkerEl = document.createElement("div");
-          childMarkerEl.className = `map-marker orbital-node ${child.type.toLowerCase()}`;
-          
-          // Calculate orbital position
-          const [lon, lat] = calculateOrbitalPosition(
-            [cluster.lon, cluster.lat],
-            index,
-            cluster.children.length,
-            baseRadius
-          );
-
-          // Create child marker with proper anchoring and alignment
-          const childMarker = new maplibregl.Marker({
-            element: childMarkerEl,
-            anchor: 'center',
-            pitchAlignment: 'map',
-            rotationAlignment: 'map'
-          })
-            .setLngLat([lon, lat])
-            .addTo(map);
-
-          markersRef.current[child.id] = childMarker;
-
-          childMarkerEl.addEventListener("click", () => {
-            selectNode(map, child);
-          });
-        });
-      }
-
-      markerEl.addEventListener("click", () => {
-        selectNode(map, cluster);
-      });
-    });
-
-    // Remove the updateMarkerPositions function as it's no longer needed
-    // The markers will stay properly anchored to their geographic coordinates
-
-    return () => {
-      Object.values(markersRef.current).forEach((marker) => marker.remove());
-      markersRef.current = {};
-    };
-  }, [randomizedNodes]);
-
-  /**
-   * 5) Geolocation logic
-   */
-  const startWatchingLocation = useCallback(async (map: maplibregl.Map) => {
-    try {
-      const [lon, lat] = await requestLocation();
-      setCurrentLocation([lon, lat]);
-      
-      // Create or update user marker
-      if (!userMarkerRef.current) {
-        const el = document.createElement('div');
-        el.className = 'user-location-marker';
-        userMarkerRef.current = new maplibregl.Marker(el)
-          .setLngLat([lon, lat])
-          .addTo(map);
-      } else {
-        userMarkerRef.current.setLngLat([lon, lat]);
-      }
-
-      // Smooth movement to user location
-      map.flyTo({
-        center: [lon, lat],
-        zoom: INITIAL_ZOOM,
-        duration: 1000
-      });
-
-      // Start watching position
-      watchIdRef.current = navigator.geolocation.watchPosition(
-        ({ coords }) => {
-          const newPos: [number, number] = [coords.longitude, coords.latitude];
-          setCurrentLocation(newPos);
-          if (userMarkerRef.current) {
-            userMarkerRef.current.setLngLat(newPos);
-          }
-        },
-        undefined,
-        { enableHighAccuracy: true }
-      );
-    } catch (error) {
-      // On error, center map on communities
-      const centerPoint = calculateCenterFromNodes(nodes);
-      map.flyTo({
-        center: centerPoint,
-        zoom: INITIAL_ZOOM - 1, // Slightly more zoomed out to show more context
-        duration: 1000
-      });
-    }
-  }, [nodes]);
-
-  /**
-   * 6) Node selection logic -> popup
-   */
-  const selectNode = useCallback((map: maplibregl.Map, node: Node) => {
-    console.log("Selecting node:", {
-      id: node.id,
-      label: node.label,
-      type: node.type,
-      profilePhoto: node.profilePhoto,
-      photoUrls: node.photoUrls,
-      isLoobricate: node.isLoobricate
-    });
-    
-    if (!node.lat || !node.lon) {
-      console.warn("Node missing coordinates:", node);
-      return;
-    }
-
-    // For loobricates, use a slightly different zoom level
-    const zoomLevel = node.isLoobricate ? 13 : 14;
-
-    // Ensure the map centers on the node
-    map.easeTo({
-      center: [node.lon, node.lat],
-      zoom: zoomLevel,
-      duration: 1000,
-      essential: true
-    });
+  // Path to playa map images
+  const mapImageUrl = '/images/playa_map.png';
+  const fallbackMapImageUrl = '/images/playa_map_fallback.png';
   
-    // Wait for the movement to finish before showing the popup
-    map.once("moveend", () => {
-      console.log("Map movement ended, showing popup with node data:", {
-        profilePhoto: node.profilePhoto,
-        photoUrls: node.photoUrls
-      });
-      setPreviewNode(node);
-      setShowPreviewPopup(true);
-  
-      const screenPos = map.project([node.lon, node.lat]);
-      const adjustedPos = adjustPopupPositionToScreen(screenPos, map);
-      setPopupPosition(adjustedPos);
-    });
-  }, []);
-
-  function adjustPopupPositionToScreen(
-    screenPos: maplibregl.PointLike,
-    map: maplibregl.Map
-  ): { x: number; y: number } {
-    if (!(screenPos instanceof maplibregl.Point)) {
-      return { x: 0, y: 0 };
-    }
-    const { x, y } = screenPos;
-    const bounds = map.getContainer().getBoundingClientRect();
-    return {
-      x: Math.min(Math.max(x, 50), bounds.width - 50),
-      y: Math.min(Math.max(y - 30, 50), bounds.height - 50),
-    };
-  }
-
-  /**
-   * 7) Render sphere by visualType
-   */
-  const renderSphereForNode = (node: Node) => {
-    if (node.isLoobricate) {
-      return <LoobricateVisual 
-        loobricate={node} 
-        onSelect={() => handleShowOfferingProfile(node)}
-      />;
-    } else {
-      return <VibeEntity entityId={node.id} />;
-    }
-  };
-
-  /**
-   * 8) Logic for AddVenueModal
-   */
-  const handleConfirmAddVenue = (venueName: string) => {
-    if (!currentLocation) {
-      setShowAddVenueModal(false);
-      return;
-    }
-    const [lon, lat] = currentLocation;
-
-    const newNode: MapNode = {
-      id: `Node-${Date.now()}`,
-      lat,
-      lon,
-      label: venueName,
-      details: "User-created venue details.",
-      contact: "mailto:info@usercreated.com",
-      visualType: "Today",
-      type: "Venue",
-      location: "User-created location",
-      pseudonym: "User-created pseudonym",
-      email: "info@usercreated.com",
-      phone: "123-456-7890",
-      tags: ["User-created tag"],
-      loobricates: ["User-created loobricate"],
-      dataType: "userEntry",
-      title: venueName,
-      profilePhoto: undefined,
-      photoUrls: [],
-    };
-
-    setNodes((prev) => [...prev, newNode]);
-    setShowAddVenueModal(false);
-
-    const map = mapInstanceRef.current;
-    if (map) {
-      map.flyTo({ center: [lon, lat], zoom: 14 });
-    }
-  };
-
-  /**
-   * 9) Show venue profile
-   */
-  const handleShowOfferingProfile = async (node: Node) => {
-    if (node.isLoobricate) {
-      // Find the full loobricate data from GlobalState
-      const loobricate = state.connectedLoobricates.find(l => l.id === node.id);
-      if (loobricate) {
-        try {
-          setShowPreviewPopup(false);
-          // Fetch fresh data from the server
-          const response = await fetch(`/api/loobricates/${loobricate.id}`);
-          if (!response.ok) {
-            throw new Error('Failed to fetch Loobricate data');
-          }
-          const freshData = await response.json();
-          
-          // Convert the fresh data to Loobricate type
-          const loobricateData = {
-            id: freshData._id || freshData.id,
-            name: freshData.name,
-            description: freshData.description || '',
-            addressLine1: freshData.addressLine1,
-            city: freshData.city,
-            address: `${freshData.addressLine1}, ${freshData.city || 'Berlin'}`,
-            adminUsername: freshData.adminUsername || '',
-            tags: freshData.tags || [],
-            type: (freshData.type || 'community') as 'community' | 'venue' | 'gear' | 'talent',
-            members: freshData.members || [],
-            admins: freshData.admins || [],
-            email: freshData.email,
-            location: freshData.location,
-            latitude: freshData.latitude,
-            longitude: freshData.longitude,
-            profilePhoto: freshData.profilePhoto,
-            profilePhotoPath: freshData.profilePhotoPath,
-            coverPhoto: freshData.coverPhoto,
-            coverPhotoPath: freshData.coverPhotoPath,
-            dataType: 'loobricate' as const
-          };
-          
-          // If onShowLoobricate is provided, use it to navigate to the LoobricateProfile view
-          if (onShowLoobricate) {
-            onShowLoobricate(loobricateData);
-          } else {
-            // Fallback to the old behavior
-            state.setActiveLoobricate(loobricateData);
-            setShowLoobricateProfile(true);
-          }
-        } catch (error) {
-          console.error('Error fetching Loobricate details:', error);
-          // Fallback to existing data if fetch fails
-          if (onShowLoobricate) {
-            onShowLoobricate(loobricate);
-          } else {
-            state.setActiveLoobricate(loobricate);
-            setShowLoobricateProfile(true);
-          }
-        }
-      }
-    } else {
-      setActiveNode(node);
-      setShowOfferingProfile(true);
-      setShowPreviewPopup(false);
-    }
-  };
-
-  /**
-   * 10) Sidebar toggle
-   */
-  const toggleSidebar = useCallback((active?: boolean) => {
-    setSidebarActive(prev => {
-      const newActive = active !== undefined ? active : !prev;
-      if (newActive) {
-        // Close all modals when opening sidebar
-        setShowPreviewPopup(false);
-        setShowOfferingProfile(false);
-        setShowLoobricateProfile(false);
-        setShowSurveyModal(false);
-      }
-      return newActive;
-    });
-  }, []);
-
-  // Update the recenter button click handler
-  const handleRecenter = () => {
-    if (mapInstanceRef.current && currentLocation) {
-      mapInstanceRef.current.flyTo({
-        center: currentLocation,
-        pitch: 60,
-        bearing: 0,
-        zoom: 18,
-        duration: 1500,
-        essential: true
-      });
-    }
-  };
-
-  // Add this function to show accuracy radius
-  const updateAccuracyCircle = useCallback((map: maplibregl.Map, accuracy: number, position: [number, number]) => {
-    // Implementation of updateAccuracyCircle
-  }, []);
-
-  // Add new function to filter and show PsyDAO trip kits
-  const showPsyDAOTripKits = useCallback(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    // Filter nodes to find PsyDAO trip kits
-    const tripKits = nodes.filter(node => 
-      node.type === 'gear' && 
-      node.loobricates?.includes('PsyDAO') &&
-      (node.title || node.label).includes('Trip Kit')
-    );
-    
-    if (tripKits.length > 0) {
-      // Center map on first trip kit
-      const firstKit = tripKits[0];
-      map.easeTo({
-        center: [firstKit.lon, firstKit.lat],
-        zoom: 14,
-        duration: 1000,
-        essential: true
-      });
-      
-      // Set sidebar filter to show only gear
-      setSidebarActive(true);
-      // Note: You'll need to pass this state to MapSidebar
-      setSelectedType('gear');
-      setSelectedLoobricate('PsyDAO');
-    }
-  }, [nodes, setSidebarActive, setSelectedType, setSelectedLoobricate]);
-
-  // Add handler for survey selection
-  const handleSurveySelect = (survey: any) => {
-    // Here you would typically navigate to the survey or open it in a new tab
-    console.log('Selected survey:', survey);
-    setShowSurveyModal(false);
-  };
-
-  // Add toggle handler
-  const handleBurningManToggle = () => {
-    // If toggling to BRC mode, ensure main map is cleaned up first
-    if (!isBurningManMode) {
-      // Clean up the main map before transitioning
-      destroyMapAndCleanup(mapInstanceRef.current);
-      mapInstanceRef.current = null;
-      
-      // Clear any other map-related state
-      Object.values(markersRef.current).forEach((marker) => {
-        if (marker) marker.remove();
-      });
-      markersRef.current = {};
-      
-      if (userMarkerRef.current) {
-        userMarkerRef.current.remove();
-        userMarkerRef.current = null;
-      }
-      
-      // Force DOM garbage collection by setting innerHTML
-      if (mapContainerRef.current) {
-        mapContainerRef.current.innerHTML = '';
-      }
-      
-      // Store timestamp when map was toggled for coordination
-      (window as any).MAIN_MAP_CLOSED_AT = Date.now();
-    } else {
-      // If toggling back to the main map, ensure Playa map is cleaned up
-      // PlayaMap will handle its own cleanup, but we'll add a short delay
-      // before showing the main map again to give it time to clean up
-      setTimeout(() => {
-        setIsBurningManMode(false);
-      }, 100);
-      return;
-    }
-    
-    // Toggle state after cleanup
-    setIsBurningManMode(prev => !prev);
-  };
-
-  // Add useEffect for isMountedRef
+  // Cleanup on unmount
   useEffect(() => {
     isMountedRef.current = true;
+    
     return () => {
       isMountedRef.current = false;
+      cleanupLeaflet();
     };
   }, []);
+  
+  // Initialize Leaflet icons
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    fixLeafletMarkerIcons();
+  }, []);
+  
+  // Load map data
+  useEffect(() => {
+    setIsMapLoading(true);
+    
+    async function fetchData() {
+      try {
+        const response = await fetch('/api/mapData?mapType=burningman');
+        
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        if (isMountedRef.current) {
+          // Process camp data
+          const campData = data.map((camp: any) => {
+            const lat = typeof camp.latitude === 'string' ? parseFloat(camp.latitude) : camp.latitude;
+            const lng = typeof camp.longitude === 'string' ? parseFloat(camp.longitude) : camp.longitude;
+            
+            return {
+              id: camp.id || camp.uid || `camp-${Math.random().toString(36).substring(2, 9)}`,
+              name: camp.name || 'Unnamed Camp',
+              description: camp.description || 'No description available',
+              latitude: lat || PLAYA_CENTER[0], 
+              longitude: lng || PLAYA_CENTER[1],
+              location_string: camp.location_string || 'Unknown Location',
+              landmark: camp.landmark,
+              playa_location: camp.location || camp.playa_location,
+              uid: camp.uid,
+              year: camp.year || 2024,
+              color: getCampColor(camp),
+              url: camp.url,
+              contact_email: camp.contact_email,
+              hometown: camp.hometown
+            };
+          }).filter((camp: CampMarker) => camp.name && camp.location_string);
+          
+          setCamps(campData);
+          setFilteredCamps(campData);
+          setIsMapLoading(false);
+        }
+      } catch (err) {
+        console.error('Error fetching camp data:', err);
+        if (isMountedRef.current) {
+          setError('Failed to load camp data. Please try again later.');
+          setIsMapLoading(false);
+        }
+      }
+    }
+    
+    // Set a timeout to simulate loading and ensure proper UI feedback
+    const timer = setTimeout(() => {
+      if (isMountedRef.current) {
+        fetchData();
+      }
+    }, 500);
+    
+    return () => clearTimeout(timer);
+  }, []);
+  
+  // Filter camps based on search and filter
+  useEffect(() => {
+    if (!camps.length) return;
+    
+    let filtered = [...camps];
+    
+    // Apply search filter
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      filtered = filtered.filter(camp => 
+        camp.name.toLowerCase().includes(term) || 
+        (camp.description && camp.description.toLowerCase().includes(term)) ||
+        (camp.location_string && camp.location_string.toLowerCase().includes(term)) ||
+        (camp.landmark && camp.landmark.toLowerCase().includes(term))
+      );
+    }
+    
+    // Apply category filter
+    if (filter !== 'all') {
+      if (filter === 'esplanade') {
+        filtered = filtered.filter(camp => 
+          camp.playa_location?.frontage === 'Esplanade' ||
+          camp.location_string.includes('Esplanade')
+        );
+      } else if (filter.startsWith('time')) {
+        filtered = filtered.filter(camp => {
+          const match = camp.location_string.match(/\d+:\d+/);
+          return match !== null;
+        });
+      } else {
+        filtered = filtered.filter(camp => 
+          camp.playa_location?.frontage === filter.toUpperCase() ||
+          camp.location_string.includes(` ${filter.toUpperCase()} `) ||
+          camp.location_string.includes(`${filter.toUpperCase()} &`)
+        );
+      }
+    }
+    
+    setFilteredCamps(filtered);
+  }, [camps, searchTerm, filter]);
+  
+  // Simulate user location at Black Rock City
+  useEffect(() => {
+    // Set default user location at Black Rock City
+    setUserLocation(PLAYA_CENTER);
+  }, []);
+  
+  // Helper function to determine camp marker color based on playa location
+  function getCampColor(camp: any): string {
+    if (!camp.playa_location?.frontage && !camp.location_string) return '#FF5733'; // Default color
+    
+    // Get the frontage/street to determine color
+    const frontage = camp.playa_location?.frontage || '';
+    const locationString = camp.location_string || '';
+    
+    // Simple color mapping based on frontage
+    if (frontage.includes('Esplanade') || locationString.includes('Esplanade')) return '#FFD700'; // Gold for Esplanade
+    if (frontage.includes('A') || locationString.includes(' A ')) return '#FF5733'; // Orange
+    if (frontage.includes('B') || locationString.includes(' B ')) return '#C70039'; // Red
+    if (frontage.includes('C') || locationString.includes(' C ')) return '#900C3F'; // Dark red
+    if (frontage.includes('D') || locationString.includes(' D ')) return '#581845'; // Purple
+    if (frontage.includes('E') || locationString.includes(' E ')) return '#2E86C1'; // Blue
+    if (frontage.includes('F') || locationString.includes(' F ')) return '#17A589'; // Teal
+    if (frontage.includes('G') || locationString.includes(' G ')) return '#28B463'; // Green
+    if (frontage.includes('H') || locationString.includes(' H ')) return '#D4AC0D'; // Yellow
+    if (frontage.includes('I') || locationString.includes(' I ')) return '#E67E22'; // Orange
+    if (frontage.includes('J') || locationString.includes(' J ')) return '#A04000'; // Brown
+    if (frontage.includes('K') || locationString.includes(' K ')) return '#839192'; // Gray
+    if (frontage.includes('L') || locationString.includes(' L ')) return '#2C3E50'; // Dark blue
+    
+    // For numeric streets (time streets)
+    if (/\d:\d+/.test(locationString)) return '#5DADE2'; // Light blue for time streets
+    
+    return '#FF5733'; // Default fallback
+  }
+  
+  // Handle search input
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchTerm(e.target.value);
+  };
 
+  // Handle filter change
+  const handleFilterChange = (newFilter: string) => {
+    setFilter(newFilter);
+  };
+  
+  // Toggle drawer for camp details
+  const toggleDrawer = () => {
+    setDrawerOpen(prev => !prev);
+  };
+  
+  // Handle camp selection
+  const handleCampSelect = (camp: CampMarker) => {
+    setSelectedCamp(camp);
+    setDrawerOpen(true);
+    
+    // Center map on selected camp
+    if (mapRef.current) {
+      mapRef.current.flyTo([camp.latitude, camp.longitude], 16, {
+        animate: true,
+        duration: 0.8
+      });
+    }
+  };
+  
+  // Get location string text for display
+  const getLocationText = (camp: CampMarker) => {
+    if (!camp.playa_location) return camp.location_string;
+    
+    const loc = camp.playa_location;
+    return `${loc.frontage} & ${loc.intersection} ${loc.exact_location ? `(${loc.exact_location})` : ''}`;
+  };
+  
+  // Helper function to create custom marker icons for camps
+  const createCampMarker = useCallback((camp: CampMarker) => {
+    if (typeof window === 'undefined') return null;
+    
+    // Import Leaflet dynamically to avoid SSR issues
+    const L = require('leaflet');
+    
+    // Create color class name
+    const colorClass = camp.color?.replace('#', '') || 'default';
+    
+    // Use a custom icon for camp markers
+    return new L.Icon({
+      iconUrl: '/images/camp-marker.png',
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
+      shadowUrl: '/images/marker-shadow.png',
+      shadowSize: [41, 41],
+      className: `camp-marker camp-marker-${colorClass}`
+    });
+  }, []);
+  
   return (
     <div className="map-container" data-testid="map-container">
-      {/* Toggle button */}
-      <div className="burning-man-toggle-container">
-        <Toggle 
-          enabled={isBurningManMode}
-          label="BRC Mode"
-          onChange={handleBurningManToggle}
-        />
-      </div>
-      
-      {/* Playa Map Button Container with absolute positioning */}
-      <div className="playa-map-button-container">
-        <PlayaMapManager />
-      </div>
-      
-      {/* Conditionally render map based on toggle state */}
-      {isBurningManMode ? (
-        <DynamicPlayaMap 
-          isOpen={true}
-          onClose={() => setIsBurningManMode(false)}
-        />
-      ) : (
-        <>
-          <div ref={mapContainerRef} className="map-layer" />
-
-          <MapOverlay
-            nodes={nodes}
-            overlayActive={sidebarActive}
-            toggleOverlay={toggleSidebar}
-            onNodeSelect={(node) => {
-              const map = mapInstanceRef.current;
+      <div className="playa-map-container" style={{ width: '100%', height: '100%', position: 'relative' }}>
+        {/* Search and Filter UI */}
+        <div className="playa-map-controls">
+          <div className="search-container">
+            <input
+              type="text"
+              placeholder="Search camps..."
+              value={searchTerm}
+              onChange={handleSearchChange}
+              className="search-input"
+            />
+            <div className="filter-buttons">
+              <button 
+                className={`filter-btn ${filter === 'all' ? 'active' : ''}`} 
+                onClick={() => handleFilterChange('all')}
+              >
+                All
+              </button>
+              <button 
+                className={`filter-btn ${filter === 'esplanade' ? 'active' : ''}`} 
+                onClick={() => handleFilterChange('esplanade')}
+              >
+                Esplanade
+              </button>
+              <button 
+                className={`filter-btn ${filter === 'time' ? 'active' : ''}`} 
+                onClick={() => handleFilterChange('time')}
+              >
+                Time Streets
+              </button>
+              {/* Street filter buttons */}
+              {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].map((street) => (
+                <button
+                  key={street}
+                  className={`filter-btn ${filter === street ? 'active' : ''}`}
+                  onClick={() => handleFilterChange(street)}
+                >
+                  {street.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        
+        {/* Loading Overlay */}
+        {isMapLoading && (
+          <div className="loading-overlay">
+            <div className="spinner"></div>
+            <p>Loading Playa Map...</p>
+          </div>
+        )}
+        
+        {/* Error Overlay */}
+        {error && (
+          <div className="error-overlay">
+            <p>{error}</p>
+            <button onClick={() => setError(null)}>Try Again</button>
+          </div>
+        )}
+        
+        {/* Map Container */}
+        {!isMapLoading && !error && (
+          <MapContainer
+            key={`playa-map-${Date.now()}`}
+            center={PLAYA_CENTER}
+            zoom={14}
+            zoomControl={false}
+            style={{ width: '100%', height: '100%' }}
+            ref={(map) => {
               if (map) {
-                selectNode(map, node);
+                mapRef.current = map;
               }
             }}
-            onMoreInfo={handleShowOfferingProfile}
-            selectedType={selectedType}
-            selectedLoobricate={selectedLoobricate}
-          />
-
-          {/* Map Controls */}
-          <div className="map-controls">
-            <div className="tilt-controller">
-              <button
-                className="tilt-button"
-                onClick={() => {
-                  const newPitch = Math.min(mapPitch + 10, 80);
-                  setMapPitch(newPitch);
-                  mapInstanceRef.current?.setPitch(newPitch);
-                }}
-                aria-label="Increase tilt"
-              >
-                ↑
-              </button>
-              <button
-                className="tilt-button"
-                onClick={() => {
-                  const newPitch = Math.max(mapPitch - 10, 0);
-                  setMapPitch(newPitch);
-                  mapInstanceRef.current?.setPitch(newPitch);
-                }}
-                aria-label="Decrease tilt"
-              >
-                ↓
-              </button>
-            </div>
-
-            <button
-              className={`recenter-button ${
-                currentLocation && 
-                mapInstanceRef.current?.getCenter().toString() !== currentLocation.toString()
-                ? 'not-centered' 
-                : ''
-              }`}
-              onClick={handleRecenter}
-              aria-label="Center on my location"
-            >
-              <div className="recenter-icon" />
-            </button>
-          </div>
-
-          {isMapLoading && (
-            <div className="map-loading-overlay">
-              <div className="map-spinner" />
-            </div>
-          )}
-
-          {showPreviewPopup && previewNode && popupPosition && (
-            <div
-              className="small-popup"
-              style={{
-                position: "absolute",
-                top: popupPosition.y,
-                left: popupPosition.x,
-                zIndex: 2000,
-              }}
-            >
-              <div className="small-popup-inner">
-                <button
-                  className="close-popup-btn"
-                  onClick={() => setShowPreviewPopup(false)}
-                  aria-label="Close preview popup"
-                >
-                  ×
-                </button>
-                <div className="sphere-preview">
-                  {previewNode && renderSphereForNode(previewNode)}
-                  <div className="popup-profile-photo">
-                    {(() => {
-                      // Debug log to show available image data
-                      console.log('Preview node image data:', {
-                        profilePhoto: previewNode.profilePhoto,
-                        profilePhotoPath: previewNode.profilePhotoPath,
-                        coverPhotoPath: previewNode.coverPhotoPath,
-                        photoUrls: previewNode.photoUrls
-                      });
-
-                      // Check all possible image sources in priority order
-                      const photoSrc = [
-                        previewNode.profilePhoto, // Full URL if available
-                        previewNode.profilePhotoPath 
-                          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.profilePhotoPath}`
-                          : null,
-                        previewNode.coverPhotoPath 
-                          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${previewNode.coverPhotoPath}`
-                          : null,
-                        ...(previewNode.photoUrls || [])
-                      ].find(url => url?.startsWith('http'));
-
-                      console.log('Resolved photo URL:', photoSrc);
-
-                      return photoSrc ? (
-                        <img 
-                          src={photoSrc} 
-                          alt={`${previewNode.label} profile`}
-                          loading="lazy"
-                          className="profile-photo-img"
-                          onError={(e) => {
-                            console.error("Image load error:", e);
-                            e.currentTarget.style.display = 'none';
-                            e.currentTarget.parentElement?.classList.add("error");
-                          }}
-                          onLoad={() => console.log('Image loaded successfully')}
-                        />
-                      ) : (
-                        <div className="popup-profile-photo-placeholder">
-                          <FaUserCircle />
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-                <div className="popup-title">
-                  <h3>{previewNode.label}</h3>
-                </div>
-                <button
-                  className="more-info-btn"
-                  onClick={() => {
-                    handleShowOfferingProfile(previewNode);
-                    setShowPreviewPopup(false);
-                  }}
-                  aria-label="Show more info"
-                >
-                  More Info
-                </button>
-              </div>
-            </div>
-          )}
-
-          {showOfferingProfile && activeNode && (
-            <OfferingProfile
-              offering={{
-                _id: activeNode.id,
-                title: activeNode.label,
-                description: activeNode.details,
-                offeringType: (activeNode.type.toLowerCase() as 'venue' | 'gear' | 'talent'),
-                createdAt: activeNode.createdAt || new Date().toISOString(),
-                location: activeNode.location ? {
-                  address: activeNode.location,
-                  coordinates: [activeNode.lon, activeNode.lat]
-                } : undefined,
-                pseudonym: activeNode.pseudonym,
-                email: activeNode.email,
-                phone: activeNode.phone,
-                tags: activeNode.tags,
-                images: activeNode.photoUrls || [],
-                contact: {
-                  whatsapp: undefined,
-                  telegram: undefined
+          >
+            {/* Zoom Controls */}
+            <ZoomControl position="bottomright" />
+            
+            {/* Map Image Overlay */}
+            <ImageOverlay
+              url={mapImageUrl}
+              bounds={imageBounds}
+              opacity={1}
+              eventHandlers={{
+                load: () => setImageLoaded(true),
+                error: () => {
+                  // If primary image fails, try fallback
+                  console.log("Primary image failed, trying fallback");
+                  setImageFailed(true);
                 }
               }}
-              onClose={() => setShowOfferingProfile(false)}
             />
-          )}
-
-          {showLoobricateProfile && state.activeLoobricate && (
-            <div className="modal-overlay visible">
-              <LoobricateProfile
-                loobricate={state.activeLoobricate}
-                onClose={() => {
-                  setShowLoobricateProfile(false);
-                  state.setActiveLoobricate(null);
+            
+            {/* Fallback if image failed */}
+            {imageFailed && (
+              <ImageOverlay
+                url={fallbackMapImageUrl}
+                bounds={imageBounds}
+                opacity={1}
+                eventHandlers={{
+                  load: () => {
+                    console.log("Fallback image loaded successfully");
+                    setImageLoaded(true);
+                    setImageFailed(false);
+                  },
+                  error: () => {
+                    console.log("Fallback image also failed");
+                    setImageFailed(true);
+                  }
                 }}
               />
+            )}
+            
+            {/* Canvas fallback if both images fail */}
+            {imageFailed && <FallbackPlayaMap />}
+            
+            {/* Camp Markers */}
+            {filteredCamps.map((camp) => (
+              <Marker
+                key={`camp-${camp.id}`}
+                position={[camp.latitude, camp.longitude]}
+                icon={createCampMarker(camp)}
+                eventHandlers={{
+                  click: () => handleCampSelect(camp)
+                }}
+              >
+                <Popup>
+                  <div className="camp-popup">
+                    <h3>{camp.name}</h3>
+                    {camp.location_string && (
+                      <p className="location">{getLocationText(camp)}</p>
+                    )}
+                    {camp.description && (
+                      <p className="description">{camp.description}</p>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
+            
+            {/* User Location Marker */}
+            {userLocation && (
+              <Marker
+                position={userLocation}
+                icon={
+                  new (require('leaflet')).Icon({
+                    iconUrl: '/images/user-marker.png',
+                    iconSize: [25, 25],
+                    iconAnchor: [12, 12],
+                    popupAnchor: [0, -10],
+                    className: 'user-marker-icon'
+                  })
+                }
+              >
+                <Popup>You are here</Popup>
+              </Marker>
+            )}
+          </MapContainer>
+        )}
+        
+        {/* Camp Details Drawer */}
+        {selectedCamp && (
+          <div className={`camp-drawer ${drawerOpen ? 'open' : ''}`}>
+            <button className="close-drawer" onClick={toggleDrawer}>×</button>
+            <div className="camp-details">
+              <h2>{selectedCamp.name}</h2>
+              {selectedCamp.location_string && (
+                <p className="location"><strong>Location:</strong> {getLocationText(selectedCamp)}</p>
+              )}
+              {selectedCamp.description && (
+                <div className="description">
+                  <h3>About</h3>
+                  <p>{selectedCamp.description}</p>
+                </div>
+              )}
+              {selectedCamp.url && (
+                <div className="camp-links">
+                  <a href={selectedCamp.url} target="_blank" rel="noopener noreferrer">
+                    Visit Camp Website
+                  </a>
+                </div>
+              )}
             </div>
-          )}
-
-          {showAddVenueModal && (
-            <AddVenueModal
-              onClose={() => setShowAddVenueModal(false)}
-              onConfirm={handleConfirmAddVenue}
-            />
-          )}
-
-          <LoobCache
-            currentLocation={currentLocation}
-            onLoobFound={(amount) => {
-              // Show celebration animation
-              // Update user's LOOB balance
-              console.log(`Found ${amount} LOOB!`);
-            }}
-          />
-
-          <SurveyModal
-            isOpen={showSurveyModal}
-            onClose={() => setShowSurveyModal(false)}
-            onSelect={handleSurveySelect}
-            surveys={availableSurveys}
-          />
-        </>
-      )}
+          </div>
+        )}
+        
+        {/* Styles */}
+        <style jsx>{`
+          .playa-map-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+          }
+          
+          .playa-map-controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+          }
+          
+          .search-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+          }
+          
+          .filter-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+          }
+          
+          .filter-btn {
+            background: #eee;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 14px;
+          }
+          
+          .filter-btn.active {
+            background: #007bff;
+            color: white;
+          }
+          
+          .loading-overlay, .error-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+          }
+          
+          .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #007bff;
+            animation: spin 1s linear infinite;
+            margin-bottom: 10px;
+          }
+          
+          .camp-drawer {
+            position: absolute;
+            bottom: -100%;
+            left: 0;
+            right: 0;
+            height: 50%; 
+            background: white;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+            transition: bottom 0.3s ease;
+            z-index: 1001;
+            padding: 20px;
+            overflow-y: auto;
+            border-top-left-radius: 15px;
+            border-top-right-radius: 15px;
+          }
+          
+          .camp-drawer.open {
+            bottom: 0;
+          }
+          
+          .close-drawer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+          }
+          
+          .camp-details h2 {
+            margin-top: 0;
+            margin-bottom: 10px;
+          }
+          
+          .camp-popup {
+            min-width: 200px;
+          }
+          
+          .camp-popup h3 {
+            margin-top: 0;
+            margin-bottom: 5px;
+          }
+          
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        `}</style>
+      </div>
     </div>
   );
 };

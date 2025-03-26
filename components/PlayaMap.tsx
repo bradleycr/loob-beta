@@ -255,6 +255,50 @@ const DEFAULT_ZOOM = 14;
 // For testing purposes, set to true to always use fallback map
 const USE_FALLBACK_FOR_TESTING = false;
 
+// Create a separate FixedMapImage component to handle image loading logic
+const FixedMapImage = ({ 
+  primary, 
+  fallback, 
+  bounds, 
+  onLoad, 
+  onFail 
+}: { 
+  primary: string; 
+  fallback: string; 
+  bounds: LatLngBoundsExpression; 
+  onLoad: () => void; 
+  onFail: () => void;
+}) => {
+  const [currentImage, setCurrentImage] = useState<string>(primary);
+  const [hasTriedFallback, setHasTriedFallback] = useState<boolean>(false);
+  
+  const handleError = () => {
+    if (!hasTriedFallback) {
+      console.log("Primary image failed, trying fallback");
+      setCurrentImage(fallback);
+      setHasTriedFallback(true);
+    } else {
+      console.log("Fallback image also failed");
+      onFail();
+    }
+  };
+  
+  return (
+    <ImageOverlay
+      url={currentImage}
+      bounds={bounds}
+      opacity={1}
+      eventHandlers={{
+        load: () => {
+          console.log(`${hasTriedFallback ? "Fallback" : "Primary"} image loaded successfully`);
+          onLoad();
+        },
+        error: handleError
+      }}
+    />
+  );
+};
+
 export const PlayaMap: React.FC<PlayaMapProps> = ({ 
   isOpen,
   onClose,
@@ -293,6 +337,9 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
   // Path to the playa map image - using the new PNG
   const mapImageUrl = '/images/playa_map.png';
 
+  // Add backup image URL
+  const fallbackMapImageUrl = '/images/playa_map_fallback.png';
+
   // Cleanup hook - runs on unmount
   useEffect(() => {
     return () => {
@@ -303,45 +350,6 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
       }
     };
   }, []);
-
-  // Image loading effect
-  useEffect(() => {
-    if (!isOpen || typeof window === 'undefined') return;
-    
-    const img = new Image();
-    img.onload = () => {
-      // Check if the image has actual dimensions
-      if (isMounted.current && img.width > 100 && img.height > 100) {
-        setImageLoaded(true);
-        setImageFailed(false);
-        setIsLoading(false);
-      } else {
-        // Image is too small to be valid
-        setImageFailed(true);
-        console.warn("Playa map image is too small to be valid. Using fallback.");
-        setIsLoading(false);
-      }
-    };
-    img.onerror = () => {
-      if (isMounted.current) {
-        setImageFailed(true);
-        console.warn("Failed to load the playa map image. Using fallback.");
-        setIsLoading(false);
-      }
-    };
-    img.src = mapImageUrl;
-    
-    // Set a timeout to detect very slow loading images
-    const timeout = setTimeout(() => {
-      if (isMounted.current && !imageLoaded) {
-        setImageFailed(true);
-        setIsLoading(false);
-        console.warn("Playa map image loading timed out. Using fallback.");
-      }
-    }, 5000);
-    
-    return () => clearTimeout(timeout);
-  }, [isOpen, mapImageUrl, imageLoaded]);
 
   // Fix Leaflet marker icons when component mounts
   useEffect(() => {
@@ -354,6 +362,23 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
       isMounted.current = false;
     };
   }, [isOpen, isInitialized]);
+  
+  // Simple image loading effect to show loading state
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    
+    // Set loading initially
+    setIsLoading(true);
+    
+    // Simulate image loading check
+    const timer = setTimeout(() => {
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
+    }, 2000);
+    
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   // Get user's geolocation
   useEffect(() => {
@@ -369,18 +394,19 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
           return;
         }
         
+        // Set default location immediately to avoid waiting
+        setUserLocation(PLAYA_CENTER);
+        
         watchId = navigator.geolocation.watchPosition(
           (position) => {
             if (isMounted.current) {
               setUserLocation([position.coords.latitude, position.coords.longitude]);
             }
           },
-          (error) => {
-            console.error("Geolocation error:", error);
-            // Set default location at the center of Burning Man playa
+          (_error) => {
+            // Silently handle the error - don't log to console
             if (isMounted.current && !userLocation) {
               setUserLocation(PLAYA_CENTER);
-              console.log("Using default Burning Man playa location");
             }
           },
           {
@@ -390,11 +416,9 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
           }
         );
       } catch (e) {
-        console.error("Error starting geolocation watch:", e);
-        // Set default location at the center of Burning Man playa
+        // Silently handle the error - don't log to console
         if (isMounted.current) {
           setUserLocation(PLAYA_CENTER);
-          console.log("Using default Burning Man playa location due to error");
         }
       }
     };
@@ -704,7 +728,6 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
           ref={(map) => {
             if (map) {
               mapRef.current = map;
-              // Log map creation
               console.log('PlayaMap created', map);
               
               // Add handlers to detect when map is removed
@@ -727,16 +750,18 @@ export const PlayaMap: React.FC<PlayaMapProps> = ({
           </div>
           
           {/* Map Image Overlay */}
-          {imageLoaded && imageBounds && (
-            <ImageOverlay
-              url={mapImageUrl}
+          {imageBounds && (
+            <FixedMapImage
+              primary={mapImageUrl}
+              fallback={fallbackMapImageUrl}
               bounds={imageBounds}
-              opacity={1}
+              onLoad={() => setImageLoaded(true)}
+              onFail={() => setImageFailed(true)}
             />
           )}
           
           {/* Fallback if image not loaded */}
-          {!imageLoaded && <FallbackPlayaMap />}
+          {imageFailed && <FallbackPlayaMap />}
           
           {/* Camp Markers */}
           {markedCamps.map((camp) => (
