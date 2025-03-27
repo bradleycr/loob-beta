@@ -71,12 +71,23 @@ export async function GET(req: Request) {
       }, { status: 400 });
     }
 
-    // Return success with the UID
-    return NextResponse.json({
-      success: true,
-      uid: omiUid,
-      message: 'Omi UID received'
-    });
+    // Return HTML that will redirect to our browser link page
+    return new NextResponse(
+      `<!DOCTYPE html>
+      <html>
+        <head>
+          <meta http-equiv="refresh" content="0;url=/omi-browser-link?uid=${omiUid}">
+        </head>
+        <body>
+          <p>Redirecting to Loob account linking...</p>
+        </body>
+      </html>`,
+      {
+        headers: {
+          'Content-Type': 'text/html',
+        },
+      }
+    );
   } catch (error) {
     console.error('Error handling Omi auth:', error);
     return NextResponse.json(
