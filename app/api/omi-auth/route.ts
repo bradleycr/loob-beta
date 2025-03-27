@@ -11,38 +11,17 @@ const pendingTokens = new Map<string, {
 }>();
 
 /**
- * Generate a new authentication token for linking an Omi account
+ * Link Omi account to Loob account
  */
 export async function POST(req: Request) {
   try {
-    const { userId } = await req.json();
+    const { userId, omiUid } = await req.json();
     
-    if (!userId) {
+    if (!userId || !omiUid) {
       return NextResponse.json({ 
         success: false, 
-        message: 'User ID is required' 
+        message: 'User ID and Omi UID are required' 
       }, { status: 400 });
-    }
-
-    // Special case for testing
-    if (userId === 'test-user-id' && process.env.NODE_ENV === 'development') {
-      const token = uuidv4();
-      const createdAt = new Date();
-      const expiresAt = new Date(createdAt.getTime() + 10 * 60 * 1000); // 10 minutes expiry
-
-      // Store token in memory
-      pendingTokens.set(token, {
-        userId,
-        createdAt,
-        expiresAt
-      });
-
-      return NextResponse.json({
-        success: true,
-        token,
-        expiresAt,
-        userId
-      });
     }
 
     // Verify user exists
@@ -59,72 +38,12 @@ export async function POST(req: Request) {
       }, { status: 404 });
     }
 
-    // Generate a new token
-    const token = uuidv4();
-    const createdAt = new Date();
-    const expiresAt = new Date(createdAt.getTime() + 10 * 60 * 1000); // 10 minutes expiry
-
-    // Store token in memory
-    pendingTokens.set(token, {
-      userId,
-      createdAt,
-      expiresAt
-    });
-
-    // Return token and expiry information
-    return NextResponse.json({
-      success: true,
-      token,
-      expiresAt,
-      userId
-    });
-  } catch (error) {
-    console.error('Error generating Omi auth token:', error);
-    return NextResponse.json(
-      { 
-        success: false,
-        message: 'Failed to generate authentication token' 
-      },
-      { status: 500 }
-    );
-  }
-}
-
-/**
- * Verify a token and link Omi account to Loob account
- */
-export async function GET(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const omiUid = searchParams.get('uid'); // Omi will append this automatically
-    
-    if (!omiUid) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Omi UID is required' 
-      }, { status: 400 });
-    }
-
-    // Get the user's document
-    const usersCollection = await astraDb.collection("usersandloobricates");
-    const user = await usersCollection.findOne({ 
-      _id: omiUid,
-      dataType: 'userAccount'
-    });
-
-    if (!user) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'User not found' 
-      }, { status: 404 });
-    }
-
     // Add the Omi UID to the user's document
     const omiDevices = user.omiDevices || [];
     if (!omiDevices.includes(omiUid)) {
       omiDevices.push(omiUid);
       await usersCollection.updateOne(
-        { _id: omiUid },
+        { _id: userId },
         { $set: { omiDevices } }
       );
     }
@@ -139,7 +58,53 @@ export async function GET(req: Request) {
     return NextResponse.json(
       { 
         success: false,
-        error: 'Failed to link account' 
+        message: 'Failed to link account' 
+      },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Check if an Omi UID is already linked to a Loob account
+ */
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const omiUid = searchParams.get('uid');
+    
+    if (!omiUid) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Omi UID is required' 
+      }, { status: 400 });
+    }
+
+    // Get the user's document
+    const usersCollection = await astraDb.collection("usersandloobricates");
+    const user = await usersCollection.findOne({ 
+      "dataType": "userAccount",
+      "omiDevices": { $contains: omiUid }
+    });
+
+    if (!user) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'No Loob account found for this Omi device' 
+      }, { status: 404 });
+    }
+
+    // Return success
+    return NextResponse.json({
+      success: true,
+      message: 'Omi account is already linked to a Loob account'
+    });
+  } catch (error) {
+    console.error('Error checking Omi account link:', error);
+    return NextResponse.json(
+      { 
+        success: false,
+        error: 'Failed to check account link' 
       },
       { status: 500 }
     );

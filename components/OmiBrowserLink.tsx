@@ -1,0 +1,155 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useGlobalState } from './GlobalStateContext';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useSearchParams } from 'next/navigation';
+import { LoginScreen } from './LoginScreen';
+
+interface OmiBrowserLinkProps {
+  onSuccess?: () => void;
+}
+
+export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
+  const { user, isAuthenticated } = useGlobalState();
+  const searchParams = useSearchParams();
+  const omiUid = searchParams.get('uid');
+  const [isLinking, setIsLinking] = useState(false);
+  const [linkSuccess, setLinkSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Function to link Omi account
+  const linkOmiAccount = async () => {
+    if (!user?.userId || !omiUid) {
+      setError('Missing required information');
+      return;
+    }
+
+    setIsLinking(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/omi-auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          userId: user.userId,
+          omiUid 
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to link account');
+      }
+
+      setLinkSuccess(true);
+      if (onSuccess) {
+        onSuccess();
+      }
+    } catch (error) {
+      console.error('Error linking account:', error);
+      setError(error instanceof Error ? error.message : 'Failed to link account');
+    } finally {
+      setIsLinking(false);
+    }
+  };
+
+  // Show login screen if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
+        <LoginScreen />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black p-4">
+      <div className="max-w-md w-full space-y-8">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold text-white mb-2">Link Your Omi Account</h2>
+          <p className="text-gray-400">Connect your Omi memories to your Loob account</p>
+        </div>
+
+        <AnimatePresence>
+          {!linkSuccess ? (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="bg-gray-800 rounded-lg p-6 shadow-xl"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-center space-x-2 text-gray-400">
+                  <span className="text-sm">Omi UID:</span>
+                  <span className="font-mono text-sm">{omiUid}</span>
+                </div>
+
+                {error && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-red-500 text-sm text-center"
+                  >
+                    {error}
+                  </motion.div>
+                )}
+
+                <button
+                  onClick={linkOmiAccount}
+                  disabled={isLinking}
+                  className={`w-full py-3 px-4 rounded-lg text-white font-medium
+                    ${isLinking 
+                      ? 'bg-blue-600 cursor-not-allowed' 
+                      : 'bg-blue-500 hover:bg-blue-600'
+                    } transition-colors duration-200`}
+                >
+                  {isLinking ? 'Linking...' : 'Link Account'}
+                </button>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              className="bg-green-800/20 rounded-lg p-6 shadow-xl border border-green-500/20"
+            >
+              <div className="text-center space-y-4">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 200 }}
+                  className="w-16 h-16 mx-auto bg-green-500 rounded-full flex items-center justify-center"
+                >
+                  <svg
+                    className="w-8 h-8 text-white"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                </motion.div>
+                <h3 className="text-xl font-bold text-green-400">Successfully Linked!</h3>
+                <p className="text-gray-400">
+                  Your Omi account is now connected to your Loob account.
+                  Your memories will be automatically synced.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}; 

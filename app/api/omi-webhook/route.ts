@@ -53,79 +53,37 @@ export async function POST(req: Request) {
     // Check for transcript segments and combine them into a single text
     let fullTranscript = "";
     let hasSpeakerInfo = false;
-    
-    if (memoryData.transcript_segments && Array.isArray(memoryData.transcript_segments) && memoryData.transcript_segments.length > 0) {
-      // Format the transcript with speaker information if available
-      const formattedSegments = memoryData.transcript_segments.map((segment: any) => {
-        if (segment.speaker && segment.text) {
-          hasSpeakerInfo = true;
-          const speakerLabel = segment.is_user ? "You" : `Speaker ${segment.speakerId || segment.speaker.replace('SPEAKER_', '')}`;
-          return `${speakerLabel}: ${segment.text}`;
-        }
-        return segment.text || "";
-      });
-      
-      fullTranscript = formattedSegments.join("\n\n");
-    }
-    
-    // If no transcript, check if there's structured data we can use
-    if (!fullTranscript && memoryData.structured) {
-      const structuredParts = [];
-      
-      if (memoryData.structured.title) {
-        structuredParts.push(`Title: ${memoryData.structured.title}`);
-      }
-      
-      if (memoryData.structured.overview) {
-        structuredParts.push(`Overview: ${memoryData.structured.overview}`);
-      }
-      
-      if (memoryData.structured.action_items && memoryData.structured.action_items.length > 0) {
-        structuredParts.push("Action Items:");
-        memoryData.structured.action_items.forEach((item: any, index: number) => {
-          structuredParts.push(`  ${index + 1}. ${item.description}`);
-        });
-      }
-      
-      fullTranscript = structuredParts.join("\n\n");
+
+    if (memoryData.transcript_segments && Array.isArray(memoryData.transcript_segments)) {
+      fullTranscript = memoryData.transcript_segments
+        .map((segment: any) => {
+          if (segment.speaker) {
+            hasSpeakerInfo = true;
+            return `${segment.speaker}: ${segment.text}`;
+          }
+          return segment.text;
+        })
+        .join("\n");
     }
 
-    if (!fullTranscript) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'No transcript or structured content found in memory data'
-      }, { status: 400 });
-    }
-
-    // For test user ID, we still log
-    if (userId === 'test-user-id') {
-      console.log(`TEST MODE: Received Omi webhook data for test-user-id`);
-      console.log('Memory content:', fullTranscript.substring(0, 100) + '...');
-    }
-
-    // Generate embedding for semantic search
-    console.log("Generating embedding for Omi memory...");
+    // Get embedding for the transcript
     const embeddingResponse = await openai.embeddings.create({
-      model: "text-embedding-ada-002",
+      model: "text-embedding-3-small",
       input: fullTranscript,
     });
 
-    // Initialize analysis object 
-    // Use structured data if available, otherwise use OpenAI for analysis
-    let analysis = {
-      title: memoryData.structured?.title || "Omi Memory",
-      topics: [],
+    // Analyze the content
+    const analysis = {
+      title: "Omi Memory",
       mood: null,
-      actionItems: []
+      topics: [],
+      actionItems: [],
+      sentiment: null,
+      emoji: "💭"
     };
-    
-    // If we have structured data with action items, use those instead of generating them
-    if (memoryData.structured?.action_items && memoryData.structured.action_items.length > 0) {
-      analysis.actionItems = memoryData.structured.action_items.map((item: any) => item.description);
-    }
-    
-    // If we don't have a title or need to extract topics, use OpenAI analysis
-    if (!memoryData.structured?.title || !memoryData.structured?.category) {
+
+    // Only analyze if we have content
+    if (fullTranscript.trim()) {
       console.log("Analyzing Omi memory content...");
       const analysisCompletion = await openai.chat.completions.create({
         model: "gpt-3.5-turbo",
@@ -158,59 +116,17 @@ export async function POST(req: Request) {
       // Extract and parse the JSON from the completion
       const analysisText = analysisCompletion.choices[0].message.content || '{}';
       try {
-        // Try to parse the JSON response
-        const jsonMatch = analysisText.match(/({[\s\S]*})/);
-        if (jsonMatch) {
-          const aiAnalysis = JSON.parse(jsonMatch[0]);
-          
-          // Only override the title if we don't have one from structured data
-          if (!analysis.title || analysis.title === "Omi Memory") {
-            analysis.title = aiAnalysis.title;
-          }
-          
-          analysis.topics = aiAnalysis.topics || [];
-          analysis.mood = aiAnalysis.mood || null;
-          
-          // Combine AI-generated action items with structured ones
-          if (aiAnalysis.actionItems && aiAnalysis.actionItems.length > 0) {
-            // Filter out duplicates
-            const newActionItems = aiAnalysis.actionItems.filter(
-              (item: string) => !analysis.actionItems.includes(item)
-            );
-            analysis.actionItems = [...analysis.actionItems, ...newActionItems];
-          }
-        }
-      } catch (error) {
-        console.error("Error parsing analysis JSON:", error);
-        // We already have fallback values in the analysis object
+        const parsedAnalysis = JSON.parse(analysisText);
+        Object.assign(analysis, parsedAnalysis);
+      } catch (e) {
+        console.error('Error parsing analysis:', e);
       }
-    } else if (memoryData.structured?.category) {
-      // If we have a category, add it as a topic
-      analysis.topics = [memoryData.structured.category];
     }
 
-    // Create memory document for storage
+    // Get the messages collection
     const messagesCollection = await astraDb.collection("messages");
     
-    // Check for duplicate content based on content and userId
-    const existingMemory = await messagesCollection.findOne({ 
-      userId,
-      content: fullTranscript,
-      type: "omi_memory"
-    });
-
-    if (existingMemory) {
-      console.log("Duplicate Omi memory detected. Skipping save.");
-      return NextResponse.json({ 
-        success: true,
-        messageId: existingMemory._id,
-        duplicate: true
-      });
-    }
-    
-    // Extract emoji if available
-    const displayEmoji = memoryData.structured?.emoji || null;
-    
+    // Create the message document
     const messageDocument = {
       _id: uuidv4(),
       userId, // Use the associated Loob user ID
@@ -228,7 +144,7 @@ export async function POST(req: Request) {
         topics: analysis.topics || [],
         actionItems: analysis.actionItems || [],
         sentiment: null,
-        emoji: displayEmoji
+        emoji: analysis.emoji
       },
       metadata: {
         source: "omi",
@@ -252,7 +168,7 @@ export async function POST(req: Request) {
 
     // Save to database
     await messagesCollection.insertOne(messageDocument);
-    console.log(`Saved universal Omi memory to DB (userId: ${userId})`);
+    console.log(`Saved Omi memory to DB (userId: ${userId})`);
     
     return NextResponse.json({ 
       success: true,
