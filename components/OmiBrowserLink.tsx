@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { LoginScreen } from './LoginScreen';
 
 interface OmiBrowserLinkProps {
@@ -15,6 +15,7 @@ const STORED_OMI_UID_KEY = 'pendingOmiUid';
 export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const { user, isAuthenticated } = useGlobalState();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const urlOmiUid = searchParams.get('uid');
   const [isLinking, setIsLinking] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
@@ -84,16 +85,26 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     }
   };
 
+  // Effect to handle authentication state changes
+  useEffect(() => {
+    if (isAuthenticated && user?.userId) {
+      // Small delay to ensure state is fully updated
+      const timer = setTimeout(() => {
+        const storedUid = getEffectiveUid();
+        if (storedUid) {
+          linkOmiAccount();
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthenticated, user?.userId]);
+
   // Show login screen if not authenticated
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
         <LoginScreen onComplete={() => {
-          // After login, automatically trigger the linking process if we have a UID
-          const storedUid = getEffectiveUid();
-          if (storedUid) {
-            linkOmiAccount();
-          }
+          // The effect above will handle the linking after authentication
         }} />
       </div>
     );
