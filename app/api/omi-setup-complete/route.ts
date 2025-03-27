@@ -3,20 +3,64 @@ import { astraDb } from '../../../lib/astraDB';
 
 /**
  * This endpoint signals to the Omi app that the setup process is complete.
- * It returns a simple JSON response with a success message.
+ * It returns a simple JSON response with setup completion status as required by Omi API.
  */
 export async function GET(request: NextRequest) {
-  return NextResponse.json({ 
-    success: true, 
-    message: 'Omi account successfully linked with Loob.'
-  }, { 
-    status: 200,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-    } 
-  });
+  try {
+    const { searchParams } = new URL(request.url);
+    const omiUid = searchParams.get('uid');
+    
+    if (!omiUid) {
+      // If no UID provided, return setup not completed
+      return NextResponse.json(
+        { is_setup_completed: false },
+        { 
+          status: 200,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+          } 
+        }
+      );
+    }
+
+    // Get the user's document
+    const usersCollection = await astraDb.collection("usersandloobricates");
+    
+    // Check if any user has this omiUid
+    const user = await usersCollection.findOne({ 
+      omiUid: omiUid,
+      dataType: 'userAccount'
+    });
+
+    // Return setup completion status in the format Omi expects
+    return NextResponse.json(
+      { is_setup_completed: !!user },
+      { 
+        status: 200,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        } 
+      }
+    );
+  } catch (error) {
+    console.error('Error checking Omi setup status:', error);
+    // Even on error, return a valid response to Omi
+    return NextResponse.json(
+      { is_setup_completed: false },
+      { 
+        status: 200,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        } 
+      }
+    );
+  }
 }
 
 // Handle OPTIONS request for CORS preflight
