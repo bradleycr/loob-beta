@@ -245,6 +245,9 @@ export const GlobalStateProvider: React.FC<{
   const lastProcessedStateRef = useRef<string>('');
   const isDev = process.env.NODE_ENV === 'development';
 
+  // Create a ref outside of useEffect
+  const prevStateRef = useRef<string | null>(null);
+
   // Add development-specific debug logging
   useEffect(() => {
     if (isDev) {
@@ -611,9 +614,6 @@ export const GlobalStateProvider: React.FC<{
 
   // Add a special effect to sync with authState when user logs in
   useEffect(() => {
-    // Use refs to track previous state for comparison
-    const prevStateRef = useRef<string | null>(null);
-    
     const syncAuthState = () => {
       try {
         const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
