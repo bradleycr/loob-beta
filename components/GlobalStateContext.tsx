@@ -226,8 +226,8 @@ export const GlobalStateProvider: React.FC<{
   initialState?: Partial<GlobalState>;
 }> = ({ children, initialState }) => {
   const [sessionId, setSessionIdState] = useState<string | null>(initialState?.sessionId ?? null);
-  const [isInitialized, setIsInitialized] = useState(!!initialState);
-  const [isLoading, setIsLoading] = useState(!initialState);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecordingState] = useState(initialState?.isRecording ?? false);
   const [userState, setUserStateData] = useState<User>({
     userId: initialState?.userId ?? '',
@@ -244,9 +244,101 @@ export const GlobalStateProvider: React.FC<{
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
   const lastProcessedStateRef = useRef<string>('');
   const isDev = process.env.NODE_ENV === 'development';
+  const initializationAttemptedRef = useRef(false);
 
   // Create a ref outside of useEffect
   const prevStateRef = useRef<string | null>(null);
+
+  // Modify the initialization effect to be non-blocking
+  useEffect(() => {
+    // Skip if we've already attempted initialization
+    if (initializationAttemptedRef.current) {
+      return;
+    }
+    
+    initializationAttemptedRef.current = true;
+    
+    if (initialState) {
+      if (isDev) {
+        console.log('[GlobalStateContext] Using provided initialState');
+      }
+      setIsInitialized(true);
+      return;
+    }
+
+    const initializeState = async () => {
+      if (isDev) {
+        console.log('[GlobalStateContext] Starting lazy initialization');
+      }
+
+      try {
+        // Check for stored state but don't block rendering
+        const storedState = localStorage.getItem('userState');
+        const isLoggedIn = localStorage.getItem('isLoggedIn');
+        
+        if (storedState && isLoggedIn === 'true') {
+          try {
+            const parsedState = JSON.parse(storedState) as Partial<User>;
+            if (isDev) {
+              console.log('[GlobalStateContext] Found stored state:', {
+                userId: parsedState?.userId,
+                isAnonymous: parsedState?.isAnonymous,
+                hasActiveCompanion: !!parsedState?.activeCompanion
+              });
+            }
+            
+            if (parsedState?.userId) {
+              // Update state with stored values
+              setUserStateData(prev => ({
+                ...prev,
+                ...parsedState as User,
+                isAnonymous: false
+              }));
+              
+              // Fetch additional data in the background
+              fetch(`/api/users/${parsedState.userId}/data`)
+                .then(response => {
+                  if (response.ok) {
+                    return response.json();
+                  }
+                  throw new Error(`API error: ${response.status}`);
+                })
+                .then(data => {
+                  if (data.user) {
+                    if (isDev) {
+                      console.log('[GlobalStateContext] Background update with fresh data:', {
+                        userId: data.user.userId,
+                        hasActiveCompanion: !!data.user.activeCompanion
+                      });
+                    }
+                    setUserStateData(prev => ({
+                      ...prev,
+                      ...data.user,
+                      isAnonymous: false
+                    }));
+                  }
+                })
+                .catch(error => {
+                  console.error('[GlobalStateContext] Background fetch error:', error);
+                });
+            }
+          } catch (e) {
+            console.error('[GlobalStateContext] Failed to parse stored state:', e);
+          }
+        }
+      } catch (error) {
+        console.error('[GlobalStateContext] Error during lazy initialization:', error);
+      } finally {
+        if (isDev) {
+          console.log('[GlobalStateContext] Lazy initialization complete');
+        }
+        setIsInitialized(true);
+      }
+    };
+
+    // Start initialization but don't wait for it
+    initializeState();
+  }, [initialState, isDev]);
 
   // Add development-specific debug logging
   useEffect(() => {
@@ -332,102 +424,6 @@ export const GlobalStateProvider: React.FC<{
       clearInterval(syncInterval);
     };
   }, [isDev]);
-
-  // Modify the initialization effect
-  useEffect(() => {
-    if (initialState) {
-      if (isDev) {
-        console.log('[GlobalStateContext] Using provided initialState');
-      }
-      setIsInitialized(true);
-      setIsLoading(false);
-      return;
-    }
-
-    const initializeState = async () => {
-      if (isDev) {
-        console.log('[GlobalStateContext] Starting initialization');
-      }
-      setIsLoading(true);
-
-      try {
-        const storedState = localStorage.getItem('userState');
-        const isLoggedIn = localStorage.getItem('isLoggedIn');
-        let parsedState: Partial<User> | null = null;
-
-        if (storedState && isLoggedIn === 'true') {
-          try {
-            parsedState = JSON.parse(storedState) as Partial<User>;
-            if (isDev) {
-              console.log('[GlobalStateContext] Found stored state:', {
-              userId: parsedState?.userId,
-                isAnonymous: parsedState?.isAnonymous,
-                hasActiveCompanion: !!parsedState?.activeCompanion
-            });
-            }
-          } catch (e) {
-            console.error('[GlobalStateContext] Failed to parse stored state:', e);
-            parsedState = null;
-          }
-          
-          if (parsedState?.userId) {
-            try {
-              // Simplified logic: user is anonymous only if not logged in
-              const isAnonymous = !isLoggedIn;
-              
-              // Update state with proper error handling
-              setUserStateData(prev => {
-                const newState = {
-                  ...prev,
-                  ...parsedState as User,
-                  isAnonymous
-                };
-                if (isDev) {
-                  console.log('[GlobalStateContext] Setting initial state:', {
-                    userId: newState.userId,
-                    hasActiveCompanion: !!newState.activeCompanion,
-                    isLoggedIn
-                  });
-                }
-                return newState;
-              });
-
-              // Fetch fresh data if we have a userId
-              const response = await fetch(`/api/users/${parsedState.userId}/data`);
-              if (response.ok) {
-                const data = await response.json();
-                if (data.user) {
-                  if (isDev) {
-                    console.log('[GlobalStateContext] Updating with fresh data:', {
-                      userId: data.user.userId,
-                      hasActiveCompanion: !!data.user.activeCompanion
-                    });
-                  setUserStateData(prev => ({
-                    ...prev,
-                      ...data.user,
-                      isAnonymous: !isLoggedIn
-                    }));
-                  }
-                }
-              }
-            } catch (error) {
-              console.error('[GlobalStateContext] Error updating user state:', error);
-            }
-          }
-        }
-      } catch (error) {
-        console.error('[GlobalStateContext] Error initializing state:', error);
-      } finally {
-        if (isDev) {
-          console.log('[GlobalStateContext] Initialization complete');
-        }
-        setIsInitialized(true);
-        setIsLoading(false);
-      }
-    };
-
-    initializeState();
-  }, [initialState, isDev]);
 
   // Modify the state persistence effect
   useEffect(() => {
@@ -853,9 +849,10 @@ export const GlobalStateProvider: React.FC<{
     setUser: setUserState
   };
 
+  // IMPORTANT: Always render children, regardless of loading state
   return (
     <GlobalStateContext.Provider value={value}>
-      {!isLoading ? children : null}
+      {children}
     </GlobalStateContext.Provider>
   );
 };
