@@ -3,6 +3,7 @@ import { Inter, Space_Grotesk, Comfortaa } from "next/font/google";
 import './globals.css';
 import { ClientLayout } from '../components/ClientLayout';
 import { GlobalStateProvider } from '../components/GlobalStateContext';
+import { AuthInitializer } from '../components/AuthInitializer';
 
 // Font setup
 const inter = Inter({ subsets: ['latin'] });
@@ -77,9 +78,11 @@ export default function RootLayout({
       </head>
       <body className={`bg-background-primary text-text-primary min-h-screen h-screen flex flex-col overflow-hidden antialiased ${inter.className}`}>
         <GlobalStateProvider>
-          <ClientLayout>
-            {children}
-          </ClientLayout>
+          <AuthInitializer>
+            <ClientLayout>
+              {children}
+            </ClientLayout>
+          </AuthInitializer>
         </GlobalStateProvider>
       </body>
     </html>
