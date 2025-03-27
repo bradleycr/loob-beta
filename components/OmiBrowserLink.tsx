@@ -89,6 +89,8 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   // Handle login directly
   const handleLogin = async (username: string, password: string) => {
     setIsProcessingLogin(true);
+    setError(null);
+    
     try {
       const result = await login({
         pseudonym: username,
@@ -104,7 +106,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       // After successful login, try to link the account
       const storedUid = getEffectiveUid();
       if (storedUid) {
-        linkOmiAccount();
+        await linkOmiAccount();
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -119,9 +121,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
         <LoginScreen 
-          onComplete={async (username: string, password: string) => {
-            await handleLogin(username, password);
-          }}
+          onComplete={handleLogin}
           isProcessing={isProcessingLogin}
         />
       </div>

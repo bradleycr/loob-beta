@@ -13,8 +13,9 @@ import { SignUpScreen } from './SignUpScreen';
 let instanceCounter = 0;
 
 export const LoginScreen: React.FC<{ 
-  onComplete?: () => void 
-}> = ({ onComplete }) => {
+  onComplete?: (username: string, password: string) => void,
+  isProcessing?: boolean
+}> = ({ onComplete, isProcessing }) => {
   // Create a unique instance ID for debugging
   const instanceId = useRef(`login-${++instanceCounter}`);
   console.log(`[LoginScreen ${instanceId.current}] Initializing`);
@@ -39,14 +40,20 @@ export const LoginScreen: React.FC<{
     console.log(`[LoginScreen ${instanceId.current}] Attempting login for: ${username}`);
     
     // Don't proceed if already loading or in transition
-    if (isLoading || isProcessingLogin) {
+    if (isLoading || isProcessingLogin || isProcessing) {
       return;
     }
     
     setIsProcessingLogin(true);
     
     try {
-      // Perform login operation
+      // If onComplete is provided, use it directly
+      if (onComplete) {
+        onComplete(username, password);
+        return;
+      }
+
+      // Otherwise use the useAuth hook
       const result = await login({
         pseudonym: username,
         password: password,
@@ -58,11 +65,7 @@ export const LoginScreen: React.FC<{
         return; // Exit early, error will be displayed via loginError
       }
       
-      // Just call completion callback directly without creating an overlay
       setIsProcessingLogin(false);
-      if (onComplete) {
-        onComplete();
-      }
     } catch (error) {
       setIsProcessingLogin(false);
     }
