@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useGlobalState } from './GlobalStateContext';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { LoginScreen } from './LoginScreen';
 
@@ -23,7 +22,8 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const [manualUid, setManualUid] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
   const [isProcessingLogin, setIsProcessingLogin] = useState(false);
-  const [isLoginComplete, setIsLoginComplete] = useState(false);
+  const [loginAttempted, setLoginAttempted] = useState(false);
+  const [loginStartTime, setLoginStartTime] = useState<number | null>(null);
 
   // Store UID when it's available in URL
   useEffect(() => {
@@ -32,10 +32,26 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     }
   }, [urlOmiUid]);
 
-  // Effect to handle successful login
+  // Safety timeout to prevent infinite login processing
   useEffect(() => {
-    // Check if login is complete and user data is loaded
-    if (isLoginComplete && isAuthenticated && user?.userId) {
+    if (isProcessingLogin && loginStartTime) {
+      const timeoutId = setTimeout(() => {
+        // If login has been processing for more than 10 seconds, reset the state
+        if (Date.now() - loginStartTime > 10000) {
+          console.warn('Login process timed out after 10 seconds');
+          setIsProcessingLogin(false);
+          setError('Login timed out. Please try again.');
+        }
+      }, 10000);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isProcessingLogin, loginStartTime]);
+
+  // Effect to attempt linking after successful authentication
+  useEffect(() => {
+    if (loginAttempted && isAuthenticated && user?.userId) {
+      console.log('User authenticated, attempting to link account');
       const storedUid = getEffectiveUid();
       if (storedUid) {
         // Use a slight delay to ensure state is fully updated
@@ -45,7 +61,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
         return () => clearTimeout(timer);
       }
     }
-  }, [isLoginComplete, isAuthenticated, user?.userId]);
+  }, [loginAttempted, isAuthenticated, user?.userId]);
 
   // Get the effective UID to use (from URL, localStorage, or manual input)
   const getEffectiveUid = () => {
@@ -63,6 +79,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       return;
     }
 
+    console.log(`Linking account for user ${user.userId} with Omi UID ${uidToUse}`);
     setIsLinking(true);
     setError(null);
 
@@ -84,6 +101,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
         throw new Error(data.error || 'Failed to link account');
       }
 
+      console.log('Account linked successfully');
       // Clear stored UID on success
       localStorage.removeItem(STORED_OMI_UID_KEY);
       setLinkSuccess(true);
@@ -107,6 +125,8 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     if (isProcessingLogin) return;
     
     setIsProcessingLogin(true);
+    setLoginStartTime(Date.now());
+    setLoginAttempted(true);
     setError(null);
     
     try {
@@ -120,18 +140,27 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       if (!result.success) {
         setError('Login failed. Please try again.');
         console.error('Login failed:', result);
+        setLoginAttempted(false);
         return;
       }
       
-      console.log('Login successful, setting loginComplete state');
-      // Mark login as complete to trigger the effect
-      setIsLoginComplete(true);
+      console.log('Login successful');
       
     } catch (error) {
       console.error('Login error:', error);
       setError('Login failed. Please try again.');
+      setLoginAttempted(false);
     } finally {
       setIsProcessingLogin(false);
+    }
+  };
+
+  // Handle manual link attempt
+  const handleManualLinkAttempt = () => {
+    if (isAuthenticated && user?.userId) {
+      linkOmiAccount();
+    } else {
+      setError('Please log in first to link your account');
     }
   };
 
@@ -158,6 +187,11 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
         <div className="text-center">
           <h2 className="text-3xl font-bold text-white mb-2">Link Your Omi Account</h2>
           <p className="text-gray-400">Connect your Omi memories to your Loob account</p>
+          {user && (
+            <p className="text-green-400 text-sm mt-2">
+              Logged in as: {user.pseudonym}
+            </p>
+          )}
         </div>
 
         {!linkSuccess ? (
@@ -207,7 +241,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
               )}
 
               <button
-                onClick={linkOmiAccount}
+                onClick={handleManualLinkAttempt}
                 disabled={isLinking}
                 className={`w-full py-3 px-4 rounded-lg text-white font-medium
                   ${isLinking 

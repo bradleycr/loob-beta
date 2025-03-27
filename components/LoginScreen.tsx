@@ -30,12 +30,29 @@ export const LoginScreen: React.FC<{
   const [isProcessingLogin, setIsProcessingLogin] = useState(false);
   const [showSignUp, setShowSignUp] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [loginStartTime, setLoginStartTime] = useState<number | null>(null);
 
   // Initial setup
   useEffect(() => {
     console.log(`[LoginScreen ${instanceId.current}] Initial setup, phase: ${phase}`);
     setMounted(true);
   }, [phase]);
+
+  // Safety timeout to prevent infinite login processing
+  useEffect(() => {
+    if ((isProcessingLogin || isProcessing) && loginStartTime) {
+      const timeoutId = setTimeout(() => {
+        // If login has been processing for more than 10 seconds, reset the state
+        if (Date.now() - loginStartTime > 10000) {
+          console.warn('Login process timed out after 10 seconds');
+          setIsProcessingLogin(false); // Only reset our local state
+          setLocalError('Login timed out. Please try again.');
+        }
+      }, 10000);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isProcessingLogin, isProcessing, loginStartTime]);
 
   const handleLogin = async () => {
     console.log(`[LoginScreen ${instanceId.current}] Attempting login for: ${username}`);
@@ -52,6 +69,7 @@ export const LoginScreen: React.FC<{
     }
     
     setIsProcessingLogin(true);
+    setLoginStartTime(Date.now());
     setLocalError(null);
     
     try {
@@ -92,7 +110,7 @@ export const LoginScreen: React.FC<{
   };
 
   const handleSignUp = () => {
-    if (isProcessing) return;
+    if (isProcessing || isProcessingLogin) return;
     
     console.log(`[LoginScreen ${instanceId.current}] Switching to sign-up view`);
     setShowSignUp(true);
@@ -210,7 +228,7 @@ export const LoginScreen: React.FC<{
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="pseudonymInput"
-              disabled={isLoading || isProcessingLogin}
+              disabled={isLoading || isProcessingLogin || isProcessing}
               style={{ marginBottom: '0.85rem' }}
             />
             <input
@@ -219,7 +237,7 @@ export const LoginScreen: React.FC<{
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pseudonymInput"
-              disabled={isLoading || isProcessingLogin}
+              disabled={isLoading || isProcessingLogin || isProcessing}
               style={{ marginBottom: '1.25rem' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -227,19 +245,23 @@ export const LoginScreen: React.FC<{
                 }
               }}
             />
-            {localError && <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>{localError}</p>}
+            {(localError || loginError) && (
+              <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>
+                {localError || loginError}
+              </p>
+            )}
             <button
               className="actionButton"
               onClick={handleLogin}
-              disabled={isLoading || isProcessingLogin}
+              disabled={isLoading || isProcessingLogin || isProcessing}
               style={{ marginBottom: '0.85rem' }}
             >
-              {isLoading || isProcessingLogin ? "Logging in..." : "Log In"}
+              {isLoading || isProcessingLogin || isProcessing ? "Logging in..." : "Log In"}
             </button>
             <button
               className="actionButton secondary"
               onClick={handleStayAnonymous}
-              disabled={isLoading || isProcessingLogin}
+              disabled={isLoading || isProcessingLogin || isProcessing}
               style={{ marginBottom: '1.75rem' }}
             >
               Stay Anonymous
