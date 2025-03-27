@@ -17,6 +17,7 @@ import { EditEntryModal } from './EditEntryModal';
 import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
 import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
+import { SendOmiUpdate } from './SendOmiUpdate';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -113,6 +114,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
+
+  // Add this new state for the SendOmiUpdate modal
+  const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
 
   const { error, isLoading, handleError } = useErrorHandler(async () => {
     const response = await fetch('/api/entries');
@@ -898,6 +902,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               <p className="text-xs text-gray-400">
                 Connect Omi to store pod memories in your Memory Bank.
               </p>
+              
+              <button 
+                onClick={() => setShowOmiUpdateModal(true)}
+                disabled={!user.omiUid}
+                className={`mt-3 w-full py-2 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 ${!user.omiUid ? 'bg-gray-700/50 text-gray-400 cursor-not-allowed' : 'bg-pink-700 hover:bg-pink-600 text-white'}`}
+              >
+                <span>📢</span> Send Update to Omi
+              </button>
             </div>
           </section>
         </div>
@@ -945,6 +957,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           onClose={handleModalClose}
           isAdmin={selectedLoobricate.admins?.includes(user.userId || '')}
           onUpdate={handleLoobricateUpdate}
+        />
+      )}
+
+      {showOmiUpdateModal && (
+        <SendOmiUpdate
+          isOpen={showOmiUpdateModal}
+          onClose={() => setShowOmiUpdateModal(false)}
         />
       )}
     </div>

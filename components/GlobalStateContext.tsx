@@ -57,11 +57,12 @@ export interface User {
   email: string;
   phone: string;
   isAnonymous: boolean;
-  connectedLoobricates: Loobricate[];
-  activeCompanion: Companion | null;
+  connectedLoobricates: (Loobricate | string)[];
+  activeCompanion: string | null;
   activeLoobricate: Loobricate | null;
   hasChosenCompanion: boolean;
-  discoveredCompanions: Companion[];
+  discoveredCompanions: string[];
+  omiUid?: string;
 }
 
 export interface GlobalState extends User {
@@ -241,6 +242,7 @@ export const GlobalStateProvider: React.FC<{
     activeLoobricate: initialState?.activeLoobricate ?? null,
     hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
     discoveredCompanions: initialState?.discoveredCompanions ?? [],
+    omiUid: initialState?.omiUid ?? undefined,
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
   const lastProcessedStateRef = useRef<string>('');
@@ -403,6 +405,7 @@ export const GlobalStateProvider: React.FC<{
       activeLoobricate: null,
       hasChosenCompanion: false,
       discoveredCompanions: [],
+      omiUid: undefined,
     });
     
     if (isDev) {
@@ -425,34 +428,44 @@ export const GlobalStateProvider: React.FC<{
   };
 
   const setActiveCompanion = async (companion: Companion | null) => {
-    // Update local state immediately
+    // If the companion is null, just update the state
+    if (!companion) {
+      setUserStateData(prev => ({
+        ...prev,
+        activeCompanion: null,
+        hasChosenCompanion: false
+      }));
+      return;
+    }
+
+    // Otherwise, extract the ID and update the state
     setUserStateData(prev => ({
       ...prev,
-      activeCompanion: companion,
-      hasChosenCompanion: !!companion
+      activeCompanion: companion.id, // Store the ID instead of the full companion object
+      hasChosenCompanion: true
     }));
 
-    // If we have a userId, persist to server
+    // If the user is logged in, update the preference in the backend
     if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX) && !userState.isAnonymous) {
       try {
-        // Make API request in the background
-        fetch(`/api/users/${userState.userId}/companions`, {
+        const response = await fetch('/api/user-preferences', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            activeCompanion: companion,
-            hasChosenCompanion: !!companion,
-            discoveredCompanions: companion ? 
-              [...new Set([...(userState.discoveredCompanions || []), companion.id])] : 
-              userState.discoveredCompanions || []
-          })
-        }).catch(error => {
-          console.error('[GlobalStateContext] Error persisting companion data:', error);
+            userId: userState.userId,
+            preferences: {
+              activeCompanion: companion.id // Only send the ID to the backend
+            }
+          }),
         });
+
+        if (!response.ok) {
+          console.error('Failed to update companion preference:', await response.text());
+        }
       } catch (error) {
-        console.error('[GlobalStateContext] Error setting up companion request:', error);
+        console.error('Error updating companion preference:', error);
       }
     }
   };
