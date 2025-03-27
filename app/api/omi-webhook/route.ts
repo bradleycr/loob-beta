@@ -6,10 +6,6 @@ import { v4 as uuidv4 } from "uuid";
 // Initialize OpenAI
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// Default user ID to use for storing memories without a specific user
-const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";
-const UNIVERSAL_POD_MEMORY = true; // Flag to indicate that pod memories are universal
-
 /**
  * Webhook endpoint for Omi memory creation
  * This endpoint receives memory objects from Omi devices and stores them
@@ -17,14 +13,7 @@ const UNIVERSAL_POD_MEMORY = true; // Flag to indicate that pod memories are uni
  */
 export async function POST(req: Request) {
   try {
-    // Get the user ID from the query parameter (optional)
-    const { searchParams } = new URL(req.url);
-    
-    // Check for uid parameter (new Omi format) or fallback to userId (old format)
-    const requestUserId = searchParams.get('uid') || searchParams.get('userId');
-    const userId = DEFAULT_USER_ID;
-
-    // Parse the JSON body
+    // Parse the JSON body first
     const memoryData = await req.json();
     
     // Basic validation for the new Omi format
@@ -34,6 +23,32 @@ export async function POST(req: Request) {
         message: 'Invalid memory data: missing required fields'
       }, { status: 400 });
     }
+
+    // Get Omi device ID from the memory payload
+    const omiDeviceId = memoryData.device_id || memoryData.deviceId;
+    
+    if (!omiDeviceId) {
+      return NextResponse.json({ 
+        success: false, 
+        message: 'Omi device ID is required in the memory payload' 
+      }, { status: 400 });
+    }
+
+    // Look up the associated Loob user ID from the usersandloobricates collection
+    const usersCollection = await astraDb.collection("usersandloobricates");
+    const user = await usersCollection.findOne({ 
+      "dataType": "userAccount",
+      "omiDevices": { $contains: omiDeviceId }
+    });
+
+    if (!user) {
+      return NextResponse.json({ 
+        success: false, 
+        message: 'No Loob account found for this Omi device' 
+      }, { status: 404 });
+    }
+
+    const userId = user._id;
 
     // Check for transcript segments and combine them into a single text
     let fullTranscript = "";
@@ -83,7 +98,7 @@ export async function POST(req: Request) {
     }
 
     // For test user ID, we still log
-    if (requestUserId === 'test-user-id') {
+    if (userId === 'test-user-id') {
       console.log(`TEST MODE: Received Omi webhook data for test-user-id`);
       console.log('Memory content:', fullTranscript.substring(0, 100) + '...');
     }
@@ -198,14 +213,14 @@ export async function POST(req: Request) {
     
     const messageDocument = {
       _id: uuidv4(),
-      userId,
-      sessionId: userId, // Keep for backward compatibility
+      userId, // Use the associated Loob user ID
+      sessionId: userId,
       role: "user",
       content: fullTranscript,
       length: fullTranscript.length,
       createdAt: new Date(memoryData.created_at).toISOString(),
       type: "omi_memory", 
-      pseudonym: hasSpeakerInfo ? "Conversation" : "Omi User", // Use "Conversation" for multi-speaker content
+      pseudonym: hasSpeakerInfo ? "Conversation" : "Omi User",
       $vector: embeddingResponse.data[0].embedding,
       analysis: {
         title: analysis.title || "Omi Memory",
@@ -219,10 +234,10 @@ export async function POST(req: Request) {
         source: "omi",
         version: "1.0",
         hasEmbedding: true,
-        universalPodMemory: UNIVERSAL_POD_MEMORY,
-        linkedToUser: requestUserId || null,
-        formatVersion: "v2", // Mark as using the new Omi format
+        linkedToUser: userId,
+        formatVersion: "v2",
         hasSpeakers: hasSpeakerInfo,
+        omiDeviceId, // Store the Omi device ID
         originalData: {
           id: memoryData.id,
           created_at: memoryData.created_at,
@@ -267,21 +282,22 @@ export async function GET() {
     usage: {
       method: "POST",
       url: webhookUrl,
-      body: "Omi memory object",
+      body: "Omi memory object with device_id field",
       contentType: "application/json"
     },
     setup: {
-      description: "Simple Webhook URL for Omi Integration",
+      description: "Webhook URL for Omi Integration",
       instructions: [
-        "Use the following URL in the Omi app settings:",
-        `${webhookUrl}`,
-        "All memories will be stored and accessible in the Memory Bank."
+        "1. First, link your Omi account to your Loob account using the Omi Account Link feature",
+        "2. Use the following URL in the Omi app settings:",
+        webhookUrl,
+        "3. Include your device_id in each memory payload",
+        "4. All memories will be stored and accessible in your Memory Bank"
       ]
     },
     testing: {
       status: "Active",
-      defaultUserId: DEFAULT_USER_ID,
-      note: "During testing, all memories are stored for the default user."
+      note: "During testing, use 'test-device-id' as the device_id in the payload"
     },
     exampleRequest: {
       url: webhookUrl,
@@ -290,6 +306,7 @@ export async function GET() {
         "Content-Type": "application/json"
       },
       body: {
+        "device_id": "example-device-id",
         "id": "example-memory-id",
         "created_at": "2023-04-01T12:00:00Z",
         "started_at": "2023-04-01T11:55:00Z",

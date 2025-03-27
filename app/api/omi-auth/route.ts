@@ -96,46 +96,50 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const token = searchParams.get('token');
+    const omiUid = searchParams.get('uid'); // Omi will append this automatically
     
-    if (!token) {
+    if (!omiUid) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Token is required' 
+        error: 'Omi UID is required' 
       }, { status: 400 });
     }
 
-    // Check if token exists and is valid
-    const tokenData = pendingTokens.get(token);
-    if (!tokenData) {
+    // Get the user's document
+    const usersCollection = await astraDb.collection("usersandloobricates");
+    const user = await usersCollection.findOne({ 
+      _id: omiUid,
+      dataType: 'userAccount'
+    });
+
+    if (!user) {
       return NextResponse.json({ 
         success: false, 
-        error: 'Invalid or expired token' 
-      }, { status: 401 });
+        error: 'User not found' 
+      }, { status: 404 });
     }
 
-    // Check if token is expired
-    if (new Date() > tokenData.expiresAt) {
-      pendingTokens.delete(token);
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Token has expired' 
-      }, { status: 401 });
+    // Add the Omi UID to the user's document
+    const omiDevices = user.omiDevices || [];
+    if (!omiDevices.includes(omiUid)) {
+      omiDevices.push(omiUid);
+      await usersCollection.updateOne(
+        { _id: omiUid },
+        { $set: { omiDevices } }
+      );
     }
 
-    // Token is valid, return the user ID
-    // In a real implementation, this would be used by the Omi app to link accounts
+    // Return success
     return NextResponse.json({
       success: true,
-      userId: tokenData.userId,
       message: 'Account successfully linked'
     });
   } catch (error) {
-    console.error('Error verifying Omi auth token:', error);
+    console.error('Error linking Omi account:', error);
     return NextResponse.json(
       { 
         success: false,
-        error: 'Failed to verify token' 
+        error: 'Failed to link account' 
       },
       { status: 500 }
     );

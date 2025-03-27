@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import QRCode from 'react-qr-code';
 
@@ -9,18 +9,55 @@ interface OmiAccountLinkProps {
   onSuccess?: () => void;
 }
 
-export const OmiAccountLink: React.FC<OmiAccountLinkProps> = ({ onClose, onSuccess }) => {
-  const { userId } = useGlobalState();
+export const OmiAccountLink = ({ onClose }: OmiAccountLinkProps) => {
+  const [qrCode, setQrCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { user } = useGlobalState();
+  const [linkSuccess, setLinkSuccess] = useState(false);
+
+  const generateLinkToken = async () => {
+    try {
+      const response = await fetch('/api/omi-auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user?.userId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate link token');
+      }
+
+      const data = await response.json();
+      const token = data.token;
+      
+      // Create the auth URL with the production URL
+      const authUrl = `https://www.loob.club/api/omi-auth?token=${token}`;
+      
+      // Generate QR code
+      const qr = await QRCode.toDataURL(authUrl);
+      setQrCode(qr);
+    } catch (err) {
+      setError('Failed to generate link token');
+      console.error('Error generating link token:', err);
+    }
+  };
+
+  useEffect(() => {
+    generateLinkToken();
+  }, []);
+
   const [token, setToken] = useState('');
   const [qrUrl, setQrUrl] = useState('');
   const [expiresAt, setExpiresAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [linkSuccess, setLinkSuccess] = useState(false);
 
   // Generate a new token for linking
   const generateToken = async () => {
-    if (!userId) {
+    if (!user?.userId) {
       setError('You must be logged in to link your Omi account');
       return;
     }
@@ -34,7 +71,7 @@ export const OmiAccountLink: React.FC<OmiAccountLinkProps> = ({ onClose, onSucce
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId: user.userId }),
       });
 
       const data = await response.json();
@@ -123,57 +160,28 @@ export const OmiAccountLink: React.FC<OmiAccountLinkProps> = ({ onClose, onSucce
                 </svg>
               </div>
               <h3 className="text-xl font-semibold text-green-400 mb-2">Account Linked Successfully!</h3>
-              <p className="text-gray-400">Your Omi device is now connected to your Loob account.</p>
-            </div>
-          ) : qrUrl ? (
-            <div className="text-center">
-              <p className="text-gray-300 mb-4">
-                Scan this QR code with your Omi app to link your accounts
-              </p>
-              
-              <div className="bg-white p-4 rounded-lg inline-block mb-4">
-                <QRCode value={qrUrl} size={200} />
-              </div>
-              
-              <p className="text-sm text-gray-400 mb-6">
-                Code expires in: <span className="text-yellow-400">{formatTimeRemaining()}</span>
-              </p>
-              
-              <div className="flex flex-col space-y-4">
-                <p className="text-gray-300 text-sm">
-                  Or copy this URL and open it in your Omi app:
-                </p>
-                <div className="flex">
-                  <input 
-                    type="text" 
-                    value={qrUrl} 
-                    readOnly 
-                    className="flex-1 px-3 py-2 bg-gray-800 rounded-l-lg text-sm text-gray-300"
-                  />
-                  <button 
-                    onClick={() => {
-                      navigator.clipboard.writeText(qrUrl);
-                    }}
-                    className="bg-gray-700 text-gray-300 px-3 py-2 rounded-r-lg hover:bg-gray-600 transition-colors"
-                  >
-                    Copy
-                  </button>
-                </div>
-                
-                {/* For the demo, add a button to simulate successful linking */}
-                <button
-                  onClick={handleSuccess}
-                  className="mt-4 bg-purple-600 hover:bg-purple-500 text-white py-2 px-4 rounded-lg transition-colors"
-                >
-                  Simulate Successful Link
-                </button>
-              </div>
+              <p className="text-gray-400">Your Omi account is now connected to your Loob account.</p>
             </div>
           ) : (
             <div className="text-center py-8">
               <p className="text-gray-300 mb-6">
-                Connect your Omi device to your Loob account to view and manage your memories in one place.
+                To link your Omi account:
               </p>
+              
+              <ol className="text-left space-y-4 mb-8">
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-sm mr-2">1</span>
+                  <span className="text-gray-300">Open the Omi app on your phone</span>
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-sm mr-2">2</span>
+                  <span className="text-gray-300">Go to Settings and find the Loob integration</span>
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-sm mr-2">3</span>
+                  <span className="text-gray-300">Click "Link Account" and follow the prompts</span>
+                </li>
+              </ol>
               
               {error && (
                 <div className="bg-red-900/30 border border-red-800 text-red-300 px-4 py-3 rounded-lg mb-6">
@@ -181,12 +189,12 @@ export const OmiAccountLink: React.FC<OmiAccountLinkProps> = ({ onClose, onSucce
                 </div>
               )}
               
+              {/* For the demo, add a button to simulate successful linking */}
               <button
-                onClick={generateToken}
-                disabled={loading}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white py-2 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={handleSuccess}
+                className="mt-4 bg-purple-600 hover:bg-purple-500 text-white py-2 px-4 rounded-lg transition-colors"
               >
-                {loading ? 'Generating...' : 'Generate Connection Code'}
+                Simulate Successful Link
               </button>
             </div>
           )}

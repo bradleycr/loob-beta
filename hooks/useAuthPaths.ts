@@ -9,7 +9,10 @@ const PUBLIC_PATHS = [
   '/api',
   '/_next',
   '/favicon.ico',
-  '/admin/login'
+  '/admin/login',
+  '/api/omi-auth',
+  '/api/omi-webhook',
+  '/api/omi-setup-complete'
 ];
 
 // Debug counter to track hook instances
