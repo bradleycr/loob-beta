@@ -328,7 +328,7 @@ export const GlobalStateProvider: React.FC<{
       }
       clearInterval(syncInterval);
     };
-  }, [isDev, userState]);
+  }, [isDev]);
 
   // Modify the initialization effect
   useEffect(() => {
@@ -399,12 +399,12 @@ export const GlobalStateProvider: React.FC<{
                       userId: data.user.userId,
                       hasActiveCompanion: !!data.user.activeCompanion
                     });
+                  setUserStateData(prev => ({
+                    ...prev,
+                      ...data.user,
+                      isAnonymous: !isLoggedIn
+                    }));
                   }
-                setUserStateData(prev => ({
-                  ...prev,
-                    ...data.user,
-                    isAnonymous: !isLoggedIn
-                  }));
                 }
               }
             } catch (error) {
@@ -565,9 +565,12 @@ export const GlobalStateProvider: React.FC<{
             });
           }
           
-          // Only update if the state is different
-          const currentStateString = JSON.stringify(userState);
-          if (currentStateString !== storedState) {
+          // Only update if the state is different - use deep comparison instead of JSON stringify
+          const isDifferent = parsedState.userId !== userState.userId ||
+                              parsedState.isAnonymous !== userState.isAnonymous ||
+                              !!parsedState.activeCompanion !== !!userState.activeCompanion;
+                              
+          if (isDifferent) {
             if (isDev) {
               console.log('[GlobalStateContext] Updating state from localStorage');
             }
@@ -604,14 +607,25 @@ export const GlobalStateProvider: React.FC<{
       }
       clearInterval(syncInterval);
     };
-  }, [isDev, userState]);
+  }, [isDev]); // Remove userState from dependencies to prevent infinite loop
 
   // Add a special effect to sync with authState when user logs in
   useEffect(() => {
+    // Use refs to track previous state for comparison
+    const prevStateRef = useRef<string | null>(null);
+    
     const syncAuthState = () => {
       try {
         const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
         const storedState = localStorage.getItem('userState');
+        
+        // Skip if nothing has changed since last sync
+        if (storedState === prevStateRef.current) {
+          return;
+        }
+        
+        // Update the previous state ref
+        prevStateRef.current = storedState;
         
         if (storedState && isLoggedIn) {
           try {
@@ -648,14 +662,15 @@ export const GlobalStateProvider: React.FC<{
     // Initial sync
     syncAuthState();
     
-    // Set up interval for periodic checks
-    const syncInterval = setInterval(syncAuthState, 2000);
+    // Set up interval for periodic checks, but less frequent to prevent loops
+    const syncInterval = setInterval(syncAuthState, 5000);
     
     // Listen for storage events to catch changes from other tabs
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'isLoggedIn' || e.key === 'userState') {
         console.log('[GlobalStateContext] Storage change detected:', e.key);
-        syncAuthState();
+        // Add a small delay to prevent rapid consecutive updates
+        setTimeout(syncAuthState, 100);
       }
     };
     
