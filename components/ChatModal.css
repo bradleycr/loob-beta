@@ -38,7 +38,7 @@ html, body {
   --background-unified: #1a1b27; /* New unified background color */
   --border-primary: #3a3a3a;
   --gradient-primary: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
-  --gradient-user: linear-gradient(-45deg, #ffd1ff, #fad0c4, #ff9a9e, #ffb88c);
+  --gradient-user: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
   --shadow-primary: 0px 6px 16px 0px #00000050, 0px 4px 14px 0px #00000040, 0px 8px 10px 0px #00000030;
   --border-radius-default: 4px;
   --padding-default: 0.5rem;
@@ -146,15 +146,13 @@ html, body {
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
-  margin-bottom: 0.25rem; 
   -webkit-overscroll-behavior: none;
   touch-action: pan-y;
   outline: none;
   will-change: scroll-position;
   height: 100%;
-  /* Removed mask gradients for more unified appearance */
   padding: 1rem 0;
-  margin-bottom: 60px; /* Space for input on mobile */
+  margin-bottom: 1rem; /* Reduced space for input */
 }
 
 .chat-messages {
@@ -224,17 +222,19 @@ html, body {
 }
 
 .talk-bubble.user {
-  background: var(--gradient-user);
+  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
   border-bottom-left-radius: 10px;
   border-bottom-right-radius: 0;
   float: right;
   color: #1a1a1a;
   font-weight: 500;
+  /* Remove the animation for a more minimal look */
+  animation: none;
 }
 
 /* Input and Controls */
 .chatbot-input-container {
-  position: fixed;
+  position: sticky;
   bottom: 0;
   left: 0;
   right: 0;
@@ -244,6 +244,8 @@ html, body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: auto; /* Pushes the container to the bottom */
+  width: 100%;
 }
 
 @media (min-width: 768px) {
@@ -366,34 +368,54 @@ body.in-chat-view {
 
 /* Specific mobile optimizations */
 @media (max-width: 768px) {
-  .chatbot-section {
-    padding: 0.25rem 0.5rem 1rem; /* Further reduce padding */
-    height: 100%;
-    max-height: 100%;
-    margin: 0;
-    background-color: transparent; /* Remove background on mobile */
-    box-shadow: none; /* Remove shadow on mobile */
-    border-radius: 0; /* Full-width on mobile */
-    position: fixed; /* Fix position on mobile */
+  .chat-modal-container {
+    position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    overscroll-behavior: none; /* Prevent scroll chaining */
-    touch-action: pan-y; /* Only allow vertical scrolling */
+    height: 100%;
+    /* Use custom variable for height with keyboard open */
+    height: calc(var(--visible-height, 100vh));
+    padding: 0;
+    background-color: var(--background-unified); /* Consistent background */
+  }
+  
+  .chatbot-section {
+    height: 100%;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+    background-color: var(--background-unified); /* Consistent background */
+    /* Ensure the section doesn't extend beyond the visible viewport */
+    max-height: calc(var(--visible-height, 100vh));
+  }
+  
+  /* Center the audio recorder on desktop */
+  .audio-recorder-wrapper {
     display: flex;
-    flex-direction: column;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+  }
+  
+  /* Position the input container properly on desktop */
+  .chatbot-input-container {
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    margin: 0 0.5rem;
+    z-index: 50;
+    background-color: var(--background-unified); /* Match main background */
+    backdrop-filter: blur(8px);
   }
   
   /* Improved chat message spacing on mobile */
   .native-scroll-container {
-    margin-top: 0.25rem; /* Reduce top margin */
-    position: absolute; /* Fix position to prevent scrolling */
-    left: 0;
-    right: 0;
-    top: 3.5rem; /* Account for header */
-    bottom: 9rem; /* Account for input area, prompt suggestions and buttons */
-    height: auto; /* Let the position determine height */
+    margin-bottom: 0.5rem;
+    padding-bottom: 1rem;
+    max-height: calc(100vh - 160px); /* Account for header, input, and bottom controls */
   }
   
   /* Position prompt suggestions at the bottom */
@@ -750,7 +772,7 @@ body.in-chat-view {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* Add animation for the gradients */
+/* Animation for the gradients */
 .gradient-button, .send-button, .audio-recorder-button, .audio-recorder-mobile {
   background-size: 400% 400%;
   animation: gradient-shift 15s ease infinite;
@@ -773,13 +795,27 @@ body.in-chat-view {
   }
 }
 
+/* Animation for the gradients - but exclude user message bubbles */
+.gradient-button, .send-button, .audio-recorder-button, .audio-recorder-mobile {
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+}
+
+/* Reset the user message bubble animation since we already set it to none */
+/* .talk-bubble.user {
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+} */
+
 /* Improved mobile controls wrapper to ensure proper positioning without visual separation */
 .mobile-controls-wrapper {
-  position: relative;
+  position: sticky;
+  bottom: 0;
   z-index: 20;
   padding-top: 0.5rem;
-  border-top: none; /* Removed border to eliminate visual separation */
-  background-color: var(--background-unified); /* Match the unified background */
+  padding-bottom: env(safe-area-inset-bottom, 0.5rem);
+  border-top: none;
+  background-color: var(--background-unified);
   margin-top: auto;
   width: 100%;
   display: flex;
@@ -791,118 +827,48 @@ body.in-chat-view {
 @media (min-width: 769px) {
   .mobile-controls-wrapper {
     padding-bottom: 1rem;
-    background-color: transparent; /* Make it blend with parent background */
-  }
-  
-  /* Center the audio recorder on desktop */
-  .audio-recorder-wrapper {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 0.75rem;
-  }
-  
-  /* Ensure prompt suggestions are properly aligned */
-  .prompt-suggestions-row {
-    margin-bottom: 0.75rem;
-  }
-  
-  /* Position the input container properly on desktop */
-  .chatbot-input-container {
+    background-color: transparent;
     position: relative;
-    bottom: auto;
-    left: auto;
-    right: auto;
-    margin: 0 auto;
-    max-width: 95%;
-    width: 100%;
-    background-color: transparent; /* Blend with parent */
-    box-shadow: none; /* Remove shadow for unified appearance */
   }
 }
 
-/* Mobile specific styles */
+/* Mobile-specific adjustments for the native scroll container */
 @media (max-width: 768px) {
-  .chat-modal-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 100%;
-    /* Use custom variable for height with keyboard open */
-    height: calc(var(--visible-height, 100vh));
-    padding: 0;
-    background-color: var(--background-unified); /* Consistent background */
-  }
-  
-  .chatbot-section {
-    height: 100%;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
-    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
-    background-color: var(--background-unified); /* Consistent background */
-    /* Ensure the section doesn't extend beyond the visible viewport */
-    max-height: calc(var(--visible-height, 100vh));
-  }
-  
-  .chat-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 1rem;
-  }
-  
-  .mobile-controls-wrapper {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 10;
+  .native-scroll-container {
+    margin-bottom: 0.5rem;
+    padding-bottom: 1rem;
+    /* Account for the unified control bar */
+    max-height: calc(var(--visible-height, 100vh) - 130px);
+    transition: max-height 0.15s ease-out;
+    position: relative;
     height: auto;
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
-    background-color: var(--background-unified); /* Match main background */
-    backdrop-filter: none;
-    border-top: none; /* Remove visual separation */
-    /* When virtual keyboard is visible, ensure controls stay visible */
-    position: sticky;
   }
   
-  /* Ensure prompt suggestions correctly blend with the parent */
+  /* Adjust the chat input container */
+  .chatbot-input-container {
+    background: rgba(30, 30, 30, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 0.75rem 0.75rem;
+    border-radius: 1rem 1rem 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  
+  /* Ensure prompt suggestions are properly positioned */
   .prompt-suggestions-row {
     margin-bottom: 0.5rem;
-    position: relative;
-    bottom: auto; 
-    left: auto;
-    right: auto;
-    width: 100%;
-    z-index: 5;
-    background-color: transparent; /* Blend with parent */
+    padding: 0 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
   }
   
-  /* Position audio recorder wrapper correctly */
-  .audio-recorder-wrapper {
-    margin-bottom: 0.5rem;
-    position: relative;
-    bottom: auto;
-    left: auto;
-    right: auto;
-    width: 100%;
-    z-index: 5;
-    display: flex;
-    justify-content: center;
-    background-color: transparent; /* Blend with parent */
-  }
-
-  /* Position the input container properly */
-  .chatbot-input-container {
-    position: relative;
-    bottom: auto;
-    left: auto;
-    right: auto;
-    margin: 0 0.5rem;
-    z-index: 5;
-    box-shadow: none;
-    background-color: transparent; /* Blend with parent */
+  .prompt-suggestions-row::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -1048,5 +1014,196 @@ body.in-chat-view {
   .chatbot-input {
     /* Ensure input is visible and tappable */
     font-size: 16px !important; /* Prevents iOS zoom on focus */
+  }
+}
+
+/* Mobile-specific adjustments for the scroll container */
+@media (max-width: 768px) {
+  .native-scroll-container {
+    margin-bottom: 0.5rem;
+    padding-bottom: 1rem;
+    max-height: calc(100vh - 160px); /* Account for header, input, and bottom controls */
+  }
+}
+
+/* Mobile-specific adjustments for the scroll container */
+@media (max-width: 768px) {
+  .native-scroll-container {
+    margin-bottom: 0.5rem;
+    padding-bottom: 1rem;
+    max-height: calc(var(--visible-height, 100vh) - 160px); /* Account for header, input, and bottom controls */
+    transition: max-height 0.15s ease-out;
+    flex: 1 1 auto;
+    position: relative;
+    height: auto;
+  }
+  
+  /* Adjust when virtual keyboard is present */
+  .chatbot-input-container {
+    background: rgba(30, 30, 30, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 0.5rem 0.75rem;
+    transition: padding 0.15s ease;
+  }
+}
+
+/* When virtual keyboard appears */
+@media (max-height: 500px) {
+  .native-scroll-container {
+    max-height: calc(var(--visible-height, 100vh) - 120px);
+    padding-bottom: 0.5rem;
+  }
+}
+
+/* Inline audio recorder button specifically for the unified input bar */
+.audio-recorder-button-inline {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: var(--gradient-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  padding: 0;
+  margin: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  color: #1a1a1a;
+}
+
+.audio-recorder-button-inline:hover {
+  transform: scale(1.05);
+  background: var(--gradient-user);
+}
+
+.audio-recorder-button-inline:active {
+  transform: scale(0.95);
+}
+
+.audio-recorder-button-inline svg {
+  width: 20px;
+  height: 20px;
+  color: #1a1a1a;
+  fill: #1a1a1a;
+}
+
+/* Add animation to make it look nice */
+.audio-recorder-button-inline {
+  animation: subtle-pulse 3s infinite;
+  background-size: 400% 400%;
+}
+
+/* Mobile optimizations for the new audio button */
+@media (max-width: 640px) {
+  .audio-recorder-button-inline {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+  
+  .audio-recorder-button-inline svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Add these styles for the new prompt-suggestions-container */
+.prompt-suggestions-container {
+  padding: 0 0.5rem;
+  margin-bottom: 0.5rem;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .prompt-suggestions-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    white-space: nowrap;
+    padding-bottom: 0.25rem;
+  }
+  
+  .prompt-suggestions-container::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Update the prompt-suggestions-row for better horizontal scrolling on mobile */
+@media (max-width: 768px) {
+  .prompt-suggestions-row {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    width: auto;
+    overflow-x: auto;
+    position: relative;
+    bottom: auto;
+    left: auto;
+    right: auto;
+  }
+  
+  /* Adjust spacing when virtual keyboard is visible */
+  @media (max-height: 500px) {
+    .prompt-suggestions-container {
+      margin-bottom: 0.25rem;
+    }
+  }
+}
+
+/* Enhanced input field for a more native app-like appearance */
+.chatbot-input {
+  background: rgba(42, 43, 54, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: white;
+  transition: all 0.2s ease;
+  border-radius: 1.25rem;
+  height: 46px;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.chatbot-input:focus {
+  border-color: rgba(255, 105, 180, 0.5);
+  box-shadow: 0 0 0 2px rgba(255, 105, 180, 0.1);
+  background: rgba(50, 51, 64, 0.9);
+}
+
+/* Enhanced input container for mobile devices */
+@media (max-width: 768px) {
+  .chatbot-input-container {
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0.75rem 0.75rem;
+    z-index: 50;
+    background-color: rgba(26, 27, 39, 0.95);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    /* Add subtle shadow for depth */
+    box-shadow: 0 -1px 10px rgba(0, 0, 0, 0.1);
+    /* Add safe area inset padding */
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  
+  /* Slightly smaller input on mobile */
+  .chatbot-input {
+    height: 42px;
+    font-size: 16px !important; /* Prevents iOS zoom */
   }
 }

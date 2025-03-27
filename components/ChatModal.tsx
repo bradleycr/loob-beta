@@ -7,7 +7,7 @@ import { useChat } from "ai/react";
 import { PromptSuggestionsRow } from "./PromptSuggestions/PromptSuggestionsRow";
 import { AudioRecorder } from "./AudioRecorder";
 import { ImmersiveAudioRecorder } from "./ImmersiveAudioRecorder";
-import CompanionManager, { Companion } from "./CompanionManager";
+import CompanionManager, { Companion, defaultCompanions, baseLoobCompanion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
 import useConfiguration from '../app/hooks/useConfiguration';
@@ -99,11 +99,11 @@ const messageBubbleStyles = {
 
 const userMessageStyles = {
   ...messageBubbleStyles,
-  background: 'linear-gradient(135deg, rgba(255, 105, 180, 0.9), rgba(255, 154, 158, 0.9))',
+  background: 'linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85))',
   color: '#1a1a1a',
   marginLeft: 'auto',
   borderBottomRightRadius: '4px',
-  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+  boxShadow: '0 2px 5px rgba(0, 0, 0, 0.07)',
 };
 
 const assistantMessageStyles = {
@@ -167,11 +167,24 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   }
 };
 
+// Helper function to find a companion by ID
+const findCompanionById = (id: string | null): Companion | null => {
+  if (!id) return null;
+  
+  // Check if it's the base Loob
+  if (id === 'base-loob' || id === 'loob') {
+    return baseLoobCompanion;
+  }
+  
+  // Check in default companions
+  return defaultCompanions.find(c => c.id === id) || null;
+};
+
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { 
     activeLoobricate, 
     userId, 
-    activeCompanion, 
+    activeCompanion: activeCompanionId, 
     setActiveCompanion, 
     isAnonymous, 
     pseudonym, 
@@ -179,6 +192,17 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     phone, 
     connectedLoobricates 
   } = useGlobalState();
+  
+  // Resolve the companion object from the ID
+  const [resolvedCompanion, setResolvedCompanion] = useState<Companion | null>(
+    findCompanionById(activeCompanionId)
+  );
+  
+  // Update resolved companion when ID changes
+  useEffect(() => {
+    setResolvedCompanion(findCompanionById(activeCompanionId));
+  }, [activeCompanionId]);
+  
   const { llm } = useConfiguration();
   const [showCompanionManager, setShowCompanionManager] = useState(false);
   const [showResourceTooltip, setShowResourceTooltip] = useState(false);
@@ -206,11 +230,11 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     body: {
       userId: userId || 'anonymous',
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
-      companion: activeCompanion,
-      contextPath: activeCompanion?.contextPath,
+      companion: resolvedCompanion,
+      contextPath: resolvedCompanion?.contextPath,
       llm: llm
     },
-    id: activeCompanion?.id,
+    id: resolvedCompanion?.id,
     onError: (error) => {
       console.error('Chat error:', error);
     },
@@ -278,21 +302,70 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       const visibleHeight = window.visualViewport?.height || window.innerHeight;
       document.documentElement.style.setProperty('--visible-height', `${visibleHeight}px`);
       
+      // Calculate keyboard height (if visible)
+      const keyboardHeight = window.innerHeight - visibleHeight;
+      const isKeyboardVisible = keyboardHeight > 100; // Threshold to detect keyboard
+      
       // Apply the adjustment to the chat container
       const container = document.querySelector('.chat-modal-container');
       if (container) {
-        container.setAttribute('style', `height: ${visibleHeight}px`);
+        container.setAttribute('style', `height: ${visibleHeight}px; overflow: hidden;`);
       }
       
-      // Ensure bottom controls stay visible
+      // Adjust the message container to make room for input
+      const messagesContainer = document.querySelector('.native-scroll-container');
+      if (messagesContainer && isKeyboardVisible) {
+        // When keyboard is visible, ensure messages have proper bottom margin
+        messagesContainer.setAttribute('style', `max-height: calc(${visibleHeight}px - 100px);`);
+      } else if (messagesContainer) {
+        messagesContainer.setAttribute('style', '');
+      }
+      
+      // Handle prompt suggestions visibility when keyboard is visible
+      const promptContainer = document.querySelector('.prompt-suggestions-container');
+      if (promptContainer) {
+        if (isKeyboardVisible && visibleHeight < 500) {
+          // Hide prompt suggestions when keyboard is visible and space is limited
+          promptContainer.setAttribute('style', 'display: none;');
+        } else {
+          promptContainer.setAttribute('style', '');
+        }
+      }
+      
+      // Ensure input container stays visible and properly positioned above keyboard
+      const inputContainer = document.querySelector('.chatbot-input-container');
+      if (inputContainer) {
+        if (isKeyboardVisible) {
+          inputContainer.setAttribute('style', 
+            `position: sticky; bottom: 0; z-index: 50; backdrop-filter: blur(8px); 
+             border-top: 1px solid rgba(255, 255, 255, 0.05);`);
+        } else {
+          inputContainer.setAttribute('style', '');
+        }
+      }
+      
+      // Ensure mobile controls wrapper stays properly positioned
       const controlsWrapper = document.querySelector('.mobile-controls-wrapper');
       if (controlsWrapper) {
-        controlsWrapper.setAttribute('style', 
-          `position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;`);
+        if (isKeyboardVisible) {
+          controlsWrapper.setAttribute('style', 
+            `position: sticky; bottom: 0; left: 0; right: 0; z-index: 40; 
+             padding-top: ${isKeyboardVisible && visibleHeight < 500 ? '0.25rem' : '0.5rem'};`);
+        } else {
+          controlsWrapper.setAttribute('style', '');
+        }
       }
       
-      // Scroll to bottom when keyboard appears
-      setTimeout(scrollToBottom, 100);
+      // Adjust the audio button size on smaller screens
+      const audioButton = document.querySelector('.audio-recorder-button-inline');
+      if (audioButton && isKeyboardVisible && visibleHeight < 400) {
+        audioButton.setAttribute('style', 'transform: scale(0.9);');
+      } else if (audioButton) {
+        audioButton.setAttribute('style', '');
+      }
+      
+      // Scroll to bottom with a slight delay to ensure layout is complete
+      setTimeout(scrollToBottom, 150);
     };
 
     // Initial call
@@ -338,7 +411,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   useEffect(() => {
     setMessages([]);
     setShowIntroMessage(true);
-  }, [activeCompanion?.id]);
+  }, [resolvedCompanion?.id]);
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
@@ -453,7 +526,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   useEffect(() => {
     if (messages.length > 0) {
       const lastMessage = messages[messages.length - 1];
-      const isBaseLoob = !activeCompanion || activeCompanion.isBaseCompanion;
+      const isBaseLoob = !resolvedCompanion || resolvedCompanion.isBaseCompanion;
       if (
         isBaseLoob &&
         lastMessage.role === 'user' &&
@@ -464,7 +537,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         setShowResourceTooltip(true);
       }
     }
-  }, [messages, activeCompanion]);
+  }, [messages, resolvedCompanion]);
 
   const inputDisabled = isProcessing || isRecording;
 
@@ -492,7 +565,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     if (
       text === "Add to LOOBRARY" && 
       !isAnonymous && 
-      (!activeCompanion || activeCompanion.isBaseCompanion)
+      (!resolvedCompanion || resolvedCompanion.isBaseCompanion)
     ) {
       setShowResourceTooltip(true);
       // Let the base context handle the response
@@ -508,7 +581,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
   const handleResourceUploadFlow = async (message: string) => {
     // Only allow resource upload flow for base Loob and logged-in users
-    const isBaseLoob = !activeCompanion || activeCompanion.isBaseCompanion;
+    const isBaseLoob = !resolvedCompanion || resolvedCompanion.isBaseCompanion;
     if (!isBaseLoob || isAnonymous) {
       return false;
     }
@@ -1380,7 +1453,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
             className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
           >
             <div className="flex items-center gap-2">
-              {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
+              {(!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? (
                 <div className="w-8 h-8 relative flex items-center justify-center overflow-hidden rounded-full">
                   <img 
                     src="/LoobLogo.png" 
@@ -1391,7 +1464,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                 </div>
               ) : (
                 <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
-                  {activeCompanion?.icon || '🤖'}
+                  {resolvedCompanion.icon || '🤖'}
                 </span>
               )}
               <div className="flex flex-col items-start">
@@ -1399,7 +1472,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                   Active Companion
                 </span>
                 <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
-                  {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
+                  {(!resolvedCompanion || isAnonymous) ? 'Loob' : resolvedCompanion.name}
                 </span>
               </div>
             </div>
@@ -1425,9 +1498,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                   key="intro-message"
                   content={{
                     role: "system",
-                    content: getIntroMessage(activeCompanion as any, isAnonymous, pseudonym),
+                    content: getIntroMessage(resolvedCompanion, isAnonymous, pseudonym),
                   }}
-                  icon={(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : activeCompanion?.icon || '🤖'}
+                  icon={(!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : resolvedCompanion.icon || '🤖'}
                 />
               </div>
             )}
@@ -1448,53 +1521,49 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
         {/* Bottom Controls Section - Removed visual separation */}
         <div className="mobile-controls-wrapper">
-          {/* Prompt Suggestions */}
-          <PromptSuggestionsRow 
-            onPromptClick={handlePrompt} 
-            hasMessages={messages.length > 0}
-          />
-
-          {/* Audio Recorder Button */}
-          <div className="audio-recorder-wrapper">
-            <div ref={audioButtonRef}>
-              <button 
-                className="audio-recorder-button relative group"
-                onClick={() => {
-                  setShowIntroMessage(false);
-                  
-                  // Check if resource tooltip is visible
-                  if (showResourceTooltip) {
-                    // Use the regular ImmersiveAudioRecorder for resources
-                    setShowImmersiveRecorder(true);
-                  } else {
-                    // Use our enhanced recorder for normal recording
-                    // This should show the options selection UI first
-                    setShowEnhancedRecorder(true);
-                  }
-                }}
-                aria-label="Record audio message"
-              >
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  viewBox="0 0 24 24"
-                  fill="currentColor" 
-                  className="w-6 h-6"
-                >
-                  <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-                  <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-                </svg>
-                
-                {/* Tooltip to show enhanced recording is available */}
-                <div className="absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded pointer-events-none whitespace-nowrap">
-                  Enhanced Recording Available
-                </div>
-              </button>
-            </div>
+          {/* Prompt Suggestions - Positioned above the input */}
+          <div className="prompt-suggestions-container">
+            <PromptSuggestionsRow 
+              onPromptClick={handlePrompt} 
+              hasMessages={messages.length > 0}
+            />
           </div>
 
-          {/* Input and Send Button - Adjusted for more unified appearance */}
-          <div className="chatbot-input-container fixed bottom-0 left-0 right-0 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
-            <form className="flex w-full gap-2 max-w-screen-lg mx-auto" onSubmit={handleSend}>
+          {/* Input and Send Button - Unified native app-like control bar */}
+          <div className="chatbot-input-container sticky bottom-0 left-0 right-0 z-20 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
+            <form className="flex w-full items-center gap-2 max-w-screen-lg mx-auto" onSubmit={handleSend}>
+              {/* Audio Recorder Button - Integrated into the input bar */}
+              <div ref={audioButtonRef} className="flex-shrink-0">
+                <button 
+                  className="audio-recorder-button-inline relative group"
+                  onClick={() => {
+                    setShowIntroMessage(false);
+                    
+                    // Check if resource tooltip is visible
+                    if (showResourceTooltip) {
+                      // Use the regular ImmersiveAudioRecorder for resources
+                      setShowImmersiveRecorder(true);
+                    } else {
+                      // Use our enhanced recorder for normal recording
+                      setShowEnhancedRecorder(true);
+                    }
+                  }}
+                  aria-label="Record audio message"
+                  type="button"
+                >
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    viewBox="0 0 24 24"
+                    fill="currentColor" 
+                    className="w-6 h-6"
+                  >
+                    <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
+                    <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
+                  </svg>
+                </button>
+              </div>
+              
+              {/* Input Field */}
               <input
                 onChange={handleInputChange}
                 value={input}
@@ -1509,10 +1578,12 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                 autoCorrect="off"
                 spellCheck="false"
               />
+              
+              {/* Send Button */}
               <button 
                 type="submit" 
                 disabled={!input.trim() || inputDisabled}
-                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70 min-w-[80px]"
+                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70 min-w-[80px] flex-shrink-0"
               >
                 {isLoading ? 'Sending...' : 'Send'}
               </button>
@@ -1570,6 +1641,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
             
             // Persist the companion data with proper error handling
             await setActiveCompanion(companion);
+            
+            // Update local state too
+            setResolvedCompanion(companion);
             
             // Clear messages to start fresh with new companion
             setMessages([]);

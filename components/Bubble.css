@@ -238,7 +238,7 @@
 
 /* Style for content in user bubbles */
 .talk-bubble.user .markdown-content strong {
-  background: linear-gradient(to right, #FF8A8A, #FF6B6B);
+  background: linear-gradient(to right, rgba(230, 90, 100, 0.9), rgba(255, 120, 130, 0.9));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   font-weight: 700;
@@ -554,10 +554,12 @@
 }
 
 .talk-bubble.user {
-  background-color: var(--user-bubble-bg, #F0F4F9);
-  color: var(--user-bubble-text, #1E293B);
+  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
+  color: #1a1a1a;
   margin-left: auto;
   margin-right: 0;
+  /* Remove animation for a cleaner look */
+  animation: none;
 }
 
 .talk-bubble.agent {
@@ -588,7 +590,7 @@
 
 .talk-bubble.user svg {
   right: -11px;
-  fill: var(--user-bubble-bg, #F0F4F9);
+  fill: rgba(255, 180, 185, 0.85);
   transform: scaleX(-1);
 }
 
@@ -1519,10 +1521,11 @@ input:checked + .thinking-toggle-slider:before {
 .bubble-container .message-bubble.user-message {
   margin-left: auto;
   border-bottom-right-radius: 0.25rem;
-  background: rgba(255, 148, 148, 0.15);
-  color: #ff9494;
+  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
+  color: #1a1a1a;
   font-weight: 500;
-  border: 1px solid rgba(255, 148, 148, 0.2);
+  border: none;
+  animation: none;
 }
 
 /* Assistant message styling with higher specificity */
@@ -1541,18 +1544,9 @@ input:checked + .thinking-toggle-slider:before {
   color: #ffffff !important;
 }
 
-.bubble-container .message-bubble.user-message {
-  background: rgba(255, 148, 148, 0.15) !important;
-  color: #ff9494 !important;
-  border: 1px solid rgba(255, 148, 148, 0.2) !important;
-}
-
-/* Ensure proper text contrast */
-.bubble-container .message-bubble.user-message .message-text {
-  color: #ff9494 !important;
-}
-
-.bubble-container .message-bubble.assistant-message .message-text {
+/* Override only assistant message styles - user message handled separately */
+.bubble-container .message-bubble.assistant-message {
+  background-color: rgba(42, 43, 54, 0.8) !important;
   color: #ffffff !important;
 }
 
@@ -1605,9 +1599,13 @@ input:checked + .thinking-toggle-slider:before {
 }
 
 .bubble-container .message-bubble.user-message {
-  background: rgba(255, 148, 148, 0.15) !important;
-  color: #ff9494 !important;
-  border: 1px solid rgba(255, 148, 148, 0.2) !important;
+  margin-left: auto;
+  border-bottom-right-radius: 0.25rem;
+  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
+  color: #1a1a1a;
+  font-weight: 500;
+  border: none;
+  animation: none;
 }
 
 /* Ensure proper text contrast */
@@ -1705,4 +1703,8 @@ input:checked + .thinking-toggle-slider:before {
   margin-top: 0.5rem;
   font-size: 0.9rem;
   color: rgba(255, 105, 180, 0.9);
+}
+
+.bubble-container .message-bubble.user-message .message-text {
+  color: #1a1a1a !important;
 } 
