@@ -10,19 +10,35 @@ interface OmiBrowserLinkProps {
   onSuccess?: () => void;
 }
 
+const STORED_OMI_UID_KEY = 'pendingOmiUid';
+
 export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const { user, isAuthenticated } = useGlobalState();
   const searchParams = useSearchParams();
-  const omiUid = searchParams.get('uid');
+  const urlOmiUid = searchParams.get('uid');
   const [isLinking, setIsLinking] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualUid, setManualUid] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
 
+  // Store UID when it's available in URL
+  useEffect(() => {
+    if (urlOmiUid) {
+      localStorage.setItem(STORED_OMI_UID_KEY, urlOmiUid);
+    }
+  }, [urlOmiUid]);
+
+  // Get the effective UID to use (from URL, localStorage, or manual input)
+  const getEffectiveUid = () => {
+    if (showManualInput && manualUid) return manualUid;
+    if (urlOmiUid) return urlOmiUid;
+    return localStorage.getItem(STORED_OMI_UID_KEY);
+  };
+
   // Function to link Omi account
   const linkOmiAccount = async () => {
-    const uidToUse = showManualInput ? manualUid : omiUid;
+    const uidToUse = getEffectiveUid();
     
     if (!user?.userId || !uidToUse) {
       setError('Missing required information');
@@ -50,6 +66,8 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
         throw new Error(data.error || 'Failed to link account');
       }
 
+      // Clear stored UID on success
+      localStorage.removeItem(STORED_OMI_UID_KEY);
       setLinkSuccess(true);
       if (onSuccess) {
         onSuccess();
@@ -71,8 +89,9 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
         <LoginScreen onComplete={() => {
-          // After login, automatically trigger the linking process
-          if (omiUid) {
+          // After login, automatically trigger the linking process if we have a UID
+          const storedUid = getEffectiveUid();
+          if (storedUid) {
             linkOmiAccount();
           }
         }} />
@@ -108,7 +127,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
                 {!showManualInput ? (
                   <div className="flex items-center justify-center space-x-2 text-gray-400">
                     <span className="text-sm">Omi UID:</span>
-                    <span className="font-mono text-sm">{omiUid || 'Not found in URL'}</span>
+                    <span className="font-mono text-sm">{getEffectiveUid() || 'Not found'}</span>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -120,7 +139,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
                         onClick={() => setShowManualInput(false)}
                         className="text-gray-400 hover:text-gray-300 text-sm"
                       >
-                        Use URL parameter
+                        Use stored UID
                       </button>
                     </div>
                     <input
