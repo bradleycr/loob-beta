@@ -23,129 +23,60 @@ export const AuthGuard = ({
   console.log(`[AuthGuard ${instanceId.current}] Rendering`);
   
   // Get auth state
-  const { isAuthenticated, isAnonymous, authReady, isLoading } = useAuth();
+  const { isAuthenticated, isAnonymous, authReady, isLoading, refreshAuthState } = useAuth();
   const { shouldShowSplash } = useAuthPaths();
   
-  // Local state
+  // Simplified state management
   const [showLogin, setShowLogin] = useState(false);
-  const [isStabilized, setIsStabilized] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  
-  // Keep track of previous auth state to detect changes
-  const prevAuthState = useRef({ isAuthenticated, isAnonymous });
   
   // Determine login screen visibility based on auth state
-  const evaluateLoginVisibility = useCallback(() => {
-    // Skip if not ready yet
-    if (!authReady || !isStabilized) {
-      return;
-    }
+  useEffect(() => {
+    if (!authReady) return;
     
-    // Core logic: show login screen for unauthenticated users on protected routes
     const needsLogin = shouldShowSplash && !isAuthenticated && !(allowAnonymous && isAnonymous);
     
-    console.log(`[AuthGuard ${instanceId.current}] Evaluating login visibility:`, {
+    console.log(`[AuthGuard ${instanceId.current}] Auth state changed:`, {
       shouldShowSplash,
       isAuthenticated,
       isAnonymous,
       allowAnonymous,
-      needsLogin,
-      showLogin,
-      prevAuthState: prevAuthState.current
+      needsLogin
     });
     
-    // Only update state if it's different
-    if (showLogin !== needsLogin) {
-      console.log(`[AuthGuard ${instanceId.current}] Changing login visibility to: ${needsLogin}`);
-      
-      // If transitioning away from login, set transitioning state
-      if (showLogin && !needsLogin) {
-        setIsTransitioning(true);
-        
-        // Add a small delay to ensure state is fully updated
-        setTimeout(() => {
-          setShowLogin(false);
-          
-          // Clear transitioning state after animation completes
-          setTimeout(() => {
-            setIsTransitioning(false);
-          }, 600);
-        }, 100);
-      } else {
-        // Immediately show login screen
-        setShowLogin(needsLogin);
-      }
-    }
-  }, [authReady, isStabilized, shouldShowSplash, isAuthenticated, isAnonymous, allowAnonymous, showLogin, instanceId]);
-  
-  // Track auth state changes
-  useEffect(() => {
-    // Check if auth state has changed
-    const authChanged = 
-      prevAuthState.current.isAuthenticated !== isAuthenticated || 
-      prevAuthState.current.isAnonymous !== isAnonymous;
-    
-    if (authChanged) {
-      console.log(`[AuthGuard ${instanceId.current}] Auth state changed:`, {
-        previous: prevAuthState.current,
-        current: { isAuthenticated, isAnonymous }
-      });
-      
-      // Update reference
-      prevAuthState.current = { isAuthenticated, isAnonymous };
-      
-      // If we're transitioning from anonymous to authenticated, ensure login screen is hidden
-      if (!isAnonymous && prevAuthState.current.isAnonymous) {
-        setShowLogin(false);
-      }
-    }
-    
-    // Delay evaluation for state to stabilize
-    if (!isStabilized) {
-      const timer = setTimeout(() => {
-        console.log(`[AuthGuard ${instanceId.current}] Component stabilized`);
-        setIsStabilized(true);
-      }, 100);
-      
-      return () => clearTimeout(timer);
-    }
-    
-    // Re-evaluate login screen visibility
-    evaluateLoginVisibility();
-  }, [isAuthenticated, authReady, isStabilized, evaluateLoginVisibility, instanceId]);
+    setShowLogin(needsLogin);
+  }, [authReady, shouldShowSplash, isAuthenticated, isAnonymous, allowAnonymous, instanceId]);
   
   // Handle login screen completion
-  const handleLoginComplete = useCallback(() => {
+  const handleLoginComplete = useCallback((username?: string, password?: string) => {
     console.log(`[AuthGuard ${instanceId.current}] Login screen completed`);
     
-    // Use transition state for smoother UI
-    setIsTransitioning(true);
+    // We set showLogin to false immediately to improve user experience
+    setShowLogin(false);
     
-    // Add a small delay to ensure state is fully updated
+    // Give more time for the login API and data fetch to complete
     setTimeout(() => {
-      setShowLogin(false);
-      
-      // Clear transition state after animation completes
-      setTimeout(() => {
-        setIsTransitioning(false);
-      }, 600);
-    }, 100);
-  }, [instanceId]);
+      if (refreshAuthState) {
+        console.log(`[AuthGuard ${instanceId.current}] Refreshing auth state after login`);
+        refreshAuthState().then(success => {
+          if (!success) {
+            console.warn(`[AuthGuard ${instanceId.current}] Auth state refresh failed, will retry`);
+            // Retry once more after a delay
+            setTimeout(() => refreshAuthState(), 500);
+          }
+        }).catch(err => {
+          console.error(`[AuthGuard ${instanceId.current}] Error refreshing auth state:`, err);
+        });
+      }
+    }, 300); // Longer delay to ensure API calls complete
+  }, [instanceId, refreshAuthState]);
   
   // Early return for server-side rendering
   if (typeof window === 'undefined') {
     return <div className="min-h-screen bg-background-primary"></div>;
   }
   
-  // Show loading state during transitions or while initializing
-  if (!authReady || isLoading || !isStabilized || isTransitioning) {
-    console.log(`[AuthGuard ${instanceId.current}] Showing loading indicator:`, { 
-      authReady, 
-      isLoading, 
-      isStabilized,
-      isTransitioning
-    });
-    
+  // Show loading state while initializing
+  if (!authReady || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background-primary">
         <div className="text-center">
@@ -159,13 +90,7 @@ export const AuthGuard = ({
   // Show login screen if needed
   if (showLogin) {
     console.log(`[AuthGuard ${instanceId.current}] Showing login screen`);
-    try {
-      return <LoginScreen onComplete={handleLoginComplete} />;
-    } catch (error) {
-      console.error(`[AuthGuard ${instanceId.current}] Error rendering LoginScreen:`, error);
-      // Fallback to default children if login screen fails
-      return <>{children}</>;
-    }
+    return <LoginScreen onComplete={handleLoginComplete} />;
   }
   
   // User is authenticated or route doesn't require authentication

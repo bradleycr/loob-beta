@@ -479,26 +479,27 @@ export const GlobalStateProvider: React.FC<{
     }
     
     setUserStateData(prev => {
+      // First create updated state with all fields
       const updated = { 
         ...prev, 
         ...newState,
         // Ensure all required fields are present
         connectedLoobricates: newState.connectedLoobricates || prev.connectedLoobricates || [],
         discoveredCompanions: newState.discoveredCompanions || prev.discoveredCompanions || [],
-        activeCompanion: newState.activeCompanion || null,
+        activeCompanion: newState.activeCompanion || prev.activeCompanion || null,
         hasChosenCompanion: newState.hasChosenCompanion ?? prev.hasChosenCompanion ?? false
       };
       
-      // Check if user is logged in from localStorage
-      const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-      
-      // If we have a userId in the new state, use it
-      if (newState.userId) {
-        updated.userId = newState.userId;
+      // CRITICAL SECTION: Handle isAnonymous flag properly
+      // If isAnonymous is explicitly provided in newState, respect it unconditionally
+      if (newState.isAnonymous !== undefined) {
+        updated.isAnonymous = newState.isAnonymous;
+        console.log('[GlobalStateContext] Using explicit isAnonymous:', updated.isAnonymous);
+      }
+      // If userId is provided in newState and is not empty, user is NOT anonymous
+      else if (newState.userId && newState.userId.length > 0) {
         updated.isAnonymous = false;
-      } else {
-        // If no userId in new state, check if we have one in prev state
-        updated.isAnonymous = !isLoggedIn;
+        console.log('[GlobalStateContext] Setting isAnonymous=false due to userId presence');
       }
       
       if (isDev) {
@@ -506,7 +507,7 @@ export const GlobalStateProvider: React.FC<{
           userId: updated.userId,
           isAnonymous: updated.isAnonymous,
           hasActiveCompanion: !!updated.activeCompanion,
-          isLoggedIn
+          isLoggedIn: localStorage.getItem('isLoggedIn') === 'true'
         });
       }
       
@@ -604,6 +605,67 @@ export const GlobalStateProvider: React.FC<{
       clearInterval(syncInterval);
     };
   }, [isDev, userState]);
+
+  // Add a special effect to sync with authState when user logs in
+  useEffect(() => {
+    const syncAuthState = () => {
+      try {
+        const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+        const storedState = localStorage.getItem('userState');
+        
+        if (storedState && isLoggedIn) {
+          try {
+            const parsedState = JSON.parse(storedState);
+            
+            if (parsedState && parsedState.userId) {
+              console.log('[GlobalStateContext] Auth sync: Found logged in user in localStorage', {
+                userId: parsedState.userId,
+                isAnonymous: false // Explicitly set to false for logged in users
+              });
+              
+              // Set user state with isAnonymous explicitly as false
+              setUserStateData(prev => {
+                // Only update if userId has changed or anonymous state is wrong
+                if (prev.userId !== parsedState.userId || prev.isAnonymous !== false) {
+                  return {
+                    ...prev,
+                    ...parsedState,
+                    isAnonymous: false // Explicitly set to false for logged in users
+                  };
+                }
+                return prev;
+              });
+            }
+          } catch (e) {
+            console.error('[GlobalStateContext] Auth sync: Error parsing stored state:', e);
+          }
+        }
+      } catch (e) {
+        console.error('[GlobalStateContext] Auth sync error:', e);
+      }
+    };
+    
+    // Initial sync
+    syncAuthState();
+    
+    // Set up interval for periodic checks
+    const syncInterval = setInterval(syncAuthState, 2000);
+    
+    // Listen for storage events to catch changes from other tabs
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'isLoggedIn' || e.key === 'userState') {
+        console.log('[GlobalStateContext] Storage change detected:', e.key);
+        syncAuthState();
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    
+    return () => {
+      clearInterval(syncInterval);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
 
   const clearUserState = () => {
     console.log('Clearing user state...');

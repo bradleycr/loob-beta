@@ -375,6 +375,8 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
 
   const handleConfirm = async () => {
     if (selectedCompanion) {
+      console.log('Companion selected:', selectedCompanion.name);
+      
       // Get current state to preserve existing discovered companions
       const existingState = localStorage.getItem('userState');
       const parsedState = existingState ? JSON.parse(existingState) : {};
@@ -387,37 +389,56 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
         discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
       };
 
-      // Update local state
+      // Update local state first
       setUserState(newState);
       
-      // Update localStorage
-      const userState = localStorage.getItem('userState');
-      if (userState) {
-        const parsedState = JSON.parse(userState);
+      // Update localStorage to ensure persistence
+      if (existingState) {
         const updatedState = {
           ...parsedState,
-          ...newState
+          ...newState,
+          isAnonymous: parsedState.isAnonymous // Preserve the anonymity status
         };
         localStorage.setItem('userState', JSON.stringify(updatedState));
+        console.log('Updated localStorage with companion selection:', selectedCompanion.name);
 
-        // Persist to AstraDB
-        try {
-          const response = await fetch(`/api/users/${parsedState.userId}/companions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(newState)
-          });
+        // If user is logged in (not anonymous), persist to database
+        if (userId && !isAnonymous) {
+          try {
+            console.log('Persisting companion selection to database for user:', userId);
+            const response = await fetch(`/api/users/${userId}/companions`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(newState)
+            });
 
-          if (!response.ok) {
-            console.error('Failed to persist companion data to AstraDB');
+            if (!response.ok) {
+              console.error('Failed to persist companion data to AstraDB:', await response.text());
+            } else {
+              console.log('Successfully persisted companion selection to database');
+            }
+          } catch (error) {
+            console.error('Error persisting companion data:', error);
           }
-        } catch (error) {
-          console.error('Error persisting companion data:', error);
+        } else {
+          console.log('User is anonymous or missing userId, not persisting to database');
+          // For anonymous users, store in anonymousUserState
+          if (isAnonymous) {
+            try {
+              localStorage.setItem('anonymousUserState', JSON.stringify({
+                activeCompanion: selectedCompanion,
+                hasChosenCompanion: true
+              }));
+            } catch (e) {
+              console.error('Error saving anonymous companion state:', e);
+            }
+          }
         }
       }
       
+      // Call the onSelect callback
       onSelect(selectedCompanion);
       onClose();
     }
