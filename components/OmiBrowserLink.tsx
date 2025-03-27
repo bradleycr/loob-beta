@@ -20,6 +20,8 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const [error, setError] = useState<string | null>(null);
   const [emailSent, setEmailSent] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
+  const [alreadyLinked, setAlreadyLinked] = useState(false);
+  const [hasExistingLink, setHasExistingLink] = useState(false);
 
   // Store UID when it's available in URL
   useEffect(() => {
@@ -71,6 +73,18 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
 
       if (!response.ok) {
         throw new Error(data.error || 'Failed to send verification code');
+      }
+
+      // Check if account is already linked
+      if (data.alreadyLinked) {
+        setAlreadyLinked(true);
+        setLinkSuccess(true);
+        return;
+      }
+
+      // Check if there's an existing link to another Omi account
+      if (data.hasExistingLink) {
+        setHasExistingLink(true);
       }
 
       setEmailSent(true);
@@ -160,8 +174,14 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-orange-400 mb-4">Account Linked Successfully!</h3>
-              <p className="text-gray-300 mb-2">Your Omi account is now connected to your Loob account.</p>
+              <h3 className="text-xl font-semibold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-orange-400 mb-4">
+                {alreadyLinked ? 'Already Linked!' : 'Account Linked Successfully!'}
+              </h3>
+              <p className="text-gray-300 mb-2">
+                {alreadyLinked 
+                  ? 'This Loob account is already connected to your Omi account.' 
+                  : 'Your Omi account is now connected to your Loob account.'}
+              </p>
               <p className="text-gray-400 text-sm">You can safely close this window.</p>
             </div>
           ) : step === 'username' ? (
@@ -223,6 +243,15 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
                     </svg>
                   </div>
                   <p className="text-gray-300 text-sm">We've sent a verification code to your email address.</p>
+                  
+                  {hasExistingLink && (
+                    <div className="mt-2 p-2 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
+                      <p className="text-yellow-300 text-xs">
+                        Note: This account is already linked to a different Omi device. 
+                        Continuing will replace the existing link.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 

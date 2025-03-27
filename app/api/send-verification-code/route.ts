@@ -117,6 +117,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(genericSuccessMessage);
     }
 
+    // Check if user already has an Omi account linked
+    if (user.omiUid) {
+      console.log(`User ${username} already has Omi account ${user.omiUid} linked`);
+      
+      // If the same UID is trying to link again, return a message
+      if (user.omiUid === omiUid) {
+        return NextResponse.json({
+          success: true,
+          alreadyLinked: true,
+          message: 'This Loob account is already linked with your Omi account.'
+        });
+      }
+      
+      // If a different UID is trying to link, we'll allow it but warn them
+      return NextResponse.json({
+        success: true,
+        hasExistingLink: true,
+        message: 'This Loob account is already linked to a different Omi account. Continuing will replace the existing link.'
+      });
+    }
+
     // Generate verification code and set expiry time (15 minutes from now)
     const verificationCode = generateVerificationCode();
     const verificationCodeExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
