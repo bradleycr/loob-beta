@@ -29,8 +29,34 @@ export const Chat: React.FC = () => {
 
       if (!response.ok) throw new Error('Failed to get response');
       
-      const data = await response.json();
-      setMessages(prev => [...prev, { role: 'assistant', content: data.response }]);
+      // Handle streaming response
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No response body');
+      
+      const decoder = new TextDecoder();
+      let accumulatedContent = '';
+      
+      // Add initial assistant message
+      setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        // Decode the chunk
+        const chunk = decoder.decode(value);
+        accumulatedContent += chunk;
+        
+        // Update the last message with accumulated content
+        setMessages(prev => {
+          const newMessages = [...prev];
+          const lastMessage = newMessages[newMessages.length - 1];
+          if (lastMessage.role === 'assistant') {
+            lastMessage.content = accumulatedContent;
+          }
+          return newMessages;
+        });
+      }
     } catch (error) {
       console.error('Chat error:', error);
       setMessages(prev => [...prev, { 

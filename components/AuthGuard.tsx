@@ -42,15 +42,16 @@ export const AuthGuard = ({
     }
     
     // Core logic: show login screen for unauthenticated users on protected routes
-    const needsLogin = shouldShowSplash && !isAuthenticated; // && !(allowAnonymous && isAnonymous);
+    const needsLogin = shouldShowSplash && !isAuthenticated && !(allowAnonymous && isAnonymous);
     
     console.log(`[AuthGuard ${instanceId.current}] Evaluating login visibility:`, {
       shouldShowSplash,
       isAuthenticated,
-      // isAnonymous,
-      // allowAnonymous,
+      isAnonymous,
+      allowAnonymous,
       needsLogin,
-      showLogin
+      showLogin,
+      prevAuthState: prevAuthState.current
     });
     
     // Only update state if it's different
@@ -81,17 +82,22 @@ export const AuthGuard = ({
   useEffect(() => {
     // Check if auth state has changed
     const authChanged = 
-      prevAuthState.current.isAuthenticated !== isAuthenticated; // || 
-      // prevAuthState.current.isAnonymous !== isAnonymous;
+      prevAuthState.current.isAuthenticated !== isAuthenticated || 
+      prevAuthState.current.isAnonymous !== isAnonymous;
     
     if (authChanged) {
       console.log(`[AuthGuard ${instanceId.current}] Auth state changed:`, {
         previous: prevAuthState.current,
-        current: { isAuthenticated } // , isAnonymous
+        current: { isAuthenticated, isAnonymous }
       });
       
       // Update reference
-      prevAuthState.current = { isAuthenticated }; // , isAnonymous
+      prevAuthState.current = { isAuthenticated, isAnonymous };
+      
+      // If we're transitioning from anonymous to authenticated, ensure login screen is hidden
+      if (!isAnonymous && prevAuthState.current.isAnonymous) {
+        setShowLogin(false);
+      }
     }
     
     // Delay evaluation for state to stabilize

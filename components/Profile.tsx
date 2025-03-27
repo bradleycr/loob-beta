@@ -14,7 +14,6 @@ import { VibeEntity } from './VibeEntity';
 import { FaImage, FaMapMarkerAlt, FaSort, FaFilter, FaPlus, FaEdit } from 'react-icons/fa';
 import { uploadImage } from '../lib/supabase/client';
 import { EditEntryModal } from './EditEntryModal';
-import { ViewType } from '../app/page';
 import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
 import { LoadingState } from './LoadingState';
 

@@ -66,6 +66,51 @@ interface MemoryData {
   createdAt: string;
 }
 
+// Add this CSS to your styles
+const typingIndicatorStyles = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '4px',
+  padding: '8px 12px',
+  borderRadius: '20px',
+  backgroundColor: '#f0f0f0',
+  width: 'fit-content',
+  margin: '8px 0',
+};
+
+const dotStyles = {
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: '#666',
+  animation: 'typing 1s infinite ease-in-out',
+};
+
+const messageBubbleStyles = {
+  maxWidth: '80%',
+  padding: '8px 12px',
+  borderRadius: '20px',
+  margin: '4px 0',
+  wordBreak: 'break-word' as const,
+  animation: 'fadeIn 0.3s ease-in-out',
+};
+
+const userMessageStyles = {
+  ...messageBubbleStyles,
+  backgroundColor: '#007AFF',
+  color: 'white',
+  marginLeft: 'auto',
+  borderBottomRightRadius: '4px',
+};
+
+const assistantMessageStyles = {
+  ...messageBubbleStyles,
+  backgroundColor: '#f0f0f0',
+  color: 'black',
+  marginRight: 'auto',
+  borderBottomLeftRadius: '4px',
+};
+
 const TypingIndicator = () => (
   <div className="flex items-center space-x-2 p-4 bg-gray-100/5 backdrop-blur-sm rounded-lg mx-4 mb-2">
     <div className="flex space-x-2">
@@ -81,6 +126,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   const isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
   // Use the pseudonym provided as prop rather than parsing from localStorage
   const username = pseudonym || '';
+  const userGreeting = username ? `Hey ${username}! ` : 'Hey! ';
   
   // If no active companion, return empty string
   if (!activeCompanion) return '';
@@ -89,32 +135,30 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   if (!isReturningUser) {
     switch (activeCompanion.id) {
       case 'logis':
-        return "Hey! I'm Logis. Need help with planning stuff?";
+        return `${userGreeting}I'm Logis. Need help with planning stuff? I'm here to assist with event logistics and resource tracking.`;
       case 'harmoni':
-        return "Hi! Harmoni here. What's up?";
+        return `${userGreeting}Harmoni here. Ready to explore vibes and curate experiences together?`;
       case 'nexus':
-        return "Hey, Nexus here. Working on something cool?";
+        return `${userGreeting}Nexus here. Let's connect resources and build something amazing!`;
       case 'ash':
-        return "Yo! I'm Ash. What can I help with?";
+        return `${userGreeting}I'm Ash. Ready to dive into burn culture and festival planning?`;
       default:
-        return "Hey there! What's up?";
+        return `${userGreeting}I'm Loob, your guide to the LOOBRARY. What would you like to explore?`;
     }
   } 
   // Returning user messages - construct the greeting first
   else {
-    const greeting = username ? `Hey ${username}! ` : 'Hey! ';
-    
     switch (activeCompanion.id) {
       case 'logis':
-        return `${greeting}Got something to work through?`;
+        return `${userGreeting}Welcome back! Ready to work on some logistics?`;
       case 'harmoni':
-        return `${greeting}What's on your mind?`;
+        return `${userGreeting}Great to see you again! What vibes are we exploring today?`;
       case 'nexus':
-        return `${greeting}What are we exploring today?`;
+        return `${userGreeting}Back for more connections? Let's make some magic happen!`;
       case 'ash':
-        return `${greeting}What's up?`;
+        return `${userGreeting}Welcome back to the dust! What's on your mind?`;
       default:
-        return `${greeting}How can I help?`;
+        return `${userGreeting}Welcome back to LOOB! How can I assist you today?`;
     }
   }
 };
@@ -143,7 +187,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const [showEnhancedRecorder, setShowEnhancedRecorder] = useState(false);
   const [memoryCreated, setMemoryCreated] = useState<MemoryData | null>(null);
   
-  // Cast the useChat return value to handle our custom message type
+  // Update the useChat implementation with proper types and configuration
   const { 
     append: originalAppend, 
     messages: originalMessages, 
@@ -152,8 +196,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     handleSubmit, 
     isLoading, 
     setMessages,
-    reload
+    error
   } = useChat({
+    api: '/api/chat',
     body: {
       userId: userId || undefined,
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
@@ -161,22 +206,21 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       contextPath: activeCompanion?.contextPath,
       llm: llm
     },
-    id: activeCompanion?.id
-  });
-  
-  // Add an effect to reload the chat when the model changes
-  useEffect(() => {
-    console.log('ChatModal: LLM changed to', llm);
-    // Only reload if there are messages (don't reload on initial load)
-    if (originalMessages.length > 0) {
-      console.log('ChatModal: Reloading chat with new model:', llm);
-      reload();
+    id: activeCompanion?.id,
+    onError: (error) => {
+      console.error('Chat error:', error);
+    },
+    onFinish: (message) => {
+      console.log('Chat finished:', message);
+    },
+    onResponse: (response) => {
+      console.log('Chat response:', response);
     }
-  }, [llm, reload]);
+  });
   
   // Create a typed wrapper for append function
   const append = useCallback((message: ExtendedChatMessage) => {
-    originalAppend(message as any);
+    originalAppend(message);
   }, [originalAppend]);
   
   // Cast messages to our extended type
@@ -1299,6 +1343,29 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     };
   }, []);
 
+  // Update the message rendering in the chat
+  const renderMessage = (message: ExtendedChatMessage) => {
+    const isUser = message.role === 'user';
+    const styles = isUser ? userMessageStyles : assistantMessageStyles;
+    
+    return (
+      <div key={message.id} style={styles}>
+        {message.content}
+      </div>
+    );
+  };
+
+  // Update the typing indicator
+  const renderTypingIndicator = () => {
+    return (
+      <div style={typingIndicatorStyles}>
+        <div style={{ ...dotStyles, animationDelay: '0s' }} />
+        <div style={{ ...dotStyles, animationDelay: '0.2s' }} />
+        <div style={{ ...dotStyles, animationDelay: '0.4s' }} />
+      </div>
+    );
+  };
+
   return (
     <div className="chat-modal-container w-full h-full flex flex-col">
       <div className="chatbot-section">
@@ -1381,19 +1448,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                 />
               </div>
             )}
-            {messages.map((message, index) => (
-              <div ref={index === messages.length - 1 ? latestMessageRef : null} key={`message-${index}`}>
-                <Bubble
-                  content={{
-                    role: message.role,
-                    content: renderMessageContent(message)
-                  }}
-                  icon={message.role === 'user' ? undefined : (
-                    (!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : activeCompanion?.icon || '🤖'
-                  )}
-                />
-              </div>
-            ))}
+            {messages.map((message) => renderMessage(message))}
             {isProcessing && (
               <div ref={latestMessageRef}>
                 <Bubble
@@ -1404,11 +1459,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
                 />
               </div>
             )}
-            {isLoading && (
-              <div className="self-start" ref={latestMessageRef}>
-                <TypingIndicator />
-              </div>
-            )}
+            {isLoading && renderTypingIndicator()}
           </div>
         </div>
 
@@ -1528,10 +1579,14 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       <CompanionManager
         isOpen={showCompanionManager}
         onClose={() => setShowCompanionManager(false)}
-        onSelect={(companion) => {
-          setActiveCompanion(companion as any);
-          setMessages([]);
-          setShowCompanionManager(false);
+        onSelect={async (companion) => {
+          try {
+            await setActiveCompanion(companion as any);
+            setMessages([]);
+            setShowCompanionManager(false);
+          } catch (error) {
+            console.error('Error setting active companion:', error);
+          }
         }}
       />
 

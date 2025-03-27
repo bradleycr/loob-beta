@@ -1,39 +1,31 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './CollapsibleThinking.css';
 
 interface CollapsibleThinkingProps {
   content: string;
-  showFullModal?: boolean;
   isStreaming?: boolean;
+  className?: string;
+  defaultExpanded?: boolean;
 }
 
 export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({ 
   content,
-  showFullModal = false,
-  isStreaming = false
+  isStreaming = false,
+  className = '',
+  defaultExpanded = false
 }) => {
-  // Always start collapsed, regardless of streaming state
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [processedContent, setProcessedContent] = useState<string>(content);
-  const [isAutoExpanded, setIsAutoExpanded] = useState(false);
   
-  useEffect(() => {
-    // Debug the content being received
-    console.log('CollapsibleThinking received content:', 
-      content?.length > 100 ? content.substring(0, 100) + '...' : content);
-    
-    // Process the content to clean it up and make it more readable
+  // Memoize content processing to avoid unnecessary re-renders
+  const processedContent = useMemo(() => {
     let cleanedContent = content;
     
     // Clean up any remaining HTML tags from the thinking content
     if (cleanedContent.includes('<') && cleanedContent.includes('>')) {
-      console.log('Cleaning up HTML tags in thinking content');
-      
       // First try to extract content from specific containers
       const detailsMatch = cleanedContent.match(/<div class="thinking-details">([\s\S]*?)<\/div>/);
       if (detailsMatch && detailsMatch[1]) {
@@ -46,7 +38,7 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
           .trim();
       }
       
-      // Convert basic HTML to readable text
+      // Convert basic HTML to readable text with modern sanitization
       cleanedContent = cleanedContent
         .replace(/<p>/g, '')
         .replace(/<\/p>/g, '\n\n')
@@ -88,53 +80,23 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
       cleanedContent += '<span class="thinking-cursor"></span>';
     }
     
-    setProcessedContent(cleanedContent);
+    return cleanedContent;
   }, [content, isStreaming]);
   
-  // Update content when it changes during streaming
+  // Auto-expand when streaming starts
   useEffect(() => {
-    if (isStreaming) {
-      let updatedContent = content;
-      
-      // Process streaming content
-      updatedContent = updatedContent.replace(/\n/g, '<br/>');
-      
-      // Add blinking cursor
-      updatedContent += '<span class="thinking-cursor"></span>';
-      
-      setProcessedContent(updatedContent);
+    if (isStreaming && !isExpanded) {
+      setIsExpanded(true);
     }
-  }, [content, isStreaming]);
+  }, [isStreaming, isExpanded]);
   
   // Handle the toggle of the collapsible content
   const toggleCollapsible = () => {
     setIsExpanded(!isExpanded);
   };
   
-  // Close the modal
-  const closeModal = () => {
-    setIsModalOpen(false);
-    document.body.style.overflow = ''; // Re-enable scrolling
-  };
-  
-  // Handle escape key press to close modal
-  useEffect(() => {
-    const handleEscapeKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isModalOpen) {
-        closeModal();
-      }
-    };
-    
-    document.addEventListener('keydown', handleEscapeKey);
-    return () => {
-      document.removeEventListener('keydown', handleEscapeKey);
-      // Ensure scrolling is re-enabled when component unmounts
-      document.body.style.overflow = '';
-    };
-  }, [isModalOpen]);
-  
   return (
-    <div className="collapsible-thinking-wrapper">
+    <div className={`collapsible-thinking-wrapper ${className}`}>
       <div className="collapsible-thinking-container">
         <button 
           className={`collapsible-thinking-trigger ${isStreaming ? 'streaming' : ''}`}
@@ -160,49 +122,10 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
                 className={`thinking-content-inner ${isStreaming ? 'streaming' : ''}`}
                 dangerouslySetInnerHTML={{ __html: processedContent }}
               />
-              
-              {/* Removed "View in full screen" button */}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-      
-      {/* Modal for full-screen viewing (kept for future use but not accessible) */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <motion.div
-            className="thinking-modal-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={closeModal}
-          >
-            <motion.div
-              className="thinking-modal"
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="thinking-modal-header">
-                <h3>Reasoning Process</h3>
-                <button 
-                  className="thinking-modal-close" 
-                  onClick={closeModal}
-                  aria-label="Close modal"
-                >
-                  ×
-                </button>
-              </div>
-              
-              <div className="thinking-modal-content">
-                <div dangerouslySetInnerHTML={{ __html: processedContent }} />
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }; 

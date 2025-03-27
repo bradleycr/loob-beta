@@ -107,12 +107,12 @@ export const baseLoobCompanion: Companion = {
 interface CompanionManagerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (companion: Companion) => void;
+  onSelect: (companion: Companion) => Promise<void>;
 }
 
 export default function CompanionManager({ isOpen, onClose, onSelect }: CompanionManagerProps) {
   const globalState = useGlobalState();
-  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion } = globalState;
+  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion, pseudonym } = globalState;
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -142,6 +142,31 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   // For logged-in users, use the activeCompanion from globalState
   const effectiveActiveCompanion = isAnonymous ? anonymousActiveCompanion : activeCompanion;
 
+  // Add a useEffect to synchronize when authentication state changes
+  React.useEffect(() => {
+    console.log('CompanionManager - Auth state changed:', { 
+      isAnonymous, 
+      userId,
+      anonymousActiveCompanion, 
+      activeCompanion 
+    });
+    
+    // When switching from anonymous to logged in, clear anonymous state
+    if (!isAnonymous && userId) {
+      setAnonymousActiveCompanion(null);
+    }
+  }, [isAnonymous, userId]);
+  
+  // Debug logging for state changes
+  React.useEffect(() => {
+    console.log('CompanionManager - Companion state updated:', {
+      anonymousActiveCompanion,
+      activeCompanion,
+      effectiveActiveCompanion: isAnonymous ? anonymousActiveCompanion : activeCompanion,
+      isAnonymous
+    });
+  }, [anonymousActiveCompanion, activeCompanion, isAnonymous]);
+
   // For debugging
   // console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
   // console.log('CompanionManager - effectiveActiveCompanion:', effectiveActiveCompanion);
@@ -152,7 +177,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   };
 
   // Define a function for anonymous users here
-  const handleAnonymousConfirmSelection = () => {
+  const handleAnonymousConfirmSelection = async () => {
     if (selectedCompanion) {
       setIsLoading(true);
       
@@ -178,17 +203,20 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         setAnonymousActiveCompanion(selectedCompanion);
         
         // Short delay for better UX
-        setTimeout(() => {
-          setIsLoading(false);
-          onSelect(selectedCompanion);
-          onClose();
-        }, 500);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Call onSelect and wait for it to complete
+        await onSelect(selectedCompanion);
+        
+        // Close the modal
+        onClose();
       } catch (error) {
         console.error('Error setting anonymous companion:', error);
-        setIsLoading(false);
-        // Still select the companion even if storage fails
-        onSelect(selectedCompanion);
+        // Still try to update the UI even if storage fails
+        await onSelect(selectedCompanion);
         onClose();
+      } finally {
+        setIsLoading(false);
       }
     }
   };
@@ -312,62 +340,89 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       }
       
       // If the discoveredCompanions are just IDs (strings)
-      return discoveredCompanions.includes(companion.id);
+      return discoveredCompanions.includes(companion.id as unknown as Companion);
     })
   ];
 
   const handleConfirmSelection = async () => {
-    if (selectedCompanion && userId) {
-      setIsLoading(true);
+    console.log('CompanionManager - handleConfirmSelection called:', {
+      selectedCompanion,
+      userId,
+      isAnonymous
+    });
+
+    if (!selectedCompanion) {
+      console.error('CompanionManager - No companion selected');
+      return;
+    }
+
+    // Use global state instead of localStorage for auth check
+    if (!userId) {
+      console.error('CompanionManager - No user ID available');
+      return;
+    }
+
+    setIsLoading(true);
+    
+    try {
+      // Get current state to preserve existing discovered companions
+      const existingState = localStorage.getItem('userState');
+      const parsedState = existingState ? JSON.parse(existingState) : {};
+      const existingDiscovered = parsedState.discoveredCompanions || [];
+
+      // Create new state with merged discovered companions
+      const newState = {
+        ...parsedState,
+        userId: userId,
+        activeCompanion: selectedCompanion,
+        hasChosenCompanion: true,
+        discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
+      };
+
+      console.log('CompanionManager - New state to be saved:', newState);
+
+      // Update localStorage
+      localStorage.setItem('userState', JSON.stringify(newState));
       
+      // Reset the introMessage flag in localStorage
+      localStorage.removeItem('loob_companion_selected');
+
+      // Update AstraDB
       try {
-        // Get current state from localStorage
-        const userState = localStorage.getItem('userState');
-        if (userState) {
-          const parsedState = JSON.parse(userState);
-          const existingDiscovered = parsedState.discoveredCompanions || [];
+        console.log('CompanionManager - Updating AstraDB for user:', userId);
+        const response = await fetch(`/api/users/${userId}/companions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(newState)
+        });
 
-          // Create new state with merged discovered companions
-          const newState = {
-            activeCompanion: selectedCompanion,
-            hasChosenCompanion: true,
-            discoveredCompanions: [...existingDiscovered, selectedCompanion]
-          };
-
-          // Update localStorage
-          const updatedState = {
-            ...parsedState,
-            ...newState
-          };
-          localStorage.setItem('userState', JSON.stringify(updatedState));
-          
-          // Reset the introMessage flag in localStorage
-          localStorage.removeItem('loob_companion_selected');
-
-          // Update AstraDB
-          const response = await fetch(`/api/users/${userId}/companions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(newState)
-          });
-
-          if (!response.ok) {
-            console.error('Failed to persist companion data to AstraDB');
-          }
-
-          // Add a small delay for better UX
-          await new Promise(resolve => setTimeout(resolve, 800));
-          
-          onSelect(selectedCompanion);
-          onClose();
+        if (!response.ok) {
+          console.error('CompanionManager - Failed to persist companion data to AstraDB:', response.status);
+        } else {
+          console.log('CompanionManager - Successfully updated AstraDB');
         }
       } catch (error) {
-        console.error('Error persisting companion data:', error);
-      } finally {
-        setIsLoading(false);
+        console.error('CompanionManager - Error persisting companion data to AstraDB:', error);
       }
+
+      // Add a small delay for better UX
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      console.log('CompanionManager - Calling onSelect with companion:', selectedCompanion);
+      // Call onSelect to update the global state and wait for it to complete
+      await onSelect(selectedCompanion);
+      
+      // Then close the modal
+      onClose();
+    } catch (error) {
+      console.error('CompanionManager - Error in handleConfirmSelection:', error);
+      // Still try to update the UI even if storage fails
+      await onSelect(selectedCompanion);
+      onClose();
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -387,9 +442,16 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       <div className="w-full max-w-4xl bg-[#1a1b26] rounded-xl overflow-hidden shadow-2xl flex flex-col">
         {/* Header */}
         <div className="p-3 sm:p-4 md:p-5 bg-[#1e1f2d] flex justify-between items-center">
-          <h2 className="text-xl sm:text-2xl font-bold text-white">
-            Choose Your Companion
-          </h2>
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-white">
+              Choose Your Companion
+            </h2>
+            {pseudonym && (
+              <p className="text-sm text-gray-400 mt-1">
+                Welcome back, {pseudonym}!
+              </p>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-white transition-colors"

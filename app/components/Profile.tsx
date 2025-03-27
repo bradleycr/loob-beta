@@ -98,7 +98,7 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
       <div className={styles.profileContainer}>
         <header className={styles.profileHeader}>
           <h1 className={styles.gradientTitle}>{user.pseudonym}'s Profile</h1>
-          <p className={styles.userInfo}>Member since {new Date(user.createdAt).toLocaleDateString()}</p>
+          <p className={styles.userInfo}>{user.isAnonymous ? 'Exploring as guest' : 'Loobricating the world 🌍'}</p>
         </header>
 
         <nav className={styles.tabNav}>

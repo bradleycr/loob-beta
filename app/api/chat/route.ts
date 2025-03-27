@@ -1,13 +1,28 @@
-import { OpenAIStream, StreamingTextResponse } from 'ai';
+import { OpenAIStream, StreamingTextResponse, createStreamDataTransformer } from 'ai';
 import OpenAI from 'openai';
 import { AstraDB } from "@datastax/astra-db-ts";
 import Pusher from 'pusher';
 import generateDocContext from './generateDocContext';
 import { parseAnalysis } from './utils';
 import { getCompanionConfig, generateSystemPrompt } from '@/lib/companions/companionSystem';
+import { NextRequest } from 'next/server';
 
 // Default model to use if no model is specified
-const DEFAULT_MODEL = 'groq-mixtral-8x7b';
+const DEFAULT_MODEL = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+
+// Available Together.ai models
+const AVAILABLE_TOGETHER_MODELS = {
+  'mistralai/Mixtral-8x7B-Instruct-v0.1': 'mistralai/Mixtral-8x7B-Instruct-v0.1',
+  'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free': 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
+  'mistralai/Mistral-7B-Instruct-v0.2': 'mistralai/Mistral-7B-Instruct-v0.2',
+  'google/gemma-7b-it': 'google/gemma-7b-it'
+};
+
+// Available OpenAI models
+const AVAILABLE_OPENAI_MODELS = {
+  'gpt-3.5-turbo': 'gpt-3.5-turbo',
+  'gpt-4': 'gpt-4'
+};
 
 // Validate environment variables
 const requiredEnvVars = {
@@ -62,6 +77,40 @@ const brushstrokes = [
   "triangle",
   "star"
 ];
+
+// Add rate limit tracking
+const rateLimitTracker = {
+  lastRequestTime: 0,
+  requestCount: 0,
+  resetTime: 0,
+  resetCount: () => {
+    rateLimitTracker.requestCount = 0;
+    rateLimitTracker.resetTime = Date.now() + 60000; // Reset after 1 minute
+  }
+};
+
+// Helper function to handle rate limits
+async function handleRateLimit() {
+  const now = Date.now();
+  
+  // Reset counter if a minute has passed
+  if (now > rateLimitTracker.resetTime) {
+    rateLimitTracker.resetCount();
+  }
+  
+  // If we've hit the rate limit, wait until reset
+  if (rateLimitTracker.requestCount >= 6) { // 6 requests per minute for DeepSeek
+    const waitTime = rateLimitTracker.resetTime - now;
+    if (waitTime > 0) {
+      console.log(`Rate limit reached. Waiting ${Math.ceil(waitTime/1000)} seconds...`);
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+    }
+  }
+  
+  // Update tracking
+  rateLimitTracker.requestCount++;
+  rateLimitTracker.lastRequestTime = now;
+}
 
 // Helper function to generate embeddings with fallback
 export async function generateEmbeddingsWithFallback(input: string) {
@@ -142,8 +191,7 @@ function createErrorResponse(error: any, status = 500) {
 }
 
 // Helper function to attempt chat completion with fallback models
-export async function createChatCompletionWithFallback(messages: any[], selectedModel = 'groq-mixtral-8x7b') {
-  // Debug log for initial model selection
+export async function createChatCompletionWithFallback(messages: any[], selectedModel = DEFAULT_MODEL) {
   console.log(`🔍 createChatCompletionWithFallback called with model: ${selectedModel}`);
   
   // Add formatting instructions for all models
@@ -189,7 +237,7 @@ Format camp information like this:
 💫 DESCRIPTION: 1-2 sentences max
 
 Example:
-✨ CAMP ODYSSEY
+✨ CA
 📍 9:00 & C
 🔥 OFFERINGS: Yoga, Meditation, Workshops
 💫 DESCRIPTION: Daily yoga and meditation. Find your center in the dust.
@@ -199,68 +247,40 @@ Present at most 3 camps that match the user's needs.
 REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use formatting unless specifically listing camps.`
   };
 
-  // Check if it's an Anthropic Claude model
-  if (selectedModel.includes('anthropic-claude') && !process.env.ANTHROPIC_API_KEY) {
-    console.log(`⭐ Preferred model is Anthropic but no API key is available.`);
-    console.log(`⭐ Falling back to Together.ai model: groq-mixtral-8x7b`);
-    selectedModel = 'groq-mixtral-8x7b';
-  }
-
   // Check if it's a Together.ai model
   if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || 
       selectedModel.includes('zero-one-ai/') || selectedModel.includes('groq-') || 
       selectedModel.includes('deepseek-ai/')) {
-    
-    // Check if using DeepSeek model directly
-    if (selectedModel.includes('deepseek-ai/')) {
-      console.log(`Using DeepSeek model via Together.ai: ${selectedModel}`);
-      
-      // For DeepSeek models, just use the regular formatting instructions that already include <think> tag guidance
-      messages = [formattingInstructions, ...messages];
-    } else {
-      console.log(`Using Together.ai model: ${selectedModel}`);
-      
-      // For non-DeepSeek models, use standard instructions
-      messages = [formattingInstructions, ...messages];
-    }
     
     try {
       if (!process.env.TOGETHER_API_KEY) {
         throw new Error('Together.ai API key is not configured');
       }
       
-      // Handle groq-prefixed models by mapping them to appropriate Together.ai models
+      // Handle rate limiting for Together.ai models
+      await handleRateLimit();
+      
+      // Map model names to available serverless models
       let togetherModel = selectedModel;
       if (selectedModel.includes('groq-')) {
-        // Map Groq models to their Together.ai equivalents
         if (selectedModel === 'groq-mixtral-8x7b') {
           togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
         } else if (selectedModel === 'groq-llama2-70b') {
-          togetherModel = 'togethercomputer/llama-2-70b-chat';
-          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
+          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
         } else if (selectedModel === 'groq-gemma-7b') {
           togetherModel = 'google/gemma-7b-it';
-          console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
         } else {
-          // Default to Mixtral if an unknown Groq model is specified
           togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-          console.log(`Unrecognized Groq model, defaulting to ${togetherModel}`);
         }
-      } else if (selectedModel === 'mixtral-8x7b-32768') {
-        // Handle direct Groq model IDs
-        togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
-      } else if (selectedModel === 'llama2-70b-4096') {
-        togetherModel = 'togethercomputer/llama-2-70b-chat';
-        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
-      } else if (selectedModel === 'gemma-7b-it') {
-        togetherModel = 'google/gemma-7b-it';
-        console.log(`Mapping ${selectedModel} to Together.ai model: ${togetherModel}`);
-      } else if (selectedModel.includes('deepseek-ai/')) {
-        // DeepSeek models already have the correct formatting for Together.ai
-        console.log(`Using DeepSeek model via Together.ai: ${selectedModel}`);
       }
+      
+      // Check if the model is available
+      if (!AVAILABLE_TOGETHER_MODELS[togetherModel]) {
+        console.log(`Model ${togetherModel} not available, falling back to Mixtral-8x7B`);
+        togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+      }
+      
+      console.log(`Using Together.ai model: ${togetherModel}`);
       
       const response = await fetch('https://api.together.xyz/v1/chat/completions', {
         method: 'POST',
@@ -270,10 +290,13 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
         },
         body: JSON.stringify({
           model: togetherModel,
-          messages: messages,
+          messages: [formattingInstructions, ...messages],
           stream: true,
           temperature: 0.7,
-          max_tokens: 1024
+          max_tokens: 1024,
+          top_p: 0.7,
+          top_k: 50,
+          repetition_penalty: 1.1
         }),
       });
       
@@ -284,69 +307,54 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
           statusText: response.statusText,
           body: errorBody
         });
+        
+        // If rate limited or model not available, fall back to GPT-3.5
+        if (response.status === 429 || response.status === 400) {
+          console.log('Together.ai model failed, falling back to GPT-3.5-turbo');
+          return createChatCompletionWithFallback(messages, 'gpt-3.5-turbo');
+        }
+        
         throw new Error(`Together.ai request failed: ${response.status} - ${response.statusText}`);
       }
       
-      return { type: 'together', response, model: selectedModel };
-    } catch (error) {
-      console.error('Together.ai Error:', error);
-      
-      // Try DeepSeek model as a fallback if we're not already using it
-      if (!selectedModel.includes('deepseek-ai/')) {
-        console.log('Together.ai model failed, trying DeepSeek-R1-Distill-Llama-70B-free as fallback');
-        try {
-          const deepSeekModel = 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free';
-          
-          // No need for special DeepSeek-specific instructions, the formatting instructions already include <think> tag guidance
-          const enhancedMessages = [formattingInstructions, ...messages];
-          
-          const response = await fetch('https://api.together.xyz/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              model: deepSeekModel,
-              messages: enhancedMessages,
-              stream: true,
-              temperature: 0.7,
-              max_tokens: 1024
-            }),
-          });
-          
-          if (!response.ok) {
-            throw new Error(`DeepSeek fallback failed: ${response.status}`);
+      // Create a stream from the response
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            for await (const chunk of togetherStreamParser(response)) {
+              controller.enqueue(new TextEncoder().encode(chunk));
+            }
+            controller.close();
+          } catch (error) {
+            console.error('Error in stream creation:', error);
+            controller.error(error);
           }
-          
-          console.log('Successfully using DeepSeek fallback model');
-          return { type: 'together', response, model: deepSeekModel };
-        } catch (deepSeekError) {
-          console.error('DeepSeek fallback failed:', deepSeekError);
-          // Continue to OpenAI fallback
         }
-      }
+      });
       
-      // Fallback to GPT-3.5 if all Together.ai models fail
-      console.log('All Together.ai models failed, falling back to GPT-3.5-turbo');
-      selectedModel = 'gpt-3.5-turbo';
+      return { type: 'together', response: new Response(stream), model: togetherModel };
+    } catch (error) {
+      console.error('Error in Together.ai stream creation:', error);
+      return createChatCompletionWithFallback(messages, 'gpt-3.5-turbo');
     }
   }
 
   // Handle OpenAI models
   try {
-    // Add the formatting instructions to the beginning of messages for OpenAI as well
-    const enhancedMessages = [formattingInstructions, ...messages];
-    
+    // Validate OpenAI model
+    if (!AVAILABLE_OPENAI_MODELS[selectedModel]) {
+      console.log(`Invalid OpenAI model ${selectedModel}, falling back to GPT-3.5-turbo`);
+      selectedModel = 'gpt-3.5-turbo';
+    }
+
     const response = await openai.chat.completions.create({
       model: selectedModel,
       stream: true,
-      messages: enhancedMessages,
+      messages: [formattingInstructions, ...messages],
     });
     console.log(`Using OpenAI model: ${selectedModel}`);
     return { type: 'openai', response, model: selectedModel };
   } catch (error: any) {
-    // Log detailed error information
     console.error(`${selectedModel} Error Details:`, {
       code: error.code,
       type: error.type,
@@ -357,13 +365,10 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
     if (selectedModel !== 'gpt-3.5-turbo') {
       console.log(`${selectedModel} failed, falling back to GPT-3.5-turbo`);
       try {
-        // Make sure enhancedMessages is properly defined in this scope
-        const fallbackEnhancedMessages = [formattingInstructions, ...messages];
-        
         const response = await openai.chat.completions.create({
           model: 'gpt-3.5-turbo',
           stream: true,
-          messages: fallbackEnhancedMessages,
+          messages: [formattingInstructions, ...messages],
         });
         return { type: 'openai', response, model: 'gpt-3.5-turbo' };
       } catch (fallbackError) {
@@ -371,280 +376,147 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
       }
     }
 
-    // Last resort - try free models through Together.ai if both OpenAI options failed
-    if (process.env.TOGETHER_API_KEY) {
-      console.log('All OpenAI models failed, trying DeepSeek-R1-Distill-Llama-70B-free via Together.ai');
-      try {
-        // No need for special DeepSeek-specific instruction, the formatting instructions already include <think> tag guidance
-        const enhancedMessages = [formattingInstructions, ...messages];
-        
-        const response = await fetch('https://api.together.xyz/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
-            messages: enhancedMessages,
-            stream: true,
-            temperature: 0.7,
-            max_tokens: 1024
-          }),
-        });
-        
-        if (!response.ok) {
-          // If DeepSeek fails, try Mixtral as a final fallback
-          console.log('DeepSeek failed, falling back to Mixtral as final attempt');
-          const mixtralResponse = await fetch('https://api.together.xyz/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${process.env.TOGETHER_API_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              model: 'mistralai/Mixtral-8x7B-Instruct-v0.1',
-              messages: enhancedMessages,
-              stream: true,
-              temperature: 0.7,
-              max_tokens: 1024
-            }),
-          });
-          
-          if (!mixtralResponse.ok) {
-            throw new Error(`Together.ai request failed: ${mixtralResponse.status}`);
-          }
-          
-          return { type: 'together', response: mixtralResponse, model: 'Mixtral-8x7B' };
-        }
-        
-        return { type: 'together', response, model: 'DeepSeek-R1-Distill-Llama-70B' };
-      } catch (togetherError) {
-        console.error('Together.ai Error:', togetherError);
-        throw new Error('All available models failed. Please try again later.');
-      }
-    }
-
-    throw new Error('All available models failed. Please try again later.');
+    // Final fallback to Mixtral
+    console.log('OpenAI services unavailable, falling back to Together.ai Mixtral');
+    return createChatCompletionWithFallback(messages, 'mistralai/Mixtral-8x7B-Instruct-v0.1');
   }
 }
 
-// Helper function to convert Together.ai stream to proper format
+// Helper function to parse Together.ai stream with think tag handling
 async function* togetherStreamParser(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('No response body');
-
-  const decoder = new TextDecoder();
-  let buffer = '';
-  
-  // Track if we're inside a <think> tag section
-  let insideThinkTag = false;
-  let thinkContent = '';
-  let searchForPartialTag = false;
-  
-  // Track if we're inside a camp card tag
-  let insideCampCardTag = false;
-  let campCardData = '';
-  let campCardContent = '';
-  
-  // Track if we've yielded a streaming <think> tag
-  let hasYieldedStreamingThink = false;
-
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        // If we have any pending think content when the stream ends, format it
-        if (thinkContent && !hasYieldedStreamingThink) {
-          if (insideThinkTag) {
-            // For streaming case, yield the opening tag and content without closing
-            yield `<think>${thinkContent}`;
-          } else {
-            // For completed think content, yield with closing tag
-            yield `<think>${thinkContent}</think>`;
-          }
-        }
-        
-        // Handle any pending camp card content
-        if (insideCampCardTag && campCardData) {
-          yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
-        }
-        
-        break;
-      }
+    const reader = response.body?.getReader();
+    
+    if (!reader) {
+      console.error('No response body available');
+      yield "Error: No response body available";
+      return;
+    }
 
-      buffer += decoder.decode(value, { stream: true });
-      
-      // Check for partial <think> tags at the end of the previous buffer
-      if (searchForPartialTag) {
-        searchForPartialTag = false;
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let insideThinkTag = false;
+    let thinkContent = '';
+    let hasYieldedStreamingThink = false;
+    
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        // Decode the chunk and add to buffer
+        const chunk = decoder.decode(value, { stream: true });
+        buffer += chunk;
         
-        // Various checks for partial tags
-        if (buffer.startsWith('ink>') || buffer.startsWith('hink>') || buffer.startsWith('ink>')) {
-          console.log('Detected partial opening <think> tag completion');
-          insideThinkTag = true;
-          hasYieldedStreamingThink = false;
-          buffer = buffer.substring(buffer.indexOf('>') + 1);
-          continue;
-        }
+        // Process complete lines from the buffer
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
         
-        if (buffer.startsWith('/think>') || buffer.startsWith('think>')) {
-          console.log('Detected partial closing </think> tag completion');
+        for (const line of lines) {
+          if (line.trim() === '') continue;
           
-          yield `<think>${thinkContent}</think>`;
-          thinkContent = '';
-          insideThinkTag = false;
-          hasYieldedStreamingThink = false;
-          
-          buffer = buffer.substring(buffer.indexOf('>') + 1);
-          continue;
-        }
-      }
-      
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-      
-      for (const line of lines) {
-        if (line.trim() === '') continue;
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6);
-          if (data === '[DONE]') {
-            // If we have any pending think content when the stream ends, format it
-            if (thinkContent) {
-              if (insideThinkTag) {
-                // For streaming case, yield the opening tag and content without closing
-                yield `<think>${thinkContent}`;
-              } else {
-                // For completed think content, yield with closing tag
-                yield `<think>${thinkContent}</think>`;
-              }
-            }
+          // Handle SSE format
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') continue;
             
-            // Handle any pending camp card content
-            if (insideCampCardTag && campCardData) {
-              yield `<camp-card data='${campCardData}'>${campCardContent}</camp-card>`;
-            }
-            
-            return;
-          }
-          
-          try {
-            const json = JSON.parse(data);
-            if (json.choices?.[0]?.delta?.content) {
-              const contentChunk = json.choices[0].delta.content;
+            try {
+              // Try to parse the JSON data
+              const json = JSON.parse(data);
+              const content = json.choices?.[0]?.delta?.content || json.choices?.[0]?.text || '';
               
-              // Handle think tags
-              if (contentChunk.includes('<think>')) {
-                // Split chunk on <think> tag
-                const parts = contentChunk.split('<think>');
-                
-                // First part is normal content
-                if (parts[0]) {
-                  yield parts[0];
-                }
-                
-                // Start tracking think content
+              if (!content) continue;
+              
+              // Process the content for think tags
+              if (!insideThinkTag && content.includes('<think>')) {
+                // Found opening tag
+                const parts = content.split('<think>');
+                if (parts[0]) yield parts[0];
                 insideThinkTag = true;
-                
-                // Process remaining part of the think content
-                const remainingContent = parts[1] || '';
-                
-                // Check if the closing tag is also in this chunk
-                if (remainingContent.includes('</think>')) {
-                  // Split on closing tag
-                  const thinkParts = remainingContent.split('</think>');
-                  thinkContent += thinkParts[0];
-                  
-                  // Output raw think tag
-                  yield `<think>${thinkContent}</think>`;
-                  thinkContent = '';
-                  insideThinkTag = false;
-                  hasYieldedStreamingThink = false;
-                  
-                  // Yield any content after the closing tag
-                  if (thinkParts[1]) {
-                    yield thinkParts[1];
-                  }
-                } else {
-                  // Only the opening tag was in this chunk
-                  thinkContent += remainingContent;
-                  
-                  // For streaming, output the opening tag and content as it comes
-                  if (!hasYieldedStreamingThink && remainingContent.length > 0) {
-                    yield `<think>${remainingContent}`;
-                    hasYieldedStreamingThink = true;
-                  }
-                }
-              } else if (contentChunk.includes('</think>')) {
+                thinkContent = parts[1] || '';
+                hasYieldedStreamingThink = false;
+              }
+              else if (insideThinkTag && content.includes('</think>')) {
                 // Found closing tag
-                const parts = contentChunk.split('</think>');
-                
-                // Add the first part to the think content
+                const parts = content.split('</think>');
                 thinkContent += parts[0];
                 
-                // Output raw think tag
-                yield `<think>${thinkContent}</think>`;
-                thinkContent = '';
+                // Format the thinking content
+                const formattedThinking = `
+<div class="thinking-content" data-thinking="true">
+  <details>
+    <summary>View reasoning process</summary>
+    <div class="thinking-details">
+${thinkContent.trim()}
+    </div>
+  </details>
+</div>`.trim();
+                
+                yield formattedThinking;
+                
+                // Reset thinking tracking
                 insideThinkTag = false;
+                thinkContent = '';
                 hasYieldedStreamingThink = false;
                 
-                // Yield any content after the closing tag
-                if (parts[1]) {
-                  yield parts[1];
-                }
-              } else if (insideThinkTag) {
-                // We're inside a think tag, add to the think content
-                thinkContent += contentChunk;
+                // Process any remaining content after the closing tag
+                if (parts[1]) yield parts[1];
+              }
+              else if (insideThinkTag) {
+                // Still inside thinking, accumulate content
+                thinkContent += content;
                 
                 // For streaming, update the content as it comes
-                if (hasYieldedStreamingThink) {
-                  yield contentChunk;
-                } else if (contentChunk.length > 0) {
-                  // First time yielding this streaming think content
-                  yield `<think>${contentChunk}`;
+                if (!hasYieldedStreamingThink) {
+                  yield `<think>${content}`;
                   hasYieldedStreamingThink = true;
+                } else {
+                  yield content;
                 }
-              } else {
-                // Regular content
-                yield contentChunk;
               }
+              else {
+                // Normal text processing - no think tags involved
+                yield content;
+              }
+            } catch (error) {
+              console.error('Error parsing JSON data:', error);
+              // If we can't parse the JSON, it might be a partial chunk
+              // Just pass through the raw data
+              yield data;
             }
-          } catch (error) {
-            console.error('Error parsing stream data:', error);
-            // Simply pass through any unparsable data
-            yield line.slice(6);
           }
         }
       }
       
-      // Check for partial tags at the end of the buffer
-      if (buffer.length > 0) {
-        // Check for partial opening think tag
-        if (buffer.endsWith('<') || buffer.endsWith('<t') || buffer.endsWith('<th') || 
-            buffer.endsWith('<thi') || buffer.endsWith('<thin')) {
-          console.log('Detected partial opening <think> tag');
-          searchForPartialTag = true;
-        }
-        
-        // Check for partial closing think tag
-        if (buffer.endsWith('<') || buffer.endsWith('</') || buffer.endsWith('</t') || 
-            buffer.endsWith('</th') || buffer.endsWith('</thi') || buffer.endsWith('</thin')) {
-          console.log('Detected partial closing </think> tag');
-          searchForPartialTag = true;
-        }
+      // Handle any remaining thinking content
+      if (insideThinkTag && thinkContent) {
+        const formattedThinking = `
+<div class="thinking-content" data-thinking="true">
+  <details>
+    <summary>View reasoning process</summary>
+    <div class="thinking-details">
+${thinkContent}${buffer}
+    </div>
+  </details>
+</div>`.trim();
+        yield formattedThinking;
+      } else if (buffer) {
+        yield buffer;
       }
+    } catch (error) {
+      console.error('Error in stream reading:', error);
+      yield "\n\nError reading stream. Please try again.";
+    } finally {
+      reader.releaseLock();
     }
   } catch (error) {
-    console.error('Error in stream reading:', error);
-    // Yield error message to display to user
-    yield "\n\nError reading stream. Please try again.";
-  } finally {
-    reader.releaseLock();
+    console.error('Error in stream parser:', error);
+    yield "\n\nError processing stream. Please try again.";
   }
 }
 
 // Helper function to convert generator to stream
-function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<Uint8Array> {
+function generatorToStream(generator: AsyncGenerator<string>): ReadableStream<Uint8Array> {
   return new ReadableStream({
     async pull(controller) {
       try {
@@ -652,23 +524,8 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<Uint
         if (done) {
           controller.close();
         } else {
-          // Ensure value is properly encoded for text streams
-          if (typeof value === 'string') {
-            // Convert string to Uint8Array for proper streaming
             const encoder = new TextEncoder();
             controller.enqueue(encoder.encode(value));
-          } else if (value instanceof Uint8Array) {
-            controller.enqueue(value);
-          } else if (value !== null && value !== undefined) {
-            // Try to convert other types to string
-            try {
-              const encoder = new TextEncoder();
-              controller.enqueue(encoder.encode(String(value)));
-            } catch (e) {
-              console.error('Error converting value to string:', e);
-              controller.error(e);
-            }
-          }
         }
       } catch (error) {
         console.error('Stream error:', error);
@@ -676,7 +533,6 @@ function generatorToStream<T>(generator: AsyncGenerator<T>): ReadableStream<Uint
       }
     },
     cancel() {
-      // Try to cancel the generator if possible
       if (typeof generator.return === 'function') {
         generator.return(undefined).catch(e => {
           console.error('Error cancelling generator:', e);
@@ -704,10 +560,10 @@ function shouldForceRAGMode(message: string): boolean {
   return campTerms.some(term => lowerMessage.includes(term));
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const { messages, userId, connectedLoobricates, companion, llm, preferredModel, preferredUseCase } = await req.json();
-
+export async function POST(req: NextRequest): Promise<Response> {
   try {
+    const { messages, userId, connectedLoobricates, companion, llm, preferredModel, preferredUseCase } = await req.json();
+
     console.log(`Chat Request: ${companion?.id || 'generic'} | User: ${userId?.substring(0, 10) || 'anonymous'}`);
     
     // Get the last message
@@ -717,22 +573,16 @@ export async function POST(req: Request): Promise<Response> {
     const companionConfig = companion ? getCompanionConfig(companion.id) : getCompanionConfig('base-loob');
     
     // Determine which model to use
-    // Priority order:
-    // 1. Preferred model (if specified in the request)
-    // 2. User's model selection from Settings.tsx
-    // 3. Default model (DEFAULT_MODEL constant)
     let selectedModel = DEFAULT_MODEL;
     let useCase = preferredUseCase || 'general';
     
     if (preferredModel) {
-      // Specific preferred model takes highest priority
       selectedModel = preferredModel;
       
       if (selectedModel.includes('anthropic-claude') && !process.env.ANTHROPIC_API_KEY) {
         selectedModel = 'groq-mixtral-8x7b';
       }
     } else if (llm) {
-      // User's model selection from Settings.tsx
       selectedModel = llm;
     }
     
@@ -742,7 +592,6 @@ export async function POST(req: Request): Promise<Response> {
     let contextGenerator = null;
     if (companion) {
       try {
-        // Import the context generator
         const ContextGeneratorClass = await import(`@/lib/companions/contextGenerators/${companion.id}Context`).then(
           module => module.default
         ).catch(() => {
@@ -752,28 +601,25 @@ export async function POST(req: Request): Promise<Response> {
           ));
         });
         
-        // Initialize the context generator with the database connection
         contextGenerator = new ContextGeneratorClass(astraDb, openai);
       } catch (error) {
         console.error(`Error loading context generator for ${companion.id}:`, error);
       }
     }
 
-    // Check if we should force RAG mode once and store the result
+    // Check if we should force RAG mode
     const message = lastMessage.content;
     const hasCampTerms = companion?.id === 'ash' ? shouldForceRAGMode(message) : false;
     const shouldUseRAG = companion?.useRAG || (companion?.id === 'ash' && hasCampTerms);
     
-    // Log RAG decision once
     if (shouldUseRAG) {
       console.log("[RAG Mode] Message:", message.substring(0, 30) + "...");
       console.log("[RAG Mode] Contains camp terms:", hasCampTerms);
     }
 
-    // Generate embeddings for the user's message if needed for RAG
+    // Generate embeddings for RAG if needed
     let embedding: number[] | null = null;
     try {
-      // Only generate embeddings if RAG is needed
       if (shouldUseRAG) {
         console.log("Generating embeddings for user message");
         embedding = await generateEmbeddingsWithFallback(message);
@@ -796,7 +642,6 @@ export async function POST(req: Request): Promise<Response> {
     if (embedding && shouldUseRAG) {
       console.log(`\n🔎 [RAG] Generating document context for companion: ${companion?.id}`);
       try {
-        // Capture start time for performance measurement
         const startTime = Date.now();
         
         docContext = await generateDocContext(
@@ -807,23 +652,18 @@ export async function POST(req: Request): Promise<Response> {
           undefined
         );
         
-        // Calculate time taken and log detailed context info
         const timeMs = Date.now() - startTime;
         
-        // Log brief document context info
         if (docContext) {
-          // Estimate tokens (rough approximation: ~4 chars per token)
           const estimatedTokens = Math.round(docContext.length / 4);
           console.log(`\n✅ [RAG] Results Summary:`);
           console.log(`  - Context size: ${docContext.length} characters (est. ${estimatedTokens} tokens)`);
           console.log(`  - Retrieval time: ${timeMs}ms`);
           
-          // Log a preview of the context content (first 100 chars)
           if (docContext.length > 0) {
             console.log(`  - Preview: "${docContext.substring(0, 100).replace(/\n/g, ' ')}..."`);
           }
           
-          // Show if the context contains camp information
           const campCount = (docContext.match(/Camp/g) || []).length;
           console.log(`  - Contains references to ${campCount} camps`);
         } else {
@@ -838,7 +678,6 @@ export async function POST(req: Request): Promise<Response> {
     if (companion?.id === 'ash' && docContext) {
       console.log('[Ash] Adding database instruction to system message');
       
-      // Add important instruction about using only data from context
       const databaseInstruction = `
 IMPORTANT DATABASE INSTRUCTION: 
 1. ONLY mention Burning Man camps that are present in the relevant context provided below.
@@ -848,13 +687,11 @@ IMPORTANT DATABASE INSTRUCTION:
 5. DO NOT pretend to have information about camps that aren't in the context.
       `;
       
-      // Add to system message
       const contextMsg = {
         role: 'system',
         content: databaseInstruction + docContext
       };
       
-      // Insert context at appropriate position (after system messages, before user/assistant)
       let hasInsertedContext = false;
       for (let i = 0; i < messages.length; i++) {
         if (messages[i].role !== 'system') {
@@ -864,25 +701,22 @@ IMPORTANT DATABASE INSTRUCTION:
         }
       }
       
-      // If no insertion point found, just append
       if (!hasInsertedContext) {
         messages.push(contextMsg);
       }
     }
 
-    // Get chat completion
+    // Get chat completion with proper error handling
     const { type, response, model } = await createChatCompletionWithFallback(messages, selectedModel);
 
-    // Update and log the actual model used (which may have changed due to fallbacks)
     if (model !== selectedModel) {
       console.log(`⚠️ Model fallback: ${selectedModel} → ${model}`);
       selectedModel = model;
     }
 
-    // Create stream using fallback mechanism with selected model
+    // Create stream with proper error handling
     let stream;
     if (type === 'openai') {
-      // Use OpenAIStream with proper error handling
       try {
         stream = OpenAIStream(response as any, {
           async onCompletion(completion) {
@@ -890,7 +724,6 @@ IMPORTANT DATABASE INSTRUCTION:
               const analysis = parseAnalysis(completion);
               if (analysis) {
                 await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
-                // Trigger Pusher event for visualization
                 const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
                 await pusher.trigger("loob-channel", randomAction, {
                   message: "New message saved",
@@ -903,23 +736,21 @@ IMPORTANT DATABASE INSTRUCTION:
         });
       } catch (e) {
         console.error("Error creating OpenAIStream:", e);
-        // Fallback to basic response if streaming fails
         return new Response("Error processing OpenAI stream. Please try again.", {
           status: 500
         });
       }
     } else {
-      // For all non-OpenAI models (Together.ai, etc.)
-      const togetherStream = togetherStreamParser(response as Response);
+      // For Together.ai responses, use the custom parser
+      const togetherStream = togetherStreamParser(response as unknown as Response);
       stream = generatorToStream(togetherStream);
     }
 
-    // Use try/catch around StreamingTextResponse to catch any errors
+    // Return streaming response with proper error handling
     try {
       return new StreamingTextResponse(stream);
     } catch (streamError) {
       console.error("Error creating StreamingTextResponse:", streamError);
-      // Fallback to basic response if StreamingTextResponse fails
       return new Response("Error creating streaming response. Please try again.", {
         status: 500
       });

@@ -96,12 +96,9 @@ export const Settings: React.FC<Props> = ({
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },
-    { id: 'yi-34b-chat', label: "Yi 34B Chat", value: "zero-one-ai/Yi-34B-Chat" },
-    { id: 'llama-2-13b', label: "Llama 2 13B", value: "togethercomputer/llama-2-13b-chat" },
-    { id: 'groq-mixtral-8x7b', label: "Groq Mixtral 8x7B", value: "groq-mixtral-8x7b" },
-    { id: 'groq-llama2-70b', label: "Groq LLaMA2 70B", value: "groq-llama2-70b" },
-    { id: 'groq-gemma-7b', label: "Groq Gemma 7B", value: "groq-gemma-7b" },
-    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" }
+    { id: 'mistral-7b', label: "Mistral 7B", value: "mistralai/Mistral-7B-Instruct-v0.2" },
+    { id: 'deepseek-llama-70b', label: "DeepSeek Llama 70B", value: "deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free" },
+    { id: 'gemma-7b', label: "Gemma 7B", value: "google/gemma-7b-it" }
   ];
 
   const handleSave = () => {
@@ -225,33 +222,6 @@ export const Settings: React.FC<Props> = ({
               />
               <div className="mt-3 text-sm text-gray-400">
                 Select the LLM model to use for chat interactions. Changes will take effect after saving.
-              </div>
-            </div>
-
-            <div className="bg-gray-800 p-4 rounded-md">
-              <h3 className="text-lg font-medium mb-3">Thinking Toggle</h3>
-              <div className="toggle-switch">
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={selectedShowThinking}
-                    onChange={(e) => {
-                      const newValue = e.target.checked;
-                      // Explicitly set as boolean to ensure consistency
-                      setSelectedShowThinking(Boolean(newValue));
-                      
-                      // For immediate visual feedback, also update localStorage
-                      localStorage.setItem('showThinking', String(newValue));
-                    }}
-                  />
-                  <span className="slider round"></span>
-                </label>
-                <span className="toggle-label">
-                  {selectedShowThinking ? 'Enabled' : 'Disabled'}
-                </span>
-              </div>
-              <div className="mt-3 text-sm text-gray-400">
-                Show model reasoning in collapsible sections. Only affects models that use thinking tags like DeepSeek.
               </div>
             </div>
           </div>

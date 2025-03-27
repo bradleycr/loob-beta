@@ -232,20 +232,7 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     // Aggressively remove all camp card data
     let cleaned = messageContent.replace(/<camp-card\s+data=['"].*?['"]>([\s\S]*?)<\/camp-card>/g, '');
     
-    // Aggressively remove all thinking content if showThinking is enabled
-    // We'll handle this separately in the render pipeline
-    if (showThinking) {
-      console.log('showThinking is enabled, completely removing thinking content from main display');
-      cleaned = cleaned.replace(/<think>([\s\S]*?)<\/think>/g, '');
-      
-      // Also clean up any partially rendered thinking tags when streaming
-      if (cleaned.includes('<think>') && !cleaned.includes('</think>')) {
-        console.log('Removing incomplete thinking tag');
-        const parts = cleaned.split('<think>');
-        cleaned = parts[0]; // Only keep content before the tag
-      }
-    }
-    
+    // Don't remove thinking content anymore - we'll handle it in the render pipeline
     console.log('Finished cleaning, length after:', cleaned.length);
     return cleaned;
   };
@@ -468,9 +455,8 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           isUser ? 'flex-row-reverse' : 'flex-row'
         } items-end gap-1.5`}
       >
-        {/* Assistant icon */}
         {!isUser && icon && (
-          <div className="flex-shrink-0 h-8 w-8 overflow-hidden rounded-full bg-[#2a2b36] flex items-center justify-center">
+          <div className="flex-shrink-0 h-8 w-8 overflow-hidden rounded-full bg-[#1e1e1e] flex items-center justify-center border border-[rgba(255,255,255,0.1)]">
             {icon.startsWith('/') ? (
               <img src={icon} alt="Assistant" className="h-6 w-6 object-contain" />
             ) : (
@@ -479,13 +465,10 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           </div>
         )}
         
-        {/* Message bubble with enhanced styling for better integration */}
         <div 
-          className={`message-bubble p-3 rounded-2xl backdrop-blur-sm ${
-            isUser
-              ? 'user-message bg-gradient-to-br from-[#ff7eb3]/90 to-[#ff9a9e]/90 text-gray-900'
-              : 'assistant-message bg-[#2a2b36]/80 hover:bg-[#2d2f3d]/90 text-gray-100'
-          } text-sm md:text-base transition-colors duration-200`}
+          className={`message-bubble ${
+            isUser ? 'user-message' : 'assistant-message'
+          }`}
         >
           <div className="message-text">
             {renderContent(content.content)}
@@ -493,7 +476,6 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
         </div>
       </div>
       
-      {/* Modals */}
       <AnimatePresence>
         {activeModal?.type === 'survey' && modalData.survey && (
           <SurveyModal

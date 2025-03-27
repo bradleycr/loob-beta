@@ -147,7 +147,8 @@ button:active:not(:disabled) {
 }
 
 /* Ensure trait tags don't get cut off on mobile */
-.text-xs, .text-[10px] {
+.text-xs,
+.text-\[10px\] {
   font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;
@@ -157,7 +158,7 @@ button:active:not(:disabled) {
 }
 
 /* Improve card spacing on mobile */
-.p-3.bg-[#2a2b36].rounded-lg.h-full {
+.p-3\.bg-\[#2a2b36\]\.rounded-lg\.h-full {
   min-height: 180px;
   display: flex;
   flex-direction: column;
@@ -167,7 +168,7 @@ button:active:not(:disabled) {
 }
 
 /* Make sure active indicator is visible */
-.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
+.absolute\.top-2\.right-2\.px-1\.5\.py-0\.5\.sm\:px-2\.sm\:py-0\.5\.bg-\[#ff9494\]\/20\.text-\[#ff9494\]\.text-\[10px\]\.sm\:text-xs\.rounded-full {
   z-index: 10;
   white-space: nowrap;
   min-width: 50px;
@@ -190,7 +191,7 @@ button:active:not(:disabled) {
     grid-gap: 0.75rem;
   }
   
-  .p-3.bg-[#2a2b36].rounded-lg.h-full {
+  .p-3\.bg-\[#2a2b36\]\.rounded-lg\.h-full {
     padding: 0.75rem;
   }
   

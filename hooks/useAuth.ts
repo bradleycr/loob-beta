@@ -77,7 +77,9 @@ export type AuthUser = {
  */
 export const useAuth = () => {
   const instanceId = useRef(`auth-hook-${++hookInstanceCount}`);
-  console.log(`[useAuth ${instanceId.current}] Hook initialized`);
+  const isDev = process.env.NODE_ENV === 'development';
+  
+  console.log(`[useAuth ${instanceId.current}] Hook initialized`, isDev ? '(development mode)' : '');
   
   const { userState, setUserState, setSessionId } = useGlobalState();
   const [isLoading, setIsLoading] = useState(false);
@@ -94,50 +96,83 @@ export const useAuth = () => {
     return `session-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   }, []);
 
+  // Add development-specific debug logging
+  useEffect(() => {
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Current state:`, {
+        isAuthenticated: !!userState && !userState.isAnonymous,
+        isAnonymous: !!userState && userState.isAnonymous,
+        authReady,
+        userId: userState?.userId,
+        hasActiveCompanion: !!userState?.activeCompanion
+      });
+    }
+  }, [isDev, userState, authReady, instanceId]);
+
   /**
    * Load user state from localStorage on component mount
    */
   useEffect(() => {
-    console.log(`[useAuth ${instanceId.current}] Auth init effect triggered:`, { 
-      isInitialized: authManager.initialized,
-      isInitializing: authManager.initializing,
-      hasInitializedLocal: hasInitializedRef.current,
-      userState: userState ? { userId: userState.userId, isAnonymous: userState.isAnonymous } : null
-    });
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Auth init effect triggered:`, { 
+        isInitialized: authManager.initialized,
+        isInitializing: authManager.initializing,
+        hasInitializedLocal: hasInitializedRef.current,
+        userState: userState ? { 
+          userId: userState.userId, 
+          isAnonymous: userState.isAnonymous,
+          hasActiveCompanion: !!userState.activeCompanion 
+        } : null
+      });
+    }
     
     // Add listener for manager state changes
     const removeListener = authManager.addListener(() => {
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Auth manager state changed`);
+      }
       setAuthReady(authManager.initialized);
     });
     
     // Skip if already initialized globally or locally
     if (authManager.initialized || hasInitializedRef.current) {
-      console.log(`[useAuth ${instanceId.current}] Already initialized, setting authReady=true`);
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Already initialized, setting authReady=true`);
+      }
       setAuthReady(true);
       return removeListener;
     }
 
     // Skip if initialization is in progress elsewhere
     if (authManager.initializing) {
-      console.log(`[useAuth ${instanceId.current}] Initialization in progress elsewhere, waiting...`);
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Initialization in progress elsewhere, waiting...`);
+      }
       
       // Set up polling to prevent deadlocks
       const checkInterval = setInterval(() => {
         if (authManager.initialized) {
-          console.log(`[useAuth ${instanceId.current}] Global auth initialization completed`);
+          if (isDev) {
+            console.log(`[useAuth ${instanceId.current}] Global auth initialization completed`);
+          }
           setAuthReady(true);
           clearInterval(checkInterval);
         }
-      }, 250);
+      }, isDev ? 100 : 250); // Faster polling in development
       
       return () => {
+        if (isDev) {
+          console.log(`[useAuth ${instanceId.current}] Cleaning up initialization polling`);
+        }
         clearInterval(checkInterval);
         removeListener();
       };
     }
     
     // Start initialization
-    console.log(`[useAuth ${instanceId.current}] Starting auth initialization...`);
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Starting auth initialization...`);
+    }
     authManager.initializing = true;
     hasInitializedRef.current = true;
     
@@ -145,7 +180,9 @@ export const useAuth = () => {
       try {
         // Skip server-side
         if (typeof window === 'undefined') {
-          console.log(`[useAuth ${instanceId.current}] Server-side, skipping initialization`);
+          if (isDev) {
+            console.log(`[useAuth ${instanceId.current}] Server-side, skipping initialization`);
+          }
           return;
         }
         
@@ -160,10 +197,13 @@ export const useAuth = () => {
           console.error(`[useAuth ${instanceId.current}] Error accessing localStorage:`, e);
         }
         
-        console.log(`[useAuth ${instanceId.current}] Found stored state:`, { 
-          hasStoredState: !!storedUserState, 
-          isLoggedIn 
-        });
+        if (isDev) {
+          console.log(`[useAuth ${instanceId.current}] Found stored state:`, { 
+            hasStoredState: !!storedUserState, 
+            isLoggedIn,
+            hasActiveCompanion: storedUserState ? JSON.parse(storedUserState)?.activeCompanion : null
+          });
+        }
         
         // Process stored user state
         if (storedUserState && isLoggedIn) {
@@ -172,10 +212,13 @@ export const useAuth = () => {
             
             // Only update if valid user state exists
             if (parsedUserState && parsedUserState.userId) {
-              console.log(`[useAuth ${instanceId.current}] Setting user state from storage:`, {
-                userId: parsedUserState.userId,
-                isAnonymous: parsedUserState.isAnonymous
-              });
+              if (isDev) {
+                console.log(`[useAuth ${instanceId.current}] Setting user state from storage:`, {
+                  userId: parsedUserState.userId,
+                  isAnonymous: parsedUserState.isAnonymous,
+                  hasActiveCompanion: !!parsedUserState.activeCompanion
+                });
+              }
               
               // Generate a new session for this browser instance
               const newSessionId = generateSessionId();
@@ -185,9 +228,11 @@ export const useAuth = () => {
               setSessionId(newSessionId);
               
               // Allow state to settle
-              await new Promise(resolve => setTimeout(resolve, 100));
+              await new Promise(resolve => setTimeout(resolve, isDev ? 50 : 100));
             } else {
-              console.log(`[useAuth ${instanceId.current}] Invalid stored user state:`);
+              if (isDev) {
+                console.log(`[useAuth ${instanceId.current}] Invalid stored user state`);
+              }
             }
           } catch (e) {
             console.error(`[useAuth ${instanceId.current}] Error parsing stored state:`, e);
@@ -196,7 +241,9 @@ export const useAuth = () => {
       } catch (e) {
         console.error(`[useAuth ${instanceId.current}] Error during auth initialization:`, e);
       } finally {
-        console.log(`[useAuth ${instanceId.current}] Auth initialization complete`);
+        if (isDev) {
+          console.log(`[useAuth ${instanceId.current}] Auth initialization complete`);
+        }
         authManager.initializing = false;
         authManager.initialized = true;
         setAuthReady(true);
@@ -208,10 +255,51 @@ export const useAuth = () => {
     
     // Clean up
     return () => {
-      console.log(`[useAuth ${instanceId.current}] Auth hook cleanup`);
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Auth hook cleanup`);
+      }
       removeListener();
     };
-  }, [instanceId, setUserState, setSessionId, generateSessionId, userState]);
+  }, [instanceId, setUserState, setSessionId, generateSessionId, userState, isDev]);
+
+  /**
+   * Force refresh auth state by re-reading localStorage
+   * Useful for debugging or resolving auth state sync issues
+   */
+  const refreshAuthState = useCallback(async () => {
+    console.log(`[useAuth ${instanceId.current}] Manually refreshing auth state`);
+    
+    try {
+      // Get stored state
+      const storedUserState = localStorage.getItem('userState');
+      const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+      
+      if (storedUserState && isLoggedIn) {
+        const parsedUserState = JSON.parse(storedUserState);
+        
+        if (parsedUserState && parsedUserState.userId) {
+          if (isDev) {
+            console.log(`[useAuth ${instanceId.current}] Setting user state from storage during refresh`);
+          }
+          setUserState(parsedUserState);
+          
+          // Also update session ID
+          const newSessionId = generateSessionId();
+          setSessionId(newSessionId);
+          
+          return true;
+        }
+      } else {
+        if (isDev) {
+          console.log(`[useAuth ${instanceId.current}] No valid stored auth state found during refresh`);
+        }
+        return false;
+      }
+    } catch (e) {
+      console.error(`[useAuth ${instanceId.current}] Error during refresh:`, e);
+      return false;
+    }
+  }, [setUserState, setSessionId, generateSessionId, instanceId, isDev]);
 
   /**
    * Login with credentials
@@ -248,22 +336,47 @@ export const useAuth = () => {
         return { success: false, error: errorMsg };
       }
 
-      console.log(`[useAuth ${instanceId.current}] Login successful:`, {
-        userId: data.user?.userId || 'unknown'
-      });
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Login successful:`, {
+          userId: data.user?.userId || 'unknown',
+          isAnonymous,
+          hasActiveCompanion: !!data.user?.activeCompanion
+        });
+      }
 
       // Store the updated user state and mark as logged in
       if (data.user) {
         try {
-          setUserState(data.user);
+          // Create complete user state
+          const userWithCompanion = {
+            ...data.user,
+            isAnonymous, // Explicitly set anonymous state
+            activeCompanion: data.user.activeCompanion || null,
+            hasChosenCompanion: data.user.hasChosenCompanion || false,
+            discoveredCompanions: data.user.discoveredCompanions || [],
+            connectedLoobricates: data.user.connectedLoobricates || []
+          };
           
-          // Set login flags in localStorage for persistence
+          // 1. Update global state immediately
+          setUserState(userWithCompanion);
+          
+          // 2. Set login flags in localStorage
           try {
             localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('userState', JSON.stringify(data.user));
+            localStorage.setItem('userState', JSON.stringify(userWithCompanion));
           } catch (storageError) {
             console.error(`[useAuth ${instanceId.current}] Error writing to storage:`, storageError);
           }
+          
+          // 3. Clear any anonymous companion data
+          try {
+            localStorage.removeItem('anonymousUserState');
+          } catch (storageError) {
+            console.error(`[useAuth ${instanceId.current}] Error clearing anonymous data:`, storageError);
+          }
+
+          // 4. Force a refresh of the auth state to ensure consistency
+          await refreshAuthState();
         } catch (stateError) {
           console.error(`[useAuth ${instanceId.current}] Error updating user state:`, stateError);
         }
@@ -278,7 +391,7 @@ export const useAuth = () => {
       setIsLoading(false);
       return { success: false, error: errorMsg };
     }
-  }, [instanceId, setUserState]);
+  }, [instanceId, setUserState, refreshAuthState, isDev]);
 
   /**
    * Log out the current user
@@ -304,14 +417,55 @@ export const useAuth = () => {
     console.log(`[useAuth ${instanceId.current}] Logout complete`);
   }, [setUserState, setSessionId, router, instanceId]);
 
-  /**
-   * Update the active companion
-   */
-  const updateCompanion = useCallback((companion: any) => {
+  // Add companion state sync effect
+  useEffect(() => {
+    if (!userState?.userId || userState.isAnonymous) return;
+
+    const syncCompanionState = async () => {
+      try {
+        const response = await fetch(`/api/users/${userState.userId}/data`);
+        if (!response.ok) throw new Error('Failed to fetch user data');
+        
+        const data = await response.json();
+        if (data.user) {
+          // Only update if companion state has changed
+          const currentCompanion = userState.activeCompanion;
+          const newCompanion = data.user.activeCompanion;
+          
+          if (JSON.stringify(currentCompanion) !== JSON.stringify(newCompanion)) {
+            console.log(`[useAuth ${instanceId.current}] Updating companion state:`, {
+              from: currentCompanion?.name,
+              to: newCompanion?.name
+            });
+            
+            setUserState(prev => ({
+              ...prev,
+              activeCompanion: newCompanion,
+              hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
+              discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions
+            }));
+          }
+        }
+      } catch (error) {
+        console.error(`[useAuth ${instanceId.current}] Error syncing companion state:`, error);
+      }
+    };
+
+    // Initial sync
+    syncCompanionState();
+
+    // Set up periodic sync every 30 seconds
+    const syncInterval = setInterval(syncCompanionState, 30000);
+
+    return () => clearInterval(syncInterval);
+  }, [userState?.userId, userState?.isAnonymous, setUserState]);
+
+  // Modify the updateCompanion function
+  const updateCompanion = useCallback(async (companion: any) => {
     try {
       console.log(`[useAuth ${instanceId.current}] Updating companion:`, companion?.name || 'unknown');
       
-      if (!userState) {
+      if (!userState?.userId) {
         console.error(`[useAuth ${instanceId.current}] Can't update companion: No user state`);
         return false;
       }
@@ -333,6 +487,26 @@ export const useAuth = () => {
       // 2. Update in-memory state
       setUserState(updatedState);
       
+      // 3. Sync with server
+      try {
+        const response = await fetch(`/api/users/${userState.userId}/companion`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            companionId: companion.id,
+            hasChosenCompanion: true
+          })
+        });
+        
+        if (!response.ok) {
+          throw new Error('Failed to update companion on server');
+        }
+      } catch (error) {
+        console.error(`[useAuth ${instanceId.current}] Error syncing companion with server:`, error);
+      }
+      
       console.log(`[useAuth ${instanceId.current}] Companion update complete`);
       return true;
     } catch (e) {
@@ -344,41 +518,6 @@ export const useAuth = () => {
   // Calculate derived state
   const isAuthenticated = !!userState && !userState.isAnonymous;
   const isAnonymous = !!userState && userState.isAnonymous;
-  
-  /**
-   * Force refresh auth state by re-reading localStorage
-   * Useful for debugging or resolving auth state sync issues
-   */
-  const refreshAuthState = useCallback(async () => {
-    console.log(`[useAuth ${instanceId.current}] Manually refreshing auth state`);
-    
-    try {
-      // Get stored state
-      const storedUserState = localStorage.getItem('userState');
-      const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-      
-      if (storedUserState && isLoggedIn) {
-        const parsedUserState = JSON.parse(storedUserState);
-        
-        if (parsedUserState && parsedUserState.userId) {
-          console.log(`[useAuth ${instanceId.current}] Setting user state from storage during refresh`);
-          setUserState(parsedUserState);
-          
-          // Also update session ID
-          const newSessionId = generateSessionId();
-          setSessionId(newSessionId);
-          
-          return true;
-        }
-      } else {
-        console.log(`[useAuth ${instanceId.current}] No valid stored auth state found during refresh`);
-        return false;
-      }
-    } catch (e) {
-      console.error(`[useAuth ${instanceId.current}] Error during refresh:`, e);
-      return false;
-    }
-  }, [setUserState, setSessionId, generateSessionId, instanceId]);
   
   // Log state changes for debugging
   useEffect(() => {

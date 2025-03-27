@@ -733,7 +733,7 @@
 }
 
 .thinking-trigger-wrapper:hover {
-  background-color: rgba(255, 105, 180, 0.1);
+  background-color: rgba(var(--accent-rgb), 0.1);
 }
 
 .thinking-trigger-open-wrapper {
@@ -1248,19 +1248,28 @@ input:checked + .thinking-toggle-slider:before {
   border-radius: 1rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
   overflow: hidden;
+  transition: all 0.3s ease;
 }
 
+/* User message styling */
 .user-message {
   margin-left: auto;
   border-bottom-right-radius: 0.25rem;
+  background: var(--gradient-user);
+  color: #1a1a1a;
+  font-weight: 500;
 }
 
+/* Assistant message styling */
 .assistant-message {
   margin-right: auto;
   border-bottom-left-radius: 0.25rem;
+  background: rgba(42, 43, 54, 0.8);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.95);
 }
 
-/* Style the message text for better readability */
+/* Message text styling */
 .message-text {
   font-size: 1rem;
   line-height: 1.6;
@@ -1269,13 +1278,16 @@ input:checked + .thinking-toggle-slider:before {
   overflow-wrap: break-word;
 }
 
-/* Improve the bubble container layout */
+/* Bubble container layout */
 .bubble-container {
   margin: 0.5rem 0;
   width: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
 }
 
-/* Enhance animations for bubble appearance */
+/* Enhanced animations */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -1301,42 +1313,28 @@ input:checked + .thinking-toggle-slider:before {
   .message-text {
     font-size: 0.95rem;
   }
+  
+  .bubble-container {
+    gap: 0.5rem;
+  }
 }
 
-/* Fix conflicting styles from old talk-bubble */
-.talk-bubble {
-  display: none !important; /* Hide the old talk-bubble to prevent conflicts */
-}
-
-/* Enhance link styling within messages */
+/* Link styling within messages */
 .message-text a {
-  color: #ff9a9e;
+  color: var(--accent-color);
   text-decoration: underline;
-  text-decoration-color: rgba(255, 154, 158, 0.4);
+  text-decoration-color: rgba(var(--accent-rgb), 0.4);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
   transition: all 0.2s ease;
 }
 
 .message-text a:hover {
-  text-decoration-color: rgba(255, 154, 158, 0.8);
+  text-decoration-color: rgba(var(--accent-rgb), 0.8);
   text-decoration-thickness: 2px;
 }
 
-/* Dark mode adjustments */
-@media (prefers-color-scheme: dark) {
-  .user-message {
-    background-image: linear-gradient(135deg, rgba(255, 126, 179, 0.9), rgba(255, 154, 158, 0.9));
-    color: #1a1a1a;
-  }
-  
-  .assistant-message {
-    background-color: rgba(42, 43, 54, 0.8);
-    color: rgba(255, 255, 255, 0.95);
-  }
-}
-
-/* Special style for code blocks within messages */
+/* Code block styling */
 .message-text pre {
   background-color: rgba(0, 0, 0, 0.2);
   border-radius: 0.5rem;
@@ -1353,35 +1351,79 @@ input:checked + .thinking-toggle-slider:before {
   background-color: rgba(0, 0, 0, 0.1);
 }
 
-.user-message .message-text code {
-  background-color: rgba(0, 0, 0, 0.15);
-  color: #1a1a1a;
+/* Thinking component styling */
+.thinking-collapsible {
+  background-color: rgba(30, 30, 37, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  overflow: hidden;
+  transition: all 0.3s ease;
 }
 
-.assistant-message .message-text code {
-  background-color: rgba(0, 0, 0, 0.25);
-  color: rgba(255, 255, 255, 0.95);
+.thinking-trigger-wrapper {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  border-radius: 0.5rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  position: relative;
 }
 
-/* Improved styling for message content */
-.message-content {
-  width: 100%;
-  overflow-wrap: break-word;
+.thinking-trigger-wrapper:hover {
+  background-color: rgba(var(--accent-rgb), 0.1);
 }
 
-/* Add subtle hover effect to assistant messages */
-.assistant-message:hover {
-  background-color: rgba(45, 47, 61, 0.9);
+.thinking-content-wrapper {
+  padding: 1rem;
+  background-color: rgba(30, 30, 40, 0.4);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-x: auto;
 }
 
-/* Add styles for the thinking/processing indicator */
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .user-message {
+    background: var(--gradient-user);
+    color: #1a1a1a;
+  }
+  
+  .assistant-message {
+    background-color: rgba(42, 43, 54, 0.8);
+    color: rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* Gradient animations */
+.message-bubble {
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Processing indicator */
 .assistant-processing {
   padding: 0.5rem 0;
 }
 
 .processing-indicator {
   font-weight: 500;
-  color: #ff9494;
+  color: var(--accent-color);
   display: flex;
   align-items: center;
 }
@@ -1391,18 +1433,10 @@ input:checked + .thinking-toggle-slider:before {
   width: 12px;
   height: 12px;
   margin-left: 8px;
-  background-color: #ff9494;
+  background-color: var(--accent-color);
   border-radius: 50%;
   display: inline-block;
   animation: pulse 1.5s infinite ease-in-out;
-}
-
-.thinking-preview {
-  margin-top: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 2px solid rgba(255, 148, 148, 0.3);
-  font-style: italic;
-  opacity: 0.7;
 }
 
 @keyframes pulse {
@@ -1418,4 +1452,238 @@ input:checked + .thinking-toggle-slider:before {
     opacity: 0.3;
     transform: scale(0.8);
   }
+}
+
+/* Camp card styling */
+.camp-card {
+  background: rgba(var(--accent-rgb), 0.1);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1.25rem 0;
+  border-left: 3px solid rgba(var(--accent-rgb), 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.camp-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.camp-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  text-align: center;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding: 0.25rem 0;
+}
+
+/* Feedback message styling */
+.feedback-message {
+  background: rgba(var(--accent-rgb), 0.1);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--accent-color);
+}
+
+/* Mobile optimizations for camp cards */
+@media (max-width: 768px) {
+  .camp-card {
+    padding: 0.75rem;
+    margin: 1rem 0;
+  }
+  
+  .camp-title {
+    font-size: 1rem;
+  }
+}
+
+/* Message bubble base styles with higher specificity */
+.bubble-container .message-bubble {
+  position: relative;
+  max-width: 100%;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  transition: all 0.3s ease;
+  padding: 0.75rem 1rem;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* User message styling with higher specificity */
+.bubble-container .message-bubble.user-message {
+  margin-left: auto;
+  border-bottom-right-radius: 0.25rem;
+  background: rgba(255, 105, 180, 0.9);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* Assistant message styling with higher specificity */
+.bubble-container .message-bubble.assistant-message {
+  margin-right: auto;
+  border-bottom-left-radius: 0.25rem;
+  background: rgba(42, 43, 54, 0.8);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Message text styling with higher specificity */
+.bubble-container .message-bubble .message-text {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: inherit;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Container layout with higher specificity */
+.chat-messages .bubble-container {
+  margin: 0.5rem 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+/* Enhanced animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bubble-container .message-bubble {
+  animation: fadeInUp 0.3s ease-out;
+}
+
+/* Mobile optimizations with higher specificity */
+@media (max-width: 768px) {
+  .bubble-container .message-bubble {
+    font-size: 0.875rem;
+    padding: 0.75rem;
+  }
+  
+  .bubble-container .message-bubble .message-text {
+    font-size: 0.875rem;
+  }
+  
+  .chat-messages .bubble-container {
+    gap: 0.5rem;
+  }
+}
+
+/* Override any conflicting styles */
+.bubble-container .message-bubble.user-message,
+.bubble-container .message-bubble.assistant-message {
+  background-color: rgba(42, 43, 54, 0.8) !important;
+  color: #ffffff !important;
+}
+
+.bubble-container .message-bubble.user-message {
+  background: rgba(255, 105, 180, 0.9) !important;
+}
+
+/* Ensure proper text contrast */
+.bubble-container .message-bubble.user-message .message-text,
+.bubble-container .message-bubble.assistant-message .message-text {
+  color: #ffffff !important;
+}
+
+/* Update link colors to match theme */
+.message-text a {
+  color: rgba(255, 105, 180, 0.9) !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 105, 180, 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: all 0.2s ease;
+}
+
+.message-text a:hover {
+  text-decoration-color: rgba(255, 105, 180, 0.8);
+  text-decoration-thickness: 2px;
+}
+
+/* Update code block styling */
+.message-text pre {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  border-left: 3px solid rgba(255, 105, 180, 0.5);
+}
+
+.message-text code {
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.9em;
+  padding: 0.2em 0.4em;
+  border-radius: 0.25em;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Update processing indicator color */
+.processing-indicator {
+  font-weight: 500;
+  color: rgba(255, 105, 180, 0.9);
+  display: flex;
+  align-items: center;
+}
+
+.processing-indicator::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  background-color: rgba(255, 105, 180, 0.9);
+  border-radius: 50%;
+  display: inline-block;
+  animation: pulse 1.5s infinite ease-in-out;
+}
+
+/* Update camp card styling */
+.camp-card {
+  background: rgba(255, 105, 180, 0.1);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1.25rem 0;
+  border-left: 3px solid rgba(255, 105, 180, 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.camp-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.camp-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  text-align: center;
+  background: linear-gradient(45deg, #FFB3BA, #FFC3A0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding: 0.25rem 0;
+}
+
+/* Update feedback message styling */
+.feedback-message {
+  background: rgba(255, 105, 180, 0.1);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: rgba(255, 105, 180, 0.9);
 } 

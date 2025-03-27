@@ -57,8 +57,36 @@ const formatThinkingContent = (text: string): string => {
     return text;
   }
   
-  // Replace <think>...</think> with a special marker for the CollapsibleThinking component
-  // We're keeping the same HTML structure so it works with the existing stream parser
+  // Handle streaming content (incomplete tags)
+  const hasOpeningTag = text.includes('<think>');
+  const hasClosingTag = text.includes('</think>');
+  const isStreamingThinking = hasOpeningTag && !hasClosingTag;
+  
+  if (isStreamingThinking) {
+    // Split content at the opening <think> tag
+    const parts = text.split('<think>');
+    
+    // Everything after the <think> tag is thinking content
+    if (parts.length > 1) {
+      const thinkingContent = parts[1].trim();
+      
+      if (thinkingContent) {
+        return `
+<div class="thinking-content" data-thinking="true">
+  <details>
+    <summary>View reasoning process</summary>
+    <div class="thinking-details">
+${thinkingContent.replace(/\n/g, '<br/>')}
+    </div>
+  </details>
+</div>
+        `.trim();
+      }
+    }
+    return text;
+  }
+  
+  // Handle complete think tags
   return text.replace(
     /<think>([\s\S]*?)<\/think>/g, 
     (_, content) => {
