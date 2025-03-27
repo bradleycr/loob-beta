@@ -52,6 +52,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [memoryTypeView, setMemoryTypeView] = useState<'all' | 'omi' | 'other'>('all');
+  const [showOmiInstructions, setShowOmiInstructions] = useState(false);
 
   const fetchMemories = async () => {
     if (!user || !user.userId) {
@@ -207,6 +208,10 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
     return <div className="whitespace-pre-wrap">{memory.content}</div>;
   };
 
+  const toggleOmiInstructions = () => {
+    setShowOmiInstructions(!showOmiInstructions);
+  };
+
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div 
@@ -216,13 +221,13 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
         className="bg-gray-900 text-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col"
       >
         <div className="flex items-center justify-between p-6 border-b border-gray-800">
-          <h2 id="memory-bank-title" className="text-2xl font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+          <h2 id="memory-bank-title" className="text-2xl font-semibold gradient-title">
             Memory Bank
           </h2>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setView && setView("Profile")}
-              className="text-sm text-blue-400 hover:text-blue-300 flex items-center"
+              onClick={toggleOmiInstructions}
+              className="text-sm text-blue-400 hover:text-blue-300 flex items-center touch-target"
               aria-label="Connect Omi device"
             >
               <span className="hidden sm:inline">Connect Omi</span>
@@ -233,12 +238,44 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
             <button
               onClick={onClose}
               aria-label="Close"
-              className="text-gray-400 hover:text-white transition-colors text-2xl"
+              className="text-gray-400 hover:text-white transition-colors text-2xl touch-target"
             >
               ×
             </button>
           </div>
         </div>
+
+        {/* Omi Instructions Modal */}
+        {showOmiInstructions && (
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-10 flex items-center justify-center p-6">
+            <div className="bg-gray-800 rounded-xl max-w-md p-6 space-y-4">
+              <h3 className="text-xl font-semibold text-blue-300">Connect Your Omi Device</h3>
+              <p className="text-gray-300">The Omi device helps capture your audio memories and conversations for later reference.</p>
+              <ol className="list-decimal pl-5 space-y-2 text-gray-300">
+                <li>Download the Omi.me app from your device's app store</li>
+                <li>Open the Omi app and search for "Loob" in the Omi app store</li>
+                <li>Install the Loob integration and follow the setup instructions in the Omi app</li>
+                <li>Once connected, your Omi memories will appear in the "Pod Memories" tab</li>
+              </ol>
+              <div className="flex justify-between pt-4">
+                <a 
+                  href="https://omi.me" 
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary text-sm py-2 px-4 rounded-full"
+                >
+                  Visit Omi.me
+                </a>
+                <button 
+                  onClick={toggleOmiInstructions}
+                  className="text-gray-400 hover:text-white touch-target"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Search Bar */}
         <div className="px-6 pt-4">
@@ -248,7 +285,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
               placeholder="Search your memories..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 bg-gray-800 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 no-zoom-fix"
               aria-label="Search memories"
             />
             
@@ -330,166 +367,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
             ))}
           </div>
         </div>
-
-        {/* Content */}
-        {loading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-blue-400 animate-pulse" role="status" aria-live="polite">Loading your memories...</div>
-          </div>
-        ) : error ? (
-          <div className="flex-1 flex items-center justify-center flex-col gap-4">
-            <div className="text-red-400" role="alert">{error}</div>
-            <button
-              onClick={fetchMemories}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-white transition-colors"
-              aria-label="Try loading memories again"
-            >
-              Try Again
-            </button>
-          </div>
-        ) : dates.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center flex-col gap-4">
-            <div className="text-gray-400" role="status">
-              {searchTerm || sourceFilter ? 'No memories found matching your filters' : 'No memories found'}
-            </div>
-            {(searchTerm || sourceFilter) && (
-              <button
-                onClick={() => {
-                  setSearchTerm('');
-                  setSourceFilter(null);
-                }}
-                className="text-purple-400 hover:text-purple-300"
-                aria-label="Clear filters"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-        ) :
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
-            {(selectedDate ? [selectedDate] : dates).map(date => (
-              <div key={date} className="space-y-4" role="tabpanel" id={`${date}-tab`} aria-labelledby={date}>
-                <h3 className="text-lg font-semibold text-gray-300">{date}</h3>
-                {groupedMemories[date].map((memory) => (
-                  <div
-                    key={memory.id}
-                    className="bg-gray-800/50 backdrop-blur rounded-lg p-6 space-y-3 hover:bg-gray-800/70 transition-colors"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-2">
-                        <div className="text-sm text-gray-400">
-                          {format(parseISO(memory.createdAt), 'h:mm a')}
-                        </div>
-                        
-                        {/* Source badge with emoji if available */}
-                        <div className="flex items-center">
-                          {memory.analysis?.emoji && (
-                            <span className="mr-1 text-lg" role="img" aria-label="memory emoji">
-                              {memory.analysis.emoji}
-                            </span>
-                          )}
-                          {memory.metadata?.source && (
-                            <div className="text-xs px-2 py-1 rounded-full bg-gray-700 text-gray-300">
-                              {memory.metadata.source === 'daily_dump' ? 'Loob' : memory.metadata.source === 'omi' ? 'Omi' : memory.metadata.source}
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Conversation badge for multi-speaker content */}
-                        {memory.metadata?.hasSpeakers && (
-                          <div className="text-xs px-2 py-1 rounded-full bg-blue-900/50 text-blue-300">
-                            Conversation
-                          </div>
-                        )}
-                      </div>
-                      
-                      {/* Memory title for new format */}
-                      {memory.analysis?.title && memory.metadata?.formatVersion === 'v2' && (
-                        <div className="text-sm font-medium text-purple-300">
-                          {memory.analysis.title}
-                        </div>
-                      )}
-                      
-                      {memory.analysis?.mood && (
-                        <div className="text-sm px-3 py-1 rounded-full bg-gray-700 text-gray-300" role="note">
-                          {memory.analysis.mood}
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="text-gray-200">
-                      {formatContent(memory)}
-                    </div>
-
-                    {/* Topics */}
-                    {memory.analysis?.topics && memory.analysis.topics.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-2" role="list" aria-label="Topics">
-                        {memory.analysis.topics.map((topic, i) => (
-                          <span
-                            key={i}
-                            className="text-xs px-2 py-1 rounded-full bg-purple-900/50 text-purple-200"
-                            role="listitem"
-                          >
-                            {topic}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Keywords - only for non-structured memories */}
-                    {!memory.metadata?.formatVersion && (
-                      <div className="flex flex-wrap gap-2 pt-2" role="list" aria-label="Keywords">
-                        {extractKeywords(memory.content).map((keyword, i) => (
-                          <span
-                            key={i}
-                            className="text-xs px-2 py-1 rounded-full bg-blue-900/50 text-blue-200"
-                            role="listitem"
-                          >
-                            {keyword}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Action Items */}
-                    {memory.analysis?.actionItems && memory.analysis.actionItems.length > 0 && (
-                      <div className="border-t border-gray-700 mt-3 pt-3">
-                        <h4 className="text-sm font-medium text-gray-300 mb-2">Action Items</h4>
-                        <ul className="space-y-1 text-sm">
-                          {memory.analysis.actionItems.map((item, i) => (
-                            <li key={i} className="flex items-start gap-2 text-gray-400">
-                              <span className="text-green-400">•</span>
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    
-                    {/* Structured data if available */}
-                    {memory.metadata?.originalData?.structured?.action_items && 
-                     memory.metadata.originalData.structured.action_items.length > 0 && (
-                      <div className="border-t border-gray-700 mt-3 pt-3">
-                        <h4 className="text-sm font-medium text-gray-300 mb-2">Original Action Items</h4>
-                        <ul className="space-y-1 text-sm">
-                          {memory.metadata.originalData.structured.action_items.map((item, i) => (
-                            <li key={i} className="flex items-start gap-2 text-gray-400">
-                              <span className={item.completed ? "text-green-400" : "text-yellow-400"}>
-                                {item.completed ? "✓" : "•"}
-                              </span>
-                              {item.description}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        }
       </div>
     </div>
   );
-}; 
+};
