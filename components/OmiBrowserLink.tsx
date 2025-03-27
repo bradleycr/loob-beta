@@ -17,10 +17,14 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const [isLinking, setIsLinking] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [manualUid, setManualUid] = useState('');
+  const [showManualInput, setShowManualInput] = useState(false);
 
   // Function to link Omi account
   const linkOmiAccount = async () => {
-    if (!user?.userId || !omiUid) {
+    const uidToUse = showManualInput ? manualUid : omiUid;
+    
+    if (!user?.userId || !uidToUse) {
       setError('Missing required information');
       return;
     }
@@ -36,7 +40,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
         },
         body: JSON.stringify({ 
           userId: user.userId,
-          omiUid 
+          omiUid: uidToUse
         }),
       });
 
@@ -53,6 +57,10 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     } catch (error) {
       console.error('Error linking account:', error);
       setError(error instanceof Error ? error.message : 'Failed to link account');
+      // Show manual input option only when automatic linking fails
+      if (!showManualInput) {
+        setShowManualInput(true);
+      }
     } finally {
       setIsLinking(false);
     }
@@ -84,10 +92,42 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
               className="bg-gray-800 rounded-lg p-6 shadow-xl"
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-center space-x-2 text-gray-400">
-                  <span className="text-sm">Omi UID:</span>
-                  <span className="font-mono text-sm">{omiUid}</span>
+                {/* Display current URL parameters */}
+                <div className="bg-gray-900 p-3 rounded-lg">
+                  <p className="text-sm text-gray-400 mb-1">Current URL Parameters:</p>
+                  <pre className="text-xs text-gray-300 overflow-x-auto">
+                    {JSON.stringify(Object.fromEntries(searchParams.entries()), null, 2)}
+                  </pre>
                 </div>
+
+                {!showManualInput ? (
+                  <div className="flex items-center justify-center space-x-2 text-gray-400">
+                    <span className="text-sm">Omi UID:</span>
+                    <span className="font-mono text-sm">{omiUid || 'Not found in URL'}</span>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="manualUid" className="text-sm text-gray-400">
+                        Enter Omi UID manually:
+                      </label>
+                      <button
+                        onClick={() => setShowManualInput(false)}
+                        className="text-gray-400 hover:text-gray-300 text-sm"
+                      >
+                        Use URL parameter
+                      </button>
+                    </div>
+                    <input
+                      id="manualUid"
+                      type="text"
+                      value={manualUid}
+                      onChange={(e) => setManualUid(e.target.value)}
+                      className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="Enter your Omi UID"
+                    />
+                  </div>
+                )}
 
                 {error && (
                   <motion.div

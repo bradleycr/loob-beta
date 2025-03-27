@@ -84,7 +84,7 @@ export async function GET(req: Request) {
     const usersCollection = await astraDb.collection("usersandloobricates");
     const user = await usersCollection.findOne({ 
       "dataType": "userAccount",
-      "omiDevices": { $contains: omiUid }
+      "omiDevices": { $in: [omiUid] }
     });
 
     if (!user) {
