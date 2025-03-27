@@ -93,22 +93,26 @@ const messageBubbleStyles = {
   margin: '4px 0',
   wordBreak: 'break-word' as const,
   animation: 'fadeIn 0.3s ease-in-out',
+  backdropFilter: 'blur(8px)',
+  WebkitBackdropFilter: 'blur(8px)',
 };
 
 const userMessageStyles = {
   ...messageBubbleStyles,
-  backgroundColor: '#007AFF',
-  color: 'white',
+  background: 'linear-gradient(135deg, rgba(255, 105, 180, 0.9), rgba(255, 154, 158, 0.9))',
+  color: '#1a1a1a',
   marginLeft: 'auto',
   borderBottomRightRadius: '4px',
+  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
 };
 
 const assistantMessageStyles = {
   ...messageBubbleStyles,
-  backgroundColor: '#f0f0f0',
-  color: 'black',
+  backgroundColor: 'rgba(42, 43, 54, 0.8)',
+  color: '#ffffff',
   marginRight: 'auto',
   borderBottomLeftRadius: '4px',
+  border: '1px solid rgba(255, 255, 255, 0.1)',
 };
 
 const TypingIndicator = () => (
@@ -200,7 +204,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   } = useChat({
     api: '/api/chat',
     body: {
-      userId: userId || undefined,
+      userId: userId || 'anonymous',
       connectedLoobricates: activeLoobricate ? [activeLoobricate.id] : [],
       companion: activeCompanion,
       contextPath: activeCompanion?.contextPath,
@@ -1369,11 +1373,11 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   return (
     <div className="chat-modal-container w-full h-full flex flex-col">
       <div className="chatbot-section">
-        {/* Chat Header with Companion Button - Updated to remove visual separation */}
-        <div className="flex items-center justify-between px-3 py-3 relative z-10">
+        {/* Chat Header with Companion Button - Updated for better mobile responsiveness */}
+        <div className="flex items-center justify-between px-3 py-2 relative z-10 bg-[#1e1e1e]/80 backdrop-blur-md">
           <button
             onClick={() => setShowCompanionManager(true)}
-            className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3 visible"
+            className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
           >
             <div className="flex items-center gap-2">
               {(!activeCompanion || activeCompanion?.isBaseCompanion || isAnonymous) ? (
@@ -1403,27 +1407,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
               {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
             </span>
           </button>
-          
-          {/* Optional: Add a title or other header elements here */}
-          <div className="hidden md:block text-gray-300 text-sm font-medium">
-            Chat with {(!activeCompanion || isAnonymous) ? 'Loob' : activeCompanion.name}
-          </div>
-          
-          {/* Optional: Add some action buttons for the chat */}
-          <div className="flex items-center gap-2">
-            {messages.length > 0 && (
-              <button 
-                onClick={() => {
-                  setMessages([]);
-                  setShowIntroMessage(true);
-                }}
-                className="text-xs text-gray-400 hover:text-pink-300 transition-colors p-2"
-                aria-label="Clear chat"
-              >
-                Clear
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Chat Messages Section - Adjusted margin to create more unified appearance */}
@@ -1510,14 +1493,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           </div>
 
           {/* Input and Send Button - Adjusted for more unified appearance */}
-          <div className="chatbot-input-container">
-            <form className="flex w-full gap-1" onSubmit={handleSend}>
+          <div className="chatbot-input-container fixed bottom-0 left-0 right-0 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
+            <form className="flex w-full gap-2 max-w-screen-lg mx-auto" onSubmit={handleSend}>
               <input
                 onChange={handleInputChange}
                 value={input}
                 disabled={inputDisabled}
-                className={`chatbot-input flex-1 text-base md:text-base outline-none rounded-2xl p-3 
+                className={`chatbot-input flex-1 text-sm md:text-base outline-none rounded-2xl p-3 
                   ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
+                  bg-[#2a2b36] text-white placeholder-gray-400
+                  border border-gray-700 focus:border-pink-300/50 transition-colors
                   no-zoom-fix`}
                 placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
                 autoComplete="off"
@@ -1527,7 +1512,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
               <button 
                 type="submit" 
                 disabled={!input.trim() || inputDisabled}
-                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70"
+                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70 min-w-[80px]"
               >
                 {isLoading ? 'Sending...' : 'Send'}
               </button>
@@ -1581,11 +1566,20 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
         onClose={() => setShowCompanionManager(false)}
         onSelect={async (companion) => {
           try {
-            await setActiveCompanion(companion as any);
+            console.log('ChatModal: Setting active companion:', companion.name);
+            
+            // Persist the companion data with proper error handling
+            await setActiveCompanion(companion);
+            
+            // Clear messages to start fresh with new companion
             setMessages([]);
+            
+            // Hide the companion manager
             setShowCompanionManager(false);
+            
+            console.log('ChatModal: Successfully set active companion:', companion.name);
           } catch (error) {
-            console.error('Error setting active companion:', error);
+            console.error('ChatModal: Error setting active companion:', error);
           }
         }}
       />

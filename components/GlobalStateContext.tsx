@@ -720,22 +720,51 @@ export const GlobalStateProvider: React.FC<{
     // If we have a userId, persist to server
     if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX)) {
       try {
+        console.log(`[GlobalStateContext] Persisting companion to server for user ${userState.userId}`);
+        
+        // Create companion payload with required fields
+        const companionPayload = {
+          activeCompanion: companion,
+          hasChosenCompanion: !!companion,
+          discoveredCompanions: companion ? 
+            [...new Set([...(userState.discoveredCompanions || []), companion.id])] : 
+            userState.discoveredCompanions || []
+        };
+        
+        // Make API request
         const response = await fetch(`/api/users/${userState.userId}/companions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            activeCompanion: companion,
-            hasChosenCompanion: !!companion
-          })
+          body: JSON.stringify(companionPayload)
         });
 
         if (!response.ok) {
-          console.error('[GlobalStateContext] Failed to persist companion data to server');
+          const errorText = await response.text().catch(() => '');
+          console.error(
+            `[GlobalStateContext] Failed to persist companion data to server. Status: ${response.status}`, 
+            errorText ? `Error: ${errorText}` : 'No error details available'
+          );
+        } else {
+          console.log('[GlobalStateContext] Successfully persisted companion to server');
         }
       } catch (error) {
         console.error('[GlobalStateContext] Error persisting companion data:', error);
+      }
+    } else {
+      console.log('[GlobalStateContext] User is anonymous or missing userId, not persisting to server');
+      
+      // For anonymous users, store in anonymousUserState
+      if (userState.isAnonymous) {
+        try {
+          localStorage.setItem('anonymousUserState', JSON.stringify({
+            activeCompanion: companion,
+            hasChosenCompanion: !!companion
+          }));
+        } catch (e) {
+          console.error('[GlobalStateContext] Error saving anonymous companion state:', e);
+        }
       }
     }
 
@@ -747,7 +776,11 @@ export const GlobalStateProvider: React.FC<{
         const updatedState = {
           ...parsedState,
           activeCompanion: companion,
-          hasChosenCompanion: !!companion
+          hasChosenCompanion: !!companion,
+          // Also update discovered companions if selecting a companion
+          discoveredCompanions: companion ? 
+            [...new Set([...(parsedState.discoveredCompanions || []), companion.id])] : 
+            parsedState.discoveredCompanions || []
         };
         localStorage.setItem('userState', JSON.stringify(updatedState));
       }

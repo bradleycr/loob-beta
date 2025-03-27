@@ -374,9 +374,14 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   };
 
   const handleConfirm = async () => {
-    if (selectedCompanion) {
-      console.log('Companion selected:', selectedCompanion.name);
-      
+    if (!selectedCompanion) {
+      console.log('CompanionSelection: No companion selected, cannot confirm');
+      return;
+    }
+    
+    console.log(`CompanionSelection: Confirming companion selection for ${selectedCompanion.name}`);
+    
+    try {
       // Get current state to preserve existing discovered companions
       const existingState = localStorage.getItem('userState');
       const parsedState = existingState ? JSON.parse(existingState) : {};
@@ -390,6 +395,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
       };
 
       // Update local state first
+      console.log(`CompanionSelection: Updating global state with companion ${selectedCompanion.name}`);
       setUserState(newState);
       
       // Update localStorage to ensure persistence
@@ -400,12 +406,12 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
           isAnonymous: parsedState.isAnonymous // Preserve the anonymity status
         };
         localStorage.setItem('userState', JSON.stringify(updatedState));
-        console.log('Updated localStorage with companion selection:', selectedCompanion.name);
+        console.log('CompanionSelection: Updated localStorage with companion selection:', selectedCompanion.name);
 
         // If user is logged in (not anonymous), persist to database
         if (userId && !isAnonymous) {
           try {
-            console.log('Persisting companion selection to database for user:', userId);
+            console.log(`CompanionSelection: Persisting companion selection to database for user ${userId}`);
             const response = await fetch(`/api/users/${userId}/companions`, {
               method: 'POST',
               headers: {
@@ -415,15 +421,19 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
             });
 
             if (!response.ok) {
-              console.error('Failed to persist companion data to AstraDB:', await response.text());
+              const errorText = await response.text().catch(() => '');
+              console.error(
+                'CompanionSelection: Failed to persist companion data to database:', 
+                errorText ? `Error: ${errorText}` : `Status: ${response.status}`
+              );
             } else {
-              console.log('Successfully persisted companion selection to database');
+              console.log('CompanionSelection: Successfully persisted companion selection to database');
             }
           } catch (error) {
-            console.error('Error persisting companion data:', error);
+            console.error('CompanionSelection: Error persisting companion data:', error);
           }
         } else {
-          console.log('User is anonymous or missing userId, not persisting to database');
+          console.log('CompanionSelection: User is anonymous or missing userId, not persisting to database');
           // For anonymous users, store in anonymousUserState
           if (isAnonymous) {
             try {
@@ -432,15 +442,18 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                 hasChosenCompanion: true
               }));
             } catch (e) {
-              console.error('Error saving anonymous companion state:', e);
+              console.error('CompanionSelection: Error saving anonymous companion state:', e);
             }
           }
         }
       }
       
-      // Call the onSelect callback
-      onSelect(selectedCompanion);
+      // Call the onSelect callback 
+      console.log(`CompanionSelection: Calling onSelect with companion ${selectedCompanion.name}`);
+      await onSelect(selectedCompanion);
       onClose();
+    } catch (error) {
+      console.error('CompanionSelection: Error in handleConfirm:', error);
     }
   };
 
@@ -501,18 +514,62 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   };
 
   const handleJourneyStart = () => {
+    if (!selectedCompanion) {
+      console.log('CompanionSelection: No companion selected, cannot start journey');
+      return;
+    }
+
+    console.log(`CompanionSelection: Starting journey with companion ${selectedCompanion.name}`);
+    
     // Show the journey transition
     setShowJourneyTransition(true);
     
     // Save that user has selected a companion before
     localStorage.setItem('loob_companion_selected', 'true');
     
+    // Create a helper function to handle the selection
+    const completeSelection = async () => {
+      try {
+        // For anonymous users, store in anonymousUserState
+        if (isAnonymous) {
+          console.log(`CompanionSelection: Storing anonymous companion selection for ${selectedCompanion.name}`);
+          localStorage.setItem('anonymousUserState', JSON.stringify({
+            activeCompanion: selectedCompanion,
+            hasChosenCompanion: true
+          }));
+        }
+        
+        // Get current state to properly merge data
+        const userStateStr = localStorage.getItem('userState');
+        const userStateObj = userStateStr ? JSON.parse(userStateStr) : {};
+        
+        // Update localStorage with the selection
+        const newState = {
+          ...userStateObj,
+          activeCompanion: selectedCompanion,
+          hasChosenCompanion: true,
+          discoveredCompanions: [...new Set([
+            ...(userStateObj.discoveredCompanions || []), 
+            selectedCompanion.id
+          ])]
+        };
+        
+        localStorage.setItem('userState', JSON.stringify(newState));
+        
+        console.log(`CompanionSelection: Calling onSelect with companion ${selectedCompanion.name}`);
+        // Call the onSelect callback with the selected companion
+        await onSelect(selectedCompanion);
+      } catch (error) {
+        console.error('CompanionSelection: Error completing companion selection:', error);
+      } finally {
+        // Always close the dialog after selection
+        onClose();
+      }
+    };
+    
     // After animation delay, complete the process
     setTimeout(() => {
-      if (selectedCompanion) {
-        onSelect(selectedCompanion);
-      }
-      onClose();
+      completeSelection();
     }, 3000); // 3 second delay for the animation
   };
 
