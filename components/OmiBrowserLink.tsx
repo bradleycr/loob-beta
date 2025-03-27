@@ -13,7 +13,7 @@ interface OmiBrowserLinkProps {
 const STORED_OMI_UID_KEY = 'pendingOmiUid';
 
 export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
-  const { user, isAuthenticated } = useGlobalState();
+  const { user, isAuthenticated, login } = useGlobalState();
   const searchParams = useSearchParams();
   const router = useRouter();
   const urlOmiUid = searchParams.get('uid');
@@ -22,6 +22,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const [error, setError] = useState<string | null>(null);
   const [manualUid, setManualUid] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
+  const [isProcessingLogin, setIsProcessingLogin] = useState(false);
 
   // Store UID when it's available in URL
   useEffect(() => {
@@ -85,27 +86,44 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     }
   };
 
-  // Effect to handle authentication state changes
-  useEffect(() => {
-    if (isAuthenticated && user?.userId) {
-      // Small delay to ensure state is fully updated
-      const timer = setTimeout(() => {
-        const storedUid = getEffectiveUid();
-        if (storedUid) {
-          linkOmiAccount();
-        }
-      }, 500);
-      return () => clearTimeout(timer);
+  // Handle login directly
+  const handleLogin = async (username: string, password: string) => {
+    setIsProcessingLogin(true);
+    try {
+      const result = await login({
+        pseudonym: username,
+        password: password,
+        isAnonymous: false
+      });
+      
+      if (!result.success) {
+        setError('Login failed. Please try again.');
+        return;
+      }
+      
+      // After successful login, try to link the account
+      const storedUid = getEffectiveUid();
+      if (storedUid) {
+        linkOmiAccount();
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      setError('Login failed. Please try again.');
+    } finally {
+      setIsProcessingLogin(false);
     }
-  }, [isAuthenticated, user?.userId]);
+  };
 
   // Show login screen if not authenticated
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
-        <LoginScreen onComplete={() => {
-          // The effect above will handle the linking after authentication
-        }} />
+        <LoginScreen 
+          onComplete={async (username: string, password: string) => {
+            await handleLogin(username, password);
+          }}
+          isProcessing={isProcessingLogin}
+        />
       </div>
     );
   }
