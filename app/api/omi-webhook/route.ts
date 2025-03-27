@@ -184,7 +184,7 @@ export async function OPTIONS() {
 
 // GET - Documentation endpoint for the webhook
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.loob.club';
+  const baseUrl = 'https://www.loob.club';
   const webhookUrl = `${baseUrl}/api/omi-webhook`;
   
   return NextResponse.json({

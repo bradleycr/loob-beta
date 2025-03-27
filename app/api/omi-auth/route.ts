@@ -4,12 +4,8 @@ import { redirect } from 'next/navigation';
 
 // Helper function to safely get base URL
 function getBaseUrl(request: NextRequest): string {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (appUrl) return appUrl;
-  
-  // Fallback to request origin
-  const origin = request.headers.get('origin') || request.nextUrl.origin;
-  return origin;
+  // Always use the https protocol with www subdomain
+  return 'https://www.loob.club';
 }
 
 /**
@@ -83,8 +79,7 @@ export async function GET(request: NextRequest) {
       );
     }
     
-    // Construct redirect URL to browser link page
-    // Make sure we use HTTPS and www subdomain
+    // Construct redirect URL to browser link page with full protocol
     const redirectUrl = `https://www.loob.club/omi-browser-link?uid=${omiUid}`;
     
     // Create an HTML response that will redirect browser

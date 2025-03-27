@@ -78,6 +78,12 @@ const verificationCodeEmailTemplate = (
   </html>
 `;
 
+// Helper function for safely getting the base URL
+function getBaseUrl(request: NextRequest): string {
+  // Always use the production URL with www subdomain and https protocol
+  return 'https://www.loob.club';
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { username, omiUid } = await request.json();
