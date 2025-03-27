@@ -160,112 +160,91 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
           <p className="text-gray-400">Connect your Omi memories to your Loob account</p>
         </div>
 
-        <AnimatePresence>
-          {!linkSuccess ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="bg-gray-800 rounded-lg p-6 shadow-xl"
-            >
-              <div className="space-y-4">
-                {/* Display current URL parameters */}
-                <div className="bg-gray-900 p-3 rounded-lg">
-                  <p className="text-sm text-gray-400 mb-1">Current URL Parameters:</p>
-                  <pre className="text-xs text-gray-300 overflow-x-auto">
-                    {JSON.stringify(Object.fromEntries(searchParams.entries()), null, 2)}
-                  </pre>
+        {!linkSuccess ? (
+          <div className="bg-gray-800 rounded-lg p-6 shadow-xl">
+            <div className="space-y-4">
+              {/* Display current URL parameters */}
+              <div className="bg-gray-900 p-3 rounded-lg">
+                <p className="text-sm text-gray-400 mb-1">Current URL Parameters:</p>
+                <pre className="text-xs text-gray-300 overflow-x-auto">
+                  {JSON.stringify(Object.fromEntries(searchParams.entries()), null, 2)}
+                </pre>
+              </div>
+
+              {!showManualInput ? (
+                <div className="flex items-center justify-center space-x-2 text-gray-400">
+                  <span className="text-sm">Omi UID:</span>
+                  <span className="font-mono text-sm">{getEffectiveUid() || 'Not found'}</span>
                 </div>
-
-                {!showManualInput ? (
-                  <div className="flex items-center justify-center space-x-2 text-gray-400">
-                    <span className="text-sm">Omi UID:</span>
-                    <span className="font-mono text-sm">{getEffectiveUid() || 'Not found'}</span>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="manualUid" className="text-sm text-gray-400">
+                      Enter Omi UID manually:
+                    </label>
+                    <button
+                      onClick={() => setShowManualInput(false)}
+                      className="text-gray-400 hover:text-gray-300 text-sm"
+                    >
+                      Use stored UID
+                    </button>
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="manualUid" className="text-sm text-gray-400">
-                        Enter Omi UID manually:
-                      </label>
-                      <button
-                        onClick={() => setShowManualInput(false)}
-                        className="text-gray-400 hover:text-gray-300 text-sm"
-                      >
-                        Use stored UID
-                      </button>
-                    </div>
-                    <input
-                      id="manualUid"
-                      type="text"
-                      value={manualUid}
-                      onChange={(e) => setManualUid(e.target.value)}
-                      className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Enter your Omi UID"
-                    />
-                  </div>
-                )}
+                  <input
+                    id="manualUid"
+                    type="text"
+                    value={manualUid}
+                    onChange={(e) => setManualUid(e.target.value)}
+                    className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter your Omi UID"
+                  />
+                </div>
+              )}
 
-                {error && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="text-red-500 text-sm text-center"
-                  >
-                    {error}
-                  </motion.div>
-                )}
+              {error && (
+                <div className="text-red-500 text-sm text-center">
+                  {error}
+                </div>
+              )}
 
-                <button
-                  onClick={linkOmiAccount}
-                  disabled={isLinking}
-                  className={`w-full py-3 px-4 rounded-lg text-white font-medium
-                    ${isLinking 
-                      ? 'bg-blue-600 cursor-not-allowed' 
-                      : 'bg-blue-500 hover:bg-blue-600'
-                    } transition-colors duration-200`}
+              <button
+                onClick={linkOmiAccount}
+                disabled={isLinking}
+                className={`w-full py-3 px-4 rounded-lg text-white font-medium
+                  ${isLinking 
+                    ? 'bg-blue-600 cursor-not-allowed' 
+                    : 'bg-blue-500 hover:bg-blue-600'
+                  } transition-colors duration-200`}
+              >
+                {isLinking ? 'Linking...' : 'Link Account'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-green-800/20 rounded-lg p-6 shadow-xl border border-green-500/20">
+            <div className="text-center space-y-4">
+              <div className="w-16 h-16 mx-auto bg-green-500 rounded-full flex items-center justify-center">
+                <svg
+                  className="w-8 h-8 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
                 >
-                  {isLinking ? 'Linking...' : 'Link Account'}
-                </button>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
               </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="bg-green-800/20 rounded-lg p-6 shadow-xl border border-green-500/20"
-            >
-              <div className="text-center space-y-4">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 200 }}
-                  className="w-16 h-16 mx-auto bg-green-500 rounded-full flex items-center justify-center"
-                >
-                  <svg
-                    className="w-8 h-8 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                </motion.div>
-                <h3 className="text-xl font-bold text-green-400">Successfully Linked!</h3>
-                <p className="text-gray-400">
-                  Your Omi account is now connected to your Loob account.
-                  Your memories will be automatically synced.
-                </p>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <h3 className="text-xl font-bold text-green-400">Successfully Linked!</h3>
+              <p className="text-gray-400">
+                Your Omi account is now connected to your Loob account.
+                Your memories will be automatically synced.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

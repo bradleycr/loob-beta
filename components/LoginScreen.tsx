@@ -123,11 +123,8 @@ export const LoginScreen: React.FC<{
   };
 
   return (
-    <motion.div 
+    <div 
       className="loginScreen splashScreen"
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
       data-testid="motion-loginScreen"
       id={instanceId.current}
     >
@@ -202,89 +199,77 @@ export const LoginScreen: React.FC<{
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
-          {phase === "loginPhase" && (
-            <motion.div 
-              className="inputContainer"
-              key="login-form"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-              style={{ maxWidth: '320px', width: '100%' }}
+        {phase === "loginPhase" && (
+          <div 
+            className="inputContainer"
+            style={{ maxWidth: '320px', width: '100%' }}
+          >
+            <input
+              type="text"
+              placeholder="Enter your pseudonym"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="pseudonymInput"
+              disabled={isLoading || isProcessingLogin}
+              style={{ marginBottom: '0.85rem' }}
+            />
+            <input
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pseudonymInput"
+              disabled={isLoading || isProcessingLogin}
+              style={{ marginBottom: '1.25rem' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleLogin();
+                }
+              }}
+            />
+            {localError && <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>{localError}</p>}
+            <button
+              className="actionButton"
+              onClick={handleLogin}
+              disabled={isLoading || isProcessingLogin}
+              style={{ marginBottom: '0.85rem' }}
             >
-              <input
-                type="text"
-                placeholder="Enter your pseudonym"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="pseudonymInput"
-                disabled={isLoading || isProcessingLogin}
-                style={{ marginBottom: '0.85rem' }}
-              />
-              <input
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pseudonymInput"
-                disabled={isLoading || isProcessingLogin}
-                style={{ marginBottom: '1.25rem' }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleLogin();
-                  }
-                }}
-              />
-              {localError && <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>{localError}</p>}
-              <button
-                className="actionButton"
-                onClick={handleLogin}
-                disabled={isLoading || isProcessingLogin}
-                style={{ marginBottom: '0.85rem' }}
-              >
-                {isLoading || isProcessingLogin ? "Logging in..." : "Log In"}
-              </button>
-              <button
-                className="actionButton secondary"
-                onClick={handleStayAnonymous}
-                disabled={isLoading || isProcessingLogin}
-                style={{ marginBottom: '1.75rem' }}
-              >
-                Stay Anonymous
-              </button>
-              <p className="createAccountText" style={{ 
-                margin: 0, 
-                fontSize: '0.85rem', 
-                opacity: 0.9,
-                letterSpacing: '0.3px',
-                textAlign: 'center'
-              }}>
-                <span className="linkText" onClick={handleSignUp}>
-                  Sign up
-                </span> or <span className="linkText" onClick={() => setPhase("forgotPasswordPhase")}>
-                  Forgot password?
-                </span>
-              </p>
-            </motion.div>
-          )}
+              {isLoading || isProcessingLogin ? "Logging in..." : "Log In"}
+            </button>
+            <button
+              className="actionButton secondary"
+              onClick={handleStayAnonymous}
+              disabled={isLoading || isProcessingLogin}
+              style={{ marginBottom: '1.75rem' }}
+            >
+              Stay Anonymous
+            </button>
+            <p className="createAccountText" style={{ 
+              margin: 0, 
+              fontSize: '0.85rem', 
+              opacity: 0.9,
+              letterSpacing: '0.3px',
+              textAlign: 'center'
+            }}>
+              <span className="linkText" onClick={handleSignUp}>
+                Sign up
+              </span> or <span className="linkText" onClick={() => setPhase("forgotPasswordPhase")}>
+                Forgot password?
+              </span>
+            </p>
+          </div>
+        )}
 
-          {phase === "forgotPasswordPhase" && (
-            <motion.div
-              key="forgot-password-form"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-              style={{ width: '100%' }}
-            >
-              <ForgotPassword
-                onBack={() => setPhase("loginPhase")}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {phase === "forgotPasswordPhase" && (
+          <div
+            style={{ width: '100%' }}
+          >
+            <ForgotPassword
+              onBack={() => setPhase("loginPhase")}
+            />
+          </div>
+        )}
       </div>
-    </motion.div>
+    </div>
   );
 }; 
