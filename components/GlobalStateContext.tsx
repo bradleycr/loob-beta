@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
 import type { ViewType } from './HomePage';
 
 export interface Companion {
@@ -81,6 +81,7 @@ export interface GlobalState extends User {
   setTranscription: (transcription: string | null) => void;
   user: User;
   setUser: (user: User) => void;
+  manualInit: () => void;
 }
 
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
@@ -226,8 +227,8 @@ export const GlobalStateProvider: React.FC<{
   initialState?: Partial<GlobalState>;
 }> = ({ children, initialState }) => {
   const [sessionId, setSessionIdState] = useState<string | null>(initialState?.sessionId ?? null);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(true); // Start as already initialized
+  const [isLoading, setIsLoading] = useState(false); // Start as not loading
   const [isRecording, setIsRecordingState] = useState(initialState?.isRecording ?? false);
   const [userState, setUserStateData] = useState<User>({
     userId: initialState?.userId ?? '',
@@ -249,222 +250,105 @@ export const GlobalStateProvider: React.FC<{
   // Create a ref outside of useEffect
   const prevStateRef = useRef<string | null>(null);
 
-  // Modify the initialization effect to be non-blocking
-  useEffect(() => {
-    // Skip if we've already attempted initialization
-    if (initializationAttemptedRef.current) {
-      return;
-    }
-    
+  // Move all state initialization to a separate function that can be called later
+  // after the app has already rendered
+  const initializeStateFromStorage = useCallback(() => {
+    if (initializationAttemptedRef.current) return;
     initializationAttemptedRef.current = true;
     
-    if (initialState) {
-      if (isDev) {
-        console.log('[GlobalStateContext] Using provided initialState');
-      }
-      setIsInitialized(true);
-      return;
+    if (isDev) {
+      console.log('[GlobalStateContext] Lazy initialization triggered');
     }
-
-    const initializeState = async () => {
-      if (isDev) {
-        console.log('[GlobalStateContext] Starting lazy initialization');
-      }
-
-      try {
-        // Check for stored state but don't block rendering
-        const storedState = localStorage.getItem('userState');
-        const isLoggedIn = localStorage.getItem('isLoggedIn');
-        
-        if (storedState && isLoggedIn === 'true') {
-          try {
-            const parsedState = JSON.parse(storedState) as Partial<User>;
+    
+    try {
+      // Only attempt localStorage access within try/catch
+      const storedState = localStorage.getItem('userState');
+      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      
+      if (storedState && isLoggedIn === 'true') {
+        try {
+          const parsedState = JSON.parse(storedState) as Partial<User>;
+          if (parsedState?.userId) {
             if (isDev) {
-              console.log('[GlobalStateContext] Found stored state:', {
-                userId: parsedState?.userId,
-                isAnonymous: parsedState?.isAnonymous,
-                hasActiveCompanion: !!parsedState?.activeCompanion
+              console.log('[GlobalStateContext] Setting state from localStorage:', {
+                userId: parsedState.userId,
+                isAnonymous: false
               });
             }
             
-            if (parsedState?.userId) {
-              // Update state with stored values
-              setUserStateData(prev => ({
-                ...prev,
-                ...parsedState as User,
-                isAnonymous: false
-              }));
-              
-              // Fetch additional data in the background
-              fetch(`/api/users/${parsedState.userId}/data`)
-                .then(response => {
-                  if (response.ok) {
-                    return response.json();
-                  }
-                  throw new Error(`API error: ${response.status}`);
-                })
-                .then(data => {
-                  if (data.user) {
-                    if (isDev) {
-                      console.log('[GlobalStateContext] Background update with fresh data:', {
-                        userId: data.user.userId,
-                        hasActiveCompanion: !!data.user.activeCompanion
-                      });
-                    }
-                    setUserStateData(prev => ({
-                      ...prev,
-                      ...data.user,
-                      isAnonymous: false
-                    }));
-                  }
-                })
-                .catch(error => {
-                  console.error('[GlobalStateContext] Background fetch error:', error);
-                });
-            }
-          } catch (e) {
-            console.error('[GlobalStateContext] Failed to parse stored state:', e);
+            setUserStateData(prev => ({
+              ...prev,
+              ...parsedState as User,
+              isAnonymous: false
+            }));
           }
+        } catch (e) {
+          console.error('[GlobalStateContext] Failed to parse stored state:', e);
         }
-      } catch (error) {
-        console.error('[GlobalStateContext] Error during lazy initialization:', error);
-      } finally {
-        if (isDev) {
-          console.log('[GlobalStateContext] Lazy initialization complete');
-        }
-        setIsInitialized(true);
+      } else {
+        // If not logged in, set anonymous state explicitly
+        setUserStateData(prev => ({
+          ...prev,
+          isAnonymous: true
+        }));
       }
-    };
+    } catch (error) {
+      console.error('[GlobalStateContext] Error accessing localStorage:', error);
+    }
+  }, [isDev]);
 
-    // Start initialization but don't wait for it
-    initializeState();
+  // Expose the initialization function to components
+  const manualInit = useCallback(() => {
+    if (!initializationAttemptedRef.current) {
+      initializeStateFromStorage();
+    }
+  }, [initializeStateFromStorage]);
+
+  // If there's initialState, use it immediately
+  useEffect(() => {
+    if (initialState && !initializationAttemptedRef.current) {
+      initializationAttemptedRef.current = true;
+      if (isDev) {
+        console.log('[GlobalStateContext] Using provided initialState');
+      }
+    }
   }, [initialState, isDev]);
 
-  // Add development-specific debug logging
+  // Drastically simplify the persistence effect
   useEffect(() => {
-    if (isDev) {
-      console.log('[GlobalStateContext] Development mode detected');
-      console.log('[GlobalStateContext] Current state:', {
-        isInitialized,
-        isLoading,
-        userState: {
-          userId: userState.userId,
-          isAnonymous: userState.isAnonymous,
-          hasActiveCompanion: !!userState.activeCompanion
-        }
-      });
-    }
-  }, [isDev, isInitialized, isLoading, userState]);
-
-  // Modify the state sync effect to handle development environment
-  useEffect(() => {
-    const syncState = async () => {
-      if (typeof window === 'undefined') return;
-
+    if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX) && !userState.isAnonymous) {
       try {
-        const storedState = localStorage.getItem('userState');
-        const isLoggedIn = localStorage.getItem('isLoggedIn');
+        const newStateJSON = JSON.stringify(userState);
         
-        if (storedState && isLoggedIn === 'true') {
-          const parsedState = JSON.parse(storedState);
-          
-          // In development, always log the state comparison
+        // Only save if the state has actually changed
+        if (lastProcessedStateRef.current !== newStateJSON) {
           if (isDev) {
-            console.log('[GlobalStateContext] State sync comparison:', {
-              stored: {
-                userId: parsedState?.userId,
-                isAnonymous: parsedState?.isAnonymous,
-                hasActiveCompanion: !!parsedState?.activeCompanion
-              },
-              current: {
-                userId: userState.userId,
-                isAnonymous: userState.isAnonymous,
-                hasActiveCompanion: !!userState.activeCompanion
-              }
+            console.log('Persisting user state to localStorage:', {
+              userId: userState.userId,
+              isAnonymous: userState.isAnonymous
             });
           }
           
-          // Only update if the state is different
-          const currentStateString = JSON.stringify(userState);
-          if (currentStateString !== storedState) {
-            if (isDev) {
-              console.log('[GlobalStateContext] Updating state from localStorage');
-            }
-            
-            // Simplified logic: user is anonymous only if not logged in
-            const isAnonymous = !isLoggedIn;
-            
-            setUserStateData(prev => ({
-              ...prev,
-              ...parsedState,
-              isAnonymous,
-              // Ensure all required fields are present
-              connectedLoobricates: parsedState.connectedLoobricates || prev.connectedLoobricates || [],
-              discoveredCompanions: parsedState.discoveredCompanions || prev.discoveredCompanions || [],
-              activeCompanion: parsedState.activeCompanion || null,
-              hasChosenCompanion: parsedState.hasChosenCompanion ?? prev.hasChosenCompanion ?? false
-            }));
-          }
+          localStorage.setItem('userState', newStateJSON);
+          localStorage.setItem('isLoggedIn', 'true');
+          lastProcessedStateRef.current = newStateJSON;
         }
       } catch (error) {
-        console.error('[GlobalStateContext] Error syncing state:', error);
-      }
-    };
-
-    // Initial sync
-    syncState();
-
-    // In development, use a shorter sync interval
-    const syncInterval = setInterval(syncState, isDev ? 2000 : 5000);
-
-    return () => {
-      if (isDev) {
-        console.log('[GlobalStateContext] Cleaning up sync interval');
-      }
-      clearInterval(syncInterval);
-    };
-  }, [isDev]);
-
-  // Modify the state persistence effect
-  useEffect(() => {
-    if (!isInitialized || isLoading) return;
-
-    if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX)) {
-      const newStateJSON = JSON.stringify(userState);
-      
-      // Only save if the state has actually changed
-      if (lastProcessedStateRef.current !== newStateJSON) {
-        console.log('Persisting user state to localStorage:', {
-          userId: userState.userId,
-          isAnonymous: userState.isAnonymous,
-          hasActiveCompanion: !!userState.activeCompanion
-        });
-        
-        try {
-        localStorage.setItem('userState', newStateJSON);
-        localStorage.setItem('isLoggedIn', 'true');
-        lastProcessedStateRef.current = newStateJSON;
-        } catch (error) {
-          console.error('Error persisting state:', error);
-        }
-      }
-    } else if (!userState.userId) {
-      try {
-      localStorage.removeItem('userState');
-      localStorage.removeItem('isLoggedIn');
-      lastProcessedStateRef.current = '';
-      } catch (error) {
-        console.error('Error clearing state:', error);
+        console.error('Error persisting state:', error);
       }
     }
-  }, [userState, isInitialized, isLoading]);
+  }, [userState, isDev]);
 
   const setSessionId = (id: string | null) => {
     setSessionIdState(id);
-    if (id) {
-      localStorage.setItem('sessionId', id);
-    } else {
-      localStorage.removeItem('sessionId');
+    try {
+      if (id) {
+        localStorage.setItem('sessionId', id);
+      } else {
+        localStorage.removeItem('sessionId');
+      }
+    } catch (error) {
+      console.error('Error updating sessionId in localStorage:', error);
     }
   };
 
@@ -472,13 +356,12 @@ export const GlobalStateProvider: React.FC<{
     if (isDev) {
       console.log('[GlobalStateContext] Setting new user state:', {
         userId: newState.userId,
-        isAnonymous: newState.isAnonymous,
-        hasActiveCompanion: !!newState.activeCompanion
+        isAnonymous: newState.isAnonymous
       });
     }
     
     setUserStateData(prev => {
-      // First create updated state with all fields
+      // Create updated state with all fields
       const updated = { 
         ...prev, 
         ...newState,
@@ -489,200 +372,26 @@ export const GlobalStateProvider: React.FC<{
         hasChosenCompanion: newState.hasChosenCompanion ?? prev.hasChosenCompanion ?? false
       };
       
-      // CRITICAL SECTION: Handle isAnonymous flag properly
-      // If isAnonymous is explicitly provided in newState, respect it unconditionally
+      // Handle isAnonymous flag properly
       if (newState.isAnonymous !== undefined) {
         updated.isAnonymous = newState.isAnonymous;
-        console.log('[GlobalStateContext] Using explicit isAnonymous:', updated.isAnonymous);
-      }
-      // If userId is provided in newState and is not empty, user is NOT anonymous
-      else if (newState.userId && newState.userId.length > 0) {
+      } else if (newState.userId && newState.userId.length > 0) {
         updated.isAnonymous = false;
-        console.log('[GlobalStateContext] Setting isAnonymous=false due to userId presence');
-      }
-      
-      if (isDev) {
-        console.log('[GlobalStateContext] Updated state:', {
-          userId: updated.userId,
-          isAnonymous: updated.isAnonymous,
-          hasActiveCompanion: !!updated.activeCompanion,
-          isLoggedIn: localStorage.getItem('isLoggedIn') === 'true'
-        });
       }
       
       return updated;
     });
   };
 
-  // Add a new effect to handle anonymous state changes
-  useEffect(() => {
-    if (isDev) {
-      console.log('[GlobalStateContext] Anonymous state changed:', {
-        userId: userState.userId,
-        isAnonymous: userState.isAnonymous,
-        hasActiveCompanion: !!userState.activeCompanion
-      });
-    }
-    
-    // If user becomes anonymous, clear sensitive data
-    if (userState.isAnonymous) {
-      setUserStateData(prev => ({
-        ...prev,
-        activeCompanion: null,
-        hasChosenCompanion: false,
-        discoveredCompanions: [],
-        connectedLoobricates: []
-      }));
-    }
-  }, [userState.isAnonymous, isDev]);
-
-  // Modify the state sync effect to handle anonymous state
-  useEffect(() => {
-    const syncState = async () => {
-      if (typeof window === 'undefined') return;
-
-      try {
-        const storedState = localStorage.getItem('userState');
-        const isLoggedIn = localStorage.getItem('isLoggedIn');
-        
-        if (storedState && isLoggedIn === 'true') {
-          const parsedState = JSON.parse(storedState);
-          
-          // In development, always log the state comparison
-          if (isDev) {
-            console.log('[GlobalStateContext] State sync comparison:', {
-              stored: {
-                userId: parsedState?.userId,
-                isAnonymous: parsedState?.isAnonymous,
-                hasActiveCompanion: !!parsedState?.activeCompanion
-              },
-              current: {
-                userId: userState.userId,
-                isAnonymous: userState.isAnonymous,
-                hasActiveCompanion: !!userState.activeCompanion
-              }
-            });
-          }
-          
-          // Only update if the state is different - use deep comparison instead of JSON stringify
-          const isDifferent = parsedState.userId !== userState.userId ||
-                              parsedState.isAnonymous !== userState.isAnonymous ||
-                              !!parsedState.activeCompanion !== !!userState.activeCompanion;
-                              
-          if (isDifferent) {
-            if (isDev) {
-              console.log('[GlobalStateContext] Updating state from localStorage');
-            }
-            
-            // Simplified logic: user is anonymous only if not logged in
-            const isAnonymous = !isLoggedIn;
-            
-            setUserStateData(prev => ({
-              ...prev,
-              ...parsedState,
-              isAnonymous,
-              // Ensure all required fields are present
-              connectedLoobricates: parsedState.connectedLoobricates || prev.connectedLoobricates || [],
-              discoveredCompanions: parsedState.discoveredCompanions || prev.discoveredCompanions || [],
-              activeCompanion: parsedState.activeCompanion || null,
-              hasChosenCompanion: parsedState.hasChosenCompanion ?? prev.hasChosenCompanion ?? false
-            }));
-          }
-        }
-      } catch (error) {
-        console.error('[GlobalStateContext] Error syncing state:', error);
-      }
-    };
-
-    // Initial sync
-    syncState();
-
-    // In development, use a shorter sync interval
-    const syncInterval = setInterval(syncState, isDev ? 2000 : 5000);
-
-    return () => {
-      if (isDev) {
-        console.log('[GlobalStateContext] Cleaning up sync interval');
-      }
-      clearInterval(syncInterval);
-    };
-  }, [isDev]); // Remove userState from dependencies to prevent infinite loop
-
-  // Add a special effect to sync with authState when user logs in
-  useEffect(() => {
-    const syncAuthState = () => {
-      try {
-        const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-        const storedState = localStorage.getItem('userState');
-        
-        // Skip if nothing has changed since last sync
-        if (storedState === prevStateRef.current) {
-          return;
-        }
-        
-        // Update the previous state ref
-        prevStateRef.current = storedState;
-        
-        if (storedState && isLoggedIn) {
-          try {
-            const parsedState = JSON.parse(storedState);
-            
-            if (parsedState && parsedState.userId) {
-              console.log('[GlobalStateContext] Auth sync: Found logged in user in localStorage', {
-                userId: parsedState.userId,
-                isAnonymous: false // Explicitly set to false for logged in users
-              });
-              
-              // Set user state with isAnonymous explicitly as false
-              setUserStateData(prev => {
-                // Only update if userId has changed or anonymous state is wrong
-                if (prev.userId !== parsedState.userId || prev.isAnonymous !== false) {
-                  return {
-                    ...prev,
-                    ...parsedState,
-                    isAnonymous: false // Explicitly set to false for logged in users
-                  };
-                }
-                return prev;
-              });
-            }
-          } catch (e) {
-            console.error('[GlobalStateContext] Auth sync: Error parsing stored state:', e);
-          }
-        }
-      } catch (e) {
-        console.error('[GlobalStateContext] Auth sync error:', e);
-      }
-    };
-    
-    // Initial sync
-    syncAuthState();
-    
-    // Set up interval for periodic checks, but less frequent to prevent loops
-    const syncInterval = setInterval(syncAuthState, 5000);
-    
-    // Listen for storage events to catch changes from other tabs
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'isLoggedIn' || e.key === 'userState') {
-        console.log('[GlobalStateContext] Storage change detected:', e.key);
-        // Add a small delay to prevent rapid consecutive updates
-        setTimeout(syncAuthState, 100);
-      }
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    
-    return () => {
-      clearInterval(syncInterval);
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, []);
-
   const clearUserState = () => {
-    console.log('Clearing user state...');
-    localStorage.removeItem('userState');
-    localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('sessionId');
+    try {
+      localStorage.removeItem('userState');
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('sessionId');
+    } catch (error) {
+      console.error('Error clearing localStorage:', error);
+    }
+    
     setUserStateData({
       userId: '',
       pseudonym: '',
@@ -695,7 +404,10 @@ export const GlobalStateProvider: React.FC<{
       hasChosenCompanion: false,
       discoveredCompanions: [],
     });
-    console.log('User state cleared');
+    
+    if (isDev) {
+      console.log('User state cleared');
+    }
   };
 
   const setActiveLoobricate = (loobricate: Loobricate | null) => {
@@ -713,14 +425,6 @@ export const GlobalStateProvider: React.FC<{
   };
 
   const setActiveCompanion = async (companion: Companion | null) => {
-    if (isDev) {
-      console.log('[GlobalStateContext] Setting active companion:', {
-        companionId: companion?.id,
-        companionName: companion?.name,
-        userId: userState.userId
-      });
-    }
-
     // Update local state immediately
     setUserStateData(prev => ({
       ...prev,
@@ -729,74 +433,27 @@ export const GlobalStateProvider: React.FC<{
     }));
 
     // If we have a userId, persist to server
-    if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX)) {
+    if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX) && !userState.isAnonymous) {
       try {
-        console.log(`[GlobalStateContext] Persisting companion to server for user ${userState.userId}`);
-        
-        // Create companion payload with required fields
-        const companionPayload = {
-          activeCompanion: companion,
-          hasChosenCompanion: !!companion,
-          discoveredCompanions: companion ? 
-            [...new Set([...(userState.discoveredCompanions || []), companion.id])] : 
-            userState.discoveredCompanions || []
-        };
-        
-        // Make API request
-        const response = await fetch(`/api/users/${userState.userId}/companions`, {
+        // Make API request in the background
+        fetch(`/api/users/${userState.userId}/companions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(companionPayload)
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text().catch(() => '');
-          console.error(
-            `[GlobalStateContext] Failed to persist companion data to server. Status: ${response.status}`, 
-            errorText ? `Error: ${errorText}` : 'No error details available'
-          );
-        } else {
-          console.log('[GlobalStateContext] Successfully persisted companion to server');
-        }
-      } catch (error) {
-        console.error('[GlobalStateContext] Error persisting companion data:', error);
-      }
-    } else {
-      console.log('[GlobalStateContext] User is anonymous or missing userId, not persisting to server');
-      
-      // For anonymous users, store in anonymousUserState
-      if (userState.isAnonymous) {
-        try {
-          localStorage.setItem('anonymousUserState', JSON.stringify({
+          body: JSON.stringify({
             activeCompanion: companion,
-            hasChosenCompanion: !!companion
-          }));
-        } catch (e) {
-          console.error('[GlobalStateContext] Error saving anonymous companion state:', e);
-        }
+            hasChosenCompanion: !!companion,
+            discoveredCompanions: companion ? 
+              [...new Set([...(userState.discoveredCompanions || []), companion.id])] : 
+              userState.discoveredCompanions || []
+          })
+        }).catch(error => {
+          console.error('[GlobalStateContext] Error persisting companion data:', error);
+        });
+      } catch (error) {
+        console.error('[GlobalStateContext] Error setting up companion request:', error);
       }
-    }
-
-    // Update localStorage
-    try {
-      const storedState = localStorage.getItem('userState');
-      if (storedState) {
-        const parsedState = JSON.parse(storedState);
-        const updatedState = {
-          ...parsedState,
-          activeCompanion: companion,
-          hasChosenCompanion: !!companion,
-          // Also update discovered companions if selecting a companion
-          discoveredCompanions: companion ? 
-            [...new Set([...(parsedState.discoveredCompanions || []), companion.id])] : 
-            parsedState.discoveredCompanions || []
-        };
-        localStorage.setItem('userState', JSON.stringify(updatedState));
-      }
-    } catch (error) {
-      console.error('[GlobalStateContext] Error updating localStorage:', error);
     }
   };
 
@@ -846,10 +503,11 @@ export const GlobalStateProvider: React.FC<{
     setIsProcessing,
     setTranscription,
     user: userState,
-    setUser: setUserState
+    setUser: setUserState,
+    // Add the manual init function
+    manualInit
   };
 
-  // IMPORTANT: Always render children, regardless of loading state
   return (
     <GlobalStateContext.Provider value={value}>
       {children}
