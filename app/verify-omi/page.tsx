@@ -50,15 +50,16 @@ export default function VerifyOmiPage() {
     verifyToken();
   }, [token]);
 
-  // Redirect to home after successful verification
+  // Redirect to setup-complete endpoint after successful verification
   useEffect(() => {
     if (status === 'success') {
       const timer = setTimeout(() => {
-        router.push('/');
-      }, 3000);
+        // Redirect to the omi-setup-complete endpoint instead of home
+        window.location.href = '/api/omi-setup-complete';
+      }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [status, router]);
+  }, [status]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black p-4">
@@ -80,7 +81,7 @@ export default function VerifyOmiPage() {
             </div>
             <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-orange-400">Account Linked Successfully!</h2>
             <p className="mt-4 text-gray-300">Your Omi account has been linked to your Loob account.</p>
-            <p className="mt-2 text-gray-400">Redirecting you to home page in a few seconds...</p>
+            <p className="mt-2 text-gray-400">Completing setup...</p>
           </div>
         )}
         

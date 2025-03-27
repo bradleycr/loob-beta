@@ -18,12 +18,8 @@ const handleError = (message: string, status: number, code: string = '') => {
 
 // Helper function for safely getting the base URL
 function getBaseUrl(request: NextRequest): string {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (appUrl) return appUrl;
-  
-  // Fallback to request origin or default production URL
-  const origin = request.headers.get('origin');
-  return origin || 'https://loob.club';
+  // Always use the production URL with www subdomain
+  return 'https://www.loob.club';
 }
 
 // Email template for Omi verification

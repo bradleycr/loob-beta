@@ -84,8 +84,8 @@ export async function GET(request: NextRequest) {
     }
     
     // Construct redirect URL to browser link page
-    // We'll now use loob.club instead of the dynamic base
-    const redirectUrl = `https://loob.club/omi-browser-link?uid=${omiUid}`;
+    // Make sure we use HTTPS and www subdomain
+    const redirectUrl = `https://www.loob.club/omi-browser-link?uid=${omiUid}`;
     
     // Create an HTML response that will redirect browser
     return new NextResponse(

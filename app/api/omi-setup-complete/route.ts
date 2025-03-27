@@ -1,7 +1,37 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astraDB';
 
-export async function GET(req: Request) {
+/**
+ * This endpoint signals to the Omi app that the setup process is complete.
+ * It returns a simple JSON response with a success message.
+ */
+export async function GET(request: NextRequest) {
+  return NextResponse.json({ 
+    success: true, 
+    message: 'Omi account successfully linked with Loob.'
+  }, { 
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    } 
+  });
+}
+
+// Handle OPTIONS request for CORS preflight
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    }
+  });
+}
+
+export async function POST(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const omiUid = searchParams.get('uid');
