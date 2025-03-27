@@ -23,6 +23,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const [manualUid, setManualUid] = useState('');
   const [showManualInput, setShowManualInput] = useState(false);
   const [isProcessingLogin, setIsProcessingLogin] = useState(false);
+  const [isLoginComplete, setIsLoginComplete] = useState(false);
 
   // Store UID when it's available in URL
   useEffect(() => {
@@ -30,6 +31,21 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       localStorage.setItem(STORED_OMI_UID_KEY, urlOmiUid);
     }
   }, [urlOmiUid]);
+
+  // Effect to handle successful login
+  useEffect(() => {
+    // Check if login is complete and user data is loaded
+    if (isLoginComplete && isAuthenticated && user?.userId) {
+      const storedUid = getEffectiveUid();
+      if (storedUid) {
+        // Use a slight delay to ensure state is fully updated
+        const timer = setTimeout(() => {
+          linkOmiAccount();
+        }, 100);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [isLoginComplete, isAuthenticated, user?.userId]);
 
   // Get the effective UID to use (from URL, localStorage, or manual input)
   const getEffectiveUid = () => {
@@ -88,10 +104,13 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
 
   // Handle login directly
   const handleLogin = async (username: string, password: string) => {
+    if (isProcessingLogin) return;
+    
     setIsProcessingLogin(true);
     setError(null);
     
     try {
+      console.log('Attempting login for:', username);
       const result = await login({
         pseudonym: username,
         password: password,
@@ -100,14 +119,14 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       
       if (!result.success) {
         setError('Login failed. Please try again.');
+        console.error('Login failed:', result);
         return;
       }
       
-      // After successful login, try to link the account
-      const storedUid = getEffectiveUid();
-      if (storedUid) {
-        await linkOmiAccount();
-      }
+      console.log('Login successful, setting loginComplete state');
+      // Mark login as complete to trigger the effect
+      setIsLoginComplete(true);
+      
     } catch (error) {
       console.error('Login error:', error);
       setError('Login failed. Please try again.');
@@ -116,7 +135,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
     }
   };
 
-  // Show login screen if not authenticated
+  // Render login screen if not authenticated
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
@@ -124,6 +143,11 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
           onComplete={handleLogin}
           isProcessing={isProcessingLogin}
         />
+        {error && (
+          <div className="absolute bottom-4 left-0 right-0 mx-auto w-max bg-red-500/90 text-white px-4 py-2 rounded-lg">
+            {error}
+          </div>
+        )}
       </div>
     );
   }

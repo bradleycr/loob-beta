@@ -29,81 +29,60 @@ export const LoginScreen: React.FC<{
   const [password, setPassword] = useState<string>("");
   const [isProcessingLogin, setIsProcessingLogin] = useState(false);
   const [showSignUp, setShowSignUp] = useState<boolean>(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      console.log(`[LoginScreen ${instanceId.current}] Cleaning up`);
-      setMounted(false);
-      setIsProcessingLogin(false);
-      setIsTransitioning(false);
-    };
-  }, [instanceId]);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   // Initial setup
   useEffect(() => {
-    if (!mounted) {
-      console.log(`[LoginScreen ${instanceId.current}] Setting up component`);
-      setMounted(true);
-    }
-  }, [mounted, instanceId]);
+    console.log(`[LoginScreen ${instanceId.current}] Initial setup, phase: ${phase}`);
+    setMounted(true);
+  }, [phase]);
 
   const handleLogin = async () => {
-    if (!mounted || isLoading || isProcessingLogin || isProcessing) {
-      console.log(`[LoginScreen ${instanceId.current}] Login attempt blocked:`, {
-        mounted,
-        isLoading,
-        isProcessingLogin,
-        isProcessing
-      });
+    console.log(`[LoginScreen ${instanceId.current}] Attempting login for: ${username}`);
+    
+    // Don't proceed if already loading or in transition
+    if (isLoading || isProcessingLogin || isProcessing) {
+      console.log(`[LoginScreen ${instanceId.current}] Already processing, skipping`);
       return;
     }
     
-    console.log(`[LoginScreen ${instanceId.current}] Attempting login for: ${username}`);
+    if (!username || !password) {
+      setLocalError("Please enter both username and password");
+      return;
+    }
+    
     setIsProcessingLogin(true);
+    setLocalError(null);
     
     try {
-      // For integration callbacks like Telegram/OMI, use the direct callback approach
-      // to maintain compatibility with external systems
-      if (onComplete && (window.location.pathname.includes('/telegram') || 
-                         window.location.pathname.includes('/omi'))) {
-        console.log(`[LoginScreen ${instanceId.current}] Using direct callback for external integration`);
+      // If onComplete is provided, use it directly
+      if (onComplete) {
+        console.log(`[LoginScreen ${instanceId.current}] Using provided onComplete callback`);
         onComplete(username, password);
+        // Don't reset isProcessingLogin - let the parent component manage this
         return;
       }
-      
-      // Standard login flow for regular users
-      console.log(`[LoginScreen ${instanceId.current}] Using useAuth login`);
+
+      // Otherwise use the useAuth hook
+      console.log(`[LoginScreen ${instanceId.current}] Using local login hook`);
       const result = await login({
         pseudonym: username,
         password: password,
-        isAnonymous: false // Explicitly set isAnonymous to false
-      });
-      
-      if (!result.success) {
-        console.error(`[LoginScreen ${instanceId.current}] Login failed:`, result.error);
-        setIsProcessingLogin(false);
-        return; // Exit early, error will be displayed via loginError
-      }
-      
-      console.log(`[LoginScreen ${instanceId.current}] Login successful`, {
-        userId: result.user?.userId,
         isAnonymous: false
       });
       
-      // Allow a brief delay for state to propagate
-      await new Promise(resolve => setTimeout(resolve, 100));
-      
-      // Finally call onComplete if provided
-      if (onComplete) {
-        console.log(`[LoginScreen ${instanceId.current}] Calling onComplete handler`);
-        onComplete(username, password);
+      if (!result.success) {
+        console.log(`[LoginScreen ${instanceId.current}] Login failed:`, result);
+        setIsProcessingLogin(false);
+        setLocalError("Login failed. Please check your credentials.");
+        return;
       }
       
+      console.log(`[LoginScreen ${instanceId.current}] Login successful`);
       setIsProcessingLogin(false);
     } catch (error) {
       console.error(`[LoginScreen ${instanceId.current}] Login error:`, error);
+      setLocalError("An error occurred during login. Please try again.");
       setIsProcessingLogin(false);
     }
   };
@@ -113,10 +92,9 @@ export const LoginScreen: React.FC<{
   };
 
   const handleSignUp = () => {
-    if (isTransitioning) return;
+    if (isProcessing) return;
     
     console.log(`[LoginScreen ${instanceId.current}] Switching to sign-up view`);
-    setIsTransitioning(true);
     setShowSignUp(true);
   };
 
@@ -129,7 +107,6 @@ export const LoginScreen: React.FC<{
     return (
       <SignUpScreen 
         onClose={() => {
-          setIsTransitioning(false);
           setShowSignUp(false);
         }}
         onComplete={onComplete}
@@ -259,7 +236,7 @@ export const LoginScreen: React.FC<{
                   }
                 }}
               />
-              {loginError && <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>{loginError}</p>}
+              {localError && <p className="error" style={{ marginBottom: '0.85rem', fontSize: '0.85rem', color: '#f87171' }}>{localError}</p>}
               <button
                 className="actionButton"
                 onClick={handleLogin}
