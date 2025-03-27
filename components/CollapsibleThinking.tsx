@@ -54,7 +54,9 @@ export const CollapsibleThinking: React.FC<CollapsibleThinkingProps> = ({
         .replace(/<em>|<i>/g, '*')
         .replace(/<\/em>|<\/i>/g, '*')
         .replace(/<\/?div[^>]*>/g, '')
-        .replace(/<\/?span[^>]*>/g, '');
+        .replace(/<\/?span[^>]*>/g, '')
+        .replace(/<think>/g, '')
+        .replace(/<\/think>/g, '');
     }
     
     // Ensure double newlines for paragraph breaks

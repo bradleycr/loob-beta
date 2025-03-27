@@ -16,6 +16,7 @@ import { uploadImage } from '../lib/supabase/client';
 import { EditEntryModal } from './EditEntryModal';
 import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
 import { LoadingState } from './LoadingState';
+import { ViewType } from './HomePage';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({

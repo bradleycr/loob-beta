@@ -55,6 +55,16 @@ export const AddEntry: React.FC = () => {
   // Pull initial values from global state
   const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates } = useGlobalState();
 
+  // Add debug logging for auth state
+  useEffect(() => {
+    console.log('[AddEntry] Auth state:', {
+      userId,
+      isAnonymous,
+      hasUserId: !!userId,
+      isAnonId: typeof userId === 'string' && userId.startsWith('anon-')
+    });
+  }, [userId, isAnonymous]);
+
   // Default form type is set to "Location"
   const [selectedType, setSelectedType] = useState<string>('Location');
 
@@ -104,13 +114,13 @@ export const AddEntry: React.FC = () => {
   // Create a ref for the address input
   const addressInputRef = useRef<HTMLInputElement | null>(null);
 
-  // If user is not authenticated, render the form in a disabled state
-  const isDisabled = isAnonymous || !userId || userId.startsWith('anon-');
+  // Update the isDisabled check to be more reliable
+  const isDisabled = !userId || (typeof userId === 'string' && userId.startsWith('anon-'));
 
   // Add a state for tracking field-specific errors
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Update the AuthOverlay component
+  // Update the AuthOverlay component to show different message if there's an issue
   const AuthOverlay = () => (
     <div className="relative w-full h-full flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
@@ -124,14 +134,15 @@ export const AddEntry: React.FC = () => {
 
         {/* Title */}
         <h3 className="text-2xl font-bold text-white text-center mb-4">
-          Sign In to Add Entries
+          {!userId ? 'Authentication Required' : 'Authentication Error'}
         </h3>
 
         {/* Content */}
         <div className="space-y-6">
           <p className="text-gray-300 text-center">
-            You need to be signed in to add entries to the Loobrary.
-            Your contributions help grow our community.
+            {!userId ? 
+              'Please sign in to add entries to the Loobrary. Your contributions help grow our community.' :
+              'There was an issue with your authentication. Please try signing in again.'}
           </p>
           
           <button
@@ -142,7 +153,7 @@ export const AddEntry: React.FC = () => {
           </button>
           
           <p className="text-gray-400 text-sm text-center">
-            Don't have an account? Sign up when you sign in.
+            {!userId ? "Don't have an account? Sign up when you sign in." : "Having trouble? Try refreshing the page."}
           </p>
         </div>
       </div>
@@ -861,44 +872,80 @@ export const AddEntry: React.FC = () => {
     setFieldErrors({});
 
     try {
-      const entryData = {
-        title: formData.title,
-        description: formData.description,
-        offeringType: formData.offeringType.toLowerCase(),
-        location: formData.location,
-        tags: formData.tags,
-        photos: formData.photoUrls, // Include the photo URLs
-        createdBy: userId,
-        creatorPseudonym: pseudonym,
-        loobricateId: formData.loobricateId || null,
-        latitude: formData.latitude,
-        longitude: formData.longitude,
-        status: 'available'
-      };
+      // Handle Loobricate creation
+      if (selectedType === 'Loobricate') {
+        const loobricateData = {
+          name: formData.name,
+          description: formData.description,
+          location: formData.location,
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+          adminUsername: formData.adminUsername,
+          adminPassword: formData.adminPassword,
+          profilePhoto: formData.profilePhotoUrl,
+          createdBy: userId,
+          creatorPseudonym: pseudonym,
+          status: 'active'
+        };
 
-      const response = await fetch('/api/entries', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(entryData),
-      });
+        const loobricateResponse = await fetch('/api/loobricates', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(loobricateData),
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to create entry');
+        if (!loobricateResponse.ok) {
+          throw new Error('Failed to create Loobricate');
+        }
+
+        const loobricate = await loobricateResponse.json();
+        setSuccessMessage('Loobricate created successfully!');
+      } 
+      // Handle resource entry creation
+      else {
+        const entryData = {
+          title: formData.title,
+          description: formData.description,
+          offeringType: formData.offeringType.toLowerCase(),
+          location: formData.location,
+          tags: formData.tags,
+          photos: formData.photoUrls,
+          createdBy: userId,
+          creatorPseudonym: pseudonym,
+          loobricateId: formData.loobricateId,
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+          status: 'available'
+        };
+
+        const response = await fetch('/api/entries', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(entryData),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to create entry');
+        }
+
+        setSuccessMessage('Entry added successfully!');
       }
 
-      setSubmissionSuccess(true);
+      // Reset form after successful submission
       resetForm();
     } catch (error) {
-      console.error('Error creating entry:', error);
-      setError(error instanceof Error ? error.message : 'Failed to create entry');
+      console.error('Error submitting form:', error);
+      setError(error instanceof Error ? error.message : 'Failed to submit form');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Reset the form
+  // Update resetForm to handle both types
   const resetForm = () => {
     setFormData({
       pseudonym: pseudonym || 'Anonymously Contributed',
@@ -924,6 +971,7 @@ export const AddEntry: React.FC = () => {
     setTagInput('');
     setSuggestedTags([]);
     setError('');
+    setFieldErrors({});
     setSubmissionSuccess(false);
   };
 

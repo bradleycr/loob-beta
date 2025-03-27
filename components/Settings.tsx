@@ -49,7 +49,7 @@ export const Settings: React.FC<Props> = ({
     userId,
   } = useGlobalState();
 
-  const [selectedLlm, setSelectedLlm] = useState(llm);
+  const [selectedLlm, setSelectedLlm] = useState("meta-llama/Llama-3.3-70B-Instruct-Turbo-Free");
   const [selectedUseRag, setSelectedUseRag] = useState(useRag);
   const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
   const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
@@ -66,7 +66,9 @@ export const Settings: React.FC<Props> = ({
   useEffect(() => {
     if (isOpen) {
       // Sync all settings with current props when modal opens
-      setSelectedLlm(llm);
+      if (llm !== "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free") {
+        setSelectedLlm(llm);
+      }
       setSelectedUseRag(useRag);
       setSelectedSimilarityMetric(similarityMetric);
       setSelectedShowThinking(showThinking);
@@ -93,6 +95,7 @@ export const Settings: React.FC<Props> = ({
   }, [isOpen, selectedLlm, selectedUseRag, selectedSimilarityMetric, selectedShowThinking, setConfiguration]);
 
   const llmOptions = [
+    { id: 'llama-3.3-70b', label: "Llama 3.3 70B", value: "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free" },
     { id: 'gpt-3.5-turbo', label: "GPT 3.5 Turbo", value: "gpt-3.5-turbo" },
     { id: 'gpt-4', label: "GPT 4", value: "gpt-4" },
     { id: 'mixtral-8x7b', label: "Mixtral 8x7B", value: "mistralai/Mixtral-8x7B-Instruct-v0.1" },

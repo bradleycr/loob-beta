@@ -8,6 +8,7 @@ import { AuthWrapper } from './AuthWrapper';
 import { useAuth } from '../hooks/useAuth';
 import { AppSplash } from './AppSplash';
 import { AuthDebugTools } from './AuthDebugTools';
+import { AuthDebug } from './AuthDebug';
 
 // Counter for debug purposes
 let instanceCounter = 0;
@@ -211,6 +212,8 @@ export const ClientLayoutContent = ({ children }: { children: React.ReactNode })
             </ModalProvider>
             {/* Add the debug tools component */}
             <AuthDebugTools />
+            {/* Add our new auth debug component */}
+            <AuthDebug />
           </AuthWrapper>
         </Suspense>
       </div>

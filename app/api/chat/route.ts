@@ -11,10 +11,11 @@ import { NextRequest } from 'next/server';
 const DEFAULT_MODEL = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
 
 // Available Together.ai models
-const AVAILABLE_TOGETHER_MODELS = {
+const AVAILABLE_TOGETHER_MODELS: { [key: string]: string } = {
+  'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free': 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
   'mistralai/Mixtral-8x7B-Instruct-v0.1': 'mistralai/Mixtral-8x7B-Instruct-v0.1',
-  'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free': 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
   'mistralai/Mistral-7B-Instruct-v0.2': 'mistralai/Mistral-7B-Instruct-v0.2',
+  'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free': 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
   'google/gemma-7b-it': 'google/gemma-7b-it'
 };
 
@@ -250,7 +251,7 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
   // Check if it's a Together.ai model
   if (selectedModel.includes('togethercomputer/') || selectedModel.includes('mistralai/') || 
       selectedModel.includes('zero-one-ai/') || selectedModel.includes('groq-') || 
-      selectedModel.includes('deepseek-ai/')) {
+      selectedModel.includes('deepseek-ai/') || selectedModel.includes('meta-llama/')) {
     
     try {
       if (!process.env.TOGETHER_API_KEY) {
@@ -262,21 +263,13 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
       
       // Map model names to available serverless models
       let togetherModel = selectedModel;
-      if (selectedModel.includes('groq-')) {
-        if (selectedModel === 'groq-mixtral-8x7b') {
-          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-        } else if (selectedModel === 'groq-llama2-70b') {
-          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-        } else if (selectedModel === 'groq-gemma-7b') {
-          togetherModel = 'google/gemma-7b-it';
-        } else {
-          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
-        }
-      }
       
-      // Check if the model is available
-      if (!AVAILABLE_TOGETHER_MODELS[togetherModel]) {
-        console.log(`Model ${togetherModel} not available, falling back to Mixtral-8x7B`);
+      // First check if the model is directly available
+      if (AVAILABLE_TOGETHER_MODELS[selectedModel]) {
+        togetherModel = AVAILABLE_TOGETHER_MODELS[selectedModel];
+      } else {
+        // If not available, use Mixtral as fallback
+        console.log(`Model ${selectedModel} not available, falling back to Mixtral-8x7B`);
         togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
       }
       
@@ -308,22 +301,154 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
           body: errorBody
         });
         
-        // If rate limited or model not available, fall back to GPT-3.5
-        if (response.status === 429 || response.status === 400) {
-          console.log('Together.ai model failed, falling back to GPT-3.5-turbo');
-          return createChatCompletionWithFallback(messages, 'gpt-3.5-turbo');
+        // Check for specific error types
+        let errorJson;
+        try {
+          errorJson = JSON.parse(errorBody);
+        } catch (e) {
+          errorJson = { error: { message: errorBody } };
         }
         
-        throw new Error(`Together.ai request failed: ${response.status} - ${response.statusText}`);
+        const errorMessage = errorJson.error?.message || errorBody;
+        const errorType = errorJson.error?.type || 'unknown';
+        
+        // Log specific error types with detailed information
+        if (response.status === 429) {
+          console.error('🚫 Together.ai Rate Limit Exceeded:', {
+            message: errorMessage,
+            type: errorType,
+            status: response.status
+          });
+        } else if (response.status === 402) {
+          console.error('💰 Together.ai Quota Exceeded:', {
+            message: errorMessage,
+            type: errorType,
+            status: response.status
+          });
+        } else if (response.status === 400 && errorMessage.includes('quota')) {
+          console.error('📊 Together.ai Usage Limit Reached:', {
+            message: errorMessage,
+            type: errorType,
+            status: response.status
+          });
+        } else if (response.status === 500) {
+          console.error('🔧 Together.ai Server Error:', {
+            message: errorMessage,
+            type: errorType,
+            status: response.status,
+            details: errorJson
+          });
+        }
+        
+        // If any error occurs with Together.ai, fall back to GPT-3.5
+        console.log('🔄 Together.ai error occurred, falling back to GPT-3.5-turbo');
+        return createChatCompletionWithFallback(messages, 'gpt-3.5-turbo');
       }
       
       // Create a stream from the response
       const stream = new ReadableStream({
         async start(controller) {
           try {
-            for await (const chunk of togetherStreamParser(response)) {
-              controller.enqueue(new TextEncoder().encode(chunk));
+            const reader = response.body?.getReader();
+            if (!reader) {
+              throw new Error('No response body available');
             }
+
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+
+              // Decode the chunk and add it to the buffer
+              const chunk = decoder.decode(value, { stream: true });
+              buffer += chunk;
+
+              // Process complete lines
+              const lines = buffer.split('\n');
+              buffer = lines.pop() || '';
+
+              for (const line of lines) {
+                if (!line.trim() || !line.startsWith('data: ')) continue;
+
+                const data = line.slice(6);
+                if (data === '[DONE]') {
+                  controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+                  continue;
+                }
+
+                try {
+                  const parsed = JSON.parse(data);
+                  if (parsed.choices?.[0]?.delta?.content) {
+                    // Format the chunk to exactly match OpenAI's format
+                    const formattedChunk = {
+                      id: crypto.randomUUID(),
+                      object: 'chat.completion.chunk',
+                      created: Math.floor(Date.now() / 1000),
+                      model: togetherModel,
+                      choices: [{
+                        index: 0,
+                        delta: {
+                          content: parsed.choices[0].delta.content
+                        },
+                        finish_reason: null
+                      }],
+                      usage: {
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        total_tokens: 0
+                      }
+                    };
+
+                    controller.enqueue(new TextEncoder().encode(
+                      `data: ${JSON.stringify(formattedChunk)}\n\n`
+                    ));
+                  }
+                } catch (error) {
+                  console.error('Error parsing chunk:', error);
+                }
+              }
+            }
+
+            // Handle any remaining content in the buffer
+            if (buffer) {
+              try {
+                const data = buffer.slice(6);
+                if (data !== '[DONE]') {
+                  const parsed = JSON.parse(data);
+                  if (parsed.choices?.[0]?.delta?.content) {
+                    const formattedChunk = {
+                      id: crypto.randomUUID(),
+                      object: 'chat.completion.chunk',
+                      created: Math.floor(Date.now() / 1000),
+                      model: togetherModel,
+                      choices: [{
+                        index: 0,
+                        delta: {
+                          content: parsed.choices[0].delta.content
+                        },
+                        finish_reason: null
+                      }],
+                      usage: {
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        total_tokens: 0
+                      }
+                    };
+
+                    controller.enqueue(new TextEncoder().encode(
+                      `data: ${JSON.stringify(formattedChunk)}\n\n`
+                    ));
+                  }
+                }
+              } catch (error) {
+                console.error('Error parsing final buffer:', error);
+              }
+            }
+
+            // Send the final [DONE] message
+            controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
             controller.close();
           } catch (error) {
             console.error('Error in stream creation:', error);
@@ -383,135 +508,148 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
 }
 
 // Helper function to parse Together.ai stream with think tag handling
-async function* togetherStreamParser(response: Response) {
+async function* togetherStreamParser(response: Response): AsyncGenerator<{
+  id: string;
+  choices: Array<{
+    delta: {
+      content: string;
+    };
+  }>;
+}> {
   try {
     const reader = response.body?.getReader();
     
     if (!reader) {
-      console.error('No response body available');
-      yield "Error: No response body available";
+      console.error('❌ No response body available');
+      yield {
+        id: crypto.randomUUID(),
+        choices: [{
+          delta: {
+            content: 'Error: No response body available'
+          }
+        }]
+      };
       return;
     }
 
+    console.log('📥 Starting to read stream from Together.ai');
     const decoder = new TextDecoder();
     let buffer = '';
-    let insideThinkTag = false;
-    let thinkContent = '';
-    let hasYieldedStreamingThink = false;
-    
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
+    let chunkCount = 0;
 
-        // Decode the chunk and add to buffer
-        const chunk = decoder.decode(value, { stream: true });
-        buffer += chunk;
-        
-        // Process complete lines from the buffer
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        
-        for (const line of lines) {
-          if (line.trim() === '') continue;
-          
-          // Handle SSE format
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            if (data === '[DONE]') continue;
-            
-            try {
-              // Try to parse the JSON data
-              const json = JSON.parse(data);
-              const content = json.choices?.[0]?.delta?.content || json.choices?.[0]?.text || '';
-              
-              if (!content) continue;
-              
-              // Process the content for think tags
-              if (!insideThinkTag && content.includes('<think>')) {
-                // Found opening tag
-                const parts = content.split('<think>');
-                if (parts[0]) yield parts[0];
-                insideThinkTag = true;
-                thinkContent = parts[1] || '';
-                hasYieldedStreamingThink = false;
-              }
-              else if (insideThinkTag && content.includes('</think>')) {
-                // Found closing tag
-                const parts = content.split('</think>');
-                thinkContent += parts[0];
-                
-                // Format the thinking content
-                const formattedThinking = `
-<div class="thinking-content" data-thinking="true">
-  <details>
-    <summary>View reasoning process</summary>
-    <div class="thinking-details">
-${thinkContent.trim()}
-    </div>
-  </details>
-</div>`.trim();
-                
-                yield formattedThinking;
-                
-                // Reset thinking tracking
-                insideThinkTag = false;
-                thinkContent = '';
-                hasYieldedStreamingThink = false;
-                
-                // Process any remaining content after the closing tag
-                if (parts[1]) yield parts[1];
-              }
-              else if (insideThinkTag) {
-                // Still inside thinking, accumulate content
-                thinkContent += content;
-                
-                // For streaming, update the content as it comes
-                if (!hasYieldedStreamingThink) {
-                  yield `<think>${content}`;
-                  hasYieldedStreamingThink = true;
-                } else {
-                  yield content;
-                }
-              }
-              else {
-                // Normal text processing - no think tags involved
-                yield content;
-              }
-            } catch (error) {
-              console.error('Error parsing JSON data:', error);
-              // If we can't parse the JSON, it might be a partial chunk
-              // Just pass through the raw data
-              yield data;
-            }
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        console.log('✅ Stream reading complete');
+        break;
+      }
+
+      chunkCount++;
+      console.log(`\n📦 Processing chunk ${chunkCount}:`);
+      
+      // Decode the chunk and add it to the buffer
+      const chunk = decoder.decode(value, { stream: true });
+      console.log(`  Raw chunk size: ${chunk.length} bytes`);
+      buffer += chunk;
+
+      // Process complete lines
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      console.log(`  Found ${lines.length} complete lines`);
+
+      for (const line of lines) {
+        if (!line.trim() || !line.startsWith('data: ')) {
+          console.log('  Skipping invalid line:', line.substring(0, 50) + '...');
+          continue;
+        }
+
+        try {
+          const data = line.slice(6);
+          if (data === '[DONE]') {
+            console.log('  Found [DONE] marker');
+            continue;
           }
+
+          const parsed = JSON.parse(data);
+          console.log('  Parsed JSON successfully');
+          
+          if (!parsed.choices?.[0]?.delta?.content) {
+            console.log('  No content in delta, skipping');
+            continue;
+          }
+
+          const content = parsed.choices[0].delta.content;
+          console.log(`  Content length: ${content.length} chars`);
+          
+          // Format the chunk to match OpenAI's format exactly
+          const formattedChunk = {
+            id: crypto.randomUUID(),
+            object: 'chat.completion.chunk',
+            created: Math.floor(Date.now() / 1000),
+            model: 'deepseek-chat',
+            choices: [{
+              index: 0,
+              delta: {
+                content: content
+              },
+              finish_reason: null
+            }],
+            usage: {
+              prompt_tokens: 0,
+              completion_tokens: 0,
+              total_tokens: 0
+            }
+          };
+
+          console.log('  Yielding formatted chunk');
+          yield formattedChunk;
+        } catch (error) {
+          console.error('❌ Error parsing stream data:', error);
+          console.log('  Problematic line:', line.substring(0, 100) + '...');
+          continue;
         }
       }
-      
-      // Handle any remaining thinking content
-      if (insideThinkTag && thinkContent) {
-        const formattedThinking = `
-<div class="thinking-content" data-thinking="true">
-  <details>
-    <summary>View reasoning process</summary>
-    <div class="thinking-details">
-${thinkContent}${buffer}
-    </div>
-  </details>
-</div>`.trim();
-        yield formattedThinking;
-      } else if (buffer) {
-        yield buffer;
-      }
-    } catch (error) {
-      console.error('Error in stream reading:', error);
-      yield "\n\nError reading stream. Please try again.";
-    } finally {
-      reader.releaseLock();
     }
+
+    // Handle any remaining content in the buffer
+    if (buffer) {
+      console.log('\n🔄 Processing final buffer:', buffer.substring(0, 100) + '...');
+      try {
+        const data = buffer.slice(6);
+        if (data !== '[DONE]') {
+          const parsed = JSON.parse(data);
+          if (parsed.choices?.[0]?.delta?.content) {
+            console.log('  Processing final content chunk');
+            const formattedChunk = {
+              id: crypto.randomUUID(),
+              object: 'chat.completion.chunk',
+              created: Math.floor(Date.now() / 1000),
+              model: 'deepseek-chat',
+              choices: [{
+                index: 0,
+                delta: {
+                  content: parsed.choices[0].delta.content
+                },
+                finish_reason: null
+              }],
+              usage: {
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                total_tokens: 0
+              }
+            };
+            yield formattedChunk;
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error parsing final buffer:', error);
+      }
+    }
+
+    console.log(`\n✅ Stream processing complete. Processed ${chunkCount} chunks.`);
   } catch (error) {
-    console.error('Error in stream parser:', error);
-    yield "\n\nError processing stream. Please try again.";
+    console.error('❌ Error in stream parser:', error);
+    throw error;
   }
 }
 
@@ -560,11 +698,48 @@ function shouldForceRAGMode(message: string): boolean {
   return campTerms.some(term => lowerMessage.includes(term));
 }
 
+// Helper function to convert Together.ai stream to OpenAI format
+function createOpenAICompatibleStream(generator: AsyncGenerator<{
+  id: string;
+  choices: Array<{
+    delta: {
+      content: string;
+    };
+  }>;
+}>): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    async start(controller) {
+      try {
+        let fullContent = '';
+        for await (const chunk of generator) {
+          const content = chunk.choices[0]?.delta?.content || '';
+          fullContent += content;
+          
+          // Encode the chunk in the same format as OpenAI
+          const encodedChunk = new TextEncoder().encode(
+            `data: ${JSON.stringify(chunk)}\n\n`
+          );
+          controller.enqueue(encodedChunk);
+        }
+        
+        // Send the completion event
+        controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+        controller.close();
+      } catch (error) {
+        console.error('Error in stream creation:', error);
+        controller.error(error);
+      }
+    }
+  });
+}
+
 export async function POST(req: NextRequest): Promise<Response> {
   try {
     const { messages, userId, connectedLoobricates, companion, llm, preferredModel, preferredUseCase } = await req.json();
 
-    console.log(`Chat Request: ${companion?.id || 'generic'} | User: ${userId?.substring(0, 10) || 'anonymous'}`);
+    // Ensure we have a valid userId
+    const effectiveUserId = userId || 'anonymous';
+    console.log(`Chat Request: ${companion?.id || 'generic'} | User: ${effectiveUserId}`);
     
     // Get the last message
     const lastMessage = messages[messages.length - 1];
@@ -723,7 +898,7 @@ IMPORTANT DATABASE INSTRUCTION:
             try {
               const analysis = parseAnalysis(completion);
               if (analysis) {
-                await saveMessageToDatabase(userId || 'anonymous', completion, 'assistant', analysis);
+                await saveMessageToDatabase(effectiveUserId, completion, 'assistant', analysis);
                 const randomAction = brushstrokes[Math.floor(Math.random() * brushstrokes.length)];
                 await pusher.trigger("loob-channel", randomAction, {
                   message: "New message saved",
@@ -741,9 +916,88 @@ IMPORTANT DATABASE INSTRUCTION:
         });
       }
     } else {
-      // For Together.ai responses, use the custom parser
-      const togetherStream = togetherStreamParser(response as unknown as Response);
-      stream = generatorToStream(togetherStream);
+      // For Together.ai responses, use their native streaming format
+      const reader = (response as Response).body?.getReader();
+      const decoder = new TextDecoder();
+      
+      stream = new ReadableStream({
+        async start(controller) {
+          try {
+            let buffer = '';
+            
+            while (true) {
+              const { done, value } = await reader!.read();
+              if (done) break;
+              
+              // Decode the chunk and add it to the buffer
+              const chunk = decoder.decode(value, { stream: true });
+              buffer += chunk;
+              
+              // Process complete lines
+              const lines = buffer.split('\n');
+              buffer = lines.pop() || '';
+              
+              for (const line of lines) {
+                if (!line.trim() || !line.startsWith('data: ')) continue;
+                
+                const data = line.slice(6);
+                if (data === '[DONE]') {
+                  controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+                  continue;
+                }
+                
+                try {
+                  const parsed = JSON.parse(data);
+                  if (parsed.choices?.[0]?.delta?.content) {
+                    // Send the content directly in Together.ai's format
+                    controller.enqueue(new TextEncoder().encode(
+                      `data: ${JSON.stringify({
+                        id: crypto.randomUUID(),
+                        choices: [{
+                          delta: {
+                            content: parsed.choices[0].delta.content
+                          }
+                        }]
+                      })}\n\n`
+                    ));
+                  }
+                } catch (error) {
+                  console.error('Error parsing Together.ai chunk:', error);
+                }
+              }
+            }
+            
+            // Handle any remaining content in the buffer
+            if (buffer) {
+              try {
+                const data = buffer.slice(6);
+                if (data !== '[DONE]') {
+                  const parsed = JSON.parse(data);
+                  if (parsed.choices?.[0]?.delta?.content) {
+                    controller.enqueue(new TextEncoder().encode(
+                      `data: ${JSON.stringify({
+                        id: crypto.randomUUID(),
+                        choices: [{
+                          delta: {
+                            content: parsed.choices[0].delta.content
+                          }
+                        }]
+                      })}\n\n`
+                    ));
+                  }
+                }
+              } catch (error) {
+                console.error('Error parsing final buffer:', error);
+              }
+            }
+            
+            controller.close();
+          } catch (error) {
+            console.error('Error in Together.ai stream:', error);
+            controller.error(error);
+          }
+        }
+      });
     }
 
     // Return streaming response with proper error handling

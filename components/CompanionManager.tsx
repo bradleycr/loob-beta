@@ -356,61 +356,65 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       return;
     }
 
-    // Use global state instead of localStorage for auth check
-    if (!userId) {
-      console.error('CompanionManager - No user ID available');
-      return;
-    }
-
     setIsLoading(true);
     
     try {
-      // Get current state to preserve existing discovered companions
-      const existingState = localStorage.getItem('userState');
-      const parsedState = existingState ? JSON.parse(existingState) : {};
-      const existingDiscovered = parsedState.discoveredCompanions || [];
+      // For anonymous users, just update localStorage
+      if (isAnonymous) {
+        const anonymousState = localStorage.getItem('anonymousUserState') || '{}';
+        const parsedState = JSON.parse(anonymousState);
+        
+        const updatedState = {
+          ...parsedState,
+          activeCompanion: selectedCompanion,
+          hasChosenCompanion: true
+        };
+        
+        localStorage.setItem('anonymousUserState', JSON.stringify(updatedState));
+      } 
+      // For logged-in users, update both localStorage and AstraDB
+      else if (userId) {
+        // Get current state to preserve existing discovered companions
+        const existingState = localStorage.getItem('userState');
+        const parsedState = existingState ? JSON.parse(existingState) : {};
+        const existingDiscovered = parsedState.discoveredCompanions || [];
 
-      // Create new state with merged discovered companions
-      const newState = {
-        ...parsedState,
-        userId: userId,
-        activeCompanion: selectedCompanion,
-        hasChosenCompanion: true,
-        discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
-      };
+        // Create new state with merged discovered companions
+        const newState = {
+          ...parsedState,
+          userId: userId,
+          activeCompanion: selectedCompanion,
+          hasChosenCompanion: true,
+          discoveredCompanions: [...new Set([...existingDiscovered, selectedCompanion.id])]
+        };
 
-      console.log('CompanionManager - New state to be saved:', newState);
+        // Update localStorage
+        localStorage.setItem('userState', JSON.stringify(newState));
 
-      // Update localStorage
-      localStorage.setItem('userState', JSON.stringify(newState));
-      
+        // Update AstraDB
+        try {
+          const response = await fetch(`/api/users/${userId}/companions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(newState)
+          });
+
+          if (!response.ok) {
+            console.error('CompanionManager - Failed to persist companion data to AstraDB:', response.status);
+          }
+        } catch (error) {
+          console.error('CompanionManager - Error persisting companion data to AstraDB:', error);
+        }
+      }
+
       // Reset the introMessage flag in localStorage
       localStorage.removeItem('loob_companion_selected');
-
-      // Update AstraDB
-      try {
-        console.log('CompanionManager - Updating AstraDB for user:', userId);
-        const response = await fetch(`/api/users/${userId}/companions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(newState)
-        });
-
-        if (!response.ok) {
-          console.error('CompanionManager - Failed to persist companion data to AstraDB:', response.status);
-        } else {
-          console.log('CompanionManager - Successfully updated AstraDB');
-        }
-      } catch (error) {
-        console.error('CompanionManager - Error persisting companion data to AstraDB:', error);
-      }
 
       // Add a small delay for better UX
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      console.log('CompanionManager - Calling onSelect with companion:', selectedCompanion);
       // Call onSelect to update the global state and wait for it to complete
       await onSelect(selectedCompanion);
       

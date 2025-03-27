@@ -1519,9 +1519,10 @@ input:checked + .thinking-toggle-slider:before {
 .bubble-container .message-bubble.user-message {
   margin-left: auto;
   border-bottom-right-radius: 0.25rem;
-  background: rgba(255, 105, 180, 0.9);
-  color: #ffffff;
+  background: rgba(255, 148, 148, 0.15);
+  color: #ff9494;
   font-weight: 500;
+  border: 1px solid rgba(255, 148, 148, 0.2);
 }
 
 /* Assistant message styling with higher specificity */
@@ -1533,13 +1534,26 @@ input:checked + .thinking-toggle-slider:before {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Message text styling with higher specificity */
-.bubble-container .message-bubble .message-text {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: inherit;
-  word-break: break-word;
-  overflow-wrap: break-word;
+/* Override any conflicting styles */
+.bubble-container .message-bubble.user-message,
+.bubble-container .message-bubble.assistant-message {
+  background-color: rgba(42, 43, 54, 0.8) !important;
+  color: #ffffff !important;
+}
+
+.bubble-container .message-bubble.user-message {
+  background: rgba(255, 148, 148, 0.15) !important;
+  color: #ff9494 !important;
+  border: 1px solid rgba(255, 148, 148, 0.2) !important;
+}
+
+/* Ensure proper text contrast */
+.bubble-container .message-bubble.user-message .message-text {
+  color: #ff9494 !important;
+}
+
+.bubble-container .message-bubble.assistant-message .message-text {
+  color: #ffffff !important;
 }
 
 /* Container layout with higher specificity */
@@ -1591,11 +1605,16 @@ input:checked + .thinking-toggle-slider:before {
 }
 
 .bubble-container .message-bubble.user-message {
-  background: rgba(255, 105, 180, 0.9) !important;
+  background: rgba(255, 148, 148, 0.15) !important;
+  color: #ff9494 !important;
+  border: 1px solid rgba(255, 148, 148, 0.2) !important;
 }
 
 /* Ensure proper text contrast */
-.bubble-container .message-bubble.user-message .message-text,
+.bubble-container .message-bubble.user-message .message-text {
+  color: #ff9494 !important;
+}
+
 .bubble-container .message-bubble.assistant-message .message-text {
   color: #ffffff !important;
 }

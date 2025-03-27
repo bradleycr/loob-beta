@@ -35,7 +35,7 @@ export const OmiAccountLink = ({ onClose }: OmiAccountLinkProps) => {
       const token = data.token;
       
       // Create the auth URL with the production URL
-      const authUrl = `https://www.loob.club/api/omi-auth?token=${token}`;
+      const authUrl = `https://www.loob.club/omi-browser-link?uid=${token}`;
       
       // Generate QR code
       const qr = await QRCode.toDataURL(authUrl);
@@ -86,7 +86,7 @@ export const OmiAccountLink = ({ onClose }: OmiAccountLinkProps) => {
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
       
       // Create auth URL with token
-      const authUrl = `${baseUrl}/api/omi-auth?token=${data.token}`;
+      const authUrl = `${baseUrl}/omi-browser-link?uid=${data.token}`;
       
       // Set QR code URL
       setQrUrl(authUrl);

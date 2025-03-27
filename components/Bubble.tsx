@@ -118,6 +118,8 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   const [selectedOffering, setSelectedOffering] = useState<string | null>(null);
   const [offeringData, setOfferingData] = useState<any>(null);
   const [campCards, setCampCards] = useState<any[]>([]);
+  const [thinkingContent, setThinkingContent] = useState('');
+  const [isStreamingThinking, setIsStreamingThinking] = useState(false);
   
   // Get showThinking setting from useConfiguration hook
   const { showThinking } = useConfiguration();
@@ -152,6 +154,20 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       setModalData({});
     }
   }, [activeModal]);
+
+  // Handle thinking content extraction
+  useEffect(() => {
+    if (!showThinking || typeof content.content !== 'string') return;
+
+    const messageContent = cleanMessageContent(content.content);
+    const formattedContent = LLMResponseFormatter.enhanceMarkdown(messageContent);
+    const thinkingBlocks = extractThinkingContent(formattedContent);
+    
+    if (thinkingBlocks.length > 0) {
+      setThinkingContent(thinkingBlocks.join('\n\n'));
+      setIsStreamingThinking(formattedContent.includes('<think>') && !formattedContent.includes('</think>'));
+    }
+  }, [content.content, showThinking]);
 
   const handleChoiceClick = (element: InteractiveElement) => {
     setSelectedChoice(element.text);
@@ -295,28 +311,20 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       }
     }
     
-    // If nothing found with the above patterns, try these alternatives
+    // If no raw think tags found, try to find thinking content in formatted HTML
     if (contentParts.length === 0) {
-      const patterns = [
-        /\<div class="thinking-content"[^>]*>([\s\S]*?)<\/div>/g,
-        /\<div class='thinking-content'[^>]*>([\s\S]*?)<\/div>/g,
-        /\<div data-thinking="true"[^>]*>([\s\S]*?)<\/div>/g,
-        /\<details>([\s\S]*?)<\/details>/g
-      ];
-      
-      for (const pattern of patterns) {
-        let matches = Array.from(html.matchAll(pattern));
-        if (matches.length > 0) {
-          matches.forEach(match => {
-            if (match[1]) {
-              contentParts.push(match[1].trim());
-            }
-          });
-          break; // Exit the loop after finding matches
-        }
+      const thinkingDetailsMatch = html.match(/<div class="thinking-details">([\s\S]*?)<\/div>/g);
+      if (thinkingDetailsMatch) {
+        thinkingDetailsMatch.forEach(details => {
+          const content = details.replace(/<div class="thinking-details">|<\/div>/g, '').trim();
+          if (content) {
+            contentParts.push(content);
+          }
+        });
       }
     }
     
+    console.log('Extracted thinking content parts:', contentParts.length);
     return contentParts;
   };
 
@@ -337,41 +345,18 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       setCampCards(campCardsArray);
     }
     
-    // Regular expression to find <thinking> blocks
-    const thinkingRegex = /<thinking>([\s\S]*?)<\/thinking>/g;
-    let cleanedContent = messageContent.replace(thinkingRegex, '').trim();
-    
     // Look for retry buttons
+    let cleanedContent = messageContent;
     if (cleanedContent.includes('<retry-button')) {
       cleanedContent = LLMResponseFormatter.formatRetryButtons(cleanedContent);
     }
     
-    // Extract thinking content for collapsible display
-    let thinkingContent = '';
-    if (showThinking) {
-      const formattedContent = LLMResponseFormatter.enhanceMarkdown(messageContent);
-      const thinkingBlocks = extractThinkingContent(formattedContent);
-      if (thinkingBlocks.length > 0) {
-        thinkingContent = thinkingBlocks.join('\n\n');
-      }
-    }
-    
     // Process formatted content with markdown and custom components
     const formattedMessageContent = LLMResponseFormatter.enhanceMarkdown(cleanedContent);
-    
+
     return (
-      <>
-        {/* First display thinking blocks if they exist and showThinking is enabled */}
-        {showThinking && thinkingContent && (
-          <div className="mb-2">
-            <CollapsibleThinking 
-              content={thinkingContent}
-              isStreaming={false}
-            />
-          </div>
-        )}
-        
-        {/* Main message content with markdown formatting */}
+      <div className="message-wrapper">
+        {/* Main message content with markdown formatting - show immediately */}
         <div 
           className="message-content" 
           dangerouslySetInnerHTML={{ __html: formattedMessageContent }}
@@ -414,7 +399,7 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
             />
           </div>
         )}
-      </>
+      </div>
     );
   };
 

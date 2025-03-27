@@ -71,12 +71,13 @@ const formatThinkingContent = (text: string): string => {
       const thinkingContent = parts[1].trim();
       
       if (thinkingContent) {
+        // For streaming content, keep the <think> tag to indicate streaming state
         return `
 <div class="thinking-content" data-thinking="true">
   <details>
     <summary>View reasoning process</summary>
     <div class="thinking-details">
-${thinkingContent.replace(/\n/g, '<br/>')}
+<think>${thinkingContent.replace(/\n/g, '<br/>')}
     </div>
   </details>
 </div>
