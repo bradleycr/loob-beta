@@ -10,8 +10,11 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const omiUid = searchParams.get('uid');
     
+    console.log('Omi setup check for UID:', omiUid);
+    
     if (!omiUid) {
       // If no UID provided, return setup not completed
+      console.log('No UID provided in setup check');
       return NextResponse.json(
         { is_setup_completed: false },
         { 
@@ -34,9 +37,12 @@ export async function GET(request: NextRequest) {
       dataType: 'userAccount'
     });
 
+    const isSetupCompleted = !!user;
+    console.log('User found for UID?', isSetupCompleted);
+
     // Return setup completion status in the format Omi expects
     return NextResponse.json(
-      { is_setup_completed: !!user },
+      { is_setup_completed: isSetupCompleted },
       { 
         status: 200,
         headers: {
@@ -80,6 +86,8 @@ export async function POST(req: Request) {
     const { searchParams } = new URL(req.url);
     const omiUid = searchParams.get('uid');
     
+    console.log('Omi setup check POST for UID:', omiUid);
+    
     if (!omiUid) {
       return NextResponse.json({ 
         success: false, 
@@ -90,33 +98,24 @@ export async function POST(req: Request) {
     // Get the user's document
     const usersCollection = await astraDb.collection("usersandloobricates");
     const user = await usersCollection.findOne({ 
-      "dataType": "userAccount",
-      "omiDevices": { $contains: omiUid }
+      omiUid: omiUid,
+      dataType: 'userAccount'
     });
 
-    if (!user) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'User not found' 
-      }, { status: 404 });
-    }
+    const isSetupCompleted = !!user;
+    console.log('User found for UID in POST?', isSetupCompleted);
 
-    // Check if the user has linked their Omi account
-    const hasOmiDevice = user.omiDevices?.includes(omiUid);
-
-    // Return the setup completion status
+    // Return the setup completion status in the format Omi expects
     return NextResponse.json({
-      is_setup_completed: hasOmiDevice || false,
-      message: hasOmiDevice ? 'Omi account successfully linked' : 'Omi account not yet linked'
+      is_setup_completed: isSetupCompleted
     });
   } catch (error) {
     console.error('Error checking Omi setup status:', error);
     return NextResponse.json(
       { 
-        success: false,
-        error: 'Failed to check setup status' 
+        is_setup_completed: false
       },
-      { status: 500 }
+      { status: 200 }
     );
   }
 } 

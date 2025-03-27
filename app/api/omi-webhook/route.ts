@@ -13,7 +13,7 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
  */
 export async function POST(req: Request) {
   try {
-    console.log('Received webhook request');
+    console.log('Received webhook request from Omi');
     
     // Get the uid from the query parameters
     const { searchParams } = new URL(req.url);
@@ -30,41 +30,45 @@ export async function POST(req: Request) {
 
     // Parse the JSON body first
     const memoryData = await req.json();
-    console.log('Memory data:', JSON.stringify(memoryData, null, 2));
+    console.log('Memory data received with structure:', Object.keys(memoryData).join(', '));
     
     // Basic validation for the Omi format
     if (!memoryData || !memoryData.created_at || !Array.isArray(memoryData.transcript_segments)) {
       console.error('Invalid memory data - missing required fields');
+      console.error('Required fields: created_at and transcript_segments array');
       return NextResponse.json({ 
         success: false, 
         message: 'Invalid memory data: missing required fields'
       }, { status: 400 });
     }
 
-    // Look up the user by uid
-    console.log('Looking up user...');
+    // Look up the user by omiUid
+    console.log('Looking up user by Omi UID:', uid);
     const usersCollection = await astraDb.collection("usersandloobricates");
     const user = await usersCollection.findOne({ 
-      "dataType": "userAccount",
-      "_id": uid
+      dataType: "userAccount",
+      omiUid: uid 
     });
-    console.log('Found user:', user ? user._id : 'not found');
+    
+    console.log('User lookup result:', user ? `Found user: ${user.pseudonym || user._id}` : 'No user found');
 
     if (!user) {
-      console.error('No user found for uid');
+      console.error('No user found for Omi UID:', uid);
       return NextResponse.json({ 
         success: false, 
-        message: 'No Loob account found for this user ID' 
+        message: 'No Loob account linked with this Omi account' 
       }, { status: 404 });
     }
 
     const userId = user._id;
+    console.log('Processing memory for user ID:', userId);
 
     // Process transcript segments
     let fullTranscript = "";
     let hasSpeakerInfo = false;
 
     if (memoryData.transcript_segments && Array.isArray(memoryData.transcript_segments)) {
+      console.log(`Processing ${memoryData.transcript_segments.length} transcript segments`);
       fullTranscript = memoryData.transcript_segments
         .map((segment: any) => {
           if (segment.speaker) {
@@ -79,17 +83,20 @@ export async function POST(req: Request) {
     // Get embedding for the transcript
     let embedding = null;
     try {
+      console.log('Generating embedding for transcript');
       const embeddingResponse = await openai.embeddings.create({
         model: "text-embedding-3-small",
         input: fullTranscript,
       });
       embedding = embeddingResponse.data[0].embedding;
+      console.log('Embedding generated successfully');
     } catch (error) {
       console.error('Error generating embedding:', error);
       // Continue without embedding
     }
 
     // Use structured data from Omi
+    console.log('Processing structured data from Omi');
     const analysis = {
       title: memoryData.structured?.title || "Omi Memory",
       overview: memoryData.structured?.overview || null,
@@ -102,8 +109,11 @@ export async function POST(req: Request) {
     const messagesCollection = await astraDb.collection("messages");
     
     // Create the message document
+    const messageId = uuidv4();
+    console.log('Creating message document with ID:', messageId);
+    
     const messageDocument = {
-      _id: uuidv4(),
+      _id: messageId,
       userId,
       sessionId: userId,
       role: "user",
@@ -142,12 +152,12 @@ export async function POST(req: Request) {
     // Insert the message into the database
     console.log('Inserting message into database...');
     await messagesCollection.insertOne(messageDocument);
-    console.log('Message inserted successfully');
+    console.log('Message inserted successfully with ID:', messageId);
 
     return NextResponse.json({ 
       success: true,
       message: 'Memory processed and stored successfully',
-      messageId: messageDocument._id
+      messageId: messageId
     });
 
   } catch (error) {
@@ -160,9 +170,21 @@ export async function POST(req: Request) {
   }
 }
 
+// Handle OPTIONS request for CORS preflight
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    }
+  });
+}
+
 // GET - Documentation endpoint for the webhook
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.loob.life';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.loob.club';
   const webhookUrl = `${baseUrl}/api/omi-webhook`;
   
   return NextResponse.json({
@@ -171,41 +193,20 @@ export async function GET() {
     webhookUrl: webhookUrl,
     usage: {
       method: "POST",
-      url: webhookUrl,
-      body: "Omi memory object with device_id field",
-      contentType: "application/json"
+      url: `${webhookUrl}?uid=<your_omi_uid>`,
+      contentType: "application/json",
+      body: "Omi memory object format"
     },
     setup: {
       description: "Webhook URL for Omi Integration",
       instructions: [
         "1. First, link your Omi account to your Loob account using the Omi Account Link feature",
         "2. Use the following URL in the Omi app settings:",
-        webhookUrl,
-        "3. Include your device_id in each memory payload",
+        `${webhookUrl}`,
+        "3. The uid parameter will be automatically added by the Omi app",
         "4. All memories will be stored and accessible in your Memory Bank"
       ]
     },
-    testing: {
-      status: "Active",
-      note: "During testing, use 'test-device-id' as the device_id in the payload"
-    },
-    exampleRequest: {
-      url: webhookUrl,
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: {
-        "device_id": "example-device-id",
-        "id": "example-memory-id",
-        "created_at": "2023-04-01T12:00:00Z",
-        "started_at": "2023-04-01T11:55:00Z",
-        "finished_at": "2023-04-01T12:00:00Z",
-        "transcript_segments": [
-          { "text": "This is an example memory from Omi." }
-        ]
-      }
-    },
-    documentation: "For more detailed integration documentation, visit the Loob documentation."
+    status: "Active and ready to receive Omi memories"
   });
 } 
