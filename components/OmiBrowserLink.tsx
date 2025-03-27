@@ -28,9 +28,12 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   // Store UID when it's available in URL
   useEffect(() => {
     if (urlOmiUid) {
+      console.log('Found UID in URL:', urlOmiUid);
       localStorage.setItem(STORED_OMI_UID_KEY, urlOmiUid);
+    } else {
+      console.log('No UID found in URL params:', Object.fromEntries(searchParams.entries()));
     }
-  }, [urlOmiUid]);
+  }, [urlOmiUid, searchParams]);
 
   // Safety timeout to prevent infinite login processing
   useEffect(() => {
@@ -105,6 +108,13 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       // Clear stored UID on success
       localStorage.removeItem(STORED_OMI_UID_KEY);
       setLinkSuccess(true);
+      
+      // Remove the uid parameter from the URL to prevent re-linking on refresh
+      if (urlOmiUid) {
+        // Use replace to avoid adding to history stack
+        router.replace('/omi-browser-link');
+      }
+      
       if (onSuccess) {
         onSuccess();
       }
