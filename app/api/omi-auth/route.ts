@@ -54,4 +54,37 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
+}
+
+/**
+ * Handle direct Omi auth link
+ */
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const omiUid = searchParams.get('uid');
+    
+    if (!omiUid) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Omi UID is required' 
+      }, { status: 400 });
+    }
+
+    // Return success with the UID
+    return NextResponse.json({
+      success: true,
+      uid: omiUid,
+      message: 'Omi UID received'
+    });
+  } catch (error) {
+    console.error('Error handling Omi auth:', error);
+    return NextResponse.json(
+      { 
+        success: false,
+        error: 'Failed to handle Omi auth' 
+      },
+      { status: 500 }
+    );
+  }
 } 
