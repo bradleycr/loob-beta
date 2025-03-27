@@ -70,7 +70,12 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-900 to-black">
-        <LoginScreen />
+        <LoginScreen onComplete={() => {
+          // After login, automatically trigger the linking process
+          if (omiUid) {
+            linkOmiAccount();
+          }
+        }} />
       </div>
     );
   }
