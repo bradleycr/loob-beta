@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, FC } from 'react';
+import React, { useEffect, useState, useCallback, FC, useMemo } from 'react';
 import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
@@ -19,6 +19,7 @@ import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
 import CompanionManager from './CompanionManager';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -118,6 +119,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
   // Add state for CompanionManager modal
   const [showCompanionManager, setShowCompanionManager] = useState(false);
+
+  // Add ref for virtualization
+  const parentRef = React.useRef<HTMLDivElement>(null);
 
   const { error, isLoading, handleError } = useErrorHandler(async () => {
     const response = await fetch('/api/entries');
@@ -431,8 +435,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     window.location.reload();
   };
 
-  // Add function to get filtered and sorted entries
-  const getFilteredAndSortedEntries = useCallback(() => {
+  // Memoize filtered and sorted entries
+  const filteredAndSortedEntries = useMemo(() => {
     let filtered = [...entries];
     
     // Apply type filter
@@ -449,6 +453,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     
     return filtered;
   }, [entries, filterType, sortOrder]);
+
+  // Setup virtualization
+  const rowVirtualizer = useVirtualizer({
+    count: filteredAndSortedEntries.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 300, // Estimated height of each card
+    overscan: 5, // Number of items to render outside of the visible area
+  });
 
   // Add function to handle edit submission
   const handleEditSubmit = async (updatedEntry: Entry) => {
@@ -551,7 +563,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   }
 
   return (
-    <div className="profile-container">
+    <div className="profile-container scroll-enabled">
       {/* User Profile Header */}
       <section className="profile-header">
         <div className="profile-header-content">
@@ -565,10 +577,10 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         </div>
       </section>
 
-      {/* Main Content - Updated responsive layout for better cross-platform compatibility */}
-      <div className="profile-content-container p-4">
+      {/* Main Content - Updated responsive layout */}
+      <div className="profile-content-container">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Column 1: Main Content (Spans 2 columns on desktop, full width on mobile) */}
+          {/* Column 1: Main Content */}
           <div className="space-y-6 md:col-span-2 order-2 md:order-1">
             {/* My Camps Section */}
             <section className="profile-section">
@@ -576,7 +588,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <span>👥</span> My Camps
               </h2>
               
-              {/* Camps list */}
+              {/* Camps list - Updated grid for better mobile display */}
               <div className="loobricates-grid">
                 {connectedLoobricates
                   .filter(loobricate => loobricate.type === 'community' || loobricate.type === 'venue')
@@ -600,14 +612,15 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                             src={loobricate.profilePhoto} 
                             alt={loobricate.name} 
                             loading="lazy"
+                            className="w-16 h-16 object-cover rounded-full"
                           />
                         ) : (
-                          <div className="loobricate-avatar-placeholder">
+                          <div className="loobricate-avatar-placeholder w-16 h-16">
                             {loobricate.name.charAt(0).toUpperCase()}
                           </div>
                         )}
                       </div>
-                      <div className="loobricate-name">
+                      <div className="loobricate-name text-center">
                         {loobricate.name}
                         {loobricate.admins && 
                          Array.isArray(loobricate.admins) && 
@@ -622,7 +635,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     </div>
                   ))}
                   
-                {/* Add new camp button */}
+                {/* Add new camp button - Updated for better mobile touch target */}
                 <div 
                   className="loobricate-card add-card"
                   onClick={() => setView('AddEntry')}
@@ -646,7 +659,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               </div>
             </section>
             
-            {/* Recent Discoveries Section */}
+            {/* Recent Discoveries Section - Updated for better mobile display */}
             <section className="profile-section">
               <h2 className="section-title flex items-center gap-2">
                 <span>✨</span> Recent Discoveries
@@ -656,13 +669,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <div className="discoveries-grid">
                   {recentDiscoveries.map((discovery, index) => (
                     <div key={index} className="discovery-card">
-                      <div className="discovery-title">
+                      <div className="discovery-title text-lg font-medium">
                         {discovery.title || discovery.name || 'Unnamed Discovery'}
                       </div>
                       <div className="discovery-type text-xs text-gray-400 mb-2">
                         {discovery.type || 'Location'}
                       </div>
-                      <div className="discovery-description text-sm text-gray-300">
+                      <div className="discovery-description text-sm text-gray-300 line-clamp-2">
                         {discovery.description || 'No description available'}
                       </div>
                       <div className="discovery-date text-xs text-gray-500 mt-2">
@@ -672,7 +685,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   ))}
                 </div>
               ) : (
-                <div className="empty-discoveries">
+                <div className="empty-discoveries text-center py-8">
                   <p className="text-gray-400">No discoveries yet</p>
                   <p className="text-sm text-gray-500 mt-2">
                     Explore to discover amazing communities, art, and events!
@@ -692,7 +705,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             </section>
           </div>
           
-          {/* Column 2: Sidebar Panels (1 column on desktop, shown first on mobile) */}
+          {/* Column 2: Sidebar Panels - Updated for better mobile display */}
           <div className="space-y-6 order-1 md:order-2">
             {/* Combined Memory, Companions & Integrations Section */}
             <section className="memory-companions-section profile-section">
@@ -700,21 +713,21 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <span>🧠</span> Memory & Companions
               </h2>
               
-              {/* Memory Bank Access */}
+              {/* Memory Bank Access - Updated for better mobile touch targets */}
               <div className="mb-5">
                 <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
                   <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
                   
                   <div className="buttons-container flex flex-col sm:flex-row gap-2 mt-3">
                     <button 
-                      className="daily-dump-button flex-1 px-3 py-2 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-sm font-medium transition-colors"
+                      className="daily-dump-button flex-1 px-3 py-3 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-sm font-medium transition-colors"
                       onClick={() => setShowDailyDumpModal(true)}
                       disabled={isLoading}
                     >
                       Unload Your Mind
                     </button>
                     <button 
-                      className="daily-quest-button flex-1 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="daily-quest-button flex-1 px-3 py-3 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={() => setShowDailyQuestModal(true)}
                       disabled={isLoading || hasDumpedToday}
                     >
@@ -743,7 +756,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               </div>
               
-              {/* Companions Section */}
+              {/* Companions Section - Updated for better mobile display */}
               <div className="border-t border-gray-800 pt-5 mb-5">
                 <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
                   <span>👤</span> Companions
@@ -758,13 +771,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 
                 <button 
                   onClick={() => setShowCompanionManager(true)}
-                  className="w-full text-center py-2 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
+                  className="w-full text-center py-3 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
                 >
                   Manage Companions
                 </button>
               </div>
               
-              {/* Omi Integration Section */}
+              {/* Omi Integration Section - Updated for better mobile display */}
               <div className="border-t border-gray-800 pt-5">
                 <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
                   <span>🎙️</span> Omi Integration
@@ -784,7 +797,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <div className="space-y-3">
                   <button 
                     onClick={() => setShowOmiUpdateModal(true)}
-                    className="w-full py-2 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 bg-pink-700 hover:bg-pink-600 text-white transition-colors"
+                    className="w-full py-3 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 bg-pink-700 hover:bg-pink-600 text-white transition-colors"
                   >
                     <span>🔄</span> Send Update or Create Memory
                   </button>
@@ -793,7 +806,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     href="https://docs.omi.me/docs/developer/apps/Introduction"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block text-center w-full py-2 px-4 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
+                    className="block text-center w-full py-3 px-4 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
                   >
                     Learn About Omi Integration
                   </a>
@@ -803,17 +816,17 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           </div>
         </div>
         
-        {/* User Entries / Offerings Section - Full Width at Bottom */}
+        {/* User Entries / Offerings Section - Updated for better mobile display */}
         <section className="profile-section mt-6">
-          <div className="section-header flex justify-between items-center mb-4">
+          <div className="section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
             <h2 className="section-title flex items-center gap-2">
               <span>🔄</span> My Offerings
             </h2>
-            <div className="entry-controls flex gap-2">
+            <div className="entry-controls flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
-                className="filter-select bg-gray-800 text-white rounded px-2 py-1 text-sm border border-gray-700"
+                className="filter-select bg-gray-800 text-white rounded px-3 py-2 text-sm border border-gray-700 w-full sm:w-auto"
               >
                 <option value="all">All Types</option>
                 <option value="gear">Gear</option>
@@ -822,7 +835,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               </select>
               <button
                 onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
-                className="sort-button flex items-center bg-gray-800 hover:bg-gray-700 text-white rounded px-2 py-1 text-sm border border-gray-700"
+                className="sort-button flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-white rounded px-3 py-2 text-sm border border-gray-700 w-full sm:w-auto"
               >
                 <FaSort className="mr-1" />
                 {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
@@ -830,65 +843,102 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             </div>
           </div>
 
-          {/* Entries list */}
+          {/* Entries list - Optimized for performance */}
           {isEntriesLoading ? (
             <div className="loading-container py-8 flex justify-center">
               <div className="loading-spinner"></div>
             </div>
           ) : entries.length > 0 ? (
-            <div className="entries-grid">
-              {getFilteredAndSortedEntries().map(entry => (
-                <div key={entry.id} className="entry-card">
-                  <div className="entry-header flex justify-between items-start">
-                    <div>
-                      <h3 className="entry-title mb-1">{entry.title}</h3>
-                      <span className="entry-type-badge">
-                        {entry.offeringType}
-                      </span>
-                    </div>
-                    <button
-                      className="edit-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingEntry(entry);
-                        setIsEditModalOpen(true);
+            <div 
+              ref={parentRef}
+              className="entries-grid-container"
+              style={{
+                height: '600px', // Fixed height for the container
+                overflow: 'auto',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative',
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const entry = filteredAndSortedEntries[virtualRow.index];
+                  return (
+                    <div
+                      key={entry.id}
+                      className="entry-card"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: `${virtualRow.size}px`,
+                        transform: `translateY(${virtualRow.start}px)`,
                       }}
-                      aria-label="Edit entry"
                     >
-                      <FaEdit />
-                    </button>
-                  </div>
-                  
-                  <div className="entry-image">
-                    {entry.photos && entry.photos.length > 0 ? (
-                      <img
-                        src={entry.photos[0]}
-                        alt={entry.title}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
-                        <FaImage className="text-3xl text-gray-600" />
+                      <div className="entry-header flex justify-between items-start">
+                        <div>
+                          <h3 className="entry-title mb-1">{entry.title}</h3>
+                          <span className="entry-type-badge">
+                            {entry.offeringType}
+                          </span>
+                        </div>
+                        <button
+                          className="edit-btn p-2 hover:bg-gray-700 rounded-full transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingEntry(entry);
+                            setIsEditModalOpen(true);
+                          }}
+                          aria-label="Edit entry"
+                        >
+                          <FaEdit />
+                        </button>
                       </div>
-                    )}
-                  </div>
-                  
-                  <div className="entry-details p-3">
-                    <p className="entry-description text-sm text-gray-300 line-clamp-2">
-                      {entry.description}
-                    </p>
-                    {entry.location && (
-                      <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
-                        <FaMapMarkerAlt className="mr-1" />
-                        <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+                      
+                      <div className="entry-image aspect-video">
+                        {entry.photos && entry.photos.length > 0 ? (
+                          <img
+                            src={entry.photos[0]}
+                            alt={entry.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover rounded-lg"
+                            decoding="async"
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.src = '/placeholder-image.jpg'; // Add a placeholder image
+                            }}
+                          />
+                        ) : (
+                          <div className="entry-image-placeholder w-full h-full flex items-center justify-center bg-gray-800 rounded-lg">
+                            <FaImage className="text-3xl text-gray-600" />
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                      
+                      <div className="entry-details p-3">
+                        <p className="entry-description text-sm text-gray-300 line-clamp-2">
+                          {entry.description}
+                        </p>
+                        {entry.location && (
+                          <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
+                            <FaMapMarkerAlt className="mr-1" />
+                            <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
-            <div className="empty-offerings">
+            <div className="empty-offerings text-center py-8">
               <p className="text-gray-400">No offerings yet</p>
               <p className="text-sm text-gray-500 mt-2">
                 Share your skills, gear, or venues with the community!
@@ -904,7 +954,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         </section>
       </div>
 
-      {/* Modals - Update with Companion Manager */}
+      {/* Modals */}
       {showDailyDumpModal && (
         <DailyDump 
           onClose={() => setShowDailyDumpModal(false)} 
