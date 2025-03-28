@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, FC, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, FC, useMemo, useRef } from 'react';
 import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
@@ -14,7 +14,6 @@ import { VibeEntity } from './VibeEntity';
 import { FaImage, FaMapMarkerAlt, FaSort, FaFilter, FaPlus, FaEdit } from 'react-icons/fa';
 import { uploadImage } from '../lib/supabase/client';
 import { EditEntryModal } from './EditEntryModal';
-import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
 import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
@@ -89,6 +88,68 @@ interface ProfileProps {
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
 }
 
+// Add EntryCard component outside the main component
+const EntryCard: FC<{
+  entry: Entry;
+  onEdit: (entry: Entry) => void;
+}> = React.memo(({ entry, onEdit }) => (
+  <div className="entry-card">
+    <div className="entry-header flex justify-between items-start">
+      <div>
+        <h3 className="entry-title mb-1">{entry.title}</h3>
+        <span className="entry-type-badge">
+          {entry.offeringType}
+        </span>
+      </div>
+      <button
+        className="edit-btn p-2 hover:bg-gray-700 rounded-full transition-colors"
+        onClick={(e) => {
+          e.stopPropagation();
+          onEdit(entry);
+        }}
+        aria-label="Edit entry"
+      >
+        <FaEdit />
+      </button>
+    </div>
+    
+    <div className="entry-image aspect-video">
+      {entry.photos && entry.photos.length > 0 ? (
+        <img
+          src={entry.photos[0]}
+          alt={entry.title}
+          loading="lazy"
+          className="w-full h-full object-cover rounded-lg"
+          decoding="async"
+          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            target.src = '/placeholder-image.jpg';
+          }}
+        />
+      ) : (
+        <div className="entry-image-placeholder w-full h-full flex items-center justify-center bg-gray-800 rounded-lg">
+          <FaImage className="text-3xl text-gray-600" />
+        </div>
+      )}
+    </div>
+    
+    <div className="entry-details p-3">
+      <p className="entry-description text-sm text-gray-300 line-clamp-2">
+        {entry.description}
+      </p>
+      {entry.location && (
+        <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
+          <FaMapMarkerAlt className="mr-1" />
+          <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+        </div>
+      )}
+    </div>
+  </div>
+));
+
+EntryCard.displayName = 'EntryCard';
+
 export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
   const globalState = useGlobalState() as GlobalState;
   const { user, setUser, setView } = globalState;
@@ -123,28 +184,55 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   // Add ref for virtualization
   const parentRef = React.useRef<HTMLDivElement>(null);
 
-  const { error, isLoading, handleError } = useErrorHandler(async () => {
-    const response = await fetch('/api/entries');
-    if (!response.ok) {
-      throw new Error('Failed to fetch entries');
-    }
-    const data = await response.json();
-    setEntries(data.entries);
-  });
+  // Add cache state with request tracking
+  const [entriesCache, setEntriesCache] = useState<{
+    data: Entry[];
+    timestamp: number;
+    requestId: string;
+  } | null>(null);
+  const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes in milliseconds
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
-  // Add function to refresh entries
+  // Add loading state
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Add error state
+  const [error, setError] = useState<Error | null>(null);
+
+  // Add pagination state
+  const ITEMS_PER_PAGE = 6;
+  const [displayCount, setDisplayCount] = useState(ITEMS_PER_PAGE);
+
+  // Add function to refresh entries with caching and request deduplication
   const refreshEntries = useCallback(async (force = false) => {
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
     
-    // Skip refresh if we're already loading data unless forced
-    if (isEntriesLoading && !force) return;
+    // Generate a unique request ID
+    const requestId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Skip if already refreshing unless forced
+    if (isRefreshing && !force) {
+      return;
+    }
+    
+    // Check cache first
+    const now = Date.now();
+    if (entriesCache && !force && (now - entriesCache.timestamp) < CACHE_DURATION) {
+      setEntries(entriesCache.data);
+      return;
+    }
     
     try {
+      setIsRefreshing(true);
       setIsEntriesLoading(true);
+      setIsLoading(true);
+      setError(null);
+      
       const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`, {
-        // Add cache control headers to leverage browser caching
         headers: {
-          'Cache-Control': force ? 'no-cache' : 'max-age=60'
+          'Cache-Control': force ? 'no-cache' : 'max-age=300', // 5 minutes cache
+          'X-Request-ID': requestId // Add request ID for tracking
         }
       });
       
@@ -152,29 +240,51 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       
       const data = await response.json();
       if (data.entries) {
-        setEntries(data.entries);
+        // Only update if this is still the most recent request
+        if (!entriesCache || requestId === entriesCache.requestId) {
+          setEntries(data.entries);
+          setEntriesCache({
+            data: data.entries,
+            timestamp: now,
+            requestId
+          });
+        }
       }
     } catch (error) {
-      console.error('Error refreshing entries:', error);
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to refresh entries');
+      const err = error instanceof Error ? error : new Error('Failed to refresh entries');
+      console.error('Error refreshing entries:', err);
+      setError(err);
+      setErrorMessage(err.message);
     } finally {
+      setIsRefreshing(false);
       setIsEntriesLoading(false);
+      setIsLoading(false);
     }
-  }, [user.isAnonymous, user.userId, user.pseudonym, isEntriesLoading]);
+  }, [user.isAnonymous, user.userId, user.pseudonym, entriesCache]);
 
-  // Add effect to refresh entries periodically with a longer interval
+  // Update effect to use longer interval and respect cache
   useEffect(() => {
-    // Only fetch and set up polling if the profile is actively being viewed
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
+
+    // Clear any existing timeout
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+    }
 
     // Initial refresh
     refreshEntries(true);
 
-    // Set up periodic refresh every 2 minutes instead of 30 seconds
-    // This reduces API calls significantly while keeping data reasonably fresh
-    const refreshInterval = setInterval(() => refreshEntries(), 120000);
+    // Set up periodic refresh every 5 minutes
+    const refreshInterval = setInterval(() => {
+      refreshEntries(false);
+    }, CACHE_DURATION);
 
-    return () => clearInterval(refreshInterval);
+    return () => {
+      clearInterval(refreshInterval);
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+      }
+    };
   }, [refreshEntries, user.isAnonymous, user.userId, user.pseudonym]);
 
   // Transform raw loobricates into normalized form, handling potential invalid data
@@ -435,7 +545,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     window.location.reload();
   };
 
-  // Memoize filtered and sorted entries
+  // Memoize filtered and sorted entries with pagination
   const filteredAndSortedEntries = useMemo(() => {
     let filtered = [...entries];
     
@@ -454,13 +564,15 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     return filtered;
   }, [entries, filterType, sortOrder]);
 
-  // Setup virtualization
-  const rowVirtualizer = useVirtualizer({
-    count: filteredAndSortedEntries.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 300, // Estimated height of each card
-    overscan: 5, // Number of items to render outside of the visible area
-  });
+  // Get paginated entries
+  const displayedEntries = useMemo(() => {
+    return filteredAndSortedEntries.slice(0, displayCount);
+  }, [filteredAndSortedEntries, displayCount]);
+
+  // Handle load more
+  const handleLoadMore = () => {
+    setDisplayCount(prev => prev + ITEMS_PER_PAGE);
+  };
 
   // Add function to handle edit submission
   const handleEditSubmit = async (updatedEntry: Entry) => {
@@ -474,11 +586,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         description: updatedEntry.description,
         status: updatedEntry.status,
         photos: updatedEntry.photos,
-        // Include other fields that might have changed
         location: updatedEntry.location
       };
       
-      // Use PATCH instead of PUT as that's what the API endpoint supports
       const response = await fetch(`/api/entries/${updatedEntry.id}`, {
         method: 'PATCH',
         headers: {
@@ -492,16 +602,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         throw new Error(errorData.error || 'Failed to update entry');
       }
       
-      // Get the updated entry from the response
       const updatedData = await response.json();
       
-      // Update local state with the response data to ensure consistency
       setEntries(prevEntries => 
         prevEntries.map(entry => 
           entry.id === updatedEntry.id ? {
             ...entry,
             ...updatedData,
-            // Ensure photos is always an array
             photos: Array.isArray(updatedData.photos) 
               ? updatedData.photos 
               : updatedData.photos?.gallery || entry.photos || []
@@ -509,7 +616,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         )
       );
       
-      // Close the modal
       setIsEditModalOpen(false);
       setEditingEntry(null);
     } catch (error) {
@@ -522,13 +628,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
   // Add a helper function to get the user join date
   const getUserJoinDate = () => {
-    // If we haven't loaded initial data yet, return placeholder
     if (!hasLoadedInitialData) return '...';
-    
-    // For anonymous users, return current date
     if (user.isAnonymous) return new Date().toLocaleDateString();
     
-    // For logged in users, use the date of their first entry or current date as fallback
     if (entries && entries.length > 0) {
       const oldestEntry = [...entries].sort((a, b) => 
         new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -536,7 +638,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       return new Date(oldestEntry.createdAt).toLocaleDateString();
     }
     
-    // If no entries, use current date minus 1 month as an approximation
     const approxDate = new Date();
     approxDate.setMonth(approxDate.getMonth() - 1);
     return approxDate.toLocaleDateString();
@@ -546,10 +647,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const handleCompanionSelect = async (companion: Companion) => {
     try {
       console.log('Profile: Setting active companion:', companion.name);
-      
-      // Use the global state to update the active companion
       await globalState.setActiveCompanion(companion);
-      
       console.log('Profile: Successfully set active companion:', companion.name);
       return Promise.resolve();
     } catch (error) {
@@ -843,99 +941,39 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             </div>
           </div>
 
-          {/* Entries list - Optimized for performance */}
+          {/* Entries list - With pagination */}
           {isEntriesLoading ? (
             <div className="loading-container py-8 flex justify-center">
               <div className="loading-spinner"></div>
             </div>
           ) : entries.length > 0 ? (
-            <div 
-              ref={parentRef}
-              className="entries-grid-container"
-              style={{
-                height: '600px', // Fixed height for the container
-                overflow: 'auto',
-                position: 'relative',
-              }}
-            >
-              <div
-                style={{
-                  height: `${rowVirtualizer.getTotalSize()}px`,
-                  width: '100%',
-                  position: 'relative',
-                }}
-              >
-                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                  const entry = filteredAndSortedEntries[virtualRow.index];
-                  return (
-                    <div
-                      key={entry.id}
-                      className="entry-card"
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: `${virtualRow.size}px`,
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                    >
-                      <div className="entry-header flex justify-between items-start">
-                        <div>
-                          <h3 className="entry-title mb-1">{entry.title}</h3>
-                          <span className="entry-type-badge">
-                            {entry.offeringType}
-                          </span>
-                        </div>
-                        <button
-                          className="edit-btn p-2 hover:bg-gray-700 rounded-full transition-colors"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingEntry(entry);
-                            setIsEditModalOpen(true);
-                          }}
-                          aria-label="Edit entry"
-                        >
-                          <FaEdit />
-                        </button>
-                      </div>
-                      
-                      <div className="entry-image aspect-video">
-                        {entry.photos && entry.photos.length > 0 ? (
-                          <img
-                            src={entry.photos[0]}
-                            alt={entry.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover rounded-lg"
-                            decoding="async"
-                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.src = '/placeholder-image.jpg'; // Add a placeholder image
-                            }}
-                          />
-                        ) : (
-                          <div className="entry-image-placeholder w-full h-full flex items-center justify-center bg-gray-800 rounded-lg">
-                            <FaImage className="text-3xl text-gray-600" />
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="entry-details p-3">
-                        <p className="entry-description text-sm text-gray-300 line-clamp-2">
-                          {entry.description}
-                        </p>
-                        {entry.location && (
-                          <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
-                            <FaMapMarkerAlt className="mr-1" />
-                            <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            <div className="space-y-6">
+              <div className="entries-grid">
+                {displayedEntries.map((entry) => (
+                  <EntryCard
+                    key={entry.id}
+                    entry={entry}
+                    onEdit={(entry) => {
+                      setEditingEntry(entry);
+                      setIsEditModalOpen(true);
+                    }}
+                  />
+                ))}
               </div>
+              
+              {displayCount < filteredAndSortedEntries.length && (
+                <div className="flex justify-center mt-6">
+                  <button
+                    onClick={handleLoadMore}
+                    className="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors flex items-center gap-2"
+                  >
+                    Load More
+                    <span className="text-gray-400 text-xs">
+                      ({displayCount} of {filteredAndSortedEntries.length})
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="empty-offerings text-center py-8">
@@ -961,7 +999,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           onDumpComplete={() => {
             setShowDailyDumpModal(false);
             setHasDumpedToday(true);
-            refreshEntries();
+            refreshEntries(true);
           }}
           isOpen={showDailyDumpModal}
         />
