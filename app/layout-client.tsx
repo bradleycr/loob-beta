@@ -140,7 +140,7 @@ export default function ClientLayout({
     // Check localStorage for existing session
     const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
     
-    // Immediately skip splash when on special routes or already logged in
+    // Handle different cases with conditional logic inside the useEffect
     if (shouldBypassSplash()) {
       setShowSplash(false);
       setHideContent(false);
@@ -152,6 +152,7 @@ export default function ClientLayout({
       return () => clearTimeout(timer);
     }
     
+    // Always set up resize event listener
     window.addEventListener('resize', setViewportHeight);
     return () => window.removeEventListener('resize', setViewportHeight);
   }, [pathname]);
@@ -184,10 +185,11 @@ export default function ClientLayout({
           {/* App content */}
           <div className={hideContent && !shouldBypassSplash() ? "hidden" : ""}>
             <AppContent 
-              children={children} 
               isAdminRoute={isAdminRoute}
               supabase={supabase}
-            />
+            >
+              {children}
+            </AppContent>
           </div>
         </main>
       </ModalProvider>
@@ -216,6 +218,21 @@ function AppContent({
     pathname?.startsWith('/telegram-login') ||
     isAdminRoute;
 
+  // Handle viewport height for mobile browsers
+  function setViewportHeight() {
+    if (typeof window !== 'undefined') {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty('--vh', `${vh}px`);
+    }
+  }
+  
+  const checkIfMobile = () => {
+    if (typeof window !== 'undefined') {
+      setIsMobile(window.innerWidth <= 768);
+    }
+  };
+
+  // Place all hooks before any conditional returns
   useEffect(() => {
     checkIfMobile();
     window.addEventListener('resize', checkIfMobile);
@@ -225,11 +242,16 @@ function AppContent({
     };
   }, []);
   
-  const checkIfMobile = () => {
-    if (typeof window !== 'undefined') {
-      setIsMobile(window.innerWidth <= 768);
-    }
-  };
+  useEffect(() => {
+    setViewportHeight();
+    window.addEventListener('resize', setViewportHeight);
+    window.addEventListener('orientationchange', setViewportHeight);
+    
+    return () => {
+      window.removeEventListener('resize', setViewportHeight);
+      window.removeEventListener('orientationchange', setViewportHeight);
+    };
+  }, []);
 
   // Return just the children for special routes without the app layout
   if (isSpecialRoute) {
@@ -247,25 +269,6 @@ function AppContent({
 
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
-  
-  // Handle viewport height for mobile browsers
-  function setViewportHeight() {
-    if (typeof window !== 'undefined') {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-    }
-  }
-
-  useEffect(() => {
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
-    window.addEventListener('orientationchange', setViewportHeight);
-    
-    return () => {
-      window.removeEventListener('resize', setViewportHeight);
-      window.removeEventListener('orientationchange', setViewportHeight);
-    };
-  }, []);
   
   // Customize component rendering based on required props
   const renderComponent = () => {

@@ -29,9 +29,6 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
   // Get user data from global state
   const { userId, activeCompanion } = useGlobalState();
   
-  // Early return if not open
-  if (!isOpen) return null;
-  
   // Reset component when opened or closed
   useEffect(() => {
     if (isOpen) {
@@ -46,6 +43,9 @@ export const EnhancedImmersiveRecorder: React.FC<EnhancedImmersiveRecorderProps>
     }
   }, [isOpen]);
 
+  // Early return if not open - AFTER all hooks are called
+  if (!isOpen) return null;
+  
   // Clean up function to reset all state
   const resetComponentState = () => {
     setPhase('options');

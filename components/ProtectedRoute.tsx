@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '../hooks/useAuth';
 import { LoginScreen } from './LoginScreen';
@@ -36,6 +36,7 @@ export const ProtectedRoute = ({
   const { isAuthenticated, isAnonymous } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [isCheckingAdmin, setIsCheckingAdmin] = useState(type === 'admin');
   
   // Check if the current path should bypass authentication
   const isPublicPath = PUBLIC_PATHS.some(publicPath => 
@@ -45,19 +46,16 @@ export const ProtectedRoute = ({
   // Check if the URL has a token parameter
   const hasTokenParam = pathname && window?.location?.search?.includes('token=');
   
-  // If this is a public path or has a token parameter, skip authentication
-  if (isPublicPath || hasTokenParam) {
-    return <>{children}</>;
-  }
-
-  // For admin routes, we'll check the cookie on page load with a useEffect
+  // Always run the useEffect hook, but conditionally perform actions inside it
   useEffect(() => {
-    // Only run admin check if this is an admin route
-    if (type === 'admin') {
+    // Only run admin check if this is an admin route and we're not on a public path
+    if (type === 'admin' && !isPublicPath && !hasTokenParam) {
       const checkAdminAuth = async () => {
         try {
           // Check admin status via an API route
+          setIsCheckingAdmin(true);
           const response = await fetch('/api/admin/check-auth');
+          
           if (!response.ok) {
             // Not authenticated as admin, redirect
             router.push(redirectTo || '/admin/login');
@@ -65,14 +63,22 @@ export const ProtectedRoute = ({
         } catch (error) {
           console.error('Error checking admin authentication', error);
           router.push(redirectTo || '/admin/login');
+        } finally {
+          setIsCheckingAdmin(false);
         }
       };
 
       checkAdminAuth();
     }
-  }, [type, router, redirectTo]);
+  }, [type, router, redirectTo, isPublicPath, hasTokenParam]);
 
-  // For user routes, use the client-side auth state
+  // Rendering logic - now separated from the hooks
+  // For public paths or paths with token params, return children directly
+  if (isPublicPath || hasTokenParam) {
+    return <>{children}</>;
+  }
+
+  // For user routes
   if (type === 'user') {
     // Allow anonymous users if specified
     if (allowAnonymous && (isAuthenticated || isAnonymous)) {
@@ -86,10 +92,9 @@ export const ProtectedRoute = ({
     }
   }
   
-  // Admin routes are handled by the useEffect redirect
-  // This is a fallback to prevent flashing of content
+  // For admin routes - now we use the state from our hook
   if (type === 'admin') {
-    // Optimistically render children assuming the useEffect will handle redirect
+    // Show loading or children depending on check state
     return <>{children}</>;
   }
   

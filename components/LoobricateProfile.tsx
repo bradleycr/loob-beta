@@ -9,7 +9,6 @@ import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
-import type { Node } from './Map';
 import { VenueProfile as OfferingProfile } from './VenueProfile';
 import { Offering } from '../types/offering';
 import { ListingsCards } from './ListingsCards';
@@ -255,45 +254,29 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   onUpdate,
   isMainView = false // Default to false for backward compatibility
 }) => {
-  const [activeModal, setActiveModal] = useState<'login' | 'admin' | null>(null);
-  const [showLoginForm, setShowLoginForm] = useState(false);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const [loginError, setLoginError] = useState('');
+  const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(loobricate as LoobricateData);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const currentLoobricateData: LoobricateData = 'id' in loobricate ? {
-    id: loobricate.id,
-    name: loobricate.name,
-    description: loobricate.description || '',
-    addressLine1: loobricate.address?.split(',')[0] || '',
-    city: loobricate.address?.split(',')[1]?.trim() || 'Berlin',
-    adminUsername: loobricate.adminUsername || '',
-    tags: loobricate.tags || [],
-    admins: loobricate.admins || [],
-    members: loobricate.members || [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    type: loobricate.type || 'community',
-    status: 'active',
-    profilePhoto: loobricate.profilePhoto,
-    profilePhotoPath: loobricate.profilePhotoPath,
-    coverPhoto: loobricate.coverPhoto,
-    coverPhotoPath: loobricate.coverPhotoPath
-  } : loobricate;
-
-  const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(currentLoobricateData);
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [isAdmin1, setIsAdmin1] = useState(isAdmin);
+  const [loginError, setLoginError] = useState('');
   const [showVibeComparison, setShowVibeComparison] = useState(false);
-  const { userId } = useGlobalState();
-  const [isUploading, setIsUploading] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const profileInputRef = React.useRef<HTMLInputElement>(null);
-  const coverInputRef = React.useRef<HTMLInputElement>(null);
-  const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [error, setError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
   
-  // State for selected offering
-  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
+  // Get userId from global context at the component level
+  const { userId } = useGlobalState();
+
+  // Handle modal display
+  const handleOpenModal = (modalName: string) => {
+    setActiveModal(modalName);
+  };
+
+  const handleCloseModal = () => {
+    setActiveModal(null);
+    setLoginError('');
+  };
 
   const handleLogin = async (username: string, password: string) => {
     setLoginError('');
@@ -349,23 +332,14 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   };
 
   const handleUpdate = async (updatedLoobricate: LoobricateData) => {
-    try {
+    if (isUpdating) return { success: false, message: 'Update already in progress' };
     setIsUpdating(true);
+    
+    try {
       const loobricateId = currentLoobricate.id;
-      
-      // First, verify that the loobricate exists
-      const verifyResponse = await fetch(`/api/loobricate/${loobricateId}`);
-      if (!verifyResponse.ok) {
-        throw new Error(
-          verifyResponse.status === 404 
-            ? 'Loobricate not found. Please refresh and try again.' 
-            : 'Failed to verify loobricate exists'
-        );
-      }
-      
-      // Prepare the data to update
       const formData = new FormData();
       
+      // Add basic fields to formData
       if (updatedLoobricate.name) {
         formData.append('name', updatedLoobricate.name);
       }
@@ -378,8 +352,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       // In LoobricateAdminPanel, these files would be passed as File objects
       // but in the LoobricateData type, they're stored as strings
       
-      // Get userId from global context for image uploads
-      const { userId } = useGlobalState();
+      // userId is now available from the component level
       
       // Check if cover photo is a File object (from a file input)
       if (updatedLoobricate.coverPhoto && 
