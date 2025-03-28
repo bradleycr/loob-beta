@@ -50,7 +50,7 @@ const nextConfig = {
     if (dev) {
       // Reduce the number of modules that are processed during HMR
       config.watchOptions = {
-        ignored: ['**/node_modules', '**/.git', '**/.next'],
+        ignored: ['**/node_modules', '**/.git', '**/.next', '**/dist'],
         aggregateTimeout: 300,
         poll: 1000,
       };
@@ -60,12 +60,24 @@ const nextConfig = {
         type: 'filesystem',
         // Limit cache size
         maxAge: 604800000, // 1 week
+        buildDependencies: {
+          config: [__filename],
+        },
+        compression: 'gzip',
       };
       
       // Reduce the number of builds in development
       config.snapshot = {
         ...config.snapshot,
         managedPaths: [/^(.+?[\\/]node_modules[\\/])/, /^(.+?[\\/]app[\\/])/, /^(.+?[\\/]components[\\/])/],
+      };
+
+      // Optimize development performance
+      config.optimization = {
+        ...config.optimization,
+        removeAvailableModules: false,
+        removeEmptyChunks: false,
+        splitChunks: false,
       };
     }
     
@@ -94,6 +106,15 @@ const nextConfig = {
             minSize: 20000,
             maxSize: 244000,
           },
+          mui: {
+            name: 'mui',
+            test: /[\\/]node_modules[\\/]@mui[\\/]/,
+            priority: 15,
+            chunks: 'all',
+            reuseExistingChunk: true,
+            minSize: 20000,
+            maxSize: 244000,
+          },
           common: {
             name: 'common',
             minChunks: 2,
@@ -109,6 +130,14 @@ const nextConfig = {
       // Enable tree shaking
       config.optimization.usedExports = true;
       config.optimization.minimize = true;
+
+      // Optimize module resolution
+      config.resolve.modules = ['node_modules'];
+      config.resolve.extensions = ['.ts', '.tsx', '.js', '.jsx', '.json'];
+
+      // Add dynamic imports optimization
+      config.optimization.moduleIds = 'deterministic';
+      config.optimization.chunkIds = 'deterministic';
     }
     
     return config;
@@ -130,7 +159,11 @@ const nextConfig = {
       'date-fns',
       'react',
       'react-dom',
-      'next'
+      'next',
+      '@datastax/astra-db-ts',
+      'openai',
+      'axios',
+      'socket.io-client'
     ],
     // Enabling turbopack can significantly improve dev performance
     turbo: {
@@ -183,7 +216,10 @@ const nextConfig = {
   productionBrowserSourceMaps: true,
 
   // Enable compression
-  compress: true
+  compress: true,
+
+  // Optimize build output
+  output: 'standalone'
 }
 
 module.exports = nextConfig;

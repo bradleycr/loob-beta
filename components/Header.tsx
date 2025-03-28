@@ -117,9 +117,9 @@ export const Header: React.FC<HeaderProps> = ({
             <Image 
               src="/favicon.ico"
               alt="Loob"
-              width={24}
-              height={24}
-              className="h-6 w-6 mr-1"
+              width={40}
+              height={40}
+              className="mr-1"
             />
             {!isMobile && <span className="ml-1">Chat</span>}
           </button>

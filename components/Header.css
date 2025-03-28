@@ -111,6 +111,17 @@
   justify-content: center;
 }
 
+/* Add specific constraints for the logo image */
+.slider-button img {
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  min-width: 2.5rem !important;
+  min-height: 2.5rem !important;
+  max-width: 2.5rem !important;
+  max-height: 2.5rem !important;
+  object-fit: contain !important;
+}
+
 /* Active button - dark text for better contrast on gradient */
 .slider-button.active {
   color: white;
@@ -231,6 +242,15 @@
     display: flex !important;
     justify-content: center !important;
     align-items: center !important;
+  }
+  
+  .slider-button img {
+    width: 2rem !important;
+    height: 2rem !important;
+    min-width: 2rem !important;
+    min-height: 2rem !important;
+    max-width: 2rem !important;
+    max-height: 2rem !important;
   }
 }
 
