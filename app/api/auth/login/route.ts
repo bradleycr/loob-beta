@@ -38,6 +38,11 @@ export async function POST(request: NextRequest) {
       return handleError('Invalid pseudonym or password.', 401, 'invalid_credentials');
     }
 
+    // Ensure the user document has an _id
+    if (!userDoc._id) {
+      return handleError('User document is missing ID.', 500, 'invalid_user');
+    }
+
     // Remove sensitive data and ensure required fields
     const { password: _, ...userData } = userDoc;
     
@@ -53,6 +58,14 @@ export async function POST(request: NextRequest) {
       hasChosenCompanion: userData.hasChosenCompanion || false,
       activeCompanion: userData.activeCompanion || null
     };
+
+    // Log the user data for debugging (only in development)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Login successful for user:', {
+        userId: safeUserData.userId,
+        pseudonym: safeUserData.pseudonym
+      });
+    }
 
     // Update the user document if any fields were missing
     if (!userData.connectedLoobricates || !userData.discoveredCompanions) {

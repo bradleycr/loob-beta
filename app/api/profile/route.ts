@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Collection } from "@datastax/astra-db-ts";
 import { astraDb } from "../../../lib/astraDB";
+import { getLibraryCollection } from "@/lib/auth";
+import { transformDocToVenue } from "../../../lib/transformers";
 
 // Helper to get "library" collection
 async function getLibraryCollection(): Promise<Collection> {
@@ -27,6 +29,19 @@ function transformDocToVenue(doc: any) {
         : "Today",
   };
 }
+
+// Get the library collection
+const getCollection = async () => {
+  return await getLibraryCollection();
+};
+
+// Helper function to transform discovery documents
+const transformDiscovery = (doc: any) => ({
+  id: doc._id,
+  type: doc.type,
+  timestamp: doc.timestamp,
+  details: doc.details
+});
 
 export async function GET(request: NextRequest) {
   try {
@@ -60,8 +75,26 @@ export async function GET(request: NextRequest) {
     // Get the library collection
     const library = await getLibraryCollection();
 
-    // Find all docs that match this pseudonym
-    const cursor = await library.find({ pseudonym: uid });
+    // First, try to find the user account to ensure we're using the correct user document
+    const userAccount = await library.findOne({ 
+      _id: uid, 
+      dataType: 'userAccount'
+    });
+
+    if (!userAccount) {
+      // If we can't find the user by ID, return an error
+      return NextResponse.json(
+        {
+          user: null,
+          entries: [],
+          message: `No user found with ID: ${uid}`,
+        },
+        { status: 200 }
+      );
+    }
+
+    // Now find all docs that match this user ID
+    const cursor = await library.find({ pseudonym: userAccount.pseudonym });
     const docs = await cursor.toArray();
 
     // If none found, respond accordingly
@@ -70,21 +103,14 @@ export async function GET(request: NextRequest) {
         {
           user: null,
           entries: [],
-          message: `No entries found for pseudonym: ${uid}`,
+          message: `No entries found for pseudonym: ${userAccount.pseudonym}`,
         },
         { status: 200 }
       );
     }
 
-    // We assume one doc might be the "user doc" with password or dataType = userEntry
-    let userDoc = docs.find(
-      (doc) => doc.password && doc.dataType === "userEntry"
-    );
-
-    if (!userDoc) {
-      // fallback: pick the first doc
-      userDoc = docs[0];
-    }
+    // We already have the user account, so use that
+    const userDoc = userAccount;
 
     // Build the user object
     const userObj = {
@@ -112,12 +138,7 @@ export async function GET(request: NextRequest) {
 
     // Get discoveries
     const discoveries = docs.filter(doc => doc.dataType === "discovery")
-      .map(doc => ({
-        id: doc._id,
-        type: doc.type,
-        timestamp: doc.timestamp,
-        details: doc.details
-      }));
+      .map(transformDiscovery);
 
     // Return combined data
     return NextResponse.json(
