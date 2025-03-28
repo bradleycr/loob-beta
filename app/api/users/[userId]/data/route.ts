@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCollection } from '@/lib/astraDB';
+import { getCollection } from '@/lib/astradb';
 
 export const dynamic = 'force-dynamic';
 

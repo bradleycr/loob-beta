@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { connectAstraDb } from '@/lib/astraDB';
+import { connectAstraDb } from '@/lib/astradb';
 import { redirect } from 'next/navigation';
 
 // Helper function to safely get base URL

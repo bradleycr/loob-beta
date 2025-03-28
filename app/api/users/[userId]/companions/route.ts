@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { astraDb } from '@/lib/astraDB';
+import { getCollection } from '@/lib/astradb';
+
+// Create a simple in-memory cache for companion update operations
+// to prevent duplicate API calls in quick succession
+const recentUpdates = new Map<string, { timestamp: number, data: any }>();
+const DEBOUNCE_TIME = 2000; // 2 seconds debounce
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +41,27 @@ export async function POST(
       );
     }
 
-    const libraryCollection = await astraDb.collection('usersandloobricates');
+    // Create a cache key from userId and activeCompanion.id
+    const cacheKey = `${userId}-${activeCompanion.id}`;
+    
+    // Check if we've recently processed this same update
+    const recentUpdate = recentUpdates.get(cacheKey);
+    if (recentUpdate) {
+      const timeSinceLastUpdate = Date.now() - recentUpdate.timestamp;
+      
+      // If this is a duplicate request within the debounce window, return the cached response
+      if (timeSinceLastUpdate < DEBOUNCE_TIME && 
+          JSON.stringify(recentUpdate.data) === JSON.stringify(body)) {
+        console.log(`Debounced duplicate companion update for user ${userId} - activeCompanion: ${activeCompanion.id}`);
+        return NextResponse.json({
+          message: 'Companion data already updated (debounced)',
+          user: recentUpdate.data
+        });
+      }
+    }
+
+    // Use the getCollection helper function for better error handling
+    const libraryCollection = await getCollection('usersandloobricates');
     
     // First check if user exists
     const user = await libraryCollection.findOne({ 
@@ -53,57 +78,92 @@ export async function POST(
 
     // Log the data being saved for debugging
     console.log('Saving companion data:', {
-      activeCompanion,
-      discoveredCompanions,
-      hasChosenCompanion
+      userId,
+      activeCompanionId: activeCompanion.id,
+      discoveredCompanionsCount: discoveredCompanions.length,
     });
 
-    // Update user document with companion data
-    const result = await libraryCollection.updateOne(
-      { _id: userId, dataType: 'userAccount' },
-      { 
-        $set: { 
-          activeCompanion,
-          discoveredCompanions: discoveredCompanions || [],
-          hasChosenCompanion: hasChosenCompanion === true,
-          updatedAt: new Date().toISOString()
-        } 
-      }
-    );
+    // Prepare the update data
+    const updateData = {
+      activeCompanion,
+      discoveredCompanions: Array.isArray(discoveredCompanions) ? discoveredCompanions : [],
+      hasChosenCompanion: hasChosenCompanion === true,
+      updatedAt: new Date().toISOString()
+    };
 
-    if (!result) {
+    // Update user document with companion data - with error handling
+    try {
+      const result = await libraryCollection.updateOne(
+        { _id: userId, dataType: 'userAccount' },
+        { $set: updateData }
+      );
+
+      if (!result) {
+        throw new Error('Update operation returned no result');
+      }
+    } catch (updateError) {
+      console.error('Error updating user companion data:', updateError);
       return NextResponse.json(
-        { error: 'Failed to update user companion data' },
+        { error: 'Failed to update user companion data', details: (updateError as Error).message },
         { status: 500 }
       );
     }
 
     // Fetch the updated user data to confirm changes
-    const updatedUser = await libraryCollection.findOne({
-      _id: userId,
-      dataType: 'userAccount'
-    });
+    let updatedUser;
+    try {
+      updatedUser = await libraryCollection.findOne({
+        _id: userId,
+        dataType: 'userAccount'
+      });
 
-    // Log the saved data for verification
-    console.log('Saved companion data:', {
+      if (!updatedUser) {
+        throw new Error('User data not found after update');
+      }
+    } catch (fetchError) {
+      console.error('Error fetching updated user data:', fetchError);
+      // Return a partial success - the update probably worked but we couldn't verify
+      return NextResponse.json({
+        message: 'Companion data likely updated but verification failed',
+        user: { activeCompanion, discoveredCompanions, hasChosenCompanion }
+      });
+    }
+
+    // Create response data
+    const responseData = {
       activeCompanion: updatedUser.activeCompanion,
-      discoveredCompanions: updatedUser.discoveredCompanions,
-      hasChosenCompanion: updatedUser.hasChosenCompanion
-    });
+      discoveredCompanions: updatedUser.discoveredCompanions || [],
+      hasChosenCompanion: updatedUser.hasChosenCompanion === true
+    };
 
+    // Store this update in the cache
+    recentUpdates.set(cacheKey, {
+      timestamp: Date.now(),
+      data: responseData
+    });
+    
+    // Clean up old cache entries (older than 10 minutes)
+    const CACHE_MAX_AGE = 10 * 60 * 1000; // 10 minutes
+    for (const [key, value] of recentUpdates.entries()) {
+      if (Date.now() - value.timestamp > CACHE_MAX_AGE) {
+        recentUpdates.delete(key);
+      }
+    }
+
+    // Return success response
     return NextResponse.json({
       message: 'Companion data updated successfully',
-      user: {
-        activeCompanion: updatedUser.activeCompanion,
-        discoveredCompanions: updatedUser.discoveredCompanions,
-        hasChosenCompanion: updatedUser.hasChosenCompanion
-      }
+      user: responseData
     });
 
   } catch (error) {
-    console.error('Error updating companion data:', error);
+    // Log the detailed error information
+    console.error('Critical error updating companion data:', error);
     return NextResponse.json(
-      { error: 'Failed to update companion data' },
+      { 
+        error: 'Failed to update companion data', 
+        details: error instanceof Error ? error.message : String(error) 
+      },
       { status: 500 }
     );
   }

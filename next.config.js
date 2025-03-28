@@ -81,6 +81,8 @@ const nextConfig = {
             priority: 10,
             chunks: 'all',
             reuseExistingChunk: true,
+            minSize: 20000,
+            maxSize: 244000,
           },
           // Add a specific cache group for react-leaflet to ensure it's in a single chunk
           reactLeaflet: {
@@ -89,6 +91,8 @@ const nextConfig = {
             priority: 20, // Higher priority than vendor
             chunks: 'all',
             reuseExistingChunk: true,
+            minSize: 20000,
+            maxSize: 244000,
           },
           common: {
             name: 'common',
@@ -96,9 +100,15 @@ const nextConfig = {
             priority: 5,
             chunks: 'all',
             reuseExistingChunk: true,
+            minSize: 20000,
+            maxSize: 244000,
           },
         },
       };
+
+      // Enable tree shaking
+      config.optimization.usedExports = true;
+      config.optimization.minimize = true;
     }
     
     return config;
@@ -117,7 +127,10 @@ const nextConfig = {
       '@mui/icons-material',
       'framer-motion',
       'react-icons',
-      'date-fns'
+      'date-fns',
+      'react',
+      'react-dom',
+      'next'
     ],
     // Enabling turbopack can significantly improve dev performance
     turbo: {
@@ -134,7 +147,8 @@ const nextConfig = {
   images: {
     domains: [
       // Your existing image domains here...
-    ]
+    ],
+    unoptimized: true // Disable image optimization for better performance
   },
   
   // Basic headers for security
@@ -163,7 +177,13 @@ const nextConfig = {
   reactStrictMode: true,
   
   // Security: Remove X-Powered-By header
-  poweredByHeader: false
+  poweredByHeader: false,
+
+  // Enable production source maps for better debugging
+  productionBrowserSourceMaps: true,
+
+  // Enable compression
+  compress: true
 }
 
 module.exports = nextConfig;

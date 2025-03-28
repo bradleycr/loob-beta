@@ -438,34 +438,72 @@ export const GlobalStateProvider: React.FC<{
       return;
     }
 
-    // Otherwise, extract the ID and update the state
+    // Store the ID in the state to match the expected User type
     setUserStateData(prev => ({
       ...prev,
-      activeCompanion: companion.id, // Store the ID instead of the full companion object
+      activeCompanion: companion.id, // Store the ID to match User type
       hasChosenCompanion: true
     }));
 
     // If the user is logged in, update the preference in the backend
     if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX) && !userState.isAnonymous) {
-      try {
-        const response = await fetch('/api/user-preferences', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            userId: userState.userId,
-            preferences: {
-              activeCompanion: companion.id // Only send the ID to the backend
-            }
-          }),
-        });
+      // Prepare update data
+      const updateData = {
+        activeCompanion: companion, // Send the full companion object
+        discoveredCompanions: [...(userState.discoveredCompanions || []), companion.id],
+        hasChosenCompanion: true
+      };
+      
+      // Implement retry logic for API calls
+      const maxRetries = 2;
+      let retryCount = 0;
+      let success = false;
+      
+      while (!success && retryCount <= maxRetries) {
+        try {
+          // Add delay between retries
+          if (retryCount > 0) {
+            console.log(`GlobalStateContext: Retrying companion update (attempt ${retryCount}/${maxRetries})...`);
+            await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
+          }
+          
+          // Use the companions API endpoint
+          const response = await fetch(`/api/users/${userState.userId}/companions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(updateData)
+          });
 
-        if (!response.ok) {
-          console.error('Failed to update companion preference:', await response.text());
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Failed to update companion preference:', response.status, errorText);
+            
+            // On the last retry, throw the error to be caught
+            if (retryCount === maxRetries) {
+              throw new Error(errorText);
+            }
+          } else {
+            // Success - break out of retry loop
+            success = true;
+            console.log('Successfully updated companion preference');
+          }
+        } catch (error) {
+          console.error('Error updating companion preference:', error);
+          
+          // On the last retry, throw to be caught by the outer try/catch
+          if (retryCount === maxRetries) {
+            throw error;
+          }
         }
-      } catch (error) {
-        console.error('Error updating companion preference:', error);
+        
+        retryCount++;
+      }
+      
+      // If we failed to update after all retries, log a warning but continue
+      if (!success) {
+        console.warn('Failed to update companion preference after all retries. Continuing with local state only.');
       }
     }
   };

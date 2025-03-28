@@ -5,6 +5,23 @@ import * as THREE from 'three';
 import { useGlobalState } from './GlobalStateContext';
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
 import "./ImmersiveAudioRecorder.css";
+import { Companion } from './GlobalStateContext';
+
+// Helper function to resolve companion ID to companion object
+const resolveCompanion = (companion: string | Companion | null): Companion | null => {
+  if (!companion) return null;
+  if (typeof companion === 'string') {
+    // This is just a placeholder, in a real implementation this would fetch the companion
+    // For now, we create a basic companion object with the ID
+    return {
+      id: companion,
+      name: companion,
+      icon: '🤖',
+      isBaseCompanion: false
+    };
+  }
+  return companion;
+};
 
 interface ImmersiveAudioRecorderProps {
   isOpen: boolean;
@@ -36,6 +53,7 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
   // if (!isOpen) return null;
   
   const { activeCompanion, setIsRecording } = useGlobalState();
+  const resolvedActiveCompanion = resolveCompanion(activeCompanion);
   const [error, setError] = useState<string | null>(null);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -76,20 +94,20 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
     let surfaceColor = '#FFE4E1'; // pink from gradient-user
     
     // Base Loob companion colors - using globals.css gradients - pink variants
-    if (!activeCompanion || activeCompanion.isBaseCompanion) {
+    if (!resolvedActiveCompanion || resolvedActiveCompanion.isBaseCompanion) {
       volumeColor = '#D4A5A5'; // from gradient-title
       surfaceColor = '#F5E6E8'; // from gradient-primary
     } 
     // For all companions, use variations of pastel pinks and oranges
-    else if (activeCompanion.id === 'logis') {
+    else if (resolvedActiveCompanion.id === 'logis') {
       volumeColor = '#FFB3BA'; // soft pastel pink
       surfaceColor = '#FFDAB9'; // peach/orange pastel
     } 
-    else if (activeCompanion.id === 'harmoni') {
+    else if (resolvedActiveCompanion.id === 'harmoni') {
       volumeColor = '#D8B4BE'; // from gradient-user
       surfaceColor = '#FFE4E1'; // from gradient-user
     } 
-    else if (activeCompanion.id === 'nexus') {
+    else if (resolvedActiveCompanion.id === 'nexus') {
       volumeColor = '#FFCCB6'; // soft pastel orange
       surfaceColor = '#FEC8D8'; // light pastel pink
     }
@@ -1176,14 +1194,14 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
         <div className="companion-header">
           <div className="companion-info">
             <div className="companion-avatar">
-              {activeCompanion?.isBaseCompanion ? (
+              {resolvedActiveCompanion?.isBaseCompanion ? (
                 <img src="/favicon.ico" alt="Loob" />
               ) : (
-                <span>{activeCompanion?.icon || '🤖'}</span>
+                <span>{resolvedActiveCompanion?.icon || '🤖'}</span>
               )}
             </div>
             <div>
-              <h3>{activeCompanion?.name || 'Companion'}</h3>
+              <h3>{resolvedActiveCompanion?.name || 'Companion'}</h3>
               <p className="status">{isProcessing ? 'Processing...' : 'Listening...'}</p>
             </div>
           </div>

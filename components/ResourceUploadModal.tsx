@@ -3,6 +3,28 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGlobalState } from './GlobalStateContext';
+import { Loobricate } from './GlobalStateContext';
+
+// Helper function to resolve loobricate ID to loobricate object
+const resolveLoobricate = (loobricate: string | Loobricate | null): Loobricate | null => {
+  if (!loobricate) return null;
+  if (typeof loobricate === 'string') {
+    // This is just a placeholder, in a real implementation this would fetch the loobricate
+    return {
+      id: loobricate,
+      name: loobricate,
+      description: '',
+      address: '',
+      adminUsername: '',
+      tags: [],
+      type: 'community',
+      members: [],
+      admins: [],
+      dataType: 'loobricate'
+    };
+  }
+  return loobricate;
+};
 
 interface ResourceData {
   title: string;
@@ -29,6 +51,9 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
   const [formData, setFormData] = useState<ResourceData>(initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Process connected loobricates to ensure they are all objects
+  const processedLoobricates = connectedLoobricates.map(loobricate => resolveLoobricate(loobricate)).filter(Boolean) as Loobricate[];
 
   // Check if user is anonymous in useEffect instead of during render
   useEffect(() => {
@@ -39,9 +64,10 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
 
   useEffect(() => {
     // Set active loobricate as default if available
+    const resolvedActiveLoobricate = resolveLoobricate(activeLoobricate);
     setFormData(prev => ({
       ...initialData,
-      loobricateId: activeLoobricate?.id || prev.loobricateId
+      loobricateId: resolvedActiveLoobricate?.id || prev.loobricateId
     }));
   }, [initialData, activeLoobricate]);
 
@@ -111,10 +137,8 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                   >
                     <option value="">Select a Loob</option>
-                    {connectedLoobricates
+                    {processedLoobricates
                       .filter(loobricate => 
-                        typeof loobricate === 'object' && 
-                        loobricate !== null && 
                         loobricate.id && 
                         typeof loobricate.name === 'string' && 
                         loobricate.name.trim() !== ''

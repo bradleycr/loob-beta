@@ -112,13 +112,25 @@ interface CompanionManagerProps {
 
 export default function CompanionManager({ isOpen, onClose, onSelect }: CompanionManagerProps) {
   const globalState = useGlobalState();
-  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion, pseudonym } = globalState;
+  const { userId, isAnonymous, discoveredCompanions = [], activeCompanion: activeCompanionId, pseudonym } = globalState;
   const [selectedCompanion, setSelectedCompanion] = useState<Companion | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   
   // State for anonymous active companion
   const [anonymousActiveCompanion, setAnonymousActiveCompanion] = useState<Companion | null>(null);
+  
+  // Helper function to resolve companion ID to the actual companion object
+  const resolveCompanionId = (id: string | null): Companion | null => {
+    if (!id) return null;
+    if (id === 'base-loob') return baseLoobCompanion;
+    return defaultCompanions.find(c => c.id === id) || null;
+  };
+  
+  // Resolved active companion from ID
+  const resolvedActiveCompanion = typeof activeCompanionId === 'string' 
+    ? resolveCompanionId(activeCompanionId)
+    : activeCompanionId;
   
   // Load anonymous active companion from localStorage on first render
   React.useEffect(() => {
@@ -140,7 +152,9 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   // Use different active companion sources based on user authentication state
   // For anonymous users, use the local state loaded from localStorage
   // For logged-in users, use the activeCompanion from globalState
-  const effectiveActiveCompanion = isAnonymous ? anonymousActiveCompanion : activeCompanion;
+  const effectiveActiveCompanion = isAnonymous 
+    ? anonymousActiveCompanion 
+    : resolvedActiveCompanion;
 
   // Add a useEffect to synchronize when authentication state changes
   React.useEffect(() => {
@@ -148,7 +162,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       isAnonymous, 
       userId,
       anonymousActiveCompanion, 
-      activeCompanion 
+      activeCompanionId 
     });
     
     // When switching from anonymous to logged in, clear anonymous state
@@ -161,11 +175,11 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   React.useEffect(() => {
     console.log('CompanionManager - Companion state updated:', {
       anonymousActiveCompanion,
-      activeCompanion,
-      effectiveActiveCompanion: isAnonymous ? anonymousActiveCompanion : activeCompanion,
+      activeCompanionId,
+      effectiveActiveCompanion: isAnonymous ? anonymousActiveCompanion : resolvedActiveCompanion,
       isAnonymous
     });
-  }, [anonymousActiveCompanion, activeCompanion, isAnonymous]);
+  }, [anonymousActiveCompanion, activeCompanionId, isAnonymous, resolvedActiveCompanion]);
 
   // For debugging
   // console.log('CompanionManager - discoveredCompanions:', discoveredCompanions);
@@ -268,7 +282,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 <h3 className="text-white font-medium text-sm">Loob</h3>
                 <p className="text-gray-400 text-xs">Your essential LOOB guide</p>
               </div>
-              {effectiveActiveCompanion?.id === 'base-loob' && (
+              {effectiveActiveCompanion && effectiveActiveCompanion.id === 'base-loob' && (
                 <div className="text-xs px-2 py-0.5 rounded-full bg-[#ff9494]/20 text-[#ff9494] whitespace-nowrap">
                   Active
                 </div>
@@ -318,6 +332,16 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
     );
   }
 
+  // Process discoveredCompanions to ensure they're valid IDs
+  const processedDiscoveredCompanions = Array.isArray(discoveredCompanions) 
+    ? discoveredCompanions.map(comp => {
+        if (typeof comp === 'object' && comp !== null && 'id' in comp) {
+          return (comp as { id: string }).id;
+        }
+        return comp as string;
+      })
+    : [];
+
   // Add Ash to available companions even if not explicitly discovered
   // For logged-in users, show base Loob, Ash, and any other discovered companions
   const availableCompanions: Companion[] = [
@@ -327,20 +351,8 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       // Don't duplicate Ash in the list
       if (companion.id === 'ash') return false;
       
-      // Handle both cases: discoveredCompanions as array of strings (IDs) or array of objects
-      if (!Array.isArray(discoveredCompanions) || discoveredCompanions.length === 0) {
-        return false;
-      }
-      
-      // If the discoveredCompanions are objects with IDs
-      if (typeof discoveredCompanions[0] === 'object' && discoveredCompanions[0] !== null) {
-        return discoveredCompanions.some(
-          discovered => discovered && discovered.id === companion.id
-        );
-      }
-      
-      // If the discoveredCompanions are just IDs (strings)
-      return discoveredCompanions.includes(companion.id as unknown as Companion);
+      // Check if this companion's ID is in the processed list
+      return processedDiscoveredCompanions.includes(companion.id);
     })
   ];
 
@@ -391,21 +403,56 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
         // Update localStorage
         localStorage.setItem('userState', JSON.stringify(newState));
 
-        // Update AstraDB
-        try {
-          const response = await fetch(`/api/users/${userId}/companions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(newState)
-          });
+        // Update AstraDB with retry logic
+        let apiSuccess = false;
+        let retryCount = 0;
+        const maxRetries = 2;
+        
+        while (!apiSuccess && retryCount <= maxRetries) {
+          try {
+            if (retryCount > 0) {
+              console.log(`CompanionManager - Retrying API call (attempt ${retryCount}/${maxRetries})...`);
+              // Add delay between retries
+              await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
+            }
+            
+            const response = await fetch(`/api/users/${userId}/companions`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(newState)
+            });
 
-          if (!response.ok) {
-            console.error('CompanionManager - Failed to persist companion data to AstraDB:', response.status);
+            if (!response.ok) {
+              const errorText = await response.text();
+              console.error('CompanionManager - Failed to persist companion data to AstraDB:', 
+                response.status, errorText);
+              
+              // If this is our last retry, throw to be caught by outer catch
+              if (retryCount === maxRetries) {
+                throw new Error(errorText || `Status ${response.status}`);
+              }
+            } else {
+              // Success! Break out of retry loop
+              apiSuccess = true;
+              console.log('CompanionManager - Successfully persisted companion data to AstraDB');
+            }
+          } catch (error) {
+            console.error('CompanionManager - Error persisting companion data to AstraDB:', error);
+            
+            // If this is our last retry, re-throw to be caught by outer catch
+            if (retryCount === maxRetries) {
+              throw error;
+            }
           }
-        } catch (error) {
-          console.error('CompanionManager - Error persisting companion data to AstraDB:', error);
+          
+          retryCount++;
+        }
+        
+        // If API calls failed but we've updated localStorage, continue with local state
+        if (!apiSuccess) {
+          console.warn('CompanionManager - API calls failed, continuing with local state only');
         }
       }
 
@@ -422,9 +469,15 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
       onClose();
     } catch (error) {
       console.error('CompanionManager - Error in handleConfirmSelection:', error);
-      // Still try to update the UI even if storage fails
-      await onSelect(selectedCompanion);
-      onClose();
+      // Still try to update the UI even if API calls failed
+      try {
+        await onSelect(selectedCompanion);
+        onClose();
+      } catch (fallbackError) {
+        console.error('CompanionManager - Even fallback state update failed:', fallbackError);
+        // At this point we have to show an error to the user
+        alert('Failed to update companion. Please try again later.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -479,7 +532,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                   ${selectedCompanion?.id === companion.id 
                     ? 'border-2 border-[#ff9494]' 
                     : 'border-2 border-transparent hover:border-[#ff9494]/50'}
-                  ${effectiveActiveCompanion?.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
+                  ${effectiveActiveCompanion && effectiveActiveCompanion.id === companion.id ? 'ring-2 ring-[#ff9494]' : ''}
                   animate-fadeIn overflow-hidden
                 `}
                 style={{ animationDelay: `${index * 0.05}s` }}
@@ -493,7 +546,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                 )}
                 
                 {/* Active indicator - ensure it doesn't overlap with content */}
-                {effectiveActiveCompanion?.id === companion.id && (
+                {effectiveActiveCompanion && effectiveActiveCompanion.id === companion.id && (
                   <div className="absolute top-2 right-2 px-1.5 py-0.5 sm:px-2 sm:py-0.5 bg-[#ff9494]/20 text-[#ff9494] text-[10px] sm:text-xs rounded-full whitespace-nowrap z-10">
                     Active
                   </div>

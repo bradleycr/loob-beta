@@ -1,9 +1,9 @@
 import { POST, GET } from '../omi-auth/route';
-import { astraDb } from '@/lib/astraDB';
+import { astraDb } from '@/lib/astradb';
 import { NextRequest } from 'next/server';
 
 // Mock AstraDB
-jest.mock('@/lib/astraDB', () => ({
+jest.mock('@/lib/astradb', () => ({
   astraDb: {
     collection: jest.fn(() => ({
       findOne: jest.fn(),

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { astraDb } from '@/lib/astraDB';
+import { astraDb } from '@/lib/astradb';
 
 /**
  * Sends an update to the Omi app as a notification

@@ -1,6 +1,23 @@
 import { PromptSuggestionButton } from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
 import { motion, AnimatePresence } from "framer-motion";
+import { Companion } from "../GlobalStateContext";
+import React from 'react';
+
+// Helper function to resolve companion ID to companion object
+const resolveCompanion = (companion: string | Companion | null): Companion | null => {
+  if (!companion) return null;
+  if (typeof companion === 'string') {
+    // This is just a placeholder, in a real implementation this would fetch the companion
+    return {
+      id: companion,
+      name: companion,
+      icon: '🤖',
+      isBaseCompanion: false
+    };
+  }
+  return companion;
+};
 
 const companionPrompts = {
   'logis': [
@@ -37,11 +54,17 @@ const defaultPrompts = [
   "What can LOOB do?"
 ];
 
-const PromptSuggestionsRow = ({ onPromptClick, hasMessages = false }) => {
+interface PromptSuggestionsRowProps {
+  onPromptClick: (prompt: string) => void;
+  hasMessages?: boolean;
+}
+
+const PromptSuggestionsRow: React.FC<PromptSuggestionsRowProps> = ({ onPromptClick, hasMessages = false }) => {
   const { activeCompanion, isAnonymous } = useGlobalState();
+  const resolvedCompanion = resolveCompanion(activeCompanion);
   
-  const prompts = (!isAnonymous && activeCompanion?.id) 
-    ? companionPrompts[activeCompanion.id] || defaultPrompts
+  const prompts = (!isAnonymous && resolvedCompanion?.id) 
+    ? companionPrompts[resolvedCompanion.id] || defaultPrompts
     : defaultPrompts;
 
   return (

@@ -1,10 +1,10 @@
 import { POST, GET } from '../omi-webhook/route';
-import { astraDb } from '@/lib/astraDB';
+import { astraDb } from '@/lib/astradb';
 import { NextRequest } from 'next/server';
 import { OpenAI } from 'openai';
 
 // Mock dependencies
-jest.mock('@/lib/astraDB', () => ({
+jest.mock('@/lib/astradb', () => ({
   astraDb: {
     collection: jest.fn(() => ({
       insertOne: jest.fn().mockResolvedValue({ insertedId: 'mock-id' }),

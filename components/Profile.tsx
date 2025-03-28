@@ -5,7 +5,7 @@ import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import { useGlobalState } from './GlobalStateContext';
-import type { GlobalState, User } from './GlobalStateContext';
+import type { GlobalState, User, Companion } from './GlobalStateContext';
 import type { Loobricate } from './GlobalStateContext';
 import type { LoobricateData } from '../types/loobricate';
 import { DailyDump } from './DailyDump';
@@ -18,6 +18,7 @@ import { ErrorBoundary, useErrorHandler } from './ErrorBoundary';
 import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
+import CompanionManager from './CompanionManager';
 
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
@@ -88,7 +89,8 @@ interface ProfileProps {
 }
 
 export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
-  const { user, setUser, setView } = useGlobalState() as GlobalState;
+  const globalState = useGlobalState() as GlobalState;
+  const { user, setUser, setView } = globalState;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [recentDiscoveries, setRecentDiscoveries] = useState<any[]>([]);
   const [routeMessage, setRouteMessage] = useState<string>('');
@@ -106,9 +108,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [showLoobricateModal, setShowLoobricateModal] = useState(false);
   const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
 
-  // Add new state at the top of the component
-  const [showDiscoveryHint, setShowDiscoveryHint] = useState(false);
-
   // Add state for edit modal
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -117,6 +116,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
   // Add this new state for the SendOmiUpdate modal
   const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
+  // Add state for CompanionManager modal
+  const [showCompanionManager, setShowCompanionManager] = useState(false);
 
   const { error, isLoading, handleError } = useErrorHandler(async () => {
     const response = await fetch('/api/entries');
@@ -529,6 +530,22 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     return approxDate.toLocaleDateString();
   };
 
+  // Add function to handle companion selection
+  const handleCompanionSelect = async (companion: Companion) => {
+    try {
+      console.log('Profile: Setting active companion:', companion.name);
+      
+      // Use the global state to update the active companion
+      await globalState.setActiveCompanion(companion);
+      
+      console.log('Profile: Successfully set active companion:', companion.name);
+      return Promise.resolve();
+    } catch (error) {
+      console.error('Profile: Error setting active companion:', error);
+      return Promise.reject(error);
+    }
+  };
+
   if (isLoading) {
     return <LoadingState type="full" message="Loading profile..." isLoading={true} />;
   }
@@ -548,374 +565,346 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         </div>
       </section>
 
-      {/* Main Content - 2-column layout on larger screens */}
-      <div className="profile-content-container md:grid md:grid-cols-3 md:gap-4 p-4">
-        {/* Column 1: Camps & Loobricates */}
-        <div className="md:col-span-2 space-y-6">
-          {/* My Camps Section */}
-          <section className="profile-section">
-            <h2 className="section-title flex items-center gap-2">
-              <span>👥</span> My Camps
-            </h2>
-            
-            {/* Camps list */}
-            <div className="loobricates-grid">
-              {connectedLoobricates
-                .filter(loobricate => loobricate.type === 'community' || loobricate.type === 'venue')
-                .map((loobricate) => (
-                  <div
-                    key={loobricate.id}
-                    className="loobricate-card"
-                    onClick={() => handleLoobricateClick(loobricate)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        handleLoobricateClick(loobricate);
-                      }
-                    }}
-                    aria-label={`View ${loobricate.name} profile`}
-                  >
-                    <div className="loobricate-avatar mb-2">
-                      {loobricate.profilePhoto ? (
-                        <img 
-                          src={loobricate.profilePhoto} 
-                          alt={loobricate.name} 
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="loobricate-avatar-placeholder">
-                          {loobricate.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-                    <div className="loobricate-name">
-                      {loobricate.name}
-                      {loobricate.admins && 
-                       Array.isArray(loobricate.admins) && 
-                       user.userId && 
-                       loobricate.admins.some(adminId => adminId === user.userId) && (
-                        <span className="admin-badge">Admin</span>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-400 mt-1 text-center">
-                      {loobricate.type === 'community' ? 'Community' : 'Venue'}
-                    </div>
-                  </div>
-                ))}
-                
-              {/* Add new camp button */}
-              <div 
-                className="loobricate-card add-card"
-                onClick={() => setView('AddEntry')}
-                role="button"
-                tabIndex={0}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    setView('AddEntry');
-                  }
-                }}
-              >
-                <div className="add-icon text-2xl mb-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                  </svg>
-                </div>
-                <div className="font-medium">Add Camp</div>
-                <div className="text-xs text-gray-400 mt-1">Join or create a community</div>
-              </div>
-            </div>
-          </section>
-          
-          {/* Recent Discoveries Section */}
-          <section className="profile-section">
-            <h2 className="section-title flex items-center gap-2">
-              <span>✨</span> Recent Discoveries
-            </h2>
-            
-            {recentDiscoveries && recentDiscoveries.length > 0 ? (
-              <div className="discoveries-grid">
-                {recentDiscoveries.map((discovery, index) => (
-                  <div key={index} className="discovery-card">
-                    <div className="discovery-title">
-                      {discovery.title || discovery.name || 'Unnamed Discovery'}
-                    </div>
-                    <div className="discovery-type text-xs text-gray-400 mb-2">
-                      {discovery.type || 'Location'}
-                    </div>
-                    <div className="discovery-description text-sm text-gray-300">
-                      {discovery.description || 'No description available'}
-                    </div>
-                    <div className="discovery-date text-xs text-gray-500 mt-2">
-                      Discovered: {new Date(discovery.discoveredAt || discovery.createdAt || Date.now()).toLocaleDateString()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-discoveries">
-                <p className="text-gray-400">No discoveries yet</p>
-                <p className="text-sm text-gray-500 mt-2">
-                  Explore to discover amazing communities, art, and events!
-                </p>
-                <button 
-                  className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
-                  onClick={() => setView('Map')}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg> 
-                  Explore Map
-                </button>
-              </div>
-            )}
-          </section>
-          
-          {/* User Entries / Offerings Section */}
-          <section className="profile-section">
-            <div className="section-header flex justify-between items-center mb-4">
+      {/* Main Content - Updated responsive layout for better cross-platform compatibility */}
+      <div className="profile-content-container p-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Column 1: Main Content (Spans 2 columns on desktop, full width on mobile) */}
+          <div className="space-y-6 md:col-span-2 order-2 md:order-1">
+            {/* My Camps Section */}
+            <section className="profile-section">
               <h2 className="section-title flex items-center gap-2">
-                <span>🔄</span> My Offerings
+                <span>👥</span> My Camps
               </h2>
-              <div className="entry-controls flex gap-2">
-                <select
-                  value={filterType}
-                  onChange={(e) => setFilterType(e.target.value)}
-                  className="filter-select bg-gray-800 text-white rounded px-2 py-1 text-sm border border-gray-700"
-                >
-                  <option value="all">All Types</option>
-                  <option value="gear">Gear</option>
-                  <option value="venue">Venue</option>
-                  <option value="talent">Talent</option>
-                </select>
-                <button
-                  onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
-                  className="sort-button flex items-center bg-gray-800 hover:bg-gray-700 text-white rounded px-2 py-1 text-sm border border-gray-700"
-                >
-                  <FaSort className="mr-1" />
-                  {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
-                </button>
-              </div>
-            </div>
-
-            {/* Entries list */}
-            {isEntriesLoading ? (
-              <div className="loading-container py-8 flex justify-center">
-                <div className="loading-spinner"></div>
-              </div>
-            ) : entries.length > 0 ? (
-              <div className="entries-grid">
-                {entries
-                  .filter(entry => filterType === 'all' || entry.offeringType === filterType)
-                  .sort((a, b) => {
-                    const dateA = new Date(a.createdAt).getTime();
-                    const dateB = new Date(b.createdAt).getTime();
-                    return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
-                  })
-                  .map(entry => (
-                    <div key={entry.id} className="entry-card">
-                      <div className="entry-header flex justify-between items-start">
-                        <div>
-                          <h3 className="entry-title mb-1">{entry.title}</h3>
-                          <span className="entry-type-badge">
-                            {entry.offeringType}
-                          </span>
-                        </div>
-                        <button
-                          className="edit-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingEntry(entry);
-                            setIsEditModalOpen(true);
-                          }}
-                          aria-label="Edit entry"
-                        >
-                          <FaEdit />
-                        </button>
-                      </div>
-                      
-                      <div className="entry-image">
-                        {entry.photos && entry.photos.length > 0 ? (
-                          <img
-                            src={entry.photos[0]}
-                            alt={entry.title}
+              
+              {/* Camps list */}
+              <div className="loobricates-grid">
+                {connectedLoobricates
+                  .filter(loobricate => loobricate.type === 'community' || loobricate.type === 'venue')
+                  .map((loobricate) => (
+                    <div
+                      key={loobricate.id}
+                      className="loobricate-card"
+                      onClick={() => handleLoobricateClick(loobricate)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          handleLoobricateClick(loobricate);
+                        }
+                      }}
+                      aria-label={`View ${loobricate.name} profile`}
+                    >
+                      <div className="loobricate-avatar mb-2">
+                        {loobricate.profilePhoto ? (
+                          <img 
+                            src={loobricate.profilePhoto} 
+                            alt={loobricate.name} 
                             loading="lazy"
                           />
                         ) : (
-                          <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
-                            <FaImage className="text-3xl text-gray-600" />
+                          <div className="loobricate-avatar-placeholder">
+                            {loobricate.name.charAt(0).toUpperCase()}
                           </div>
                         )}
                       </div>
-                      
-                      <div className="entry-details p-3">
-                        <p className="entry-description text-sm text-gray-300 line-clamp-2">
-                          {entry.description}
-                        </p>
-                        {entry.location && (
-                          <div className="entry-location mt-2">
-                            <FaMapMarkerAlt className="mr-1" />
-                            <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
-                          </div>
+                      <div className="loobricate-name">
+                        {loobricate.name}
+                        {loobricate.admins && 
+                         Array.isArray(loobricate.admins) && 
+                         user.userId && 
+                         loobricate.admins.some(adminId => adminId === user.userId) && (
+                          <span className="admin-badge">Admin</span>
                         )}
+                      </div>
+                      <div className="text-xs text-gray-400 mt-1 text-center">
+                        {loobricate.type === 'community' ? 'Community' : 'Venue'}
                       </div>
                     </div>
                   ))}
-              </div>
-            ) : (
-              <div className="empty-offerings">
-                <p className="text-gray-400">No offerings yet</p>
-                <p className="text-sm text-gray-500 mt-2">
-                  Share your skills, gear, or venues with the community!
-                </p>
-                <button 
-                  className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                  
+                {/* Add new camp button */}
+                <div 
+                  className="loobricate-card add-card"
                   onClick={() => setView('AddEntry')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      setView('AddEntry');
+                    }
+                  }}
                 >
-                  <FaPlus className="inline mr-2" /> Add Offering
+                  <div className="add-icon text-2xl mb-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                  </div>
+                  <div className="font-medium">Add Camp</div>
+                  <div className="text-xs text-gray-400 mt-1">Join or create a community</div>
+                </div>
+              </div>
+            </section>
+            
+            {/* Recent Discoveries Section */}
+            <section className="profile-section">
+              <h2 className="section-title flex items-center gap-2">
+                <span>✨</span> Recent Discoveries
+              </h2>
+              
+              {recentDiscoveries && recentDiscoveries.length > 0 ? (
+                <div className="discoveries-grid">
+                  {recentDiscoveries.map((discovery, index) => (
+                    <div key={index} className="discovery-card">
+                      <div className="discovery-title">
+                        {discovery.title || discovery.name || 'Unnamed Discovery'}
+                      </div>
+                      <div className="discovery-type text-xs text-gray-400 mb-2">
+                        {discovery.type || 'Location'}
+                      </div>
+                      <div className="discovery-description text-sm text-gray-300">
+                        {discovery.description || 'No description available'}
+                      </div>
+                      <div className="discovery-date text-xs text-gray-500 mt-2">
+                        Discovered: {new Date(discovery.discoveredAt || discovery.createdAt || Date.now()).toLocaleDateString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-discoveries">
+                  <p className="text-gray-400">No discoveries yet</p>
+                  <p className="text-sm text-gray-500 mt-2">
+                    Explore to discover amazing communities, art, and events!
+                  </p>
+                  <button 
+                    className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                    onClick={() => setView('Map')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg> 
+                    Explore Map
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+          
+          {/* Column 2: Sidebar Panels (1 column on desktop, shown first on mobile) */}
+          <div className="space-y-6 order-1 md:order-2">
+            {/* Combined Memory, Companions & Integrations Section */}
+            <section className="memory-companions-section profile-section">
+              <h2 className="section-title flex items-center gap-2">
+                <span>🧠</span> Memory & Companions
+              </h2>
+              
+              {/* Memory Bank Access */}
+              <div className="mb-5">
+                <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
+                  <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
+                  
+                  <div className="buttons-container flex flex-col sm:flex-row gap-2 mt-3">
+                    <button 
+                      className="daily-dump-button flex-1 px-3 py-2 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-sm font-medium transition-colors"
+                      onClick={() => setShowDailyDumpModal(true)}
+                      disabled={isLoading}
+                    >
+                      Unload Your Mind
+                    </button>
+                    <button 
+                      className="daily-quest-button flex-1 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => setShowDailyQuestModal(true)}
+                      disabled={isLoading || hasDumpedToday}
+                    >
+                      Daily Quest {hasDumpedToday ? '(✓)' : ''}
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="memory-stats grid grid-cols-2 gap-3 mb-5">
+                  <div className="stat-card p-3 bg-gray-800/30 rounded-lg text-center">
+                    <div className="stat-value text-xl font-bold text-gray-200">
+                      {entries.length}
+                    </div>
+                    <div className="stat-label text-xs text-gray-400">
+                      Memories Stored
+                    </div>
+                  </div>
+                  <div className="stat-card p-3 bg-gray-800/30 rounded-lg text-center">
+                    <div className="stat-value text-xl font-bold text-gray-200">
+                      {recentDiscoveries.length}
+                    </div>
+                    <div className="stat-label text-xs text-gray-400">
+                      Recent Discoveries
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Companions Section */}
+              <div className="border-t border-gray-800 pt-5 mb-5">
+                <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
+                  <span>👤</span> Companions
+                </h3>
+                
+                <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
+                  <p className="text-gray-300 mb-2">Your companions can access your shared memories and help guide your journey.</p>
+                  <p className="text-xs text-gray-400">
+                    Companions can assist with discovery, memory organization, and more.
+                  </p>
+                </div>
+                
+                <button 
+                  onClick={() => setShowCompanionManager(true)}
+                  className="w-full text-center py-2 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
+                >
+                  Manage Companions
                 </button>
               </div>
-            )}
-          </section>
+              
+              {/* Omi Integration Section */}
+              <div className="border-t border-gray-800 pt-5">
+                <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
+                  <span>🎙️</span> Omi Integration
+                </h3>
+                
+                <div className="bg-gray-800/50 p-3 rounded-lg mb-3">
+                  <p className="text-sm text-gray-300 mb-2">
+                    Connect Omi to enhance your Memory Bank with:
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-gray-300">
+                    <li>Create permanent memories in your Omi account</li>
+                    <li>Send real-time updates to your Omi device</li>
+                    <li>Sync important information between platforms</li>
+                  </ul>
+                </div>
+                
+                <div className="space-y-3">
+                  <button 
+                    onClick={() => setShowOmiUpdateModal(true)}
+                    className="w-full py-2 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 bg-pink-700 hover:bg-pink-600 text-white transition-colors"
+                  >
+                    <span>🔄</span> Send Update or Create Memory
+                  </button>
+                  
+                  <a 
+                    href="https://docs.omi.me/docs/developer/apps/Introduction"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-center w-full py-2 px-4 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
+                  >
+                    Learn About Omi Integration
+                  </a>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
         
-        {/* Column 2: Memory Access & Integrations */}
-        <div className="mt-6 md:mt-0">
-          {/* Memory Bank Access */}
-          <section className="memory-bank-section profile-section mb-6">
+        {/* User Entries / Offerings Section - Full Width at Bottom */}
+        <section className="profile-section mt-6">
+          <div className="section-header flex justify-between items-center mb-4">
             <h2 className="section-title flex items-center gap-2">
-              <span>🧠</span> Memory Access
+              <span>🔄</span> My Offerings
             </h2>
-            
-            <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
-              <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
-              
-              <div className="buttons-container" style={{ marginTop: '0.5rem' }}>
-                <button 
-                  className="daily-dump-button"
-                  onClick={() => setShowDailyDumpModal(true)}
-                  disabled={isLoading}
-                >
-                  Unload Your Mind
-                </button>
-                <button 
-                  className="daily-quest-button"
-                  onClick={() => setShowDailyQuestModal(true)}
-                  disabled={isLoading || hasDumpedToday}
-                >
-                  Daily Quest {hasDumpedToday ? '(Completed)' : ''}
-                </button>
-              </div>
-              
-              <p className="text-xs text-gray-400 mt-3">
-                Your Memory Bank contains your personal thoughts, discoveries, and shared pod memories.
-              </p>
-            </div>
-            
-            <div className="memory-stats grid grid-cols-2 gap-3">
-              <div className="stat-card">
-                <div className="stat-value text-xl font-bold text-gray-200">
-                  {entries.length}
-                </div>
-                <div className="stat-label text-xs text-gray-400">
-                  Memories Stored
-                </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value text-xl font-bold text-gray-200">
-                  {recentDiscoveries.length}
-                </div>
-                <div className="stat-label text-xs text-gray-400">
-                  Recent Discoveries
-                </div>
-              </div>
-            </div>
-          </section>
-          
-          {/* Companion Information Section */}
-          <section className="companions-section profile-section mb-6">
-            <h2 className="section-title flex items-center gap-2">
-              <span>👤</span> Companions
-            </h2>
-            
-            <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
-              <p className="text-gray-300 mb-2">Your companions can access your shared memories and help guide your journey.</p>
-              <p className="text-xs text-gray-400">
-                Companions can assist with discovery, memory organization, and more.
-              </p>
-            </div>
-            
-            <button 
-              onClick={() => setView('Profile')}
-              className="w-full text-center py-2 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
-            >
-              Manage Companions
-            </button>
-          </section>
-          
-          {/* Omi Integration Section - Compact Version */}
-          <section className="omi-integration-section profile-section">
-            <div className="flex justify-between items-center mb-2">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <span>🎙️</span> Omi Integration
-              </h2>
-              <button 
-                className="text-gray-300 hover:text-gray-100 text-xs"
-                onClick={() => setShowDiscoveryHint(!showDiscoveryHint)}
+            <div className="entry-controls flex gap-2">
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="filter-select bg-gray-800 text-white rounded px-2 py-1 text-sm border border-gray-700"
               >
-                {showDiscoveryHint ? 'Hide' : 'How to connect'}
+                <option value="all">All Types</option>
+                <option value="gear">Gear</option>
+                <option value="venue">Venue</option>
+                <option value="talent">Talent</option>
+              </select>
+              <button
+                onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
+                className="sort-button flex items-center bg-gray-800 hover:bg-gray-700 text-white rounded px-2 py-1 text-sm border border-gray-700"
+              >
+                <FaSort className="mr-1" />
+                {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
               </button>
             </div>
-            
-            {showDiscoveryHint && (
-              <div className="bg-gray-800/50 p-3 rounded-lg mb-3 text-xs">
-                <ol className="list-decimal pl-4 space-y-1 text-gray-300">
-                  <li>Open Omi app → Settings → Integrations</li>
-                  <li>Select "Custom Webhook"</li>
-                  <li>Enter the webhook URL below</li>
-                </ol>
-              </div>
-            )}
-            
-            <div className="space-y-2">
-              <div className="flex">
-                <code className="flex-grow bg-gray-800/70 p-2 rounded-l text-xs font-mono overflow-x-auto whitespace-nowrap">
-                  {process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/omi-webhook` : 'https://www.loob.life/api/omi-webhook'}
-                </code>
-                <button 
-                  onClick={() => {
-                    const url = process.env.NEXT_PUBLIC_APP_URL 
-                      ? `${process.env.NEXT_PUBLIC_APP_URL}/api/omi-webhook`
-                      : 'https://www.loob.life/api/omi-webhook';
-                    
-                    navigator.clipboard.writeText(url);
-                    setErrorMessage('Webhook URL copied!');
-                    setTimeout(() => setErrorMessage(null), 2000);
-                  }}
-                  className="bg-gray-700 hover:bg-gray-600 rounded-r px-3 text-xs"
-                >
-                  Copy
-                </button>
-              </div>
-              <p className="text-xs text-gray-400">
-                Connect Omi to store pod memories in your Memory Bank.
+          </div>
+
+          {/* Entries list */}
+          {isEntriesLoading ? (
+            <div className="loading-container py-8 flex justify-center">
+              <div className="loading-spinner"></div>
+            </div>
+          ) : entries.length > 0 ? (
+            <div className="entries-grid">
+              {getFilteredAndSortedEntries().map(entry => (
+                <div key={entry.id} className="entry-card">
+                  <div className="entry-header flex justify-between items-start">
+                    <div>
+                      <h3 className="entry-title mb-1">{entry.title}</h3>
+                      <span className="entry-type-badge">
+                        {entry.offeringType}
+                      </span>
+                    </div>
+                    <button
+                      className="edit-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingEntry(entry);
+                        setIsEditModalOpen(true);
+                      }}
+                      aria-label="Edit entry"
+                    >
+                      <FaEdit />
+                    </button>
+                  </div>
+                  
+                  <div className="entry-image">
+                    {entry.photos && entry.photos.length > 0 ? (
+                      <img
+                        src={entry.photos[0]}
+                        alt={entry.title}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="entry-image-placeholder w-full h-full flex items-center justify-center">
+                        <FaImage className="text-3xl text-gray-600" />
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="entry-details p-3">
+                    <p className="entry-description text-sm text-gray-300 line-clamp-2">
+                      {entry.description}
+                    </p>
+                    {entry.location && (
+                      <div className="entry-location mt-2 flex items-center text-xs text-gray-400">
+                        <FaMapMarkerAlt className="mr-1" />
+                        <span>{typeof entry.location === 'string' ? entry.location : 'Mapped location'}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-offerings">
+              <p className="text-gray-400">No offerings yet</p>
+              <p className="text-sm text-gray-500 mt-2">
+                Share your skills, gear, or venues with the community!
               </p>
-              
               <button 
-                onClick={() => setShowOmiUpdateModal(true)}
-                disabled={!user.omiUid}
-                className={`mt-3 w-full py-2 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 ${!user.omiUid ? 'bg-gray-700/50 text-gray-400 cursor-not-allowed' : 'bg-pink-700 hover:bg-pink-600 text-white'}`}
+                className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                onClick={() => setView('AddEntry')}
               >
-                <span>📢</span> Send Update to Omi
+                <FaPlus className="inline mr-2" /> Add Offering
               </button>
             </div>
-          </section>
-        </div>
+          )}
+        </section>
       </div>
 
-      {/* Modals - Remain Unchanged */}
+      {/* Modals - Update with Companion Manager */}
       {showDailyDumpModal && (
         <DailyDump 
           onClose={() => setShowDailyDumpModal(false)} 
@@ -964,6 +953,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         <SendOmiUpdate
           isOpen={showOmiUpdateModal}
           onClose={() => setShowOmiUpdateModal(false)}
+        />
+      )}
+
+      {showCompanionManager && (
+        <CompanionManager
+          isOpen={showCompanionManager}
+          onClose={() => setShowCompanionManager(false)}
+          onSelect={handleCompanionSelect}
         />
       )}
     </div>

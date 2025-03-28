@@ -26,8 +26,9 @@
 }
 
 .profile-content-container {
-  max-width: var(--max-content-width);
+  max-width: var(--max-content-width, 1200px);
   margin: 0 auto;
+  padding: 1rem;
 }
 
 /* Header */
@@ -364,8 +365,12 @@
   margin-bottom: 1rem;
 }
 
-/* Responsive Adjustments */
+/* Media Queries for Responsive Design */
 @media (max-width: 768px) {
+  .profile-content-container {
+    padding: 0.5rem;
+  }
+  
   .buttons-container {
     flex-direction: column;
     width: 100%;
@@ -396,15 +401,51 @@
 
 @media (max-width: 480px) {
   .profile-pseudonym {
-    font-size: 1.75rem;
+    font-size: 1.5rem;
   }
   
   .loobricates-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   
+  .discoveries-grid,
+  .entries-grid {
+    grid-template-columns: 1fr;
+  }
+  
   .stat-card {
     padding: 0.75rem;
+  }
+  
+  .entry-card {
+    margin-bottom: 1rem;
+  }
+}
+
+/* Mobile-friendly enhancements */
+@media (hover: none) and (pointer: coarse) {
+  .daily-dump-button,
+  .daily-quest-button,
+  button {
+    padding: 0.75rem 1rem; /* Slightly larger touch targets */
+    min-height: 44px; /* Minimum touch target size */
+  }
+  
+  .loobricate-card,
+  .discovery-card,
+  .entry-card {
+    padding: 0.75rem;
+    box-shadow: none; /* Reduce visual noise on mobile */
+  }
+  
+  /* Improve touch targets */
+  .entry-controls {
+    gap: 0.5rem;
+  }
+  
+  .filter-select, 
+  .sort-button {
+    min-height: 44px;
   }
 }
 
@@ -550,31 +591,5 @@
   
   .buttons-container {
     padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-}
-
-/* Make buttons and interactive elements accessible on touch */
-@media (hover: none) and (pointer: coarse) {
-  .daily-dump-button,
-  .daily-quest-button,
-  .loobricate-card,
-  .entry-card,
-  .filter-select,
-  .sort-button,
-  .edit-btn {
-    min-height: 44px;
-  }
-  
-  .loobricate-card,
-  .discovery-card,
-  .entry-card {
-    /* Ensure tappable areas are large enough */
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-  }
-  
-  /* Add more space between tappable elements */
-  .entry-controls {
-    gap: 0.75rem;
   }
 }

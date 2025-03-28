@@ -267,10 +267,10 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
       // First check if the model is directly available
       if (AVAILABLE_TOGETHER_MODELS[selectedModel]) {
         togetherModel = AVAILABLE_TOGETHER_MODELS[selectedModel];
-      } else {
+        } else {
         // If not available, use Mixtral as fallback
         console.log(`Model ${selectedModel} not available, falling back to Mixtral-8x7B`);
-        togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
+          togetherModel = 'mistralai/Mixtral-8x7B-Instruct-v0.1';
       }
       
       console.log(`Using Together.ai model: ${togetherModel}`);
@@ -404,8 +404,8 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
                     controller.enqueue(new TextEncoder().encode(
                       `data: ${JSON.stringify(formattedChunk)}\n\n`
                     ));
-                  }
-                } catch (error) {
+              }
+            } catch (error) {
                   console.error('Error parsing chunk:', error);
                 }
               }
@@ -442,7 +442,7 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
                     ));
                   }
                 }
-              } catch (error) {
+      } catch (error) {
                 console.error('Error parsing final buffer:', error);
               }
             }
@@ -450,7 +450,7 @@ REMEMBER: In normal chat responses, be ultra-brief and conversational. Don't use
             // Send the final [DONE] message
             controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
             controller.close();
-          } catch (error) {
+    } catch (error) {
             console.error('Error in stream creation:', error);
             controller.error(error);
           }
@@ -517,7 +517,7 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
   }>;
 }> {
   try {
-    const reader = response.body?.getReader();
+  const reader = response.body?.getReader();
     
     if (!reader) {
       console.error('❌ No response body available');
@@ -533,10 +533,10 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
     }
 
     console.log('📥 Starting to read stream from Together.ai');
-    const decoder = new TextDecoder();
-    let buffer = '';
+  const decoder = new TextDecoder();
+  let buffer = '';
     let chunkCount = 0;
-
+  
     while (true) {
       const { done, value } = await reader.read();
       if (done) {
@@ -551,12 +551,12 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
       const chunk = decoder.decode(value, { stream: true });
       console.log(`  Raw chunk size: ${chunk.length} bytes`);
       buffer += chunk;
-
+      
       // Process complete lines
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
       console.log(`  Found ${lines.length} complete lines`);
-
+      
       for (const line of lines) {
         if (!line.trim() || !line.startsWith('data: ')) {
           console.log('  Skipping invalid line:', line.substring(0, 50) + '...');
@@ -567,15 +567,15 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
           const data = line.slice(6);
           if (data === '[DONE]') {
             console.log('  Found [DONE] marker');
-            continue;
-          }
-
+                continue;
+              }
+              
           const parsed = JSON.parse(data);
           console.log('  Parsed JSON successfully');
           
           if (!parsed.choices?.[0]?.delta?.content) {
             console.log('  No content in delta, skipping');
-            continue;
+                continue;
           }
 
           const content = parsed.choices[0].delta.content;
@@ -606,8 +606,8 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
         } catch (error) {
           console.error('❌ Error parsing stream data:', error);
           console.log('  Problematic line:', line.substring(0, 100) + '...');
-          continue;
-        }
+              continue;
+            }
       }
     }
 
@@ -640,8 +640,8 @@ async function* togetherStreamParser(response: Response): AsyncGenerator<{
             };
             yield formattedChunk;
           }
-        }
-      } catch (error) {
+            }
+          } catch (error) {
         console.error('❌ Error parsing final buffer:', error);
       }
     }
