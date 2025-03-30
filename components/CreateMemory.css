@@ -1,0 +1,293 @@
+.create-memory-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.create-memory-container {
+  background: linear-gradient(to bottom right, #1a1a1a, #2d2d2d);
+  color: white;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: createMemoryFadeIn 0.3s ease-out;
+}
+
+@keyframes createMemoryFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.create-memory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.create-memory-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  background: linear-gradient(to right, #e6b3cc, #ffccb3);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-fill-color: transparent;
+}
+
+.create-memory-header-buttons {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.create-memory-btn-secondary {
+  padding: 0.5rem 1rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.create-memory-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.create-memory-btn-primary {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(to right, #e6b3cc, #ffccb3);
+  color: #333;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.create-memory-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(to right, #e6b3cc, #ffccb3);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(230, 179, 204, 0.3);
+}
+
+.create-memory-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.create-memory-close-button {
+  font-size: 1.5rem;
+  color: rgba(255, 255, 255, 0.6);
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+}
+
+.create-memory-close-button:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.create-memory-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.create-memory-audio-section {
+  margin: 1rem 0;
+}
+
+.create-memory-audio-controls-wrapper {
+  display: flex;
+  justify-content: center;
+}
+
+.create-memory-audio-recorder-button {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: linear-gradient(to right, rgba(230, 179, 204, 0.2), rgba(255, 204, 179, 0.2));
+  border: none;
+  border-radius: 25px;
+  color: white;
+  cursor: pointer;
+  min-width: 200px;
+  transition: all 0.2s ease-in-out;
+  font-size: 0.95rem;
+}
+
+@media (hover: hover) {
+  .create-memory-audio-recorder-button:hover {
+    background: linear-gradient(to right, rgba(230, 179, 204, 0.3), rgba(255, 204, 179, 0.3));
+    transform: translateY(-2px);
+  }
+}
+
+.create-memory-audio-recorder-button:active {
+  background: linear-gradient(to right, rgba(230, 179, 204, 0.4), rgba(255, 204, 179, 0.4));
+  transform: translateY(1px);
+}
+
+.create-memory-audio-button-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.create-memory-form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1.5rem;
+}
+
+.create-memory-textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: white;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 0.5rem;
+  resize: vertical;
+  transition: all 0.2s ease;
+}
+
+.create-memory-textarea:focus {
+  outline: none;
+  border-color: rgba(230, 179, 204, 0.5);
+  box-shadow: 0 0 0 2px rgba(230, 179, 204, 0.25);
+}
+
+.create-memory-character-count {
+  text-align: right;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.create-memory-button-container {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.create-memory-error-message {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: rgb(252, 165, 165);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.create-memory-success-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  text-align: center;
+  flex: 1;
+}
+
+.create-memory-success-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(to right, #e6b3cc, #ffccb3);
+  color: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.create-memory-success-message {
+  font-size: 1.2rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: white;
+  font-weight: 500;
+}
+
+/* Mobile-specific styles */
+@media (max-width: 767px) {
+  .create-memory-container {
+    width: 95%;
+    max-height: 85vh;
+    border-radius: 12px;
+  }
+  
+  .create-memory-header {
+    padding: 1rem;
+  }
+  
+  .create-memory-header-buttons {
+    gap: 8px;
+  }
+  
+  .create-memory-close-button {
+    width: 36px;
+    height: 36px;
+  }
+  
+  .create-memory-audio-recorder-button {
+    width: 100%;
+    min-width: unset;
+    padding: 14px 20px;
+  }
+  
+  .create-memory-textarea {
+    min-height: 120px;
+  }
+  
+  .create-memory-button-container {
+    flex-direction: column-reverse;
+  }
+  
+  .create-memory-btn-primary,
+  .create-memory-btn-secondary {
+    width: 100%;
+    padding: 0.75rem;
+  }
+} 

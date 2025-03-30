@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astraDB';
 
-// Default user ID for universal pod memories
+// Default user ID for universal Omi memories
 const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";
 
 export async function GET(req: Request) {
@@ -50,55 +50,101 @@ export async function GET(req: Request) {
     const messagesCollection = await astraDb.collection("messages");
     
     // Build the query based on parameters
-    const query: any = {};
-    
-    // Base query to fetch both user-specific memories AND universal pod memories
-    query.$or = [
-      // The user's own memories
-      { userId },
-      // Universal pod memories (from Omi)
-      { 
-        userId: DEFAULT_USER_ID,
-        "metadata.universalPodMemory": true
-      }
-    ];
-    
-    // Initial $and array for additional filters
-    const andConditions = [];
-    
-    // Include memories from all allowed types
-    andConditions.push({
+    // More robust query structure to capture all memory types
+    const query: any = {
       $or: [
-        { type: "daily_dump" },
-        { type: "omi_memory" },
-        // Handle legacy documents that might not have a type field
-        { $and: [{ content: { $exists: true } }, { type: { $exists: false } }] }
+        // User's own memories
+        { userId: userId },
+        
+        // Universal Omi memories
+        { 
+          userId: DEFAULT_USER_ID,
+          "metadata.universalOmiMemory": true
+        },
+        
+        // Legacy format support - sessionId was used instead of userId in older records
+        {
+          sessionId: userId,
+          userId: { $exists: false }
+        }
       ]
-    });
+    };
     
-    // Filter by source if specified
-    if (source) {
-      andConditions.push({ "metadata.source": source });
-    }
-    
-    // Add the $and conditions if we have any
-    if (andConditions.length > 0) {
-      query.$and = andConditions;
+    // Add type filters to include all memory sources
+    if (!source) {
+      // If no specific source requested, include all valid memory types
+      query.$and = [
+        {
+          $or: [
+            // Explicit type fields
+            { type: "daily_dump" },
+            { type: "omi_memory" },
+            { type: "memory" },
+            { type: "loob" },
+            
+            // Legacy format with source in metadata
+            { "metadata.source": "daily_dump" },
+            { "metadata.source": "omi" },
+            { "metadata.source": "memory" },
+            { "metadata.source": "loob" },
+            
+            // Legacy records without type
+            { 
+              $and: [
+                { content: { $exists: true } },
+                { 
+                  $or: [
+                    { type: { $exists: false } },
+                    { type: null }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ];
+    } else {
+      // If specific source requested, filter by that source
+      if (source === 'loob') {
+        // For loob source, include both 'loob', 'memory', and 'daily_dump' as they're all the same concept
+        query.$and = [
+          {
+            $or: [
+              { type: "daily_dump" },
+              { type: "memory" },
+              { type: "loob" },
+              { "metadata.source": "daily_dump" },
+              { "metadata.source": "memory" },
+              { "metadata.source": "loob" }
+            ]
+          }
+        ];
+      } else {
+        // For other sources (like 'omi'), use the standard filter
+        query.$and = [
+          {
+            $or: [
+              { type: source },
+              { "metadata.source": source }
+            ]
+          }
+        ];
+      }
     }
     
     console.log('Memory query:', JSON.stringify(query, null, 2));
 
-    // Update how we query the database
-    // Instead of chaining .limit() which seems to not be supported anymore
+    // Query the database with appropriate options
+    // AstraDB JSON API can only return at most 20 documents with sort
     const findOptions = {
-      limit: limit
+      limit: Math.min(limit, 20), // Ensure limit is at most 20 when using sort
     };
 
     try {
       // Use find with options instead of chaining
       const cursor = messagesCollection.find(query, findOptions);
       
-      // Get all documents and sort in memory
+      // Get all documents
       const memories = await cursor.toArray();
       
       if (!memories || !Array.isArray(memories)) {
@@ -107,6 +153,22 @@ export async function GET(req: Request) {
           { error: 'Invalid response from database' },
           { status: 500 }
         );
+      }
+      
+      // If we need more documents, fetch them without sorting and merge
+      if (limit > 20) {
+        try {
+          // Additional fetch without sort to get more records
+          const moreDocsCursor = messagesCollection.find(query, { limit: limit - 20 });
+          const moreDocs = await moreDocsCursor.toArray();
+          
+          if (Array.isArray(moreDocs) && moreDocs.length > 0) {
+            memories.push(...moreDocs);
+          }
+        } catch (additionalFetchError) {
+          console.warn('Warning: Failed to fetch additional memories:', additionalFetchError);
+          // Continue with what we have rather than failing completely
+        }
       }
       
       console.log(`Found ${memories.length} memories for user ${userId}`);
@@ -125,26 +187,42 @@ export async function GET(req: Request) {
       
       console.log(`Filtered to ${uniqueMemories.length} unique memories after removing duplicates`);
       
-      // Sort by date after removing duplicates
+      // Sort by date after removing duplicates (manual sort since DB sort is limited)
       const sortedMemories = uniqueMemories.sort((a, b) => {
-        const dateA = new Date(a.createdAt).getTime();
-        const dateB = new Date(b.createdAt).getTime();
+        const dateA = new Date(a.createdAt || a.timestamp || Date.now()).getTime();
+        const dateB = new Date(b.createdAt || b.timestamp || Date.now()).getTime();
         return dateB - dateA; // Sort in descending order
       });
 
-      // Format the memories for display
-      const formattedMemories = sortedMemories.map(memory => ({
-        id: memory._id,
-        content: memory.content,
-        createdAt: memory.createdAt,
-        pseudonym: memory.pseudonym || 'User',
-        analysis: memory.analysis || {},
-        metadata: memory.metadata || {
-          source: memory.type || 'daily_dump',
-          version: '1.0',
-          hasEmbedding: !!memory.$vector
+      // Format the memories for display with better handling of legacy formats
+      const formattedMemories = sortedMemories.map(memory => {
+        // Extract source from either type or metadata.source
+        let source = memory.type || (memory.metadata?.source) || 'unknown';
+        
+        // Normalize the source to either 'loob' or 'omi'
+        if (source === 'daily_dump' || source === 'memory' || source === 'loob') {
+          source = 'loob';
+        } else if (source === 'omi_memory' || source === 'omi') {
+          source = 'omi';
         }
-      }));
+        
+        return {
+          id: memory._id,
+          content: memory.content,
+          createdAt: memory.createdAt || memory.timestamp || new Date().toISOString(),
+          pseudonym: memory.pseudonym || 'User',
+          analysis: memory.analysis || {},
+          metadata: {
+            ...(memory.metadata || {}),
+            source: source,
+            version: memory.metadata?.version || '1.0',
+            hasEmbedding: !!memory.$vector,
+            formatVersion: memory.metadata?.formatVersion || 'v1',
+            hasSpeakers: memory.metadata?.hasSpeakers || false,
+            originalData: memory.metadata?.originalData || {}
+          }
+        };
+      });
 
       return NextResponse.json(formattedMemories);
     } catch (dbError) {

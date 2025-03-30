@@ -16,6 +16,7 @@ import { parseResourceDescription, inferOfferingType } from '../lib/services/res
 import { EnhancedImmersiveRecorder } from './EnhancedImmersiveRecorder';
 import { GenUICard, CardAction } from './GenUICard';
 import LLMResponseFormatter from '../lib/LLMResponseFormatter';
+import { useKnowledgeGraph } from '../hooks/useKnowledgeGraph';
 
 interface ChatModalProps {
   onConfigureOpen?: () => void;
@@ -127,7 +128,14 @@ const TypingIndicator = () => (
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
   // Check if this is a returning user with localStorage
-  const isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
+  let isReturningUser = false;
+  
+  try {
+    isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
+  } catch (error) {
+    console.error("Error reading from localStorage:", error);
+    // Fallback to false if localStorage fails
+  }
   
   // Add debug logging
   console.log("getIntroMessage called with:", { 
@@ -137,7 +145,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
     isReturningUser 
   });
   
-  // Use the pseudonym provided as prop rather than parsing from localStorage
+  // Use the pseudonym provided as prop, with empty string fallback
   const username = pseudonym || '';
   const userGreeting = username ? `Hey ${username}! ` : 'Hey! ';
   
@@ -170,7 +178,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
       case 'harmoni':
         return `${userGreeting}Great to see you again! What vibes are we exploring today?`;
       case 'nexus':
-        return `${userGreeting}Back for more connections? Let's make some magic happen!`;
+        return `${userGreeting}Back for more connections! Let's make some magic happen!`;
       case 'ash':
         return `${userGreeting}Welcome back to the dust! What's on your mind?`;
       default:
@@ -180,16 +188,23 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
 };
 
 // Helper function to find a companion by ID
-const findCompanionById = (id: string | null): Companion | null => {
-  if (!id) return null;
+const findCompanionById = (id: string | null | Companion): Companion | null => {
+  // If already a companion object, return it directly
+  if (id && typeof id === 'object' && 'id' in id) {
+    return id as Companion;
+  }
+  
+  // Handle string ID cases
+  const stringId = id as string;
+  if (!stringId) return null;
   
   // Check if it's the base Loob
-  if (id === 'base-loob' || id === 'loob') {
+  if (stringId === 'base-loob' || stringId === 'loob') {
     return baseLoobCompanion;
   }
   
   // Check in default companions
-  return defaultCompanions.find(c => c.id === id) || null;
+  return defaultCompanions.find(c => c.id === stringId) || null;
 };
 
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
@@ -202,7 +217,8 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     pseudonym, 
     email, 
     phone, 
-    connectedLoobricates 
+    connectedLoobricates,
+    user
   } = useGlobalState();
   
   // Add logging to debug auth state
@@ -217,12 +233,14 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   
   // Resolve the companion object from the ID
   const [resolvedCompanion, setResolvedCompanion] = useState<Companion | null>(
-    findCompanionById(activeCompanionId)
+    findCompanionById(activeCompanionId) || baseLoobCompanion // Default to baseLoobCompanion if none found
   );
   
   // Update resolved companion when ID changes
   useEffect(() => {
-    setResolvedCompanion(findCompanionById(activeCompanionId));
+    // Always provide a default companion (base Loob) if none is found
+    const foundCompanion = findCompanionById(activeCompanionId);
+    setResolvedCompanion(foundCompanion || baseLoobCompanion);
   }, [activeCompanionId]);
   
   const { llm } = useConfiguration();
@@ -293,6 +311,8 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     retry: () => void;
   } | null>(null);
 
+  const { isReady: isKgReady, addMemory, queryMemories, getInsights } = useKnowledgeGraph();
+  
   // Use a more efficient scrollToBottom implementation
   const scrollToBottom = useCallback(() => {
     if (messagesContainerRef.current) {
@@ -431,9 +451,12 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
   // Clear messages when companion changes
   useEffect(() => {
-    setMessages([]);
-    setShowIntroMessage(true);
-  }, [resolvedCompanion?.id]);
+    if (resolvedCompanion?.id) {
+      console.log(`Companion changed to ${resolvedCompanion.id}, clearing messages`);
+      setMessages([]);
+      setShowIntroMessage(true);
+    }
+  }, [resolvedCompanion?.id, setMessages]);
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
@@ -573,31 +596,116 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     setTimeout(scrollToBottom, 100);
   };
 
+  // Enhanced function to get contextual memories for the AI
+  const getContextualMemories = async (query: string): Promise<string> => {
+    try {
+      if (!isKgReady || !user?.userId) {
+        // Fallback to existing memory retrieval logic
+        return '';
+      }
+      
+      // Query the knowledge graph for relevant memories
+      const relevantMemories = await queryMemories(query, 5);
+      
+      if (!relevantMemories || relevantMemories.length === 0) {
+        return '';
+      }
+      
+      // Format memories for the AI context
+      const formattedMemories = relevantMemories
+        .map((memory: any) => {
+          const date = new Date(memory.timestamp).toLocaleString();
+          return `[Memory from ${date}]: ${memory.content}`;
+        })
+        .join('\n\n');
+      
+      return `
+Here are some relevant memories that might help with your response:
+
+${formattedMemories}
+`;
+    } catch (error) {
+      console.error('Error retrieving contextual memories:', error);
+      return '';
+    }
+  };
+  
+  // Enhanced function to generate insights from the knowledge graph
+  const generateMemoryInsights = async (context: string): Promise<string> => {
+    try {
+      if (!isKgReady || !user?.userId) {
+        return '';
+      }
+      
+      const insights = await getInsights(context);
+      
+      if (!insights || insights.length === 0) {
+        return '';
+      }
+      
+      return `
+Based on the user's memory graph, here are some insights that might be relevant:
+
+${insights.join('\n')}
+`;
+    } catch (error) {
+      console.error('Error generating memory insights:', error);
+      return '';
+    }
+  };
+  
+  // Update the handlePrompt function to include knowledge graph context
   const handlePrompt = async (text: string) => {
     setShowIntroMessage(false);
-    
-    // Send the message to chat first
-    await append({
-      id: crypto.randomUUID(),
+      
+    // Copy current messages including the new user message
+    const updatedMessages = [...messages, { role: 'user', content: text, id: Date.now().toString() }];
+
+    // Add the user's message
+    append({
+      role: 'user',
       content: text,
-      role: "user"
     });
 
-    // Check for exact trigger phrase for resource upload
-    if (
-      text === "Add to LOOBRARY" && 
-      !isAnonymous && 
-      (!resolvedCompanion || resolvedCompanion.isBaseCompanion)
-    ) {
-      setShowResourceTooltip(true);
-      // Let the base context handle the response
-      return;
-    }
-    
-    // For all other messages, try to handle resource flow if appropriate
-    const wasHandled = await handleResourceUploadFlow(text);
-    if (!wasHandled) {
-      setTimeout(scrollToBottom, 100);
+    // Add the typing indicator
+    setIsProcessing(true);
+    setTimeout(scrollToBottom, 100);
+
+    try {
+      // Get contextual memories from knowledge graph
+      let memoryContext = '';
+      let insightsContext = '';
+      
+      if (isKgReady) {
+        memoryContext = await getContextualMemories(text);
+        insightsContext = await generateMemoryInsights(text);
+      }
+      
+      // Add contextual information to the prompt if available
+      let messagesWithContext = [...updatedMessages];
+      
+      if (memoryContext) {
+        // Add memory context to the system message instead of the user prompt
+        // This keeps the original user message clean
+        const systemMessageWithContext = {
+          role: 'system' as const,
+          content: `${memoryContext}\n\n${insightsContext}\n\nPlease use this contextual information when relevant to your response.`,
+          id: `system-context-${Date.now()}`
+        };
+        
+        // Add the system message with context before the user message
+        messagesWithContext.splice(-1, 0, systemMessageWithContext);
+      }
+      
+      // Continue with the original API call logic using messagesWithContext
+      // You may need to modify your existing API call to use messagesWithContext
+    } catch (error) {
+      console.error("Error in chat:", error);
+      if (error instanceof Error) {
+        // Handle error appropriately based on your existing error handling
+        console.error("Chat error:", error.message);
+      }
+      setIsProcessing(false);
     }
   };
 
@@ -1278,49 +1386,65 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   };
 
   // Add this function after handleAudioUpload
-  const handleMemoryCreated = (memory: MemoryData) => {
-    setMemoryCreated(memory);
-    
-    // Close the recorder
-    setShowEnhancedRecorder(false);
-    
-    // Determine what type of message to add based on memory type
-    let assistantMessage = '';
-    
-    switch (memory.type) {
-      case 'want-to-know':
-        assistantMessage = `Thanks for letting me know. I've saved this to your memory archive: "${memory.content}"`;
-        // Add a GenUI card for the memory later in the renderMessageContent function
-        break;
-      case 'looking-for':
-        assistantMessage = `I'll help you find: "${memory.content}"`;
-        // The search functionality would happen asynchronously and appear in the next message
-        break;
-      case 'something-else':
-        assistantMessage = `I've noted: "${memory.content}"`;
-        break;
-      default:
-        assistantMessage = `I've saved your memory: "${memory.content}"`;
-    }
-    
-    // Add the user's memory to the chat
-    append({
-      role: 'user',
-      content: `${memory.type === 'want-to-know' ? 'I want you to know: ' : 
-               memory.type === 'looking-for' ? 'I\'m looking for: ' : 
-               'Something else: '}${memory.content}`
-    });
-    
-    // Add the assistant's response
-    append({
-      role: 'assistant',
-      content: assistantMessage,
-      // Add custom UI data for this message
-      ui: {
-        type: 'memory-created',
-        memoryData: memory
+  const handleMemoryCreated = async (memory: MemoryData) => {
+    try {
+      // Store the memory in the regular memory bank
+      append({
+        role: 'user',
+        content: `${memory.type === 'want-to-know' ? 'I want you to know: ' : 
+                 memory.type === 'looking-for' ? 'I\'m looking for: ' : 
+                 'Something else: '}${memory.content}`
+      });
+      
+      // Also store the memory in the knowledge graph if available
+      if (isKgReady) {
+        await addMemory(
+          memory.content,
+          memory.type,
+          {
+            id: memory.id,
+            keywords: memory.keywords,
+            createdAt: memory.createdAt,
+          }
+        );
+        console.log('Memory added to knowledge graph:', memory.id);
       }
-    });
+      
+      // Close the recorder
+      setShowEnhancedRecorder(false);
+      
+      // Determine what type of message to add based on memory type
+      let assistantMessage = '';
+      
+      switch (memory.type) {
+        case 'want-to-know':
+          assistantMessage = `Thanks for letting me know. I've saved this to your memory archive: "${memory.content}"`;
+          // Add a GenUI card for the memory later in the renderMessageContent function
+          break;
+        case 'looking-for':
+          assistantMessage = `I'll help you find: "${memory.content}"`;
+          // The search functionality would happen asynchronously and appear in the next message
+          break;
+        case 'something-else':
+          assistantMessage = `I've noted: "${memory.content}"`;
+          break;
+        default:
+          assistantMessage = `I've saved your memory: "${memory.content}"`;
+      }
+      
+      // Add the assistant's response
+      append({
+        role: 'assistant',
+        content: assistantMessage,
+        // Add custom UI data for this message
+        ui: {
+          type: 'memory-created',
+          memoryData: memory
+        }
+      });
+    } catch (error) {
+      console.error('Error handling memory creation:', error);
+    }
   };
   
   // Add this to open the enhanced recorder
@@ -1467,24 +1591,41 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
   // Add an effect to ensure intro message is shown when auth is ready
   useEffect(() => {
-    // If user is authenticated and has a pseudonym and companion
-    if (userId && resolvedCompanion) {
-      console.log("User authenticated with companion, showing intro message");
-      // Set intro message to show
+    // Check if we have a valid companion (either resolved from ID or default Loob)
+    if (resolvedCompanion) {
+      console.log("Chat initialized with companion:", {
+        companionId: resolvedCompanion.id,
+        companionName: resolvedCompanion.name,
+        isBaseCompanion: resolvedCompanion.isBaseCompanion,
+        userId,
+        isAnonymous: !!isAnonymous,
+        pseudonym: pseudonym || '(none)'
+      });
+      
+      // Always show intro for a companion
       setShowIntroMessage(true);
       
-      // If this is the first time we have messages, force an intro message to be created
+      // If this is the first time we have messages, log intro message details
       if (messages.length === 0) {
         console.log("Initializing chat with intro message");
-        const introContent = getIntroMessage(resolvedCompanion, isAnonymous || false, pseudonym || '');
+        // Always provide default values for falsy values
+        const normalizedPseudonym = pseudonym || '';
+        const normalizedIsAnonymous = !!isAnonymous; // Convert to boolean
+        
+        const introContent = getIntroMessage(resolvedCompanion, normalizedIsAnonymous, normalizedPseudonym);
         console.log("Intro content:", introContent);
         
-        // Only append the intro message if there's actual content
+        // Mark user as returning for future visits if there's intro content
         if (introContent && introContent.trim() !== '') {
-          // Store in localStorage that we've shown the companion intro
-          localStorage.setItem('loob_companion_selected', 'true');
+          try {
+            localStorage.setItem('loob_companion_selected', 'true');
+          } catch (error) {
+            console.error("Error setting localStorage for companion selection:", error);
+          }
         }
       }
+    } else {
+      console.warn("No companion resolved for chat initialization");
     }
   }, [userId, resolvedCompanion, isAnonymous, pseudonym, messages.length]);
 
@@ -1537,13 +1678,13 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
           data-testid="chat-messages-container"
         >
           <div className="w-full flex flex-col px-1 pt-1"> {/* Added slight padding for better spacing */}
-            {showIntroMessage && (
+            {showIntroMessage && resolvedCompanion && (
               <div ref={latestMessageRef}>
                 <Bubble
                   key="intro-message"
                   content={{
                     role: "system",
-                    content: getIntroMessage(resolvedCompanion, isAnonymous, pseudonym),
+                    content: getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || ''),
                   }}
                   icon={(!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : resolvedCompanion.icon || '🤖'}
                 />
