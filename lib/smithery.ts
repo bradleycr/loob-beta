@@ -24,9 +24,9 @@ try {
   };
 }
 
-// Smithery.ai API endpoints - use knowledge-specific API domain
+// Smithery.ai API endpoints with correct structure
 const SMITHERY_REGISTRY_API = 'https://registry.smithery.ai';
-const SMITHERY_SERVER_API = 'https://api.knowledge.smithery.ai';
+const SMITHERY_SERVER_API = 'https://server.smithery.ai';
 
 /**
  * Client for interacting with Smithery.ai Knowledge Graph API
@@ -72,9 +72,9 @@ export class SmitheryKnowledgeGraph {
         return;
       }
       
-      // Create transport with error handling
+      // Create transport with error handling - using the correct path structure
       const transport = createTransport(
-        "https://api.knowledge.smithery.ai", 
+        "https://server.smithery.ai/@jlia0/servers", 
         { "memoryFilePath": `memory_${this.userId}.json` }, 
         this.apiKey
       );
@@ -174,10 +174,10 @@ export class SmitheryKnowledgeGraph {
           return { success: false, error: 'Failed to add memory through proxy' };
         }
       } else {
-        // Direct API call when we have an API key
+        // Direct API call when we have an API key - using correct path structure
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/memories`, 
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/memories`, 
             memoryData,
             {
               headers: {
@@ -248,10 +248,10 @@ export class SmitheryKnowledgeGraph {
           return [];
         }
       } else {
-        // Direct API call when we have an API key
+        // Direct API call when we have an API key - using correct path structure
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/query`,
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/query`,
             {
               userId: this.userId,
               query,
@@ -320,10 +320,10 @@ export class SmitheryKnowledgeGraph {
           return { nodes: [], links: [] };
         }
       } else {
-        // Direct API call when we have an API key
+        // Direct API call when we have an API key - using correct path structure
         try {
           const response = await axios.get(
-            `${SMITHERY_SERVER_API}/connections/${memoryId}`,
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
             {
               headers: {
                 'Authorization': `Bearer ${this.apiKey}`
@@ -394,10 +394,10 @@ export class SmitheryKnowledgeGraph {
           return { insights: '' };
         }
       } else {
-        // Direct API call when we have an API key
+        // Direct API call when we have an API key - using correct path structure
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/insights`,
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/insights`,
             insightsData,
             {
               headers: {

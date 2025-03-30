@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
 
-const SMITHERY_SERVER_API = 'https://api.knowledge.smithery.ai';
+const SMITHERY_SERVER_API = 'https://server.smithery.ai';
 const SMITHERY_API_KEY = process.env.SMITHERY_API_KEY;
 
 /**
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     // Make request to Smithery API
     try {
       const response = await axios.post(
-        `${SMITHERY_SERVER_API}/query`,
+        `${SMITHERY_SERVER_API}/@jlia0/servers/api/query`,
         body,
         {
           headers: {

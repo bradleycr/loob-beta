@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
 
-const SMITHERY_SERVER_API = 'https://api.knowledge.smithery.ai';
+const SMITHERY_SERVER_API = 'https://server.smithery.ai';
 const SMITHERY_API_KEY = process.env.SMITHERY_API_KEY;
 
 /**
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     // Make request to Smithery API
     try {
       const response = await axios.get(
-        `${SMITHERY_SERVER_API}/connections/${memoryId}`,
+        `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
         {
           headers: {
             'Authorization': `Bearer ${SMITHERY_API_KEY}`,
