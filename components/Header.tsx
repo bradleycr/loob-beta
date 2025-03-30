@@ -34,6 +34,9 @@ export const Header: React.FC<HeaderProps> = ({
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
   
+  // Add state to track the last main navigation selection (Chat or Map)
+  const [lastMainView, setLastMainView] = useState<"Chat" | "Map">("Chat");
+  
   // Update the selected LLM when settings are opened
   useEffect(() => {
     if (isSettingsOpen && typeof window !== 'undefined') {
@@ -58,6 +61,19 @@ export const Header: React.FC<HeaderProps> = ({
       }
     };
   }, []);
+  
+  // Update lastMainView only when Chat or Map is explicitly selected
+  useEffect(() => {
+    if (activeView === "Chat" || activeView === "Map") {
+      setLastMainView(activeView);
+    }
+  }, [activeView]);
+  
+  // Custom handler for main navigation views to update the lastMainView
+  const handleMainViewToggle = (view: "Chat" | "Map") => {
+    setLastMainView(view);
+    toggleView(view);
+  };
   
   return (
     <>
@@ -103,16 +119,14 @@ export const Header: React.FC<HeaderProps> = ({
         <div className={`slider-container ${isMobile ? 'mobile-slider-container' : ''}`}>
           <div
             className={`slider-pill ${
-              activeView === "Chat" || activeView === "LoobricateProfile" 
-                ? "active-chat" 
-                : "active-discover"
+              lastMainView === "Chat" ? "active-chat" : "active-discover"
             }`}
           ></div>
           <button
             className={`slider-button ${
               activeView === "Chat" ? "active" : ""
             }`}
-            onClick={() => toggleView("Chat")}
+            onClick={() => handleMainViewToggle("Chat")}
           >
             <Image 
               src="/favicon.ico"
@@ -128,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
             className={`slider-button ${
               activeView === "Map" || activeView === "LoobricateProfile" ? "active" : ""
             }`}
-            onClick={() => toggleView("Map")}
+            onClick={() => handleMainViewToggle("Map")}
           >
             {!isMobile && <span className="mr-1">Explore</span>}
             <MapIcon className="h-6 w-6 ml-1" />
