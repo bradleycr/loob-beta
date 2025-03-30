@@ -24,9 +24,9 @@ try {
   };
 }
 
-// Smithery.ai API endpoints
+// Smithery.ai API endpoints - use knowledge-specific API domain
 const SMITHERY_REGISTRY_API = 'https://registry.smithery.ai';
-const SMITHERY_SERVER_API = 'https://server.smithery.ai';
+const SMITHERY_SERVER_API = 'https://api.knowledge.smithery.ai';
 
 /**
  * Client for interacting with Smithery.ai Knowledge Graph API
@@ -74,7 +74,7 @@ export class SmitheryKnowledgeGraph {
       
       // Create transport with error handling
       const transport = createTransport(
-        "https://server.smithery.ai/api", 
+        "https://api.knowledge.smithery.ai", 
         { "memoryFilePath": `memory_${this.userId}.json` }, 
         this.apiKey
       );
@@ -177,7 +177,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/api/memories`, 
+            `${SMITHERY_SERVER_API}/memories`, 
             memoryData,
             {
               headers: {
@@ -251,7 +251,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/api/query`,
+            `${SMITHERY_SERVER_API}/query`,
             {
               userId: this.userId,
               query,
@@ -323,7 +323,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.get(
-            `${SMITHERY_SERVER_API}/api/connections/${memoryId}`,
+            `${SMITHERY_SERVER_API}/connections/${memoryId}`,
             {
               headers: {
                 'Authorization': `Bearer ${this.apiKey}`
@@ -397,7 +397,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/api/insights`,
+            `${SMITHERY_SERVER_API}/insights`,
             insightsData,
             {
               headers: {
