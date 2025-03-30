@@ -204,8 +204,55 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const ITEMS_PER_PAGE = 6;
   const [displayCount, setDisplayCount] = useState(ITEMS_PER_PAGE);
 
+  // Add state to track if any modal is open
+  const isAnyModalOpen = showDailyDumpModal || showDailyQuestModal || isEditModalOpen || 
+                         showLoobricateModal || showOmiUpdateModal || showCompanionManager;
+  
+  // Add effect to prevent body scrolling when modal is open
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      // Get current scroll position
+      const scrollY = window.scrollY;
+      
+      // Save the original body styles
+      const originalOverflow = document.body.style.overflow;
+      const originalHeight = document.body.style.height;
+      const originalPosition = document.body.style.position;
+      const originalTop = document.body.style.top;
+      const originalWidth = document.body.style.width;
+      const originalTouchAction = document.body.style.touchAction;
+      
+      // Apply fixed positioning to prevent scrolling
+      document.body.style.overflow = 'hidden';
+      document.body.style.height = '100%';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.width = '100%';
+      document.body.style.touchAction = 'none'; // Prevent touch scrolling on mobile
+      
+      // Add a class for potential CSS targeting
+      document.body.classList.add('modal-open');
+      
+      return () => {
+        // Restore original body styles when component unmounts or modal closes
+        document.body.style.overflow = originalOverflow;
+        document.body.style.height = originalHeight;
+        document.body.style.position = originalPosition;
+        document.body.style.top = originalTop;
+        document.body.style.width = originalWidth;
+        document.body.style.touchAction = originalTouchAction;
+        document.body.classList.remove('modal-open');
+        
+        // Restore scroll position
+        window.scrollTo(0, scrollY);
+      };
+    }
+  }, [isAnyModalOpen]);
+
   // Add function to refresh entries with caching and request deduplication
   const refreshEntries = useCallback(async (force = false) => {
+    // Temporarily disabled user listings fetch
+    /*
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
     
     // Generate a unique request ID
@@ -229,14 +276,28 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       setIsLoading(true);
       setError(null);
       
+      // Add timeout for fetch
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
+      
       const response = await fetch(`/api/user-listings?pseudonym=${encodeURIComponent(user.pseudonym)}`, {
         headers: {
           'Cache-Control': force ? 'no-cache' : 'max-age=300', // 5 minutes cache
           'X-Request-ID': requestId // Add request ID for tracking
-        }
+        },
+        signal: controller.signal
       });
       
-      if (!response.ok) throw new Error('Failed to fetch user entries');
+      clearTimeout(timeoutId);
+      
+      if (!response.ok) {
+        console.warn(`Failed to fetch user entries: ${response.status} ${response.statusText}`);
+        // Don't throw - use previous entries if available
+        if (entriesCache?.data?.length) {
+          setEntries(entriesCache.data);
+        }
+        return;
+      }
       
       const data = await response.json();
       if (data.entries) {
@@ -251,19 +312,45 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         }
       }
     } catch (error) {
+      // Use cached entries if available
+      if (entriesCache?.data?.length) {
+        setEntries(entriesCache.data);
+      }
+      
       const err = error instanceof Error ? error : new Error('Failed to refresh entries');
-      console.error('Error refreshing entries:', err);
-      setError(err);
-      setErrorMessage(err.message);
+      console.warn('Error refreshing entries:', err);
+      
+      // Only set error if it's not an abort error (which we caused with the timeout)
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setError(err);
+      }
+      
+      // Don't show users transient network errors
+      if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+        setErrorMessage('Connection issue. Using cached data.');
+      } else {
+        setErrorMessage(err.message);
+      }
     } finally {
       setIsRefreshing(false);
       setIsEntriesLoading(false);
       setIsLoading(false);
     }
-  }, [user.isAnonymous, user.userId, user.pseudonym, entriesCache]);
+    */
+    
+    // Use placeholder data instead of fetching
+    console.log('User listings fetch disabled - using placeholders');
+    setEntries([]);
+    setIsRefreshing(false);
+    setIsEntriesLoading(false);
+    setIsLoading(false);
+    
+  }, [user.isAnonymous, user.userId, user.pseudonym, entriesCache, isRefreshing, CACHE_DURATION]);
 
   // Update effect to use longer interval and respect cache
   useEffect(() => {
+    // Temporarily disabled refresh interval for user listings
+    /*
     if (user.isAnonymous || !user.userId || user.userId.startsWith('anon-') || !user.pseudonym) return;
 
     // Clear any existing timeout
@@ -285,6 +372,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
         clearTimeout(refreshTimeoutRef.current);
       }
     };
+    */
+    
+    // Just call once to set empty entries
+    refreshEntries(true);
+    
   }, [refreshEntries, user.isAnonymous, user.userId, user.pseudonym]);
 
   // Transform raw loobricates into normalized form, handling potential invalid data
@@ -376,7 +468,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             }
           }
           
-          // Set local state
+          // Skip entries data - temporarily disabled
+          /*
           if (data.entries) {
             // Sort entries by creation date, newest first
             const sortedEntries = data.entries.sort((a: Entry, b: Entry) => 
@@ -384,6 +477,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             );
             setEntries(sortedEntries);
           }
+          */
+          
           setRecentDiscoveries(data.discoveries || []);
           setLoadingState('success');
           setHasLoadedInitialData(true);
@@ -407,14 +502,27 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const checkDumpStatus = useCallback(async () => {
     if (!user.userId) return;
     try {
-      const response = await fetch(`/api/daily-dumps/today?userId=${encodeURIComponent(user.userId)}`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      
+      const response = await fetch(`/api/daily-dumps/today?userId=${encodeURIComponent(user.userId)}`, {
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      
       if (!response.ok) {
-        throw new Error('Failed to check dump status');
+        console.warn(`Failed to check dump status: ${response.status} ${response.statusText}`);
+        // Don't throw here, just set to false as a fallback
+        setHasDumpedToday(false);
+        return;
       }
+      
       const data = await response.json();
       setHasDumpedToday(data?.hasDumped ?? false);
     } catch (error) {
-      console.error('Error checking dump status:', error);
+      // Log error but don't show to user, fallback to not dumped
+      console.warn('Error checking dump status:', error);
       setHasDumpedToday(false);
     }
   }, [user.userId]);
@@ -656,37 +764,183 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     }
   };
 
+  // Add useEffect to handle mobile viewport height
+  useEffect(() => {
+    // Function to set the --vh CSS variable
+    const setViewportHeight = () => {
+      // First we get the viewport height and multiply it by 1% to get a value for a vh unit
+      const vh = window.innerHeight * 0.01;
+      // Then we set the value in the --vh custom property to the root of the document
+      document.documentElement.style.setProperty('--vh', `${vh}px`);
+    };
+
+    // Detect iOS for special handling
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    if (isIOS) {
+      document.body.classList.add('ios-device');
+    }
+
+    // Call the function initially and on resize
+    setViewportHeight();
+    window.addEventListener('resize', setViewportHeight);
+    window.addEventListener('orientationchange', setViewportHeight);
+
+    // Clean up on component unmount
+    return () => {
+      window.removeEventListener('resize', setViewportHeight);
+      window.removeEventListener('orientationchange', setViewportHeight);
+      if (isIOS) {
+        document.body.classList.remove('ios-device');
+      }
+    };
+  }, []);
+
   if (isLoading) {
     return <LoadingState type="full" message="Loading profile..." isLoading={true} />;
   }
 
   return (
     <div className="profile-container scroll-enabled">
-      {/* User Profile Header */}
+      {/* User Profile Header - Simplified header for better mobile display */}
       <section className="profile-header">
         <div className="profile-header-content">
           <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
-          <p className="text-sm text-center text-gray-300 mb-4">
+          <p className="text-sm text-center text-gray-300 mb-1">
             {user.isAnonymous 
               ? 'Viewing as guest' 
               : `Loobricating since ${getUserJoinDate()}`
             }
           </p>
+          {errorMessage && (
+            <div className="network-error-message text-xs text-center my-1 px-2 py-1 bg-red-900/30 rounded-md mx-auto max-w-xs">
+              <span className="text-red-300">{errorMessage}</span>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Main Content - Updated responsive layout */}
+      {/* Mobile-first content container with improved overflow handling */}
       <div className="profile-content-container">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Column 1: Main Content */}
-          <div className="space-y-6 md:col-span-2 order-2 md:order-1">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          {/* Column 1: Memory & Companions */}
+          <div className="space-y-3 md:col-span-4 order-1">
+            {/* Memory & Companions Section */}
+            <section className="profile-section memory-companions-section">
+              <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
+                <span>🧠</span> Memory & Companions
+              </h2>
+              
+              {/* Memory Bank Access - More compact for mobile */}
+              <div className="mb-4">
+                <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
+                  <p className="text-gray-300 text-sm mb-2">Access your personal and shared memories from various sources.</p>
+                  
+                  <div className="buttons-container flex flex-col gap-2">
+                    <button 
+                      className="daily-dump-button px-3 py-2 rounded-lg transition-colors"
+                      onClick={() => setShowDailyDumpModal(true)}
+                      disabled={isLoading}
+                    >
+                      Unload Your Mind
+                    </button>
+                    <button 
+                      className="daily-quest-button px-3 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => setShowDailyQuestModal(true)}
+                      disabled={isLoading || hasDumpedToday}
+                    >
+                      Daily Quest {hasDumpedToday ? '(✓)' : ''}
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="memory-stats grid grid-cols-2 gap-2 mb-4">
+                  <div className="stat-card p-2 bg-gray-800/30 rounded-lg text-center">
+                    <div className="stat-value text-lg font-bold text-gray-200">
+                      <span title="Entries feature temporarily disabled">--</span>
+                    </div>
+                    <div className="stat-label text-xs text-gray-400">
+                      Memories
+                    </div>
+                  </div>
+                  <div className="stat-card p-2 bg-gray-800/30 rounded-lg text-center">
+                    <div className="stat-value text-lg font-bold text-gray-200">
+                      {recentDiscoveries.length}
+                    </div>
+                    <div className="stat-label text-xs text-gray-400">
+                      Discoveries
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Companions Section - More compact */}
+              <div className="border-t border-gray-800 pt-3 mb-4">
+                <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
+                  <span>👤</span> Companions
+                </h3>
+                
+                <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
+                  <p className="text-gray-300 text-sm mb-1">Your companions can access your shared memories and help guide your journey.</p>
+                  <p className="text-xs text-gray-400">
+                    Companions assist with discovery and organization.
+                  </p>
+                </div>
+                
+                <button 
+                  onClick={() => setShowCompanionManager(true)}
+                  className="companion-manager-button w-full text-center py-2 px-3 rounded-lg transition-colors"
+                >
+                  Manage Companions
+                </button>
+              </div>
+              
+              {/* Omi Integration Section - More compact */}
+              <div className="border-t border-gray-800 pt-3">
+                <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
+                  <span>🎙️</span> Omi Integration
+                </h3>
+                
+                <div className="bg-gray-800/50 p-2 rounded-lg mb-3">
+                  <p className="text-sm text-gray-300 mb-1">
+                    Connect with Omi to enhance your Memory Bank:
+                  </p>
+                  <ul className="list-disc pl-4 text-xs text-gray-300">
+                    <li>Create memories in your Omi account</li>
+                    <li>Send updates to your Omi device</li>
+                    <li>Sync information between platforms</li>
+                  </ul>
+                </div>
+                
+                <div className="space-y-2">
+                  <button 
+                    onClick={() => setShowOmiUpdateModal(true)}
+                    className="omi-update-button w-full py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <span>🔄</span> Send Update or Create Memory
+                  </button>
+                  
+                  <a 
+                    href="https://docs.omi.me/docs/developer/apps/Introduction"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-center w-full py-2 px-3 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
+                  >
+                    Learn About Omi
+                  </a>
+                </div>
+              </div>
+            </section>
+          </div>
+          
+          {/* Column 2: Main Content - Camps and Discoveries */}
+          <div className="space-y-3 md:col-span-8 order-2">
             {/* My Camps Section */}
             <section className="profile-section">
-              <h2 className="section-title flex items-center gap-2">
+              <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
                 <span>👥</span> My Camps
               </h2>
               
-              {/* Camps list - Updated grid for better mobile display */}
+              {/* Camps list - Mobile-first grid */}
               <div className="loobricates-grid">
                 {connectedLoobricates
                   .filter(loobricate => loobricate.type === 'community' || loobricate.type === 'venue')
@@ -704,27 +958,27 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                       }}
                       aria-label={`View ${loobricate.name} profile`}
                     >
-                      <div className="loobricate-avatar mb-2">
+                      <div className="loobricate-avatar mb-1">
                         {loobricate.profilePhoto ? (
                           <img 
                             src={loobricate.profilePhoto} 
                             alt={loobricate.name} 
                             loading="lazy"
-                            className="w-16 h-16 object-cover rounded-full"
+                            className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-full"
                           />
                         ) : (
-                          <div className="loobricate-avatar-placeholder w-16 h-16">
+                          <div className="loobricate-avatar-placeholder w-12 h-12 sm:w-16 sm:h-16">
                             {loobricate.name.charAt(0).toUpperCase()}
                           </div>
                         )}
                       </div>
-                      <div className="loobricate-name text-center">
+                      <div className="loobricate-name text-center text-sm sm:text-base">
                         {loobricate.name}
                         {loobricate.admins && 
                          Array.isArray(loobricate.admins) && 
                          user.userId && 
                          loobricate.admins.some(adminId => adminId === user.userId) && (
-                          <span className="admin-badge">Admin</span>
+                          <span className="admin-badge text-xs">Admin</span>
                         )}
                       </div>
                       <div className="text-xs text-gray-400 mt-1 text-center">
@@ -733,7 +987,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     </div>
                   ))}
                   
-                {/* Add new camp button - Updated for better mobile touch target */}
+                {/* Add new camp button */}
                 <div 
                   className="loobricate-card add-card"
                   onClick={() => setView('AddEntry')}
@@ -745,21 +999,21 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     }
                   }}
                 >
-                  <div className="add-icon text-2xl mb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <div className="add-icon text-xl mb-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="12" y1="5" x2="12" y2="19"></line>
                       <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
                   </div>
-                  <div className="font-medium">Add Camp</div>
-                  <div className="text-xs text-gray-400 mt-1">Join or create a community</div>
+                  <div className="font-medium text-sm sm:text-base">Add Camp</div>
+                  <div className="text-xs text-gray-400 mt-1">Join or create</div>
                 </div>
               </div>
             </section>
             
-            {/* Recent Discoveries Section - Updated for better mobile display */}
+            {/* Recent Discoveries Section */}
             <section className="profile-section">
-              <h2 className="section-title flex items-center gap-2">
+              <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
                 <span>✨</span> Recent Discoveries
               </h2>
               
@@ -767,32 +1021,32 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <div className="discoveries-grid">
                   {recentDiscoveries.map((discovery, index) => (
                     <div key={index} className="discovery-card">
-                      <div className="discovery-title text-lg font-medium">
+                      <div className="discovery-title text-base font-medium">
                         {discovery.title || discovery.name || 'Unnamed Discovery'}
                       </div>
-                      <div className="discovery-type text-xs text-gray-400 mb-2">
+                      <div className="discovery-type text-xs text-gray-400 mb-1">
                         {discovery.type || 'Location'}
                       </div>
                       <div className="discovery-description text-sm text-gray-300 line-clamp-2">
                         {discovery.description || 'No description available'}
                       </div>
-                      <div className="discovery-date text-xs text-gray-500 mt-2">
-                        Discovered: {new Date(discovery.discoveredAt || discovery.createdAt || Date.now()).toLocaleDateString()}
+                      <div className="discovery-date text-xs text-gray-500 mt-1">
+                        {new Date(discovery.discoveredAt || discovery.createdAt || Date.now()).toLocaleDateString()}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="empty-discoveries text-center py-8">
-                  <p className="text-gray-400">No discoveries yet</p>
-                  <p className="text-sm text-gray-500 mt-2">
-                    Explore to discover amazing communities, art, and events!
+                <div className="empty-discoveries text-center py-4">
+                  <p className="text-gray-400 text-sm">No discoveries yet</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Explore to discover communities, art, and events!
                   </p>
                   <button 
-                    className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
+                    className="mt-3 px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-xs transition-colors"
                     onClick={() => setView('Map')}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-1 h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                       <circle cx="12" cy="10" r="3"></circle>
                     </svg> 
@@ -801,256 +1055,130 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               )}
             </section>
-          </div>
-          
-          {/* Column 2: Sidebar Panels - Updated for better mobile display */}
-          <div className="space-y-6 order-1 md:order-2">
-            {/* Combined Memory, Companions & Integrations Section */}
-            <section className="memory-companions-section profile-section">
-              <h2 className="section-title flex items-center gap-2">
-                <span>🧠</span> Memory & Companions
-              </h2>
-              
-              {/* Memory Bank Access - Updated for better mobile touch targets */}
-              <div className="mb-5">
-                <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
-                  <p className="text-gray-300 mb-2">Access your personal and shared memories from various sources.</p>
-                  
-                  <div className="buttons-container flex flex-col sm:flex-row gap-2 mt-3">
-                    <button 
-                      className="daily-dump-button flex-1 px-3 py-3 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-sm font-medium transition-colors"
-                      onClick={() => setShowDailyDumpModal(true)}
-                      disabled={isLoading}
-                    >
-                      Unload Your Mind
-                    </button>
-                    <button 
-                      className="daily-quest-button flex-1 px-3 py-3 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      onClick={() => setShowDailyQuestModal(true)}
-                      disabled={isLoading || hasDumpedToday}
-                    >
-                      Daily Quest {hasDumpedToday ? '(✓)' : ''}
-                    </button>
                   </div>
                 </div>
                 
-                <div className="memory-stats grid grid-cols-2 gap-3 mb-5">
-                  <div className="stat-card p-3 bg-gray-800/30 rounded-lg text-center">
-                    <div className="stat-value text-xl font-bold text-gray-200">
-                      {entries.length}
-                    </div>
-                    <div className="stat-label text-xs text-gray-400">
-                      Memories Stored
-                    </div>
-                  </div>
-                  <div className="stat-card p-3 bg-gray-800/30 rounded-lg text-center">
-                    <div className="stat-value text-xl font-bold text-gray-200">
-                      {recentDiscoveries.length}
-                    </div>
-                    <div className="stat-label text-xs text-gray-400">
-                      Recent Discoveries
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Companions Section - Updated for better mobile display */}
-              <div className="border-t border-gray-800 pt-5 mb-5">
-                <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
-                  <span>👤</span> Companions
-                </h3>
-                
-                <div className="p-3 bg-gray-800/50 rounded-lg mb-4">
-                  <p className="text-gray-300 mb-2">Your companions can access your shared memories and help guide your journey.</p>
-                  <p className="text-xs text-gray-400">
-                    Companions can assist with discovery, memory organization, and more.
-                  </p>
-                </div>
-                
-                <button 
-                  onClick={() => setShowCompanionManager(true)}
-                  className="w-full text-center py-3 px-4 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg text-gray-200 text-sm font-medium transition-colors"
-                >
-                  Manage Companions
-                </button>
-              </div>
-              
-              {/* Omi Integration Section - Updated for better mobile display */}
-              <div className="border-t border-gray-800 pt-5">
-                <h3 className="text-lg font-medium text-gray-200 mb-3 flex items-center gap-2">
-                  <span>🎙️</span> Omi Integration
-                </h3>
-                
-                <div className="bg-gray-800/50 p-3 rounded-lg mb-3">
-                  <p className="text-sm text-gray-300 mb-2">
-                    Connect Omi to enhance your Memory Bank with:
-                  </p>
-                  <ul className="list-disc pl-4 space-y-1 text-xs text-gray-300">
-                    <li>Create permanent memories in your Omi account</li>
-                    <li>Send real-time updates to your Omi device</li>
-                    <li>Sync important information between platforms</li>
-                  </ul>
-                </div>
-                
-                <div className="space-y-3">
-                  <button 
-                    onClick={() => setShowOmiUpdateModal(true)}
-                    className="w-full py-3 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2 bg-pink-700 hover:bg-pink-600 text-white transition-colors"
-                  >
-                    <span>🔄</span> Send Update or Create Memory
-                  </button>
-                  
-                  <a 
-                    href="https://docs.omi.me/docs/developer/apps/Introduction"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-center w-full py-3 px-4 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
-                  >
-                    Learn About Omi Integration
-                  </a>
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
-        
-        {/* User Entries / Offerings Section - Updated for better mobile display */}
-        <section className="profile-section mt-6">
-          <div className="section-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-            <h2 className="section-title flex items-center gap-2">
-              <span>🔄</span> My Offerings
-            </h2>
-            <div className="entry-controls flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-              <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="filter-select bg-gray-800 text-white rounded px-3 py-2 text-sm border border-gray-700 w-full sm:w-auto"
-              >
-                <option value="all">All Types</option>
-                <option value="gear">Gear</option>
-                <option value="venue">Venue</option>
-                <option value="talent">Talent</option>
-              </select>
-              <button
-                onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
-                className="sort-button flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-white rounded px-3 py-2 text-sm border border-gray-700 w-full sm:w-auto"
-              >
-                <FaSort className="mr-1" />
-                {sortOrder === 'newest' ? 'Newest' : 'Oldest'}
-              </button>
-            </div>
-          </div>
-
-          {/* Entries list - With pagination */}
-          {isEntriesLoading ? (
-            <div className="loading-container py-8 flex justify-center">
-              <div className="loading-spinner"></div>
-            </div>
-          ) : entries.length > 0 ? (
-            <div className="space-y-6">
-              <div className="entries-grid">
-                {displayedEntries.map((entry) => (
-                  <EntryCard
-                    key={entry.id}
-                    entry={entry}
-                    onEdit={(entry) => {
-                      setEditingEntry(entry);
-                      setIsEditModalOpen(true);
-                    }}
-                  />
-                ))}
-              </div>
-              
-              {displayCount < filteredAndSortedEntries.length && (
-                <div className="flex justify-center mt-6">
-                  <button
-                    onClick={handleLoadMore}
-                    className="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors flex items-center gap-2"
-                  >
-                    Load More
-                    <span className="text-gray-400 text-xs">
-                      ({displayCount} of {filteredAndSortedEntries.length})
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="empty-offerings text-center py-8">
-              <p className="text-gray-400">No offerings yet</p>
-              <p className="text-sm text-gray-500 mt-2">
-                Share your skills, gear, or venues with the community!
-              </p>
-              <button 
-                className="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-sm transition-colors"
-                onClick={() => setView('AddEntry')}
-              >
-                <FaPlus className="inline mr-2" /> Add Offering
-              </button>
-            </div>
-          )}
-        </section>
+        {/* Offerings section remains commented out */}
       </div>
 
-      {/* Modals */}
-      {showDailyDumpModal && (
-        <DailyDump 
-          onClose={() => setShowDailyDumpModal(false)} 
-          onDumpComplete={() => {
-            setShowDailyDumpModal(false);
-            setHasDumpedToday(true);
-            refreshEntries(true);
-          }}
-          isOpen={showDailyDumpModal}
-        />
-      )}
+      {/* Modal container with fixed positioning */}
+      <div className="modal-container fixed inset-0 z-50 pointer-events-none flex items-center justify-center overflow-hidden">
+        {/* Modals */}
+        {showDailyDumpModal && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              // Close modal when clicking outside (on the background)
+              if (e.target === e.currentTarget) {
+                setShowDailyDumpModal(false);
+              }
+            }}
+          >
+            <DailyDump 
+              onClose={() => setShowDailyDumpModal(false)} 
+              onDumpComplete={() => {
+                setShowDailyDumpModal(false);
+                setHasDumpedToday(true);
+                refreshEntries(true);
+              }}
+              isOpen={showDailyDumpModal}
+            />
+          </div>
+        )}
 
-      {showDailyQuestModal && (
-        <DailyQuest 
-          onClose={() => setShowDailyQuestModal(false)} 
-          hasDumpedToday={hasDumpedToday}
-          onOpenDump={() => {
-            setShowDailyQuestModal(false);
-            setShowDailyDumpModal(true);
-          }}
-        />
-      )}
+        {showDailyQuestModal && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowDailyQuestModal(false);
+              }
+            }}
+          >
+            <DailyQuest 
+              onClose={() => setShowDailyQuestModal(false)} 
+              hasDumpedToday={hasDumpedToday}
+              onOpenDump={() => {
+                setShowDailyQuestModal(false);
+                setShowDailyDumpModal(true);
+              }}
+            />
+          </div>
+        )}
 
-      {isEditModalOpen && editingEntry && (
-        <EditEntryModal
-          entry={editingEntry}
-          onClose={() => {
-            setIsEditModalOpen(false);
-            setEditingEntry(null);
-          }}
-          onSubmit={handleEditSubmit}
-          isUpdating={isUpdating}
-        />
-      )}
+        {isEditModalOpen && editingEntry && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isUpdating) {
+                setIsEditModalOpen(false);
+                setEditingEntry(null);
+              }
+            }}
+          >
+            <EditEntryModal
+              entry={editingEntry}
+              onClose={() => {
+                setIsEditModalOpen(false);
+                setEditingEntry(null);
+              }}
+              onSubmit={handleEditSubmit}
+              isUpdating={isUpdating}
+            />
+          </div>
+        )}
 
-      {showLoobricateModal && selectedLoobricate && (
-        <LoobricateProfile
-          loobricate={selectedLoobricate}
-          onClose={handleModalClose}
-          isAdmin={selectedLoobricate.admins?.includes(user.userId || '')}
-          onUpdate={handleLoobricateUpdate}
-        />
-      )}
+        {showLoobricateModal && selectedLoobricate && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                handleModalClose();
+              }
+            }}
+          >
+            <LoobricateProfile
+              loobricate={selectedLoobricate}
+              onClose={handleModalClose}
+              isAdmin={selectedLoobricate.admins?.includes(user.userId || '')}
+              onUpdate={handleLoobricateUpdate}
+            />
+          </div>
+        )}
 
-      {showOmiUpdateModal && (
-        <SendOmiUpdate
-          isOpen={showOmiUpdateModal}
-          onClose={() => setShowOmiUpdateModal(false)}
-        />
-      )}
+        {showOmiUpdateModal && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowOmiUpdateModal(false);
+              }
+            }}
+          >
+            <SendOmiUpdate
+              isOpen={showOmiUpdateModal}
+              onClose={() => setShowOmiUpdateModal(false)}
+            />
+          </div>
+        )}
 
-      {showCompanionManager && (
-        <CompanionManager
-          isOpen={showCompanionManager}
-          onClose={() => setShowCompanionManager(false)}
-          onSelect={handleCompanionSelect}
-        />
-      )}
+        {showCompanionManager && (
+          <div 
+            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowCompanionManager(false);
+              }
+            }}
+          >
+            <CompanionManager
+              isOpen={showCompanionManager}
+              onClose={() => setShowCompanionManager(false)}
+              onSelect={handleCompanionSelect}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 };

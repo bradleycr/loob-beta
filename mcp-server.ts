@@ -28,6 +28,15 @@ async function startMCPServer() {
           ws.on('message', (data) => {
             try {
               const message = JSON.parse(data.toString());
+              
+              // Handle heartbeat messages directly
+              if (message.type === 'heartbeat') {
+                // Respond to heartbeat with an acknowledgment
+                ws.send(JSON.stringify({ type: 'heartbeat_ack', timestamp: Date.now() }));
+                return;
+              }
+              
+              // Pass other messages to the callback
               callback(message);
             } catch (error) {
               console.error('Error parsing message:', error);

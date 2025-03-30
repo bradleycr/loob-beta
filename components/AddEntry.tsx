@@ -509,18 +509,23 @@ export const AddEntry: React.FC = () => {
                     .filter(loobricate => 
                       typeof loobricate === 'object' && 
                       loobricate !== null && 
-                      loobricate.id && 
+                      'id' in loobricate &&
+                      'name' in loobricate &&
                       typeof loobricate.name === 'string' && 
                       loobricate.name.trim() !== ''
                     )
-                    .map(loobricate => (
-                      <option 
-                        key={loobricate.id} 
-                        value={loobricate.id}
-                      >
-                        {loobricate.name}
-                      </option>
-                    ))
+                    .map(loobricate => {
+                      // This type assertion is safe because of our filter above
+                      const loob = loobricate as { id: string, name: string };
+                      return (
+                        <option 
+                          key={loob.id} 
+                          value={loob.id}
+                        >
+                          {loob.name}
+                        </option>
+                      );
+                    })
                   : null
                 }
               </select>
@@ -1100,18 +1105,23 @@ export const AddEntry: React.FC = () => {
                         .filter(loobricate => 
                           typeof loobricate === 'object' && 
                           loobricate !== null && 
-                          loobricate.id && 
+                          'id' in loobricate &&
+                          'name' in loobricate &&
                           typeof loobricate.name === 'string' && 
                           loobricate.name.trim() !== ''
                         )
-                        .map(loobricate => (
-                          <option 
-                            key={loobricate.id} 
-                            value={loobricate.id}
-                          >
-                            {loobricate.name}
-                          </option>
-                        ))
+                        .map(loobricate => {
+                          // This type assertion is safe because of our filter above
+                          const loob = loobricate as { id: string, name: string };
+                          return (
+                            <option 
+                              key={loob.id} 
+                              value={loob.id}
+                            >
+                              {loob.name}
+                            </option>
+                          );
+                        })
                       : null
                     }
                   </select>

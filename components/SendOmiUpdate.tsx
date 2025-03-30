@@ -157,13 +157,22 @@ export const SendOmiUpdate: React.FC<SendOmiUpdateProps> = ({ onClose, isOpen })
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50 px-4">
+    <div className="fixed inset-0 flex items-center justify-center z-50 px-4 overflow-y-auto">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose}></div>
       
-      <div className="bg-gray-900 rounded-xl w-full max-w-md p-6 relative z-10 border border-gray-800 shadow-xl">
-        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <span className="text-blue-400 text-2xl">🔄</span> Create in Omi
-        </h2>
+      <div className="bg-gray-900 rounded-xl w-full max-w-md p-6 m-4 relative z-10 border border-gray-800 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 right-0 flex justify-between items-center mb-4 pb-2 border-b border-gray-800 bg-gray-900">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <span className="text-blue-400 text-2xl">🔄</span> Create in Omi
+          </h2>
+          <button 
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-800 text-gray-400 hover:text-white transition-colors"
+            aria-label="Close modal"
+          >
+            ✕
+          </button>
+        </div>
         
         {!user.omiUid ? (
           <div className="p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg mb-4">
@@ -249,27 +258,44 @@ export const SendOmiUpdate: React.FC<SendOmiUpdateProps> = ({ onClose, isOpen })
                   </p>
                 </div>
                 
-                {submitStatus && (
-                  <div className={`p-3 rounded-lg ${submitStatus.success ? 'bg-green-500/10 border border-green-500/30 text-green-300' : 'bg-red-500/10 border border-red-500/30 text-red-300'}`}>
-                    <p className="text-sm">{submitStatus.message}</p>
+                <div className="mt-8 sticky bottom-0 pt-3 bg-gray-900 border-t border-gray-800">
+                  {submitStatus && (
+                    <div className={`mb-4 p-3 rounded-lg ${
+                      submitStatus.success 
+                        ? 'bg-green-500/20 border border-green-500/30 text-green-200' 
+                        : 'bg-red-500/20 border border-red-500/30 text-red-200'
+                    }`}>
+                      <p className="text-sm">{submitStatus.message}</p>
+                    </div>
+                  )}
+                  
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="flex-1 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium transition-colors"
+                      disabled={isSubmitting}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors flex items-center justify-center"
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Saving...
+                        </>
+                      ) : (
+                        'Create Memory'
+                      )}
+                    </button>
                   </div>
-                )}
-                
-                <div className="flex gap-3 justify-end pt-3">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 text-sm rounded-lg bg-gray-800 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-600"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className={`px-4 py-2 text-sm font-medium rounded-lg ${isSubmitting ? 'bg-blue-700/50 text-blue-300/50 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-600 text-white'} focus:outline-none focus:ring-2 focus:ring-blue-500`}
-                  >
-                    {isSubmitting ? 'Creating...' : 'Create Memory'}
-                  </button>
                 </div>
               </form>
             )}
@@ -279,8 +305,8 @@ export const SendOmiUpdate: React.FC<SendOmiUpdateProps> = ({ onClose, isOpen })
               <form onSubmit={handleConversationSubmit} className="space-y-5">
                 <div className="border-l-2 border-green-400/20 pl-3">
                   <p className="text-sm text-green-300 mb-3">
-                    Create a full conversation that will be processed by Omi.
-                    Perfect for meeting notes, discussions, or long-form content.
+                    Create a new conversation or send an update to your Omi device.
+                    Great for summaries, reminders, or important messages.
                   </p>
                 </div>
                 
@@ -293,52 +319,68 @@ export const SendOmiUpdate: React.FC<SendOmiUpdateProps> = ({ onClose, isOpen })
                     id="conversationTitle"
                     value={conversationTitle}
                     onChange={(e) => setConversationTitle(e.target.value)}
-                    placeholder="e.g., Meeting Notes, Interview, Discussion"
+                    placeholder="Give your message a title"
                     className="w-full rounded-lg bg-gray-800/80 border border-green-500/30 px-4 py-3 text-sm focus:ring-green-500 focus:border-green-500"
-                    maxLength={50}
                   />
                 </div>
                 
                 <div>
                   <label htmlFor="conversationContent" className="block text-sm font-medium text-green-300 mb-2">
-                    Conversation Content*
+                    Message Content*
                   </label>
                   <textarea
                     id="conversationContent"
                     value={conversationContent}
                     onChange={(e) => setConversationContent(e.target.value)}
-                    placeholder="Enter the full conversation text. This will be processed as a complete conversation in Omi."
+                    placeholder="Enter your message here..."
                     className="w-full rounded-lg bg-gray-800/80 border border-green-500/30 px-4 py-3 text-sm focus:ring-green-500 focus:border-green-500"
-                    rows={8}
-                    maxLength={2000}
+                    rows={6}
+                    maxLength={1000}
                     required
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    {conversationContent.length}/2000 characters
+                    {conversationContent.length}/1000 characters
                   </p>
                 </div>
                 
-                {submitStatus && (
-                  <div className={`p-3 rounded-lg ${submitStatus.success ? 'bg-green-500/10 border border-green-500/30 text-green-300' : 'bg-red-500/10 border border-red-500/30 text-red-300'}`}>
-                    <p className="text-sm">{submitStatus.message}</p>
+                <div className="mt-8 sticky bottom-0 pt-3 bg-gray-900 border-t border-gray-800">
+                  {submitStatus && (
+                    <div className={`mb-4 p-3 rounded-lg ${
+                      submitStatus.success 
+                        ? 'bg-green-500/20 border border-green-500/30 text-green-200' 
+                        : 'bg-red-500/20 border border-red-500/30 text-red-200'
+                    }`}>
+                      <p className="text-sm">{submitStatus.message}</p>
+                    </div>
+                  )}
+                  
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="flex-1 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium transition-colors"
+                      disabled={isSubmitting}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 px-4 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-sm font-medium transition-colors flex items-center justify-center"
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Saving...
+                        </>
+                      ) : (
+                        'Send Message'
+                      )}
+                    </button>
                   </div>
-                )}
-                
-                <div className="flex gap-3 justify-end pt-3">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 text-sm rounded-lg bg-gray-800 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-600"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className={`px-4 py-2 text-sm font-medium rounded-lg ${isSubmitting ? 'bg-green-700/50 text-green-300/50 cursor-not-allowed' : 'bg-green-700 hover:bg-green-600 text-white'} focus:outline-none focus:ring-2 focus:ring-green-500`}
-                  >
-                    {isSubmitting ? 'Creating...' : 'Create Conversation'}
-                  </button>
                 </div>
               </form>
             )}

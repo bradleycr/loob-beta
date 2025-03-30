@@ -14,10 +14,13 @@
 .profile-container {
   width: 100%;
   min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
   background-color: var(--background-primary);
   color: var(--text-primary);
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 /* Define variables for header height and bottom spacing */
@@ -28,11 +31,12 @@
 }
 
 .profile-content-container {
-  max-width: var(--max-content-width, 1200px);
-  margin: 0 auto;
-  padding: 1rem;
   width: 100%;
+  max-width: 100%;
+  padding: 0.5rem;
+  margin: 0 auto;
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 /* Header */
@@ -60,6 +64,79 @@
   word-break: break-word;
 }
 
+/* Modal container styles */
+.modal-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  transition: background-color 0.3s ease;
+  background-color: rgba(0, 0, 0, 0); /* Start transparent */
+}
+
+.modal-container:has(.pointer-events-auto) {
+  background-color: rgba(0, 0, 0, 0.4); /* Darken when modal is open */
+  backdrop-filter: blur(3px);
+}
+
+.modal-container .pointer-events-auto {
+  pointer-events: auto;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Ensure modals are centered and visible */
+.modal-container .daily-dump-modal,
+.modal-container .daily-quest-modal,
+.modal-container .edit-modal,
+.modal-container .loobricate-profile-modal,
+.modal-container .omi-update-modal,
+.modal-container .companion-manager-modal {
+  max-height: 90vh;
+  max-width: 90vw;
+  margin: auto;
+  overflow-y: auto;
+  position: relative;
+  z-index: 10000; /* Ensure modal is above overlay */
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  animation: modalFadeIn 0.3s ease forwards;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Make sure modal overlays are covering the entire screen */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9998;
+  background-color: rgba(0, 0, 0, 0.75);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(4px);
+}
+
 /* Buttons */
 .buttons-container {
   display: flex;
@@ -71,7 +148,9 @@
 }
 
 .daily-dump-button,
-.daily-quest-button {
+.daily-quest-button,
+.companion-manager-button,
+.omi-update-button {
   padding: 0.75rem 1.5rem;
   border-radius: var(--radius-md);
   font-weight: var(--font-weight-semibold);
@@ -86,12 +165,16 @@
 }
 
 .daily-dump-button:hover,
-.daily-quest-button:hover {
+.daily-quest-button:hover,
+.companion-manager-button:hover,
+.omi-update-button:hover {
   background-color: var(--primary-color-dark);
 }
 
 .daily-dump-button:disabled,
-.daily-quest-button:disabled {
+.daily-quest-button:disabled,
+.companion-manager-button:disabled,
+.omi-update-button:disabled {
   background-color: rgba(255, 77, 77, 0.3);
   color: rgba(255, 255, 255, 0.5);
   cursor: not-allowed;
@@ -101,12 +184,14 @@
 .profile-section {
   background-color: var(--background-secondary);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-lg);
-  margin-bottom: var(--spacing-lg);
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.05);
   box-shadow: var(--shadow-md);
   width: 100%;
   box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 .section-title {
@@ -120,24 +205,29 @@
 /* Camp & Loobricate Cards */
 .loobricates-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
   width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 .loobricate-card {
   background-color: rgba(26, 26, 26, 0.8);
   border-radius: var(--radius-md);
-  padding: 1rem;
+  padding: 0.75rem;
+  box-shadow: none;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   cursor: pointer;
-  transition: var(--transition-normal);
-  min-height: 180px;
-  width: 100%;
-  box-sizing: border-box;
+  min-height: 140px;
 }
 
 .loobricate-card:hover {
@@ -180,7 +270,11 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   word-break: break-word;
+  hyphens: auto;
 }
 
 .admin-badge {
@@ -195,31 +289,48 @@
 /* Discoveries */
 .discoveries-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 1rem;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
   width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 .discovery-card {
   background-color: rgba(26, 26, 26, 0.8);
   border-radius: var(--radius-md);
-  padding: 1rem;
+  padding: 0.75rem;
+  box-shadow: none;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  width: 100%;
-  box-sizing: border-box;
+  min-height: auto;
 }
 
 .discovery-title {
   font-weight: var(--font-weight-medium);
   color: var(--text-primary);
   word-break: break-word;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  hyphens: auto;
 }
 
 .discovery-description {
   color: var(--text-secondary);
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 /* Entries Grid - Optimized for performance */
@@ -341,19 +452,46 @@
 
 /* Memory Bank & Stats */
 .memory-stats {
-  display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
+  gap: 0.5rem;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .stat-card {
+  padding: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background-color: rgba(26, 26, 26, 0.8);
   border-radius: var(--radius-md);
-  padding: 1rem;
   text-align: center;
+}
+
+.memory-companions-section {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.memory-companions-section .buttons-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   width: 100%;
   box-sizing: border-box;
+}
+
+.memory-companions-section button {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Loading States */
@@ -413,6 +551,24 @@
   box-sizing: border-box;
 }
 
+.network-error-message {
+  color: #ff6b6b;
+  animation: fadeInOut 5s ease-in-out;
+  opacity: 0.9;
+  transition: opacity 0.3s ease;
+}
+
+.network-error-message:hover {
+  opacity: 1;
+}
+
+@keyframes fadeInOut {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0.9; }
+}
+
 /* Success Messages */
 .success-message {
   color: var(--accent-color);
@@ -429,40 +585,52 @@
 @media (max-width: 768px) {
   .profile-content-container {
     padding: 0.5rem;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
   }
   
   .buttons-container {
     flex-direction: column;
     width: 100%;
+    margin: 1rem 0;
   }
   
   .daily-dump-button,
   .daily-quest-button {
     width: 100%;
     max-width: none;
+    min-height: 44px; /* Ensure touch target size */
   }
   
   .loobricates-grid,
   .discoveries-grid,
   .entries-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 0.75rem;
+    width: 100%;
   }
   
   .section-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.5rem;
+    width: 100%;
   }
   
   .entry-controls {
     width: 100%;
     justify-content: space-between;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .filter-select,
   .sort-button {
-    max-width: none;
+    min-width: 120px;
+    flex: 1;
+    min-height: 44px; /* Ensure touch target size */
   }
 
   .profile-header {
@@ -476,6 +644,10 @@
   .profile-section {
     padding: 1rem;
     margin-bottom: 1rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
   }
 
   .section-title {
@@ -487,7 +659,10 @@
   .discovery-card,
   .entry-card {
     padding: 0.75rem;
-    min-height: 160px;
+    min-height: 150px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
   }
 
   .loobricate-avatar {
@@ -507,6 +682,7 @@
   .entries-grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 0.75rem;
+    width: 100%;
   }
 
   .entry-card {
@@ -516,20 +692,49 @@
   .entry-image {
     aspect-ratio: 4/3;
   }
+
+  .memory-companions-section {
+    padding: 0.5rem;
+    overflow: hidden;
+  }
+
+  .memory-companions-section button {
+    font-size: 0.9rem;
+    padding: 0.75rem 1rem;
+  }
 }
 
 @media (max-width: 480px) {
+  .profile-content-container {
+    padding: 0.5rem 0.5rem;
+    overflow-x: hidden;
+  }
+  
+  .profile-section {
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: var(--radius-md);
+    max-width: 100%;
+    overflow: hidden;
+  }
+  
   .profile-pseudonym {
     font-size: 1.5rem;
   }
   
   .loobricates-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
   }
   
-  .discoveries-grid,
+  .discoveries-grid {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  
   .entries-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
   }
   
   .stat-card {
@@ -537,29 +742,72 @@
   }
   
   .entry-card {
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
   }
 
   .profile-header {
     padding: 1rem 0.5rem;
   }
 
-  .profile-section {
-    padding: 0.75rem;
-  }
-
   .section-title {
     font-size: 1.1rem;
+    margin-bottom: 0.5rem;
   }
 
   .loobricate-card,
-  .discovery-card,
+  .discovery-card {
+    min-height: 120px;
+    padding: 0.5rem;
+  }
+  
   .entry-card {
-    min-height: 180px;
+    min-height: 220px;
   }
 
-  .entries-grid {
-    grid-template-columns: 1fr;
+  .memory-companions-section {
+    padding: 0.35rem;
+  }
+  
+  .memory-companions-section button {
+    font-size: 0.85rem;
+    padding: 0.5rem 0.75rem;
+  }
+  
+  .memory-companions-section .buttons-container {
+    gap: 0.35rem;
+  }
+}
+
+/* Small phones specific styles */
+@media (max-width: 360px) {
+  .profile-container {
+    padding-bottom: calc(var(--footer-height) + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden;
+  }
+  
+  .profile-content-container {
+    padding: 0.35rem;
+    overflow-x: hidden;
+    width: 100%;
+  }
+  
+  .loobricates-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.35rem;
+  }
+  
+  .loobricate-card, 
+  .discovery-card {
+    min-height: 110px;
+    padding: 0.4rem;
+  }
+  
+  .loobricate-name {
+    font-size: 0.85rem;
+  }
+  
+  .entry-card {
+    min-height: 200px;
   }
 }
 
@@ -597,6 +845,35 @@
   }
 }
 
+/* Portrait orientation (vertical) */
+@media (orientation: portrait) {
+  .entries-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  
+  @media (max-width: 480px) {
+    .entries-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+/* Landscape orientation (horizontal) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .profile-header {
+    padding: 1rem 0.5rem;
+  }
+  
+  .profile-pseudonym {
+    font-size: 1.25rem;
+    margin-bottom: 0.25rem;
+  }
+  
+  .entries-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+}
+
 /* Add-Card Styling */
 .add-card {
   border: 1px dashed rgba(255, 255, 255, 0.1);
@@ -610,16 +887,16 @@
 /* iOS Safe Area Support */
 @supports (padding: max(0px)) {
   .profile-container {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(0.35rem, env(safe-area-inset-left));
+    padding-right: max(0.35rem, env(safe-area-inset-right));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 }
 
 /* Fix for notched iPhones */
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .profile-container {
-    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   }
   
   .buttons-container {
@@ -627,24 +904,71 @@
   }
 }
 
-/* Fix for iOS Safari sticky position */
-.ios-fix {
+/* Force hardware acceleration for better mobile performance */
+.profile-container {
   transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Ensure proper scrolling on iOS */
-@supports (-webkit-touch-callout: none) {
-  .profile-container {
-    height: -webkit-fill-available;
+/* iOS helper class */
+.ios-device .profile-container {
+  min-height: -webkit-fill-available;
+}
+
+/* Fix for 100vh on mobile browsers */
+html {
+  height: -webkit-fill-available;
+}
+
+body {
+  min-height: -webkit-fill-available;
+}
+
+/* Media queries for larger screens */
+@media (min-width: 640px) {
+  .profile-content-container {
+    padding: 1rem;
+  }
+
+  .profile-section {
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .loobricates-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+
+  .discoveries-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
   }
 }
 
-/* Prevent text size adjustment on iOS */
-html {
-  -webkit-text-size-adjust: 100%;
+@media (min-width: 768px) {
+  .profile-content-container {
+    max-width: var(--max-content-width, 1200px);
+  }
+
+  .loobricates-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .discoveries-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
-/* Disable pull-to-refresh on iOS */
-body {
-  overscroll-behavior-y: none;
+@media (min-width: 1024px) {
+  .loobricates-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .discoveries-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }

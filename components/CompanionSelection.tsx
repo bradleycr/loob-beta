@@ -396,7 +396,10 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
 
       // Update local state first
       console.log(`CompanionSelection: Updating global state with companion ${selectedCompanion.name}`);
-      setUserState(newState);
+      setUserState({
+        ...newState,
+        activeCompanion: selectedCompanion.id // Store the ID instead of the object
+      });
       
       // Update localStorage to ensure persistence
       if (existingState) {
@@ -720,7 +723,8 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                         </div>
                       )}
                       
-                      {effectiveActiveCompanion?.id === companion.id && (
+                      {typeof effectiveActiveCompanion !== 'string' && 
+                       effectiveActiveCompanion?.id === companion.id && (
                         <div className="active-indicator">
                           Active
                         </div>
