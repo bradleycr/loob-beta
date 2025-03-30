@@ -27,7 +27,6 @@ try {
 // Smithery.ai API endpoints
 const SMITHERY_REGISTRY_API = 'https://registry.smithery.ai';
 const SMITHERY_SERVER_API = 'https://server.smithery.ai';
-const SMITHERY_API_KEY = process.env.NEXT_PUBLIC_SMITHERY_API_KEY;
 
 /**
  * Client for interacting with Smithery.ai Knowledge Graph API
@@ -36,29 +35,39 @@ export class SmitheryKnowledgeGraph {
   private apiKey: string;
   private userId: string;
   private mcpClient: Client | null = null;
+  private useServerProxy: boolean = true;
   
   constructor(apiKey: string, userId: string) {
-    if (!apiKey) {
-      console.error("SmitheryKnowledgeGraph: API key is missing. Make sure NEXT_PUBLIC_SMITHERY_API_KEY is set in .env.local");
-      throw new Error("Smithery API key is required. Please configure NEXT_PUBLIC_SMITHERY_API_KEY in .env.local");
-    }
-    
+    // When apiKey is empty, we'll use server-side proxies exclusively
     this.apiKey = apiKey;
     this.userId = userId;
+    this.useServerProxy = !apiKey;
     
-    // Initialize MCP client asynchronously but don't wait for it
-    this.initializeMcpClient().catch(err => {
-      console.error("Failed to initialize MCP client in constructor:", err);
-      // Set mcpClient to null to indicate initialization failure
-      this.mcpClient = null;
-    });
+    // Only try to initialize MCP client if we have an API key
+    if (apiKey) {
+      // Initialize MCP client asynchronously but don't wait for it
+      this.initializeMcpClient().catch(err => {
+        console.error("Failed to initialize MCP client in constructor:", err);
+        // Set mcpClient to null to indicate initialization failure
+        this.mcpClient = null;
+      });
+    } else {
+      console.log("Using server-side proxies for knowledge graph API calls");
+    }
   }
-  
+
   private async initializeMcpClient() {
     try {
       // Skip initialization if dependencies are not available
       if (!createTransport || !Client) {
         console.warn("Skipping MCP client initialization - dependencies not available");
+        this.mcpClient = null;
+        return;
+      }
+      
+      // Skip initialization if no API key
+      if (!this.apiKey) {
+        console.warn("Skipping MCP client initialization - no API key provided");
         this.mcpClient = null;
         return;
       }
@@ -132,7 +141,7 @@ export class SmitheryKnowledgeGraph {
             console.warn("MCP client exists but callTool is not a function");
           }
         } catch (mcpError) {
-          console.warn("Error using MCP client, falling back to direct API:", mcpError);
+          console.warn("Error using MCP client, falling back to API:", mcpError);
         }
       }
       
@@ -145,36 +154,44 @@ export class SmitheryKnowledgeGraph {
         timestamp: memory.timestamp || new Date().toISOString()
       };
       
-      // Try using proxy API first
-      try {
-        // Use server-side proxy to avoid CORS issues
-        const response = await axios.post(
-          `/api/smithery/memories`,
-          memoryData,
-          {
-            headers: {
-              'Content-Type': 'application/json'
+      // Always use server-side proxy when useServerProxy is true
+      if (this.useServerProxy) {
+        try {
+          // Use server-side proxy to avoid CORS issues
+          const response = await axios.post(
+            `/api/smithery/memories`,
+            memoryData,
+            {
+              headers: {
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
-      } catch (proxyError) {
-        console.warn("Error with proxy API call for memory creation, trying direct API:", proxyError);
-        
-        // Fallback to direct API call as last resort
-        const response = await axios.post(
-          `${SMITHERY_SERVER_API}/@jlia0/servers/api/memories`, 
-          memoryData,
-          {
-            headers: {
-              'Authorization': `Bearer ${this.apiKey}`,
-              'Content-Type': 'application/json'
+          );
+          
+          return response.data;
+        } catch (proxyError) {
+          console.error("Error with proxy API call for memory creation:", proxyError);
+          return { success: false, error: 'Failed to add memory through proxy' };
+        }
+      } else {
+        // Direct API call when we have an API key
+        try {
+          const response = await axios.post(
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/memories`, 
+            memoryData,
+            {
+              headers: {
+                'Authorization': `Bearer ${this.apiKey}`,
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
+          );
+          
+          return response.data;
+        } catch (apiError) {
+          console.error("Error with direct API call for memory creation:", apiError);
+          return { success: false, error: 'Failed to add memory through direct API' };
+        }
       }
     } catch (error) {
       console.error('Error adding memory to knowledge graph:', error);
@@ -203,48 +220,56 @@ export class SmitheryKnowledgeGraph {
             console.warn("MCP client exists but callTool is not a function");
           }
         } catch (mcpError) {
-          console.warn("Error querying via MCP client, falling back to direct API:", mcpError);
+          console.warn("Error querying via MCP client, falling back to API:", mcpError);
         }
       }
       
-      // Fallback to direct API call via proxy to avoid CORS issues
-      try {
-        // First try using a server-side proxy to avoid CORS issues
-        const response = await axios.post(
-          `/api/smithery/query`,
-          {
-            userId: this.userId,
-            query,
-            limit
-          },
-          {
-            headers: {
-              'Content-Type': 'application/json'
+      // Always use server-side proxy when useServerProxy is true
+      if (this.useServerProxy) {
+        try {
+          // First try using a server-side proxy to avoid CORS issues
+          const response = await axios.post(
+            `/api/smithery/query`,
+            {
+              userId: this.userId,
+              query,
+              limit
+            },
+            {
+              headers: {
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
-      } catch (proxyError) {
-        console.warn("Error with proxy API call, trying direct API:", proxyError);
-        
-        // Direct API call as last resort
-        const response = await axios.post(
-          `${SMITHERY_SERVER_API}/@jlia0/servers/api/query`,
-          {
-            userId: this.userId,
-            query,
-            limit
-          },
-          {
-            headers: {
-              'Authorization': `Bearer ${this.apiKey}`,
-              'Content-Type': 'application/json'
+          );
+          
+          return response.data;
+        } catch (proxyError) {
+          console.error("Error with proxy API call for querying:", proxyError);
+          return [];
+        }
+      } else {
+        // Direct API call when we have an API key
+        try {
+          const response = await axios.post(
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/query`,
+            {
+              userId: this.userId,
+              query,
+              limit
+            },
+            {
+              headers: {
+                'Authorization': `Bearer ${this.apiKey}`,
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
+          );
+          
+          return response.data;
+        } catch (apiError) {
+          console.error("Error with direct API call for querying:", apiError);
+          return [];
+        }
       }
     } catch (error) {
       console.error('Error querying knowledge graph:', error);
@@ -276,34 +301,42 @@ export class SmitheryKnowledgeGraph {
         }
       }
       
-      // Try using proxy API first
-      try {
-        // Use server-side proxy to avoid CORS issues
-        const response = await axios.get(
-          `/api/smithery/connections?memoryId=${encodeURIComponent(memoryId)}&userId=${encodeURIComponent(this.userId)}`,
-          {
-            headers: {
-              'Content-Type': 'application/json'
+      // Always use server-side proxy when useServerProxy is true
+      if (this.useServerProxy) {
+        try {
+          // Use server-side proxy to avoid CORS issues
+          const response = await axios.get(
+            `/api/smithery/connections?memoryId=${encodeURIComponent(memoryId)}&userId=${encodeURIComponent(this.userId)}`,
+            {
+              headers: {
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
-      } catch (proxyError) {
-        console.warn("Error with proxy API call for connections, trying direct API:", proxyError);
-        
-        // Fallback to direct API call
-        const response = await axios.get(
-          `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
-          {
-            headers: {
-              'Authorization': `Bearer ${this.apiKey}`
-            },
-            params: { userId: this.userId }
-          }
-        );
-        
-        return response.data;
+          );
+          
+          return response.data;
+        } catch (proxyError) {
+          console.error("Error with proxy API call for connections:", proxyError);
+          return { nodes: [], links: [] };
+        }
+      } else {
+        // Direct API call when we have an API key
+        try {
+          const response = await axios.get(
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
+            {
+              headers: {
+                'Authorization': `Bearer ${this.apiKey}`
+              },
+              params: { userId: this.userId }
+            }
+          );
+          
+          return response.data;
+        } catch (apiError) {
+          console.error("Error with direct API call for connections:", apiError);
+          return { nodes: [], links: [] };
+        }
       }
     } catch (error) {
       console.error('Error getting memory connections:', error);
@@ -341,36 +374,44 @@ export class SmitheryKnowledgeGraph {
         context
       };
       
-      // Try using proxy API first
-      try {
-        // Use server-side proxy to avoid CORS issues
-        const response = await axios.post(
-          `/api/smithery/insights`,
-          insightsData,
-          {
-            headers: {
-              'Content-Type': 'application/json'
+      // Always use server-side proxy when useServerProxy is true
+      if (this.useServerProxy) {
+        try {
+          // Use server-side proxy to avoid CORS issues
+          const response = await axios.post(
+            `/api/smithery/insights`,
+            insightsData,
+            {
+              headers: {
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
-      } catch (proxyError) {
-        console.warn("Error with proxy API call for insights, trying direct API:", proxyError);
-        
-        // Fallback to direct API call
-        const response = await axios.post(
-          `${SMITHERY_SERVER_API}/@jlia0/servers/api/insights`,
-          insightsData,
-          {
-            headers: {
-              'Authorization': `Bearer ${this.apiKey}`,
-              'Content-Type': 'application/json'
+          );
+          
+          return response.data;
+        } catch (proxyError) {
+          console.error("Error with proxy API call for insights:", proxyError);
+          return { insights: '' };
+        }
+      } else {
+        // Direct API call when we have an API key
+        try {
+          const response = await axios.post(
+            `${SMITHERY_SERVER_API}/@jlia0/servers/api/insights`,
+            insightsData,
+            {
+              headers: {
+                'Authorization': `Bearer ${this.apiKey}`,
+                'Content-Type': 'application/json'
+              }
             }
-          }
-        );
-        
-        return response.data;
+          );
+          
+          return response.data;
+        } catch (apiError) {
+          console.error("Error with direct API call for insights:", apiError);
+          return { insights: '' };
+        }
       }
     } catch (error) {
       console.error('Error generating insights:', error);

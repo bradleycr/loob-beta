@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
 
 const SMITHERY_SERVER_API = 'https://server.smithery.ai';
-const SMITHERY_API_KEY = process.env.SMITHERY_API_KEY || process.env.NEXT_PUBLIC_SMITHERY_API_KEY;
+const SMITHERY_API_KEY = process.env.SMITHERY_API_KEY;
 
 /**
  * Server-side proxy endpoint for Smithery API to avoid CORS issues
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     if (!SMITHERY_API_KEY) {
       console.error('Smithery API key not configured on server');
       return NextResponse.json(
-        { error: 'Smithery API key not configured' }, 
+        { error: 'Server configuration error: Smithery API key not configured' }, 
         { status: 500 }
       );
     }

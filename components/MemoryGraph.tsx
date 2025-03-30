@@ -252,8 +252,8 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
           <h3 className="font-semibold text-red-200 mb-2">Configuration Error</h3>
           <p className="mb-2">{error}</p>
           <p className="text-sm text-red-400">
-            Please ensure you have added the <code className="bg-red-950/50 px-1 rounded">NEXT_PUBLIC_SMITHERY_API_KEY</code> 
-            to your <code className="bg-red-950/50 px-1 rounded">.env.local</code> file.
+            Please ensure the <code className="bg-red-950/50 px-1 rounded">SMITHERY_API_KEY</code> 
+            is set in the <code className="bg-red-950/50 px-1 rounded">.env.local</code> file on the server.
           </p>
         </div>
       );

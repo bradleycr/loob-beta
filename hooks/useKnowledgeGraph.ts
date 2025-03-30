@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { SmitheryKnowledgeGraph, createKnowledgeGraphClient } from '../lib/smithery';
 
-// Load API key from environment
-const SMITHERY_API_KEY = process.env.NEXT_PUBLIC_SMITHERY_API_KEY;
+// The API key is now handled on the server side through proxy endpoints
+// We don't need to access it from the client anymore
 
 /**
  * React hook for accessing the Knowledge Graph functionality
@@ -17,13 +17,6 @@ export const useKnowledgeGraph = () => {
   const initAttemptedRef = useRef(false);
 
   useEffect(() => {
-    if (!SMITHERY_API_KEY) {
-      console.error('Smithery API key is not configured. Please add NEXT_PUBLIC_SMITHERY_API_KEY to your .env.local file.');
-      setError('Smithery API key is not configured in .env.local');
-      setIsReady(false);
-      return;
-    }
-
     if (!user || !user.userId) {
       // Don't set error - we might get a user later
       return;
@@ -39,7 +32,8 @@ export const useKnowledgeGraph = () => {
 
     try {
       console.log('Initializing knowledge graph client for user:', user.userId);
-      const client = createKnowledgeGraphClient(SMITHERY_API_KEY, user.userId);
+      // The API key will be passed as an empty string since we're using server-side proxies
+      const client = createKnowledgeGraphClient('', user.userId);
       
       // Store reference to avoid recreating
       clientRef.current = client;
