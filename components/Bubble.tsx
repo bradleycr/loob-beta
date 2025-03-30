@@ -107,6 +107,7 @@ const InteractiveChoice: React.FC<{
 export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bubble({ content, icon }, ref) {
   const { role } = content;
   const isUser = role === "user";
+  const isSystem = role === "system";
   const [activeModal, setActiveModal] = useState<InteractiveElement | null>(null);
   const [modalData, setModalData] = useState<{
     survey?: Survey;
@@ -426,6 +427,11 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     }
   };
 
+  // Add debug log for content
+  if (isSystem && typeof content.content === 'string') {
+    console.log("Rendering system message in Bubble:", content.content.slice(0, 50) + '...');
+  }
+
   return (
     <motion.div
       className={`flex w-full my-1 ${isUser ? 'justify-end' : 'justify-start'}`}
@@ -440,10 +446,10 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           isUser ? 'flex-row-reverse' : 'flex-row'
         } items-end gap-1.5`}
       >
-        {!isUser && icon && (
+        {(!isUser || isSystem) && icon && (
           <div className="flex-shrink-0 h-8 w-8 overflow-hidden rounded-full bg-[#1e1e1e] flex items-center justify-center border border-[rgba(255,255,255,0.1)]">
             {icon.startsWith('/') ? (
-              <img src={icon} alt="Assistant" className="h-6 w-6 object-contain" />
+              <img src={icon} alt={isSystem ? "System" : "Assistant"} className="h-6 w-6 object-contain" />
             ) : (
               <span className="text-xl">{icon}</span>
             )}
@@ -452,7 +458,7 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
         
         <div 
           className={`message-bubble ${
-            isUser ? 'user-message' : 'assistant-message'
+            isUser ? 'user-message' : isSystem ? 'system-message' : 'assistant-message'
           }`}
         >
           <div className="message-text">

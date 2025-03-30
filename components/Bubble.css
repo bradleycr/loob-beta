@@ -1707,4 +1707,10 @@ input:checked + .thinking-toggle-slider:before {
 
 .bubble-container .message-bubble.user-message .message-text {
   color: #1a1a1a !important;
+}
+
+/* Add new system-message class */
+.system-message {
+  @apply bg-[rgba(87,93,120,0.98)] text-white rounded-3xl rounded-bl-md py-2.5 px-4 shadow-md;
+  border: 1px solid rgba(150, 150, 200, 0.2);
 } 

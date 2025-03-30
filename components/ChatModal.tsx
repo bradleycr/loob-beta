@@ -128,12 +128,24 @@ const TypingIndicator = () => (
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
   // Check if this is a returning user with localStorage
   const isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
+  
+  // Add debug logging
+  console.log("getIntroMessage called with:", { 
+    companion: activeCompanion?.id, 
+    isAnonymous, 
+    pseudonym, 
+    isReturningUser 
+  });
+  
   // Use the pseudonym provided as prop rather than parsing from localStorage
   const username = pseudonym || '';
   const userGreeting = username ? `Hey ${username}! ` : 'Hey! ';
   
   // If no active companion, return empty string
-  if (!activeCompanion) return '';
+  if (!activeCompanion) {
+    console.log("No active companion found, returning empty intro");
+    return '';
+  }
   
   // First-time user messages
   if (!isReturningUser) {
@@ -192,6 +204,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     phone, 
     connectedLoobricates 
   } = useGlobalState();
+  
+  // Add logging to debug auth state
+  useEffect(() => {
+    console.log("Auth state in ChatModal:", {
+      userId,
+      pseudonym,
+      isAnonymous,
+      activeCompanionId
+    });
+  }, [userId, pseudonym, isAnonymous, activeCompanionId]);
   
   // Resolve the companion object from the ID
   const [resolvedCompanion, setResolvedCompanion] = useState<Companion | null>(
@@ -1442,6 +1464,29 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       </div>
     );
   };
+
+  // Add an effect to ensure intro message is shown when auth is ready
+  useEffect(() => {
+    // If user is authenticated and has a pseudonym and companion
+    if (userId && resolvedCompanion) {
+      console.log("User authenticated with companion, showing intro message");
+      // Set intro message to show
+      setShowIntroMessage(true);
+      
+      // If this is the first time we have messages, force an intro message to be created
+      if (messages.length === 0) {
+        console.log("Initializing chat with intro message");
+        const introContent = getIntroMessage(resolvedCompanion, isAnonymous || false, pseudonym || '');
+        console.log("Intro content:", introContent);
+        
+        // Only append the intro message if there's actual content
+        if (introContent && introContent.trim() !== '') {
+          // Store in localStorage that we've shown the companion intro
+          localStorage.setItem('loob_companion_selected', 'true');
+        }
+      }
+    }
+  }, [userId, resolvedCompanion, isAnonymous, pseudonym, messages.length]);
 
   return (
     <div className="chat-modal-container w-full h-full flex flex-col">
