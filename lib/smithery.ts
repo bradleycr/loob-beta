@@ -74,7 +74,7 @@ export class SmitheryKnowledgeGraph {
       
       // Create transport with error handling
       const transport = createTransport(
-        "https://server.smithery.ai/@jlia0/servers", 
+        "https://server.smithery.ai/api", 
         { "memoryFilePath": `memory_${this.userId}.json` }, 
         this.apiKey
       );
@@ -177,7 +177,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/@jlia0/servers/api/memories`, 
+            `${SMITHERY_SERVER_API}/api/memories`, 
             memoryData,
             {
               headers: {
@@ -251,7 +251,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/@jlia0/servers/api/query`,
+            `${SMITHERY_SERVER_API}/api/query`,
             {
               userId: this.userId,
               query,
@@ -323,7 +323,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.get(
-            `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
+            `${SMITHERY_SERVER_API}/api/connections/${memoryId}`,
             {
               headers: {
                 'Authorization': `Bearer ${this.apiKey}`
@@ -397,7 +397,7 @@ export class SmitheryKnowledgeGraph {
         // Direct API call when we have an API key
         try {
           const response = await axios.post(
-            `${SMITHERY_SERVER_API}/@jlia0/servers/api/insights`,
+            `${SMITHERY_SERVER_API}/api/insights`,
             insightsData,
             {
               headers: {

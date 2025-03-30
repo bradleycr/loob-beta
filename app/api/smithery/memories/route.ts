@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     // Make request to Smithery API
     try {
       const response = await axios.post(
-        `${SMITHERY_SERVER_API}/@jlia0/servers/api/memories`,
+        `${SMITHERY_SERVER_API}/api/memories`,
         body,
         {
           headers: {

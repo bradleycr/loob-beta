@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     // Make request to Smithery API
     try {
       const response = await axios.get(
-        `${SMITHERY_SERVER_API}/@jlia0/servers/api/connections/${memoryId}`,
+        `${SMITHERY_SERVER_API}/api/connections/${memoryId}`,
         {
           headers: {
             'Authorization': `Bearer ${SMITHERY_API_KEY}`,
