@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { astraDb } from '../../../lib/astraDB';
+import { astraDb } from '../../../lib/astradb';
 
 // Default user ID for universal Omi memories
 const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";

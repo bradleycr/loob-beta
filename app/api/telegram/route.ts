@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { Telegraf, Context } from 'telegraf';
 import { message } from 'telegraf/filters';
 import { InlineKeyboardMarkup } from '@telegraf/types';
-import { getCollection } from '../../../lib/astraDB';
+import { getCollection } from '../../../lib/astradb';
 import { createChatCompletionWithFallback } from '../chat/route';
 import { baseLoobCompanion } from '../../../lib/companions';
 import { ChatCompletionChunk } from 'openai/resources/chat';
@@ -11,7 +11,7 @@ import generateDocContext from '../chat/generateDocContext';
 import { AstraDB } from "@datastax/astra-db-ts";
 import { OpenAI } from 'openai';
 import { handleFileUpload, createResourceFromTelegram } from '../../../lib/telegram';
-import { astraDb } from '../../../lib/astraDB';
+import { astraDb } from '../../../lib/astradb';
 
 interface TogetherResponse extends Response {
   body: ReadableStream;

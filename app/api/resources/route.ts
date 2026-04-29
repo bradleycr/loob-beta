@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCollection } from '../../../lib/astraDB';
+import { getCollection } from '../../../lib/astradb';
 import { supabase } from '../../../lib/supabase/client';
 
 // Helper function to download and upload image from Telegram to Supabase

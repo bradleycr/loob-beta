@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createHash, createHmac } from 'crypto';
-import { getCollection } from '../../../../lib/astraDB';
+import { getCollection } from '../../../../lib/astradb';
 import { baseLoobCompanion } from '../../../../lib/companions';
 
 // Verify Telegram login widget data

@@ -1,5 +1,5 @@
 import { NextResponse, NextRequest } from 'next/server';
-import * as astraDb from '../../../lib/astraDB';
+import * as astraDb from '../../../lib/astradb';
 
 export async function POST(request: Request) {
   try {

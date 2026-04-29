@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { astraDb } from '../../../lib/astraDB';
+import { astraDb } from '../../../lib/astradb';
 import OpenAI from "openai";
 import { v4 as uuidv4 } from "uuid";
 

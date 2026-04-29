@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Collection } from '@datastax/astra-db-ts';
-import { getCollection } from '../../../lib/astraDB';
+import { getCollection } from '../../../lib/astradb';
 
 // Remove direct AstraDB instance creation and use the getCollection function instead
 async function getLibraryCollection(): Promise<Collection> {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { astraDb } from '../../../lib/astraDB';
+import { astraDb } from '../../../lib/astradb';
 
 /**
  * This endpoint signals to the Omi app that the setup process is complete.

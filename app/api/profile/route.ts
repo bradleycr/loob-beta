@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Collection } from "@datastax/astra-db-ts";
-import { astraDb } from "../../../lib/astraDB";
+import { astraDb } from "../../../lib/astradb";
 import { getLibraryCollection } from "@/lib/auth";
 import { transformDocToVenue } from "../../../lib/transformers";
 

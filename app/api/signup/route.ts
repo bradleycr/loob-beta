@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getCollection } from '../../../lib/astraDB';
+import { getCollection } from '../../../lib/astradb';
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '', missingFields: string[] = []) => {

@@ -1,7 +1,7 @@
 import NextAuth from 'next-auth';
 import { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { getCollection } from '../../../../lib/astraDB';
+import { getCollection } from '../../../../lib/astradb';
 
 export const authOptions: NextAuthOptions = {
   providers: [

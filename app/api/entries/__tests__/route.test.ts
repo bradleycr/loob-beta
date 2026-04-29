@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { POST, GET } from '../route';
-import * as astraDb from '../../../../lib/astraDB';
+import * as astraDb from '../../../../lib/astradb';
 import * as supabaseModule from '../../../../lib/supabase/client';
 
 // Mock the NextRequest
@@ -42,7 +42,7 @@ global.Response = class MockResponse {
 } as unknown as typeof Response;
 
 // Mock the astra client
-jest.mock('../../../../lib/astraDB', () => ({
+jest.mock('../../../../lib/astradb', () => ({
   getCollection: jest.fn().mockImplementation((collectionName) => {
     return Promise.resolve({
       find: jest.fn().mockResolvedValue({

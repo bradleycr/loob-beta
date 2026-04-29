@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { POST, GET } from '../entries/route';
-import * as astraDb from '../../lib/astraDB';
+import * as astraDb from '../../lib/astradb';
 
 // Mock NextResponse
 jest.mock('next/server', () => {

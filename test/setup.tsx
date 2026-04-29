@@ -414,7 +414,7 @@ Object.defineProperty(global.navigator, 'mediaDevices', {
 window.alert = jest.fn();
 
 // Mock Astra client - use the correct path
-jest.mock('../lib/astraDB', () => {
+jest.mock('../lib/astradb', () => {
   // Create mock data for tests
   const mockEntries = [
     {
