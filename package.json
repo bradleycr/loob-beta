@@ -27,7 +27,7 @@
     "check:react19-issues": "node scripts/post-react19-check.js",
     "upgrade:react19": "node scripts/upgrade-to-react19.js",
     "clean": "bash ./clean-cache.sh",
-    "build": "cross-env NODE_OPTIONS=\"--trace-warnings\" next build && npm run seed",
+    "build": "cross-env NODE_OPTIONS=\"--trace-warnings\" next build",
     "build:debug": "cross-env NODE_OPTIONS=\"--trace-warnings --inspect\" next build",
     "build:clean": "bash ./clean-cache.sh && next build && npm run seed",
     "optimize": "node scripts/optimize-build.js",

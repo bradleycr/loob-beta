@@ -1,35 +1,43 @@
-import { useMemoryGraph } from './useMemoryGraph';
+import { useCallback, useMemo, useState } from 'react';
+
+type KnowledgeGraphError = { message: string } | null;
 
 /**
- * React hook for accessing the Knowledge Graph functionality
- * This is a wrapper around useMemoryGraph for backward compatibility
- * @deprecated Use useMemoryGraph directly instead
+ * Lightweight client hook that talks to our server-side Smithery proxy routes.
+ *
+ * This keeps the UI working even when the Smithery backend changes, and avoids
+ * bundling any Smithery SDK code into the client.
  */
-export const useKnowledgeGraph = () => {
-  const memoryGraph = useMemoryGraph();
-  
-  return {
-    isReady: memoryGraph.isReady,
-    error: memoryGraph.error,
-    
-    // Map old methods to new ones
-    addMemory: (content: string, source: string, metadata?: Record<string, any>) => {
-      return memoryGraph.addMemory({
-        content, 
-        source: source as 'user' | 'chat' | 'omi' | 'loob',
-        metadata
-      });
+export function useKnowledgeGraph(userId: string) {
+  const [error, setError] = useState<KnowledgeGraphError>(null);
+
+  const getMemoryConnections = useCallback(
+    async (memoryId: string) => {
+      setError(null);
+
+      const url = new URL('/api/smithery/connections', window.location.origin);
+      url.searchParams.set('memoryId', memoryId);
+      url.searchParams.set('userId', userId);
+
+      const res = await fetch(url.toString());
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        const message = text || `Failed to fetch memory connections (${res.status})`;
+        setError({ message });
+        throw new Error(message);
+      }
+
+      return res.json();
     },
-    
-    queryMemories: memoryGraph.queryMemories,
-    
-    getConnections: (memoryId: string) => {
-      return memoryGraph.getMemoryGraph(memoryId);
-    },
-    
-    getInsights: async (context: string) => {
-      const insights = await memoryGraph.getInsights(context);
-      return insights.join('\n');
-    }
-  };
-}; 
+    [userId],
+  );
+
+  return useMemo(
+    () => ({
+      isReady: Boolean(userId),
+      error,
+      getMemoryConnections,
+    }),
+    [userId, error, getMemoryConnections],
+  );
+}
