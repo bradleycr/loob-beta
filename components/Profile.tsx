@@ -21,6 +21,28 @@ import CompanionManager from './CompanionManager';
 import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+// Line icons for Profile section headers — match the picker's muted-line vocabulary.
+type ProfileIconName = 'compass' | 'spark' | 'user' | 'mic' | 'refresh' | 'users' | 'star';
+
+const ProfileIcon: FC<{ name: ProfileIconName }> = ({ name }) => {
+  const paths: Record<ProfileIconName, React.ReactNode> = {
+    compass: (<><circle cx="12" cy="12" r="9" /><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" /></>),
+    spark: (<><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="3" /></>),
+    user: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>),
+    mic: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></>),
+    refresh: (<><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></>),
+    users: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.4 2.9-5.5 6.5-5.5s6.5 2.1 6.5 5.5" /><circle cx="17.5" cy="9.5" r="2.5" /><path d="M16 14.6c2.8.2 5.5 1.9 5.5 5.4" /></>),
+    star: (<><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z" /></>)
+  };
+  return (
+    <span className="profile-section-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {paths[name]}
+      </svg>
+    </span>
+  );
+};
+
 // Conversion helper
 const convertToLoobricate = (data: LoobricateData): Loobricate => ({
   id: data.id,
@@ -812,7 +834,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       <div className="profile-content-container">
         <section className="profile-section mb-3">
           <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-            <span>🧭</span> Your circle
+            <ProfileIcon name="compass" /> Your circle
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3 rounded-lg bg-gray-800/50">
@@ -827,7 +849,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="text-sm text-gray-300">
-                  No companion yet — open chat to choose your first one.
+                  No companion yet — pick one in Chat.
                 </div>
               )}
             </div>
@@ -849,7 +871,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="text-sm text-gray-300">
-                  Everyone else is still wild. Get close on the Map to unlock them.
+                  The others are still wild — meet them on the Map.
                 </div>
               )}
             </div>
@@ -862,13 +884,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             {/* Memory & Companions Section */}
             <section className="profile-section memory-companions-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-                <span>🧠</span> Memory & Companions
+                <ProfileIcon name="spark" /> Memory &amp; Companions
               </h2>
               
               {/* Memory Bank Access - More compact for mobile */}
               <div className="mb-4">
                 <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
-                  <p className="text-gray-300 text-sm mb-2">Access your personal and shared memories from various sources.</p>
+                  <p className="text-gray-300 text-sm mb-2">Your memories and shared ones, in one bank.</p>
                   
                   <div className="buttons-container flex flex-col gap-2">
                     <button 
@@ -911,14 +933,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               {/* Companions Section - More compact */}
               <div className="border-t border-gray-800 pt-3 mb-4">
                 <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
-                  <span>👤</span> Companions
+                  <ProfileIcon name="user" /> Companions
                 </h3>
                 
                 <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
-                  <p className="text-gray-300 text-sm mb-1">Your companions can access your shared memories and help guide your journey.</p>
-                  <p className="text-xs text-gray-400">
-                    Companions assist with discovery and organization.
-                  </p>
+                  <p className="text-gray-300 text-sm">Companions see the memories you share and help you find things.</p>
                 </div>
                 
                 <button 
@@ -932,18 +951,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               {/* Omi Integration Section - More compact */}
               <div className="border-t border-gray-800 pt-3">
                 <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
-                  <span>🎙️</span> Omi Integration
+                  <ProfileIcon name="mic" /> Omi Integration
                 </h3>
                 
                 <div className="bg-gray-800/50 p-2 rounded-lg mb-3">
-                  <p className="text-sm text-gray-300 mb-1">
-                    Connect with Omi to enhance your Memory Bank:
+                  <p className="text-sm text-gray-300">
+                    Sync your Memory Bank with Omi. Create memories there, send updates to your device, keep both in step.
                   </p>
-                  <ul className="list-disc pl-4 text-xs text-gray-300">
-                    <li>Create memories in your Omi account</li>
-                    <li>Send updates to your Omi device</li>
-                    <li>Sync information between platforms</li>
-                  </ul>
                 </div>
                 
                 <div className="space-y-2">
@@ -951,7 +965,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     onClick={() => setShowOmiUpdateModal(true)}
                     className="omi-update-button w-full py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-colors"
                   >
-                    <span>🔄</span> Send Update or Create Memory
+                    <ProfileIcon name="refresh" /> Send Update or Create Memory
                   </button>
                   
                   <a 
@@ -972,7 +986,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             {/* My Loobricates Section */}
             <section className="profile-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-                <span>👥</span> My Loobricates
+                <ProfileIcon name="users" /> My Loobricates
               </h2>
               
               {/* Camps list - Mobile-first grid */}
@@ -1049,7 +1063,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             {/* Recent Discoveries Section */}
             <section className="profile-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-                <span>✨</span> Recent Discoveries
+                <ProfileIcon name="star" /> Recent Discoveries
               </h2>
               
               {recentDiscoveries && recentDiscoveries.length > 0 ? (
@@ -1073,9 +1087,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="empty-discoveries text-center py-4">
-                  <p className="text-gray-400 text-sm">No discoveries yet</p>
+                  <p className="text-gray-400 text-sm">Nothing discovered yet</p>
                   <p className="text-xs text-gray-500 mt-1">
-                    Explore to discover communities, art, and events!
+                    Places, people and events you find on the Map land here.
                   </p>
                   <button 
                     className="mt-3 px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-xs transition-colors"
