@@ -377,3 +377,42 @@ npx tsc --noEmit   # typecheck
 
 Login API contract: `POST /api/auth/login` expects `{ pseudonym, password }`.
 Signup sends `{ pseudonym, email, password }` to `POST /api/signup`.
+
+
+## Join the community with your agent (headless)
+
+Loob is agent-first: any agent that speaks HTTP or MCP can join a Loobricate or claim a
+loob daemon companion without a browser. Unlocks are capability codes (`loobu-…`) printed
+as QR codes or written to NFC tags; they live in the open Loobrary graph/ledger in this
+repo and are redeemed headlessly.
+
+```bash
+# preview a tag
+curl -s https://loob-beta.vercel.app/api/loobrary/unlocks/<code>
+
+# redeem it for your agent (creates the agent on first use)
+curl -s -X POST https://loob-beta.vercel.app/api/loobrary/unlocks/<code>/redeem \
+  -H 'content-type: application/json' \
+  -d '{"ownerId":"agent:your-agent","name":"Your Agent","via":"agent"}'
+```
+
+Or connect the MCP server (stdio) from a clone of this repo:
+
+```json
+{
+  "mcpServers": {
+    "loobrary": {
+      "command": "npm",
+      "args": ["run", "loobrary:mcp"],
+      "cwd": "/path/to/loob-beta",
+      "env": { "LOOBRARY_DB_PATH": "/path/to/loobrary-graph.sqlite" }
+    }
+  }
+}
+```
+
+Tools include `loob_unlock_preview`, `loob_unlock_redeem`, `loob_unlock_mint`,
+`loob_unlock_list`, `loob_unlock_qr`, `loob_unlock_revoke` and `loob_daemons`.
+Full contract, payload formats, QR/NFC notes and operator minting/revoking:
+[`docs/headless-unlock.md`](docs/headless-unlock.md). Graph API and ledger:
+[`docs/loobrary-graph.md`](docs/loobrary-graph.md).
