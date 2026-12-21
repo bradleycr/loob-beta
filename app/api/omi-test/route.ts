@@ -1,10 +1,7 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
 import { astraDb } from '@/lib/astradb';
-import OpenAI from "openai";
-
 // Initialize OpenAI
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 /**
  * Test endpoint to verify Omi integration setup
  */
@@ -74,7 +71,7 @@ export async function GET(req: Request) {
     const hasOmiDevices = omiDevices.length > 0;
 
     // Test 6: Check recent memories
-    let recentMemories = [];
+    let recentMemories: any[] = [];
     if (messagesTest) {
       const messagesCollection = await astraDb.collection("messages");
       recentMemories = await messagesCollection.find({

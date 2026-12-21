@@ -1,17 +1,34 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
 import { Telegraf, Context } from 'telegraf';
 import { message } from 'telegraf/filters';
 import { InlineKeyboardMarkup } from '@telegraf/types';
 import { getCollection } from '../../../lib/astradb';
 import { createChatCompletionWithFallback } from '../chat/route';
-import { baseLoobCompanion } from '../../../lib/companions';
+import { baseLoobCompanion, getCompanionById } from '../../../lib/companions';
+import { generateSystemPrompt } from '../../../lib/companions/companionSystem';
 import { ChatCompletionChunk } from 'openai/resources/chat';
 import { Stream } from 'openai/streaming';
 import generateDocContext from '../chat/generateDocContext';
-import { AstraDB } from "@datastax/astra-db-ts";
-import { OpenAI } from 'openai';
 import { handleFileUpload, createResourceFromTelegram } from '../../../lib/telegram';
 import { astraDb } from '../../../lib/astradb';
+import { getDb } from '../../../lib/db';
+
+// Build the companion-specific RAG context generator, mirroring app/api/chat/route.ts.
+// Falls back to the base generator when a companion has no specialised one.
+async function buildDocContextGenerator(companion: { id?: string }) {
+  try {
+    const ContextGeneratorClass = await import(`@/lib/companions/contextGenerators/${companion.id}Context`)
+      .then((module) => module.default)
+      .catch(() =>
+        import('@/lib/companions/contextGenerators/baseContext').then((module) => module.default)
+      );
+    return new ContextGeneratorClass(getDb() as any, openai as any);
+  } catch (error) {
+    console.error('Failed to build context generator:', error);
+    return undefined;
+  }
+}
 
 interface TogetherResponse extends Response {
   body: ReadableStream;
@@ -20,8 +37,6 @@ interface TogetherResponse extends Response {
 type ChatResponse = Stream<ChatCompletionChunk> | TogetherResponse;
 
 // Initialize OpenAI
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 // Define user session types
 interface BaseUserSession {
   needsAuth: boolean;
@@ -193,7 +208,9 @@ try {
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
-  console.log('Telegram bot initialized');
+  if (process.env.NODE_ENV === 'development') {
+    console.log('Telegram bot initialized');
+  }
 
   // Handle /start command
   bot.command('start', async (ctx) => {
@@ -387,12 +404,12 @@ try {
 
       // Get the active companion's context
       const companion = !user.isAnonymous ? user.activeCompanion || baseLoobCompanion : baseLoobCompanion;
+      const contextGenerator = await buildDocContextGenerator(companion);
       const context = await generateDocContext(
         "Starting chat session",
-        astraDb,
-        openai,
-        companion.contextPath,
-        companion.id || 'base-loob'
+        companion.contextPath || '/contexts/base',
+        companion.id || 'base-loob',
+        contextGenerator
       );
 
       await ctx.reply(
@@ -537,21 +554,24 @@ try {
         return;
       }
 
-      const companion = !user.isAnonymous ? user.activeCompanion || baseLoobCompanion : baseLoobCompanion;
+      const rawCompanion = !user.isAnonymous ? user.activeCompanion || baseLoobCompanion : baseLoobCompanion;
+      const companion =
+        getCompanionById(typeof rawCompanion === 'string' ? rawCompanion : rawCompanion?.id) ||
+        baseLoobCompanion;
       
       // Generate context for the message
+      const contextGenerator = await buildDocContextGenerator(companion);
       const context = await generateDocContext(
         ctx.message.text,
-        astraDb,
-        openai,
-        companion.contextPath,
-        companion.id || 'base-loob'
+        companion.contextPath || '/contexts/base',
+        companion.id || 'base-loob',
+        contextGenerator
       );
 
       const messages = [
         { 
           role: "system", 
-          content: companion.systemPrompt + (user.needsAuth ? 
+          content: generateSystemPrompt(companion) + (user.needsAuth ? 
             "\nNote: This user hasn't linked their account yet. Encourage them to do so for full features." : 
             "\nUser is authenticated and has full access to features.") +
             (context ? `\n\nHere is some relevant context from the knowledge base:\n${context}` : '')

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, ReactNode } from 'react';
+import React, { useState, useEffect, ReactNode } from 'react';
 
 interface ClientOnlyProps {
   children: ReactNode;
@@ -18,7 +18,7 @@ interface ClientOnlyProps {
 export const ClientOnly = ({ 
   children, 
   fallback = null 
-}: ClientOnlyProps): JSX.Element | null => {
+}: ClientOnlyProps): React.JSX.Element | null => {
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {

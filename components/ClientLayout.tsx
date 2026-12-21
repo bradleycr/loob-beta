@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ModalProvider } from "./ModalContext";
 import { useAuth } from "../hooks/useAuth";
 import { LoginScreen } from "./LoginScreen";
@@ -20,7 +20,29 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   const [showSplash, setShowSplash] = useState(true);
   const [showLogin, setShowLogin] = useState(false);
   const [appReady, setAppReady] = useState(false);
-  const { isAuthenticated, authReady } = useAuth();
+  // `/?signin=1` (or /?signin) forces the real sign-in screen even while the
+  // visitor is browsing anonymously. The app auto-starts an anonymous session,
+  // which used to make the LoginScreen unreachable and left "Sign In" buttons
+  // looping back into anonymous mode.
+  const [forceLogin, setForceLogin] = useState(false);
+  const { isAuthenticated, isAnonymous, authReady } = useAuth();
+  const initialAuthChecked = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).has('signin')) {
+      setForceLogin(true);
+    }
+  }, []);
+
+  // If the visitor already has a real session, `?signin=1` should not trap them on the
+  // sign-in screen — go straight to the app. Checked once so a signup that completes later
+  // keeps the sign-in flow mounted (the starter companion picker lives inside it).
+  useEffect(() => {
+    if (!authReady || initialAuthChecked.current) return;
+    initialAuthChecked.current = true;
+    if (isAuthenticated) setForceLogin(false);
+  }, [authReady, isAuthenticated]);
 
   // Initialize app state
   useEffect(() => {
@@ -43,21 +65,21 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authReady) return;
     
-    // If already authenticated, just wait for splash to complete
-    if (isAuthenticated) {
-      // User already logged in
+    // Anonymous browsing is the stable demo path; real login remains optional.
+    if (isAuthenticated || isAnonymous) {
+      setShowLogin(false);
     } else {
       // Need to show login after splash
       setShowLogin(true);
     }
-  }, [authReady, isAuthenticated]);
+  }, [authReady, isAuthenticated, isAnonymous]);
 
   // Handle splash screen completion
   const handleSplashComplete = () => {
     setShowSplash(false);
     
     // If authenticated, show the app, otherwise LoginScreen is already set to show
-    if (isAuthenticated) {
+    if (authReady && (isAuthenticated || isAnonymous)) {
       setAppReady(true);
     }
   };
@@ -65,22 +87,43 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   // Handle successful login
   const handleLoginComplete = () => {
     setShowLogin(false);
+    setForceLogin(false);
+    setShowSplash(false);
     setAppReady(true);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('signin')) {
+        params.delete('signin');
+        params.delete('magic');
+        const qs = params.toString();
+        window.history.replaceState({}, '', window.location.pathname + (qs ? `?${qs}` : ''));
+      }
+    }
   };
 
   // Rendering logic
-  // 1. First show splash screen
-  if (showSplash) {
+  // 0. Wait for the session check before choosing between app and sign-in. Showing the
+  // anonymous app immediately made arrivals from a magic link (or a signed-in reload)
+  // flash guest state and risk saving the first-run companion bond as a guest.
+  if (!authReady) {
+    return <AppSplash onComplete={handleSplashComplete} />;
+  }
+
+  // 1. First show splash screen (skip it when the visitor explicitly asked to sign in)
+  if (showSplash && !forceLogin) {
     return <AppSplash onComplete={handleSplashComplete} />;
   }
   
-  // 2. After splash, show login if needed
-  if (showLogin && !isAuthenticated) {
+  // 2. After splash, show login if needed (or when explicitly requested). Once the real
+  // sign-in screen is up it stays mounted until LoginScreen calls onComplete — signing up
+  // flips isAuthenticated before the starter companion choice, and that choice renders
+  // inside LoginScreen's SignUpScreen.
+  if ((showLogin && !isAuthenticated && !isAnonymous) || (forceLogin && !appReady)) {
     return <LoginScreen onComplete={handleLoginComplete} />;
   }
   
   // 3. Finally, show the main app
-  if (appReady || isAuthenticated) {
+  if (appReady || isAuthenticated || isAnonymous) {
     return (
       <ModalProvider>
         {children}

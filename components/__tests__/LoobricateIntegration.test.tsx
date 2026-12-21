@@ -289,7 +289,7 @@ describe('Loobricate Integration Tests', () => {
     });
   });
 
-  it('handles loobricate auth errors correctly', async () => {
+  it('opens a community profile without requiring admin credentials', async () => {
     // Mock localStorage
     const mockLocalStorage = {
       getItem: jest.fn(),
@@ -298,15 +298,7 @@ describe('Loobricate Integration Tests', () => {
     };
     Object.defineProperty(window, 'localStorage', { value: mockLocalStorage });
 
-    // Mock failed auth response
     global.fetch = jest.fn().mockImplementation((url) => {
-      if (url.includes('/api/auth/loobricate-auth')) {
-        return Promise.resolve({
-          ok: false,
-          status: 401,
-          json: () => Promise.resolve({ error: 'Invalid credentials: No loobricate found with this username' })
-        });
-      }
       if (url.includes('/api/profile')) {
         return Promise.resolve({
           ok: true,
@@ -374,10 +366,14 @@ describe('Loobricate Integration Tests', () => {
       fireEvent.click(badge);
     });
 
-    // Verify error message is shown in alert
+    // Viewing a community profile must not require admin authentication
     await waitFor(() => {
-      expect(global.alert).toHaveBeenCalledWith('Invalid credentials: No loobricate found with this username');
+      const profile = screen.getByTestId('loobricate-profile');
+      expect(profile).toBeInTheDocument();
+      expect(within(profile).getByRole('heading', { name: 'Test Loobricate' })).toBeInTheDocument();
     });
+    expect(global.fetch).not.toHaveBeenCalledWith('/api/auth/loobricate-auth', expect.anything());
+    expect(global.alert).not.toHaveBeenCalled();
   });
 
   it('persists loobricate changes across page reloads', async () => {

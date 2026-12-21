@@ -440,7 +440,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
   };
 
   // Helper function to format transcript content with speakers
-  const formatContent = (memory: MemoryEntry): JSX.Element => {
+  const formatContent = (memory: MemoryEntry): React.JSX.Element => {
     // Check if this is an Omi conversation with speakers
     if (memory.metadata?.hasSpeakers) {
       const lines = memory.content.split('\n\n');

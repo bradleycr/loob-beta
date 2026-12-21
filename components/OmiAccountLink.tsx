@@ -2,14 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useGlobalState } from './GlobalStateContext';
-import QRCode from 'react-qr-code';
+import qrcode from 'qrcode-generator';
 
 interface OmiAccountLinkProps {
   onClose: () => void;
   onSuccess?: () => void;
 }
 
-export const OmiAccountLink = ({ onClose }: OmiAccountLinkProps) => {
+export const OmiAccountLink = ({ onClose, onSuccess }: OmiAccountLinkProps) => {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { user } = useGlobalState();
@@ -38,8 +38,10 @@ export const OmiAccountLink = ({ onClose }: OmiAccountLinkProps) => {
       const authUrl = `https://www.loob.club/omi-browser-link?uid=${token}`;
       
       // Generate QR code
-      const qr = await QRCode.toDataURL(authUrl);
-      setQrCode(qr);
+      const qr = qrcode(0, 'M');
+      qr.addData(authUrl);
+      qr.make();
+      setQrCode(qr.createDataURL(4, 0));
     } catch (err) {
       setError('Failed to generate link token');
       console.error('Error generating link token:', err);

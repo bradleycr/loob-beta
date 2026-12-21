@@ -12,9 +12,7 @@ import remarkGfm from "remark-gfm";
 import type { LoobricateData } from '../types/loobricate';
 import type { Survey } from '../types/survey';
 import { VenueProfile as OfferingProfile } from './VenueProfile';
-import { CampCard } from './CampCard';
 import LLMResponseFormatter from '../lib/LLMResponseFormatter';
-import Collapsible from 'react-collapsible';
 import { CollapsibleThinking } from './CollapsibleThinking';
 import './CollapsibleThinking.css';
 import useConfiguration from '../app/hooks/useConfiguration';
@@ -118,13 +116,11 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
   const [feedback, setFeedback] = useState<string | null>(null);
   const [selectedOffering, setSelectedOffering] = useState<string | null>(null);
   const [offeringData, setOfferingData] = useState<any>(null);
-  const [campCards, setCampCards] = useState<any[]>([]);
   const [thinkingContent, setThinkingContent] = useState('');
   const [isStreamingThinking, setIsStreamingThinking] = useState(false);
   
   // Get showThinking setting from useConfiguration hook
   const { showThinking } = useConfiguration();
-  console.log('Bubble: Using showThinking value:', showThinking);
 
   useEffect(() => {
     const fetchModalData = async () => {
@@ -198,72 +194,21 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     }
   };
 
-  // Parse camp card data from message content
-  const parseCampCards = (messageContent: string) => {
-    try {
-      // Check if the message uses our new simple formatting
-      if (messageContent.includes("--- ✨") && messageContent.includes("📍") && messageContent.includes("🔥 OFFERINGS:")) {
-        // Don't attempt to parse camp cards for the new format
-        console.log('Using simplified camp formatting, skipping camp card parsing');
-        return [];
-      }
-      
-      // Enhanced regex to better match various camp card formats with both single and double quotes
-      const campCardRegex = /<camp-card\s+data=['"]({.*?})['"]>([\s\S]*?)<\/camp-card>/g;
-      const matches: any[] = [];
-      let match;
-      
-      // Debug log to help troubleshoot
-      console.log('Parsing message for camp cards:', messageContent.length, 'chars');
-      
-      while ((match = campCardRegex.exec(messageContent)) !== null) {
-        try {
-          console.log('Found camp card match:', match[1].substring(0, 100) + '...');
-          // Try to parse the JSON data from the camp card
-          const campData = JSON.parse(match[1]);
-          if (campData) {
-            matches.push(campData);
-          }
-        } catch (e) {
-          console.error('Error parsing camp card data:', e);
-        }
-      }
-      
-      console.log(`Found ${matches.length} camp cards in message`);
-      return matches;
-    } catch (e) {
-      console.error('Error in parseCampCards:', e);
-      return [];
-    }
-  };
-
-  // Clean message content by removing camp-card tags but preserving thinking content
+  // Clean legacy rich-card tags while preserving thinking content.
   const cleanMessageContent = (messageContent: string): string => {
     if (!messageContent || typeof messageContent !== 'string') {
       console.warn('cleanMessageContent received non-string input:', messageContent);
       return '';
     }
     
-    console.log('Cleaning message content, length before:', messageContent.length);
-    
-    // Aggressively remove all camp card data
-    let cleaned = messageContent.replace(/<camp-card\s+data=['"].*?['"]>([\s\S]*?)<\/camp-card>/g, '');
-    
-    // Don't remove thinking content anymore - we'll handle it in the render pipeline
-    console.log('Finished cleaning, length after:', cleaned.length);
-    return cleaned;
+    return messageContent.replace(/<camp-card\s+data=['"].*?['"]>([\s\S]*?)<\/camp-card>/g, '');
   };
 
   // Extract thinking content for collapsible display
   const extractThinkingContent = (html: string): string[] => {
-    console.log('Extracting thinking content with showThinking:', showThinking);
-    
     if (!showThinking) {
-      console.log('showThinking is disabled, skipping extraction');
       return [];
     }
-    
-    console.log('Extracting thinking content:', html.substring(0, 100) + '...');
     
     // Array to collect content parts
     const contentParts: string[] = [];
@@ -273,24 +218,14 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
     const hasClosingTag = html.includes('</think>');
     const isStreamingThinking = hasOpeningTag && !hasClosingTag;
     
-    console.log('Streaming thinking detection:', { 
-      hasOpeningTag, 
-      hasClosingTag, 
-      isStreamingThinking 
-    });
-    
     // First priority: handle raw <think> tags from DeepSeek
     if (isStreamingThinking) {
-      console.log('Detected streaming thinking - content has opening tag but no closing tag');
-      
       // Split content at the opening <think> tag
       const parts = html.split('<think>');
       
       // Everything after the <think> tag is thinking content
       if (parts.length > 1) {
         const thinkingContent = parts[1].trim();
-        console.log('Streaming thinking content, length:', thinkingContent.length);
-        
         if (thinkingContent) {
           contentParts.push(thinkingContent);
         }
@@ -325,7 +260,6 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       }
     }
     
-    console.log('Extracted thinking content parts:', contentParts.length);
     return contentParts;
   };
 
@@ -337,14 +271,6 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
 
     // Clean up content and extract thinking blocks
     const messageContent = cleanMessageContent(contentData);
-    
-    // Parse for camp cards
-    const campCardsArray = parseCampCards(messageContent);
-    
-    // Update the camp cards state if cards were found
-    if (campCardsArray.length > 0) {
-      setCampCards(campCardsArray);
-    }
     
     // Look for retry buttons
     let cleanedContent = messageContent;
@@ -373,19 +299,6 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
           >
             {feedback}
           </motion.div>
-        )}
-        
-        {/* Display camp cards if they exist */}
-        {campCards.length > 0 && (
-          <div className="camp-cards-container mt-3 grid gap-3 grid-cols-1">
-            {campCards.map((camp, index) => (
-              <CampCard 
-                key={`camp-${index}`} 
-                campData={camp}
-                className="w-full"
-              />
-            ))}
-          </div>
         )}
         
         {/* Display selected offering if it exists */}
@@ -426,11 +339,6 @@ export const Bubble: JSXElementConstructor<BubbleProps> = forwardRef(function Bu
       transition: { duration: 0.2 }
     }
   };
-
-  // Add debug log for content
-  if (isSystem && typeof content.content === 'string') {
-    console.log("Rendering system message in Bubble:", content.content.slice(0, 50) + '...');
-  }
 
   return (
     <motion.div

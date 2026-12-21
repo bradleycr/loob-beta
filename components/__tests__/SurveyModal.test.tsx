@@ -2,40 +2,41 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { renderWithProviders } from '../../test/setup';
 import { SurveyModal } from '../SurveyModal';
-import type { Survey } from '../../types/survey';
 
 describe('SurveyModal', () => {
-  const mockSurvey: Survey = {
+  const mockSurvey = {
     id: 'test-survey-1',
     title: 'Test Survey',
     description: 'A test survey description',
+    type: 'public' as const,
     duration: '10 minutes',
-    compensation: '50 LOOB tokens',
-    institution: 'Test Institution'
+    reward: '50 LOOB tokens',
+    url: 'https://example.com/survey'
   };
 
   it('renders without crashing', () => {
-    render(
-      <SurveyModal 
-        isOpen={true} 
-        onClose={() => {}} 
-        onSelectSurvey={() => {}}
+    renderWithProviders(
+      <SurveyModal
+        isOpen={true}
+        onClose={() => {}}
+        onSelect={() => {}}
+        surveys={[mockSurvey]}
       />
     );
+    expect(screen.getByText('Available Surveys')).toBeInTheDocument();
   });
 
   it('displays survey information when provided', () => {
-    render(
-      <SurveyModal 
-        isOpen={true} 
-        onClose={() => {}} 
-        onSelectSurvey={() => {}}
+    renderWithProviders(
+      <SurveyModal
+        isOpen={true}
+        onClose={() => {}}
+        onSelect={() => {}}
+        surveys={[mockSurvey]}
       />
     );
-    
-    // Check for static content that should always be present
-    expect(screen.getByText(/contribution opportunities/i)).toBeInTheDocument();
+    expect(screen.getByText('Test Survey')).toBeInTheDocument();
+    expect(screen.getByText('A test survey description')).toBeInTheDocument();
+    expect(screen.getByText('50 LOOB tokens')).toBeInTheDocument();
   });
-
-  // Add more test cases here based on component functionality
 });

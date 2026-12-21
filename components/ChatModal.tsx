@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Bubble } from './Bubble';
+import { CompanionIcon } from './CompanionIcon';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
 import { PromptSuggestionsRow } from "./PromptSuggestions/PromptSuggestionsRow";
@@ -159,30 +160,38 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   if (!isReturningUser) {
     switch (activeCompanion.id) {
       case 'logis':
-        return `${userGreeting}I'm Logis. Need help with planning stuff? I'm here to assist with event logistics and resource tracking.`;
+        return `${userGreeting}Logis here. Give me a goal and I'll draft the plan before anything else moves.`;
       case 'harmoni':
-        return `${userGreeting}Harmoni here. Ready to explore vibes and curate experiences together?`;
-      case 'nexus':
-        return `${userGreeting}Nexus here. Let's connect resources and build something amazing!`;
+        return `${userGreeting}Harmoni here. Let's take the temperature of the room — starting with you.`;
       case 'ash':
-        return `${userGreeting}I'm Ash. Ready to dive into burn culture and festival planning?`;
+        return `${userGreeting}Ash here. Tell me what kind of people feel like home, and I'll help you find them.`;
+      case 'scout':
+        return `${userGreeting}Scout here. Give me something to find — I'll scan the horizon and bring back the shortlist.`;
+      case 'nexus':
+        return `${userGreeting}Nexus here. Tell me what you're working on and who you'd love to meet.`;
+      case 'civis':
+        return `${userGreeting}Civis here. What's the decision in front of your group? Let's weigh it fairly.`;
       default:
-        return `${userGreeting}I'm Loob, your guide to the LOOBRARY. What would you like to explore?`;
+        return `${userGreeting}I'm Loob, the guide at the heart of the app. What would you like to do first?`;
     }
-  } 
+  }
   // Returning user messages - construct the greeting first
   else {
     switch (activeCompanion.id) {
       case 'logis':
-        return `${userGreeting}Welcome back! Ready to work on some logistics?`;
+        return `${userGreeting}Logis here. What should we plan or build today?`;
       case 'harmoni':
-        return `${userGreeting}Great to see you again! What vibes are we exploring today?`;
-      case 'nexus':
-        return `${userGreeting}Back for more connections! Let's make some magic happen!`;
+        return `${userGreeting}Harmoni here. How are you landing — and what needs a little calm?`;
       case 'ash':
-        return `${userGreeting}Welcome back to the dust! What's on your mind?`;
+        return `${userGreeting}Ash here. Who are your people today, and where are you looking?`;
+      case 'scout':
+        return `${userGreeting}Scout here. What should I research for you?`;
+      case 'nexus':
+        return `${userGreeting}Nexus here. Who or what are we trying to connect?`;
+      case 'civis':
+        return `${userGreeting}Civis here. What decision are we helping with?`;
       default:
-        return `${userGreeting}Welcome back to LOOB! How can I assist you today?`;
+        return `${userGreeting}Welcome back. What would you like to do today?`;
     }
   }
 };
@@ -254,6 +263,17 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   // Add these new state variables
   const [showEnhancedRecorder, setShowEnhancedRecorder] = useState(false);
   const [memoryCreated, setMemoryCreated] = useState<MemoryData | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const needsDemoSelection = localStorage.getItem('loobNeedsCompanionSelection') === 'true';
+    if (needsDemoSelection) {
+      setShowCompanionManager(true);
+      setResolvedCompanion(null);
+      setShowIntroMessage(false);
+    }
+  }, []);
   
   // Update the useChat implementation with proper types and configuration
   const { 
@@ -311,7 +331,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     retry: () => void;
   } | null>(null);
 
-  const { isReady: isKgReady, addMemory, queryMemories, getInsights } = useKnowledgeGraph();
+  const { isReady: isKgReady, addMemory, queryMemories, getInsights } = useKnowledgeGraph(userId || '');
   
   // Use a more efficient scrollToBottom implementation
   const scrollToBottom = useCallback(() => {
@@ -667,8 +687,6 @@ ${insights.join('\n')}
       content: text,
     });
 
-    // Add the typing indicator
-    setIsProcessing(true);
     setTimeout(scrollToBottom, 100);
 
     try {
@@ -1639,7 +1657,7 @@ ${insights.join('\n')}
             className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
           >
             <div className="flex items-center gap-2">
-              {(!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? (
+              {(!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? (
                 <div className="w-8 h-8 relative flex items-center justify-center overflow-hidden rounded-full">
                   <img 
                     src="/LoobLogo.png" 
@@ -1649,21 +1667,23 @@ ${insights.join('\n')}
                   />
                 </div>
               ) : (
-                <span className="text-2xl transform group-hover:scale-110 transition-transform duration-300">
-                  {resolvedCompanion.icon || '🤖'}
-                </span>
+                <CompanionIcon
+                  icon={resolvedCompanion.icon}
+                  name={resolvedCompanion.name}
+                  className="w-8 h-8 object-contain transform group-hover:scale-110 transition-transform duration-300"
+                />
               )}
               <div className="flex flex-col items-start">
                 <span className="text-xs text-gray-400">
-                  Active Companion
+                  Your companion
                 </span>
                 <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
-                  {(!resolvedCompanion || isAnonymous) ? 'Loob' : resolvedCompanion.name}
+                  {(!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Loob' : resolvedCompanion.name}
                 </span>
               </div>
             </div>
             <span className="ml-2 text-pink-300/70 text-xs group-hover:text-pink-300 transition-colors duration-300">
-              {!isAnonymous && <span className="hidden sm:inline">Change</span>} →
+              {resolvedCompanion && !resolvedCompanion.isBaseCompanion && <span className="hidden sm:inline">Change</span>} →
             </span>
           </button>
         </div>
@@ -1691,7 +1711,7 @@ ${insights.join('\n')}
               </div>
             )}
             {messages.map((message) => renderMessage(message))}
-            {isProcessing && (
+            {isProcessing && isRecording && (
               <div ref={latestMessageRef}>
                 <Bubble
                   content={{
@@ -1718,37 +1738,6 @@ ${insights.join('\n')}
           {/* Input and Send Button - Unified native app-like control bar */}
           <div className="chatbot-input-container sticky bottom-0 left-0 right-0 z-20 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
             <form className="flex w-full items-center gap-2 max-w-screen-lg mx-auto" onSubmit={handleSend}>
-              {/* Audio Recorder Button - Integrated into the input bar */}
-              <div ref={audioButtonRef} className="flex-shrink-0">
-                <button 
-                  className="audio-recorder-button-inline relative group"
-                  onClick={() => {
-                    setShowIntroMessage(false);
-                    
-                    // Check if resource tooltip is visible
-                    if (showResourceTooltip) {
-                      // Use the regular ImmersiveAudioRecorder for resources
-                      setShowImmersiveRecorder(true);
-                    } else {
-                      // Use our enhanced recorder for normal recording
-                      setShowEnhancedRecorder(true);
-                    }
-                  }}
-                  aria-label="Record audio message"
-                  type="button"
-                >
-                  <svg 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    viewBox="0 0 24 24"
-                    fill="currentColor" 
-                    className="w-6 h-6"
-                  >
-                    <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-                    <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-                  </svg>
-                </button>
-              </div>
-              
               {/* Input Field */}
               <input
                 onChange={handleInputChange}
@@ -1833,6 +1822,9 @@ ${insights.join('\n')}
             
             // Clear messages to start fresh with new companion
             setMessages([]);
+            setShowIntroMessage(true);
+            localStorage.removeItem('loobNeedsCompanionSelection');
+            localStorage.setItem('loobDemoCompanionSelected', companion.id);
             
             // Hide the companion manager
             setShowCompanionManager(false);

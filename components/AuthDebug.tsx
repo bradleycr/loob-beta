@@ -16,7 +16,27 @@ export const AuthDebug = () => {
   }, []);
   
   if (!isVisible) return null;
-  
+
+  type EntityInfo = { id?: string; name?: string; type?: string };
+  const normalizeEntity = (value: unknown): EntityInfo => {
+    if (typeof value === 'string') return { id: value, name: value };
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return {
+        id: typeof record.id === 'string' ? record.id : undefined,
+        name: typeof record.name === 'string' ? record.name : undefined,
+        type: typeof record.type === 'string' ? record.type : undefined,
+      };
+    }
+    return {};
+  };
+
+  const connectedLoobricates = (globalState.connectedLoobricates || []).map(normalizeEntity);
+  const activeCompanion = globalState.activeCompanion
+    ? normalizeEntity(globalState.activeCompanion as unknown)
+    : null;
+  const discoveredCompanions = (globalState.discoveredCompanions || []).map(normalizeEntity);
+
   return (
     <div 
       style={{
@@ -49,10 +69,10 @@ export const AuthDebug = () => {
       {isExpanded && (
         <>
           <div style={{ marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.2)', paddingTop: '6px' }}>
-            <strong>Loobricates:</strong> {globalState.connectedLoobricates?.length || 0}
-            {globalState.connectedLoobricates?.length > 0 && (
+            <strong>Loobricates:</strong> {connectedLoobricates.length}
+            {connectedLoobricates.length > 0 && (
               <div style={{ marginLeft: '10px', marginTop: '4px' }}>
-                {globalState.connectedLoobricates.map((loob, i) => (
+                {connectedLoobricates.map((loob, i) => (
                   <div key={loob.id || i} style={{ marginBottom: '2px', fontSize: '11px' }}>
                     - {loob.name || 'Unnamed'} ({loob.type || 'unknown'})
                   </div>
@@ -62,20 +82,20 @@ export const AuthDebug = () => {
           </div>
           
           <div style={{ marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.2)', paddingTop: '6px' }}>
-            <strong>Active Companion:</strong> {globalState.activeCompanion ? globalState.activeCompanion.name : 'None'}
-            {globalState.activeCompanion && (
+            <strong>Active Companion:</strong> {activeCompanion ? activeCompanion.name || 'Unnamed' : 'None'}
+            {activeCompanion && (
               <div style={{ marginLeft: '10px', marginTop: '4px', fontSize: '11px' }}>
-                ID: {globalState.activeCompanion.id}<br />
-                Type: {globalState.activeCompanion.type || 'unknown'}
+                ID: {activeCompanion.id}<br />
+                Type: {activeCompanion.type || 'unknown'}
               </div>
             )}
           </div>
           
           <div style={{ marginTop: '10px', borderTop: '1px solid rgba(255,255,255,0.2)', paddingTop: '6px' }}>
-            <strong>Discovered Companions:</strong> {globalState.discoveredCompanions?.length || 0}
-            {globalState.discoveredCompanions?.length > 0 && (
+            <strong>Discovered Companions:</strong> {discoveredCompanions.length}
+            {discoveredCompanions.length > 0 && (
               <div style={{ marginLeft: '10px', marginTop: '4px' }}>
-                {globalState.discoveredCompanions.map((comp, i) => (
+                {discoveredCompanions.map((comp, i) => (
                   <div key={comp.id || i} style={{ marginBottom: '2px', fontSize: '11px' }}>
                     - {comp.name || 'Unnamed'}
                   </div>

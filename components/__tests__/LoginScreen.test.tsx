@@ -91,11 +91,12 @@ describe('LoginScreen', () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
     
-    // Verify login form elements
-    expect(screen.getByPlaceholderText('Enter your pseudonym')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Enter your password')).toBeInTheDocument();
+    // Verify login form elements (modern AuthPanel: email/pseudonym + password, or a magic link)
+    expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Your password')).toBeInTheDocument();
     expect(screen.getByText('Log In')).toBeInTheDocument();
-    expect(screen.getByText('Stay Anonymous')).toBeInTheDocument();
+    expect(screen.getByText('Continue as guest')).toBeInTheDocument();
+    expect(screen.getByText(/Email me a sign-in link/i)).toBeInTheDocument();
   });
 
   it('allows users to enter credentials', async () => {
@@ -106,8 +107,8 @@ describe('LoginScreen', () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
     
-    const usernameInput = screen.getByPlaceholderText('Enter your pseudonym');
-    const passwordInput = screen.getByPlaceholderText('Enter your password');
+    const usernameInput = screen.getByPlaceholderText('you@example.com');
+    const passwordInput = screen.getByPlaceholderText('Your password');
     
     await user.type(usernameInput, 'testuser');
     await user.type(passwordInput, 'password');
@@ -134,9 +135,9 @@ describe('LoginScreen', () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
     
-    // Fill in the form
-    await user.type(screen.getByPlaceholderText('Enter your pseudonym'), 'testuser');
-    await user.type(screen.getByPlaceholderText('Enter your password'), 'password');
+    // Fill in the form (email/pseudonym + password)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'testuser@example.com');
+    await user.type(screen.getByPlaceholderText('Your password'), 'password');
     
     // Click login button
     await user.click(screen.getByText('Log In'));

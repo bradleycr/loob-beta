@@ -26,6 +26,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "ai/react": [
+        "node_modules/ai/react"
       ]
     },
     "forceConsistentCasingInFileNames": true,
@@ -47,6 +50,23 @@
     ".next",
     "out",
     "coverage",
-    "public"
-  ]
+    "public",
+    "archive",
+    "mcp-client.ts",
+    "mcp-server.ts",
+    "test-loob.ts",
+    "test-mcp.ts",
+    "__tests__",
+    "**/__tests__",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ],
+  "ts-node": {
+    "compilerOptions": {
+      "module": "commonjs",
+      "moduleResolution": "node"
+    }
+  }
 }

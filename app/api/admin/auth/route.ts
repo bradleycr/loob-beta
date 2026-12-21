@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { AstraDB } from "@datastax/astra-db-ts"
-import bcrypt from 'bcryptjs'
+import { getDb } from '../../../../lib/db/index';import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-)
+const astraDb = getDb()
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '') => {
@@ -56,7 +51,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Set admin session cookie
-    cookies().set('admin_session', user._id, {
+    const cookieStore = await cookies()
+    cookieStore.set('admin_session', user._id, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
@@ -82,7 +78,7 @@ export async function POST(request: NextRequest) {
 // Helper function to create initial admin (you can call this once to set up)
 export async function createInitialAdmin() {
   try {
-    const astraDb = getAstraDB()
+    const astraDb = getDb()
     const usersCollection = await astraDb.collection('usersandloobricates')
     
     // Check if admin already exists

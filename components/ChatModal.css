@@ -53,8 +53,6 @@ html, body {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  /* Use custom viewport height to handle virtual keyboard */
-  height: calc(var(--visible-height, 100vh));
   position: relative;
   overflow: hidden;
   background-color: var(--background-unified);
@@ -93,7 +91,7 @@ html, body {
   }
   
   .chatbot-section {
-    height: calc(100vh - 3rem);
+    height: 100%;
     max-height: 800px;
     width: 100%;
     max-width: 800px;
@@ -376,7 +374,7 @@ body.in-chat-view {
     bottom: 0;
     height: 100%;
     /* Use custom variable for height with keyboard open */
-    height: calc(var(--visible-height, 100vh));
+    height: var(--visible-height, 100vh);
     padding: 0;
     background-color: var(--background-unified); /* Consistent background */
   }
@@ -389,7 +387,7 @@ body.in-chat-view {
     padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
     background-color: var(--background-unified); /* Consistent background */
     /* Ensure the section doesn't extend beyond the visible viewport */
-    max-height: calc(var(--visible-height, 100vh));
+    max-height: var(--visible-height, 100vh);
   }
   
   /* Center the audio recorder on desktop */
@@ -838,7 +836,7 @@ body.in-chat-view {
     margin-bottom: 0.5rem;
     padding-bottom: 1rem;
     /* Account for the unified control bar */
-    max-height: calc(var(--visible-height, 100vh) - 130px);
+    max-height: calc(var(--visible-height) - 130px);
     transition: max-height 0.15s ease-out;
     position: relative;
     height: auto;
@@ -985,7 +983,7 @@ body.in-chat-view {
 @media (max-height: 600px) {
   .native-scroll-container {
     /* Reduce message area when keyboard is visible to make room for input */
-    max-height: calc(var(--visible-height, 100vh) - 120px);
+    max-height: calc(var(--visible-height) - 120px);
   }
   
   .prompt-suggestions-row {
@@ -1008,7 +1006,7 @@ body.in-chat-view {
 @media screen and (max-device-width: 768px) and (-webkit-min-device-pixel-ratio: 2) {
   .chat-modal-container, 
   .chatbot-section {
-    height: calc(var(--visible-height, 100vh));
+    height: var(--visible-height, 100vh);
   }
   
   .chatbot-input {
@@ -1031,7 +1029,7 @@ body.in-chat-view {
   .native-scroll-container {
     margin-bottom: 0.5rem;
     padding-bottom: 1rem;
-    max-height: calc(var(--visible-height, 100vh) - 160px); /* Account for header, input, and bottom controls */
+    max-height: calc(var(--visible-height) - 160px); /* Account for header, input, and bottom controls */
     transition: max-height 0.15s ease-out;
     flex: 1 1 auto;
     position: relative;
@@ -1051,7 +1049,7 @@ body.in-chat-view {
 /* When virtual keyboard appears */
 @media (max-height: 500px) {
   .native-scroll-container {
-    max-height: calc(var(--visible-height, 100vh) - 120px);
+    max-height: calc(var(--visible-height) - 120px);
     padding-bottom: 0.5rem;
   }
 }

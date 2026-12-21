@@ -8,7 +8,7 @@ import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
-import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt } from 'react-icons/fa';
 
 // Only keep the essential dynamic imports
 const OmiAccountLink = dynamic(() => import('./OmiAccountLink').then(mod => ({ default: mod.OmiAccountLink })), {
@@ -47,16 +47,27 @@ export const Settings: React.FC<Props> = ({
     connectedLoobricates = [],
     isAnonymous,
     userId,
+    pseudonym = "",
+    email = "",
+    setUserState,
+    clearUserState,
   } = useGlobalState();
 
   const [selectedLlm, setSelectedLlm] = useState("meta-llama/Llama-3.3-70B-Instruct-Turbo-Free");
   const [selectedUseRag, setSelectedUseRag] = useState(useRag);
   const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
   const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
-  const [activeSection, setActiveSection] = useState<string>('general');
+  const [activeSection, setActiveSection] = useState<string>('account');
   const [showJoinInfo, setShowJoinInfo] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
+
+  // Account: display name edit + sign out
+  const [displayName, setDisplayName] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameMessage, setNameMessage] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   
   // States for Telegram linking - lazily initialized when needed
   const [telegramCode, setTelegramCode] = useState<{code: string; expiresAt: string} | null>(null);
@@ -72,8 +83,18 @@ export const Settings: React.FC<Props> = ({
       setSelectedUseRag(useRag);
       setSelectedSimilarityMetric(similarityMetric);
       setSelectedShowThinking(showThinking);
+      setDisplayName(pseudonym || "");
     }
-  }, [isOpen, llm, useRag, similarityMetric, showThinking]);
+  }, [isOpen, llm, useRag, similarityMetric, showThinking, pseudonym]);
+
+  // Clear account messages each time the modal is opened (not when the name prop updates,
+  // which happens right after a successful save and would wipe the confirmation).
+  useEffect(() => {
+    if (isOpen) {
+      setNameMessage(null);
+      setNameError(null);
+    }
+  }, [isOpen]);
 
   // Auto-save when values change, but make sure to check if we should save
   useEffect(() => {
@@ -124,7 +145,62 @@ export const Settings: React.FC<Props> = ({
   };
 
   const handleSignIn = () => {
-    window.location.reload();
+    // A plain reload re-enters anonymous browsing; `?signin=1` opens the real sign-in screen.
+    window.location.href = '/?signin=1';
+  };
+
+  const handleUpdateDisplayName = async () => {
+    const trimmed = displayName.trim();
+    setNameMessage(null);
+    setNameError(null);
+    if (!trimmed) {
+      setNameError('Enter a display name first.');
+      return;
+    }
+    if (trimmed.length > 32) {
+      setNameError('Display name must be 32 characters or fewer.');
+      return;
+    }
+    if (trimmed === pseudonym) {
+      setNameMessage('That is already your display name.');
+      return;
+    }
+    setNameSaving(true);
+    try {
+      const response = await fetch('/api/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: trimmed }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not update display name');
+      }
+      if (data.user?.pseudonym) {
+        setUserState({ pseudonym: data.user.pseudonym });
+        setDisplayName(data.user.pseudonym);
+      }
+      setNameMessage('Display name updated.');
+    } catch (error) {
+      setNameError(error instanceof Error ? error.message : 'Could not update display name');
+    } finally {
+      setNameSaving(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    setNameError(null);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      clearUserState();
+      onClose();
+      window.location.href = '/';
+    } catch (error) {
+      console.error('Error signing out:', error);
+      setNameError('Could not sign out. Try again.');
+      setSigningOut(false);
+    }
   };
 
   const generateTelegramLinkCode = async () => {
@@ -157,6 +233,67 @@ export const Settings: React.FC<Props> = ({
 
   // Settings content is broken down into sections
   const settingsSections = [
+    {
+      id: 'account',
+      title: 'Account',
+      icon: <FaUser className="text-lg" />,
+      content: (
+        <div className="space-y-4">
+          {isAnonymous ? (
+            <div className="bg-gray-800 p-4 rounded-md">
+              <h3 className="text-lg font-medium mb-2">Browsing as a guest</h3>
+              <p className="text-gray-300 mb-3">
+                Sign in to keep your circle, memories and settings across devices.
+              </p>
+              <button className="base-button" onClick={handleSignIn}>Sign in</button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-3">Display name</h3>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    aria-label="Display name"
+                    value={displayName}
+                    maxLength={32}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="What should we call you?"
+                    className="flex-1 px-3 py-2 rounded-md bg-gray-700 text-white"
+                  />
+                  <button
+                    className="base-button"
+                    onClick={handleUpdateDisplayName}
+                    disabled={nameSaving}
+                  >
+                    {nameSaving ? 'Saving…' : 'Update name'}
+                  </button>
+                </div>
+                {nameMessage && <p className="mt-2 text-sm text-green-400">{nameMessage}</p>}
+                {nameError && <p className="mt-2 text-sm text-red-400">{nameError}</p>}
+              </div>
+
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-2">Email</h3>
+                <p className="text-gray-300">{email || 'No email on this account'}</p>
+              </div>
+
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-2">Session</h3>
+                <button
+                  className="base-button w-full flex items-center justify-center gap-2"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                >
+                  <FaSignOutAlt />
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )
+    },
     {
       id: 'general',
       title: 'General Settings',
@@ -224,7 +361,7 @@ export const Settings: React.FC<Props> = ({
                 onSelect={setSelectedLlm}
               />
               <div className="mt-3 text-sm text-gray-400">
-                Select the LLM model to use for chat interactions. Changes will take effect after saving.
+                Select the LLM model to use for chat interactions. Changes are saved automatically.
               </div>
             </div>
           </div>

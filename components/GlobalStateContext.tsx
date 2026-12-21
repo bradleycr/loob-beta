@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
 import type { ViewType } from './HomePage';
+import { getCompanionById, isStarterCompanion, normalizeCompanionIds } from '@/lib/companions';
 
 export interface Companion {
   id: string;
@@ -63,17 +64,33 @@ export interface User {
   hasChosenCompanion: boolean;
   discoveredCompanions: string[];
   omiUid?: string;
+  /** Display fields used by profile components */
+  photoURL?: string;
+  displayName?: string;
+  /** Voice capture state persisted with the user session */
+  isProcessing?: boolean;
+  transcription?: string | null;
+  /** ISO timestamp of account creation, carried through the session payload. */
+  createdAt?: string | null;
 }
 
 export interface GlobalState extends User {
   sessionId: string | null;
   isRecording: boolean;
+  isProcessing: boolean;
+  transcription: string | null;
+  /** The full current user object (alias of the spread user state) */
+  userState: User;
   setSessionId: (id: string | null) => void;
-  setUserState: (state: Partial<User>) => void;
+  setUserState: (
+    state: Partial<User> | null | ((prev: User) => Partial<User>)
+  ) => void;
   clearUserState: () => void;
   setActiveLoobricate: (loobricate: Loobricate | null) => void;
   setConnectedLoobricates: (loobricates: Loobricate[]) => void;
-  setActiveCompanion: (companion: Companion | null) => void;
+  setActiveCompanion: (companion: Companion | null) => Promise<void>;
+  /** Unlock a companion found on the Map into the circle (does not switch active). Resolves false if you have no companion yet or persistence fails. */
+  unlockCompanion: (companion: Companion) => Promise<boolean>;
   view: ViewType;
   setView: (view: ViewType) => void;
   setEditingEntry: (entry: Entry | null) => void;
@@ -88,6 +105,16 @@ export interface GlobalState extends User {
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
 
 const ANONYMOUS_PREFIX = 'anon-';
+
+/** Companion state sometimes arrives as a legacy object ({id,...}) and sometimes as a bare id. */
+function resolveCompanionId(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && 'id' in value) {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === 'string' ? id : null;
+  }
+  return null;
+}
 
 const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobricate[]> => {
   try {
@@ -180,7 +207,7 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
         return data.connectedLoobricates
           .filter((l: any) => l.dataType === 'loobricate')
           .map((l: any) => ({
-            id: l.id,
+            id: l.id || l._id,
             name: l.name || 'Unnamed Loobricate',
             description: l.description || '',
             address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
@@ -238,10 +265,10 @@ export const GlobalStateProvider: React.FC<{
     phone: initialState?.phone ?? '',
     isAnonymous: initialState?.isAnonymous ?? true,
     connectedLoobricates: initialState?.connectedLoobricates ?? [],
-    activeCompanion: initialState?.activeCompanion ?? null,
+    activeCompanion: resolveCompanionId(initialState?.activeCompanion) ?? null,
     activeLoobricate: initialState?.activeLoobricate ?? null,
     hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
-    discoveredCompanions: initialState?.discoveredCompanions ?? [],
+    discoveredCompanions: normalizeCompanionIds(initialState?.discoveredCompanions),
     omiUid: initialState?.omiUid ?? undefined,
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
@@ -271,16 +298,22 @@ export const GlobalStateProvider: React.FC<{
         try {
           const parsedState = JSON.parse(storedState) as Partial<User>;
           if (parsedState?.userId) {
+            const storedActive = resolveCompanionId(parsedState.activeCompanion);
+            const storedDiscovered = normalizeCompanionIds(parsedState.discoveredCompanions);
+            if (storedActive && !storedDiscovered.includes(storedActive)) storedDiscovered.push(storedActive);
             if (isDev) {
               console.log('[GlobalStateContext] Setting state from localStorage:', {
                 userId: parsedState.userId,
                 isAnonymous: false
               });
             }
-            
+
             setUserStateData(prev => ({
               ...prev,
               ...parsedState as User,
+              activeCompanion: storedActive,
+              discoveredCompanions: storedDiscovered,
+              hasChosenCompanion: !!parsedState.hasChosenCompanion || !!storedActive,
               isAnonymous: false
             }));
           }
@@ -288,9 +321,51 @@ export const GlobalStateProvider: React.FC<{
           console.error('[GlobalStateContext] Failed to parse stored state:', e);
         }
       } else {
-        // If not logged in, set anonymous state explicitly
+        // If not logged in, restore the anonymous demo companion (if any) and
+        // mark the session anonymous.
+        let restored: Partial<User> = { isAnonymous: true };
+        try {
+          const raw = localStorage.getItem('anonymousUserState');
+          if (raw) {
+            const parsed = JSON.parse(raw) as {
+              activeCompanion?: unknown;
+              discoveredCompanions?: unknown;
+              hasChosenCompanion?: unknown;
+            };
+            const activeRaw = parsed.activeCompanion;
+            const activeId =
+              typeof activeRaw === 'string'
+                ? activeRaw
+                : activeRaw && typeof activeRaw === 'object' && 'id' in activeRaw
+                  ? String((activeRaw as { id: unknown }).id)
+                  : null;
+            const ids = Array.isArray(parsed.discoveredCompanions)
+              ? parsed.discoveredCompanions
+                  .map((entry) => {
+                    if (typeof entry === 'string') return entry;
+                    if (entry && typeof entry === 'object' && 'id' in entry) {
+                      return String((entry as { id: unknown }).id);
+                    }
+                    return '';
+                  })
+                  .filter(Boolean)
+              : [];
+            if (activeId && !ids.includes(activeId)) ids.push(activeId);
+            if (activeId || ids.length) {
+              restored = {
+                isAnonymous: true,
+                activeCompanion: activeId,
+                discoveredCompanions: ids,
+                hasChosenCompanion: !!parsed.hasChosenCompanion || !!activeId,
+              };
+            }
+          }
+        } catch {
+          // Ignore corrupt demo state; start fresh.
+        }
         setUserStateData(prev => ({
           ...prev,
+          ...restored,
           isAnonymous: true
         }));
       }
@@ -298,6 +373,38 @@ export const GlobalStateProvider: React.FC<{
       console.error('[GlobalStateContext] Error accessing localStorage:', error);
     }
   }, [isDev]);
+
+  // Restore the session from the httpOnly cookie on every load. The UI used to trust only
+  // localStorage, so a valid session could still look signed out after a reload.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const user = data?.user;
+        if (cancelled || !user || !user.userId) return;
+        setUserStateData(prev => {
+          const nextActive = resolveCompanionId(user.activeCompanion);
+          const nextDiscovered = normalizeCompanionIds(user.discoveredCompanions);
+          if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
+          return {
+            ...prev,
+            ...user,
+            activeCompanion: nextActive ?? resolveCompanionId(prev.activeCompanion),
+            discoveredCompanions: nextDiscovered.length ? nextDiscovered : prev.discoveredCompanions,
+            hasChosenCompanion: !!user.hasChosenCompanion || !!nextActive || !!prev.hasChosenCompanion,
+            connectedLoobricates:
+              prev.connectedLoobricates && prev.connectedLoobricates.length
+                ? prev.connectedLoobricates
+                : (user.connectedLoobricates || []),
+          };
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Expose the initialization function to components
   const manualInit = useCallback(() => {
@@ -354,8 +461,15 @@ export const GlobalStateProvider: React.FC<{
     }
   };
 
-  const setUserState = (newState: Partial<User>) => {
-    if (isDev) {
+  const setUserState = (
+    newState: Partial<User> | null | ((prev: User) => Partial<User>)
+  ) => {
+    if (newState === null) {
+      clearUserState();
+      return;
+    }
+
+    if (isDev && typeof newState !== 'function') {
       console.log('[GlobalStateContext] Setting new user state:', {
         userId: newState.userId,
         isAnonymous: newState.isAnonymous
@@ -363,21 +477,30 @@ export const GlobalStateProvider: React.FC<{
     }
     
     setUserStateData(prev => {
+      const resolved = typeof newState === 'function' ? newState(prev) : newState;
+      // Companion state can arrive as a legacy object or a bare id — store the id.
+      const nextActive = resolveCompanionId(resolved.activeCompanion);
+      const nextDiscovered = normalizeCompanionIds(
+        resolved.discoveredCompanions ?? prev.discoveredCompanions
+      );
+      if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
       // Create updated state with all fields
       const updated = { 
         ...prev, 
-        ...newState,
+        ...resolved,
         // Ensure all required fields are present
-        connectedLoobricates: newState.connectedLoobricates || prev.connectedLoobricates || [],
-        discoveredCompanions: newState.discoveredCompanions || prev.discoveredCompanions || [],
-        activeCompanion: newState.activeCompanion || prev.activeCompanion || null,
-        hasChosenCompanion: newState.hasChosenCompanion ?? prev.hasChosenCompanion ?? false
+        connectedLoobricates: resolved.connectedLoobricates || prev.connectedLoobricates || [],
+        discoveredCompanions: nextDiscovered.length ? nextDiscovered : normalizeCompanionIds(prev.discoveredCompanions),
+        activeCompanion: nextActive ?? resolveCompanionId(prev.activeCompanion) ?? null,
+        hasChosenCompanion: (resolved.hasChosenCompanion ?? prev.hasChosenCompanion ?? false) || !!nextActive,
+        isProcessing: resolved.isProcessing ?? prev.isProcessing ?? false,
+        transcription: resolved.transcription ?? prev.transcription ?? null
       };
       
       // Handle isAnonymous flag properly
-      if (newState.isAnonymous !== undefined) {
-        updated.isAnonymous = newState.isAnonymous;
-      } else if (newState.userId && newState.userId.length > 0) {
+      if (resolved.isAnonymous !== undefined) {
+        updated.isAnonymous = resolved.isAnonymous;
+      } else if (resolved.userId && resolved.userId.length > 0) {
         updated.isAnonymous = false;
       }
       
@@ -427,84 +550,171 @@ export const GlobalStateProvider: React.FC<{
     }));
   };
 
+  // Hydrate the signed-in user's communities from the server. The login response only
+  // carries raw id strings, which the Add tab used to filter out (empty dropdown).
+  useEffect(() => {
+    const uid = userState.userId;
+    if (!uid || uid.startsWith(ANONYMOUS_PREFIX) || userState.isAnonymous) return;
+    let cancelled = false;
+    fetchConnectedLoobricates(uid)
+      .then((list) => {
+        // Never clobber a list we already have (initial state, earlier hydration) with an
+        // empty/failed response; only fill in when the server actually returned communities.
+        if (!cancelled && list.length) setConnectedLoobricates(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userState.userId, userState.isAnonymous]);
+
+  const isAnonymousSession = () =>
+    userState.isAnonymous || !userState.userId || userState.userId.startsWith(ANONYMOUS_PREFIX);
+
+  const saveAnonymousCompanionState = (active: Companion | null, ids: string[], chosen: boolean) => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (!active) {
+        localStorage.removeItem('anonymousUserState');
+        return;
+      }
+      localStorage.setItem(
+        'anonymousUserState',
+        JSON.stringify({
+          activeCompanion: active,
+          discoveredCompanions: ids,
+          hasChosenCompanion: chosen,
+        })
+      );
+    } catch (err) {
+      console.warn('Could not persist anonymous companion state:', err);
+    }
+  };
+
+  // Shared persistence for the bond and circle: optimistic local state, then the server
+  // for signed-in accounts (with retries). Rolls back if the server write ultimately fails.
+  const persistCompanionState = async (
+    companion: Companion,
+    nextDiscovered: string[],
+    hasChosen: boolean,
+    rollbackState: User
+  ) => {
+    const canonical = getCompanionById(companion.id) || companion;
+    const previousAnonymousRaw =
+      typeof window !== 'undefined' ? localStorage.getItem('anonymousUserState') : null;
+
+    setUserStateData(prev => ({
+      ...prev,
+      activeCompanion: canonical.id,
+      discoveredCompanions: nextDiscovered,
+      hasChosenCompanion: hasChosen,
+    }));
+
+    if (isAnonymousSession()) {
+      saveAnonymousCompanionState(canonical, nextDiscovered, hasChosen);
+      return;
+    }
+
+    const updateData = {
+      activeCompanion: canonical,
+      discoveredCompanions: nextDiscovered,
+      hasChosenCompanion: hasChosen,
+    };
+
+    const maxRetries = 2;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          console.log(`GlobalStateContext: retrying companion update (attempt ${attempt}/${maxRetries})...`);
+          await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+        }
+        const response = await fetch(`/api/users/${userState.userId}/companions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updateData),
+        });
+        if (response.ok) {
+          console.log('Successfully updated companion preference');
+          return;
+        }
+        const errorText = await response.text().catch(() => '');
+        lastError = new Error(errorText || `Companion update failed (${response.status})`);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    console.error('Failed to update companion preference:', lastError);
+    setUserStateData(rollbackState);
+    if (isAnonymousSession()) {
+      try {
+        if (previousAnonymousRaw == null) localStorage.removeItem('anonymousUserState');
+        else localStorage.setItem('anonymousUserState', previousAnonymousRaw);
+      } catch {
+        // ignore storage cleanup failure
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('Could not save companion.');
+  };
+
+  /**
+   * Set the active companion. The first bond happens once during onboarding and must be
+   * a starter; afterwards you can only walk with companions already in discoveredCompanions.
+   */
   const setActiveCompanion = async (companion: Companion | null) => {
-    // If the companion is null, just update the state
     if (!companion) {
       setUserStateData(prev => ({
         ...prev,
         activeCompanion: null,
-        hasChosenCompanion: false
+        hasChosenCompanion: false,
       }));
       return;
     }
 
-    // Store the ID in the state to match the expected User type
-    setUserStateData(prev => ({
-      ...prev,
-      activeCompanion: companion.id, // Store the ID to match User type
-      hasChosenCompanion: true
-    }));
+    const canonical = getCompanionById(companion.id) || companion;
+    const existingIds = normalizeCompanionIds(userState.discoveredCompanions);
+    const activeId = resolveCompanionId(userState.activeCompanion);
+    // A legacy active companion always counts as unlocked.
+    if (activeId && !existingIds.includes(activeId)) existingIds.push(activeId);
+    const isFirstBond = !userState.hasChosenCompanion && !activeId;
 
-    // If the user is logged in, update the preference in the backend
-    if (userState.userId && !userState.userId.startsWith(ANONYMOUS_PREFIX) && !userState.isAnonymous) {
-      // Prepare update data
-      const updateData = {
-        activeCompanion: companion, // Send the full companion object
-        discoveredCompanions: [...(userState.discoveredCompanions || []), companion.id],
-        hasChosenCompanion: true
-      };
-      
-      // Implement retry logic for API calls
-      const maxRetries = 2;
-      let retryCount = 0;
-      let success = false;
-      
-      while (!success && retryCount <= maxRetries) {
-        try {
-          // Add delay between retries
-          if (retryCount > 0) {
-            console.log(`GlobalStateContext: Retrying companion update (attempt ${retryCount}/${maxRetries})...`);
-            await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
-          }
-          
-          // Use the companions API endpoint
-          const response = await fetch(`/api/users/${userState.userId}/companions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(updateData)
-          });
+    if (isFirstBond && !isStarterCompanion(canonical.id) && !existingIds.includes(canonical.id)) {
+      throw new Error('Your first companion is chosen from the three starters at the start of your journey.');
+    }
+    if (!isFirstBond && !existingIds.includes(canonical.id)) {
+      throw new Error(`${canonical.name} is still wild. Unlock them on the Map first.`);
+    }
 
-          if (!response.ok) {
-            const errorText = await response.text();
-            console.error('Failed to update companion preference:', response.status, errorText);
-            
-            // On the last retry, throw the error to be caught
-            if (retryCount === maxRetries) {
-              throw new Error(errorText);
-            }
-          } else {
-            // Success - break out of retry loop
-            success = true;
-            console.log('Successfully updated companion preference');
-          }
-        } catch (error) {
-          console.error('Error updating companion preference:', error);
-          
-          // On the last retry, throw to be caught by the outer try/catch
-          if (retryCount === maxRetries) {
-            throw error;
-          }
-        }
-        
-        retryCount++;
-      }
-      
-      // If we failed to update after all retries, log a warning but continue
-      if (!success) {
-        console.warn('Failed to update companion preference after all retries. Continuing with local state only.');
-      }
+    const nextDiscovered = Array.from(new Set([...existingIds, canonical.id]));
+    await persistCompanionState(canonical, nextDiscovered, true, userState);
+  };
+
+  /**
+   * Unlock a wild companion found on the Map: they join discoveredCompanions but the
+   * active companion stays whoever you are already walking with.
+   */
+  const unlockCompanion = async (companion: Companion): Promise<boolean> => {
+    const canonical = getCompanionById(companion.id);
+    if (!canonical) return false;
+
+    const existingIds = normalizeCompanionIds(userState.discoveredCompanions);
+    if (existingIds.includes(canonical.id)) return true;
+
+    const activeId = resolveCompanionId(userState.activeCompanion);
+    const activeCompanionData = getCompanionById(activeId);
+    if (!userState.hasChosenCompanion || !activeCompanionData) {
+      throw new Error('Choose your first companion before unlocking others.');
+    }
+
+    const nextDiscovered = Array.from(new Set([...existingIds, canonical.id]));
+    try {
+      await persistCompanionState(activeCompanionData, nextDiscovered, true, userState);
+      return true;
+    } catch (error) {
+      console.error('unlockCompanion failed:', error);
+      return false;
     }
   };
 
@@ -541,6 +751,9 @@ export const GlobalStateProvider: React.FC<{
     ...userState,
     sessionId,
     isRecording,
+    isProcessing: userState.isProcessing ?? false,
+    transcription: userState.transcription ?? null,
+    userState,
     setIsRecording,
     setSessionId,
     setUserState,
@@ -548,6 +761,7 @@ export const GlobalStateProvider: React.FC<{
     setActiveLoobricate,
     setConnectedLoobricates,
     setActiveCompanion,
+    unlockCompanion,
     view: currentView,
     setView: handleViewChange,
     setEditingEntry,

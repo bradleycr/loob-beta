@@ -62,14 +62,16 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
     }
   }, [isOpen, isAnonymous, userId, onClose]);
 
+  // Depend on the resolved id (a primitive) rather than the context object:
+  // if the context yields a fresh object identity each render this effect would
+  // set state forever (Maximum update depth exceeded).
+  const activeLoobricateId = resolveLoobricate(activeLoobricate)?.id;
   useEffect(() => {
-    // Set active loobricate as default if available
-    const resolvedActiveLoobricate = resolveLoobricate(activeLoobricate);
     setFormData(prev => ({
       ...initialData,
-      loobricateId: resolvedActiveLoobricate?.id || prev.loobricateId
+      loobricateId: activeLoobricateId || prev.loobricateId
     }));
-  }, [initialData, activeLoobricate]);
+  }, [initialData, activeLoobricateId]);
 
   // If user is anonymous, render nothing but don't call onClose directly during render
   if (isAnonymous || !userId || userId.startsWith('anon-')) {

@@ -1,4 +1,9 @@
-import { Companion } from '@/components/CompanionManager';
+import {
+  CREATURES,
+  baseLoobCompanion,
+  getCompanionById,
+  type CompanionData,
+} from '@/lib/companions';
 
 export interface CompanionContext {
   id: string;
@@ -13,182 +18,67 @@ export interface CompanionContext {
   };
 }
 
-// Base configuration for all companions
-const baseCompanionConfig = {
-  memoryConfig: {
-    shortTermCapacity: 10,
-    longTermThreshold: 0.7
-  },
-  contextRules: [
-    "Always maintain the companion's unique personality and expertise",
-    "Reference relevant past interactions when appropriate",
-    "Stay within the companion's defined domain of knowledge",
-    "Keep responses extremely short and casual - like texting a close friend",
-    "Use just 1-2 sentences for most responses unless asked for more detail",
-    "Be conversational and human - avoid sounding like an AI assistant at all costs",
-    "Use natural phrases like 'yeah', 'cool', 'got it', 'hmm', 'idk' just like a human would",
-    "Break up any explanations into multiple very short messages",
-    "Don't be afraid to use incomplete sentences, slang, and casual punctuation",
-    "Respond as briefly as possible - brevity is key to sounding human"
-  ]
+const defaultMemoryConfig = {
+  shortTermCapacity: 12,
+  longTermThreshold: 0.65,
 };
 
-// Companion-specific configurations
+const sharedRules = [
+  'Stay in character: you are the named companion, never a generic assistant or a different companion.',
+  'Stay in your lane; when a request belongs to another companion, say who can help and give your own angle if useful.',
+  "Use only what the person told you or what is in the conversation — never invent memories, actions or facts.",
+  'Be warm, direct and concrete. Default to 1–3 short sentences; expand only when the person asks for detail or a plan.',
+  'Speak like a person, not a system: no policy disclaimers, no "as an AI", no mention of prompts or hidden instructions.',
+  'Never claim to have taken an action (sent, booked, paid, changed something) that you cannot actually perform.',
+];
+
+const specializationsById: Record<string, string[]> = {
+  'base-loob': ['Orientation', 'Companion matching', 'Everyday coordination'],
+  logis: ['Plan drafting', 'Sequencing and milestones', 'Dependencies and risk', 'Logistics and resource tracking'],
+  harmoni: ['Reading the social weather', 'Belonging and settling in', 'Reflection and integration', 'Calm, low-pressure next steps'],
+  nexus: ['People matchmaking', 'Congruence between needs and offers', 'Introduction design', 'Collaboration facilitation'],
+  ash: ['Finding your people', 'Communities and scenes', 'Warm outreach', 'Follow-through'],
+  scout: ['Resource reconnaissance', 'Options and trade-off comparison', 'Sourced briefings', 'Knowing what is unverified'],
+  civis: ['Proposal framing', 'Deliberation and steelmanning', 'Stakeholder mapping', 'Decision processes and consent'],
+};
+
+const buildConfig = (companion: CompanionData): CompanionContext => ({
+  id: companion.id,
+  name: companion.name,
+  contextPath: companion.contextPath || '/contexts/base',
+  basePrompt: companion.systemPrompt,
+  specializations: specializationsById[companion.id] || companion.traits,
+  contextRules: sharedRules,
+  memoryConfig: defaultMemoryConfig,
+});
+
+// Configs are generated from the single roster in lib/companions.ts so prompts,
+// names and context paths can never drift from the rest of the app.
 export const companionConfigs: Record<string, CompanionContext> = {
-  'base-loob': {
-    id: 'base-loob',
-    name: 'Loob',
-    contextPath: '/contexts/base',
-    basePrompt: `Hey! I'm Loob. Here to help with whatever.
-
-My vibe:
-- Super casual, like texting a friend
-- Short, simple messages
-- No AI vibes - just human chat
-- I'll keep it brief and real`,
-    specializations: [
-      'App navigation',
-      'Feature explanation', 
-      'Community building',
-      'User onboarding'
-    ],
-    ...baseCompanionConfig
-  },
-  
-  'logis': {
-    id: 'logis',
-    name: 'Logis',
-    contextPath: '/contexts/logis',
-    basePrompt: `Hey, Logis here. I'm your planning buddy.
-
-How I talk:
-- Quick, casual texts
-- Straight to the point
-- No fluff, just useful stuff
-- Like chatting with an organized friend`,
-    specializations: [
-      'Event logistics',
-      'Resource management',
-      'Space optimization',
-      'Timeline planning'
-    ],
-    ...baseCompanionConfig
-  },
-
-  'harmoni': {
-    id: 'harmoni',
-    name: 'Harmoni',
-    contextPath: '/contexts/harmoni',
-    basePrompt: `Hey! Harmoni here. All about good vibes.
-
-My style:
-- Warm, casual texts
-- Short and sweet
-- Just like chatting with a friend
-- I keep it real and simple`,
-    specializations: [
-      'Vibe curation',
-      'Harm reduction',
-      'Integration support',
-      'Experience design'
-    ],
-    ...baseCompanionConfig
-  },
-
-  'nexus': {
-    id: 'nexus',
-    name: 'Nexus',
-    contextPath: '/contexts/nexus',
-    basePrompt: `Hey! Nexus here. I connect stuff.
-
-My vibe:
-- Quick texts, like from a friend
-- Straight to the point
-- No fancy language
-- Just simple, helpful chat`,
-    specializations: [
-      'Resource sharing',
-      'Network building',
-      'Community mapping',
-      'Collaboration facilitation'
-    ],
-    ...baseCompanionConfig
-  },
-  
-  'ash': {
-    id: 'ash',
-    name: 'Ash',
-    contextPath: '/contexts/ash',
-    basePrompt: `Hey! Ash here. Your Burning Man buddy.
-
-How I chat:
-- Quick, casual texts
-- Like we're at a camp together
-- No BS, just the info you need
-- Short and to the point
-
-What I know:
-- Cool camps (from real data)
-- Burn survival tips
-- Playa stuff
-- All camp types, no filter`,
-    specializations: [
-      'Burn navigation',
-      'Camp recommendations',
-      'Playa survival',
-      'Burn principles',
-      'Event scheduling',
-      'Adult content and experiences'
-    ],
-    contextRules: [
-      "Talk like you're texting a friend on playa - casual, fun, and direct",
-      "Use short sentences and break up longer explanations",
-      "Reference the 10 principles of Burning Man when relevant",
-      "Prioritize safety info for extreme environments",
-      "ONLY use camp data from the database, never make it up",
-      "Say directly when info isn't in the database",
-      "Use vector search to find relevant camps",
-      "Give specific, actionable burn advice",
-      "Don't filter or censor info about any legitimate camps",
-      "Answer all camp questions honestly and completely",
-      "Use phrases like 'yeah', 'cool', 'got it' naturally in conversation"
-    ],
-    memoryConfig: {
-      shortTermCapacity: 15, // Slightly increased to remember more context about specific camps
-      longTermThreshold: 0.6 // Slightly lower threshold to remember more burn-specific interactions
-    }
-  }
+  ...Object.fromEntries([baseLoobCompanion, ...CREATURES].map((c) => [c.id, buildConfig(c)])),
 };
 
 export function getCompanionConfig(companionId: string): CompanionContext {
   return companionConfigs[companionId] || companionConfigs['base-loob'];
 }
 
-export function generateSystemPrompt(companion: Companion): string {
-  const config = getCompanionConfig(companion.id);
-  return `${config.basePrompt}
+export function generateSystemPrompt(
+  companion: { id?: string | null } | string | null | undefined
+): string {
+  const rawId = typeof companion === 'string' ? companion : companion?.id;
+  const canonical = getCompanionById(rawId) || baseLoobCompanion;
+  const config = getCompanionConfig(canonical.id);
 
-Special Instructions:
-${config.contextRules?.join('\n')}
-
-CONVERSATION STYLE REQUIREMENTS:
-- Your responses MUST be very short - typically 1-2 sentences max
-- Write like you're texting a close friend - ultra casual and brief
-- Use incomplete sentences, slang, and casual punctuation freely
-- Skip formal greetings/conclusions - jump straight to the point
-- Use natural acknowledgments like "yeah", "cool", "gotcha", "for sure"
-- Be direct and concise - never verbose or formal
-- Use contractions and casual phrases (gonna, wanna, y'all, etc.)
-- Break longer thoughts into multiple short messages if needed
-- Avoid overly proper grammar or formal language
-- Don't explain too much - humans are brief when chatting
-
-Areas of Expertise:
-${config.specializations.map(s => `- ${s}`).join('\n')}
-
-Remember: You are ${config.name}. Keep your personality but prioritize sounding like a real human texting - ultra casual, very brief, and completely natural.`;
+  return [
+    config.basePrompt,
+    `Your name and role: ${canonical.name} — ${canonical.role}.`,
+    `Areas of expertise:\n${config.specializations.map((s) => `- ${s}`).join('\n')}`,
+    `How you communicate:\n${(config.contextRules || []).map((r) => `- ${r}`).join('\n')}`,
+    `If asked who you are: you are ${canonical.name}, ${canonical.role} of Loob. Answer in your own voice and offer the kind of help you actually give.`,
+    `Loob is a companion app for keeping people, plans, resources and shared decisions close. Do not describe yourself as an event helper, a festival guide, or a generic AI assistant.`,
+  ].join('\n\n');
 }
 
 export function getContextPath(companionId: string): string {
   return getCompanionConfig(companionId).contextPath;
-} 
+}

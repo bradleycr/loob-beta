@@ -1,15 +1,10 @@
+import { openai } from '../../../lib/openai-client';
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
-import OpenAI from "openai";
+import { getDb } from '../../../lib/db/index';
 import { format } from 'date-fns';
 
 // Initialize OpenAI and AstraDB
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN,
-  process.env.ASTRA_DB_ENDPOINT,
-  process.env.ASTRA_DB_NAMESPACE
-);
+const astraDb = getDb();
 
 // Hyperspace cheat codes
 const HYPERSPACE_CODES = [
@@ -121,7 +116,10 @@ export async function GET(req: NextRequest) {
     if (existingQuest) {
       return NextResponse.json({ 
         quest: existingQuest.content,
-        cheatCode: existingQuest.cheatCode
+        explanation: existingQuest.explanation,
+        cheatCode: existingQuest.cheatCode,
+        createdAt: existingQuest.createdAt,
+        completed: Boolean(existingQuest.completed)
       });
     }
 
@@ -179,13 +177,15 @@ Example response:
     }
 
     // Save the quest
+    const createdAt = new Date();
     await messagesCollection.insertOne({
       userId,
       type: "daily_quest",
       content: questData.quest,
       explanation: questData.explanation,
       cheatCode: cheatCode,
-      createdAt: new Date(),
+      createdAt,
+      completed: false,
     });
 
     return NextResponse.json({ 
@@ -194,7 +194,9 @@ Example response:
       cheatCode: {
         number: cheatCode.code,
         description: cheatCode.description
-      }
+      },
+      createdAt: createdAt.toISOString(),
+      completed: false
     });
   } catch (error) {
     console.error('Error generating daily quest:', error);

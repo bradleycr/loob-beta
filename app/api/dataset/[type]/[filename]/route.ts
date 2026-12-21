@@ -4,12 +4,11 @@ import path from 'path';
 
 export async function GET(
   request: Request,
-  { params }: { params: { type: string; filename: string } }
+  { params }: { params: Promise<{ type: string; filename: string }> }
 ) {
   try {
-    // Await params at the start to prevent Next.js warnings
-    const type = await Promise.resolve(params.type);
-    const filename = await Promise.resolve(params.filename);
+    // Next 15: params is a Promise
+    const { type, filename } = await params;
 
     if (!['images', 'labels'].includes(type)) {
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
@@ -50,8 +49,8 @@ export async function GET(
   } catch (error) {
     console.error('File access error:', error);
     return NextResponse.json({ 
-      error: error.message,
-      stack: error.stack 
+      error: (error as Error).message,
+      stack: (error as Error).stack 
     }, { status: 500 });
   }
 } 

@@ -64,18 +64,23 @@ jest.mock('../../lib/supabase/client', () => ({
 }));
 
 // Mock the useAddressAutocomplete hook
-jest.mock('../../src/hooks/useAddressAutocomplete', () => ({
+jest.mock('../../hooks/useAddressAutocomplete', () => ({
   useAddressAutocomplete: ({ onSelect }: any) => {
-    // Call onSelect with a mock address to simulate selection
+    // Call onSelect with a mock address to simulate selection.
+    // Keep the callback in a ref and only fire once on mount: consumers pass an
+    // inline closure, so depending on `onSelect` would re-fire every render and
+    // cause an infinite update loop (Maximum update depth exceeded).
+    const onSelectRef = React.useRef(onSelect);
+    onSelectRef.current = onSelect;
     React.useEffect(() => {
-      if (onSelect) {
-        onSelect({
+      if (onSelectRef.current) {
+        onSelectRef.current({
           formatted: 'Test Address, City, Country',
           lat: 52.5200,
           lon: 13.4050
         });
       }
-    }, [onSelect]);
+    }, []);
 
     return {
       inputValue: 'Test Address, City, Country',
@@ -103,6 +108,22 @@ describe('AddEntry Component', () => {
 
   const renderComponent = () => {
     return render(<AddEntry />);
+  };
+
+  const uploadTestPhoto = async (container: HTMLElement) => {
+    const photoInput = container.querySelector('#photo-upload') as HTMLInputElement;
+    expect(photoInput).toBeInTheDocument();
+    const file = new File(['test'], 'test.png', { type: 'image/png' });
+    Object.defineProperty(photoInput, 'files', {
+      value: [file],
+      configurable: true
+    });
+    await act(async () => {
+      fireEvent.change(photoInput);
+    });
+    await waitFor(() => {
+      expect(container.querySelector('.photo-item img')).toBeInTheDocument();
+    });
   };
 
   test('renders the component with entry type sections', () => {
@@ -152,7 +173,9 @@ describe('AddEntry Component', () => {
     
     // Find the submit button
     await waitFor(() => {
-      const submitButton = container.querySelector('button');
+      const submitButton = Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Submit'
+      ) as HTMLButtonElement | undefined;
       expect(submitButton).toBeInTheDocument();
       
       // Try to submit without filling required fields
@@ -163,10 +186,9 @@ describe('AddEntry Component', () => {
     
     // Check for validation errors
     await waitFor(() => {
-      // The component should add error classes to form inputs
+      expect(container.querySelector('.error-summary')).toBeInTheDocument();
       const errorFields = container.querySelectorAll('.form-input.error');
-      expect(errorFields.length).toBeGreaterThan(0) || 
-        expect(container.querySelector('.error-message')).toBeInTheDocument();
+      expect(errorFields.length).toBeGreaterThan(0);
     });
   });
 
@@ -200,9 +222,13 @@ describe('AddEntry Component', () => {
         fireEvent.change(descriptionInput, { target: { value: 'Test Description' } });
       }
     });
+
+    await uploadTestPhoto(container);
     
     // Find and click the submit button
-    const submitButton = container.querySelector('button');
+    const submitButton = Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Submit'
+      ) as HTMLButtonElement | undefined;
     expect(submitButton).toBeInTheDocument();
     
     if (submitButton) {
@@ -249,10 +275,23 @@ describe('AddEntry Component', () => {
       if (loobricateSelect) {
         fireEvent.change(loobricateSelect, { target: { value: 'loobricate-1' } });
       }
+      const titleInput = container.querySelector('input[name="title"]');
+      if (titleInput) {
+        fireEvent.change(titleInput, { target: { value: 'Test Venue' } });
+      }
+      const descriptionInput = container.querySelector('textarea[name="description"]');
+      if (descriptionInput) {
+        fireEvent.change(descriptionInput, { target: { value: 'Test Description' } });
+      }
     });
+
+    await uploadTestPhoto(container);
     
     // Find and click the submit button
-    const submitButton = container.querySelector('button');
+    const submitButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Submit'
+    ) as HTMLButtonElement | undefined;
+
     if (submitButton) {
       await act(async () => {
         fireEvent.click(submitButton);

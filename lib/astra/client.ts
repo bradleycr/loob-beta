@@ -1,12 +1,8 @@
 // lib/astra/client.ts
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../db/index';
 
 // Initialize AstraDB connection
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 /**
  * Get the AstraDB client instance

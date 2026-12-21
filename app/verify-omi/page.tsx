@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 export default function VerifyOmiPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const token = searchParams.get('token');
+  const token = searchParams?.get('token') ?? null;
   
   const [isVerifying, setIsVerifying] = useState(true);
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');

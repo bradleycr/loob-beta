@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Harmoni, the Explorer's starry moth spirit">
+  <defs>
+    <radialGradient id="harmoniGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffc4e1" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#b79bff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#b79bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="harmoniBell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d6c8ff"/>
+      <stop offset="52%" stop-color="#9a83f2"/>
+      <stop offset="100%" stop-color="#5f50c2"/>
+    </linearGradient>
+    <linearGradient id="harmoniWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe0da"/>
+      <stop offset="50%" stop-color="#ff9fb4"/>
+      <stop offset="100%" stop-color="#a884ff"/>
+    </linearGradient>
+    <linearGradient id="harmoniTendril" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b9a4ff"/>
+      <stop offset="100%" stop-color="#ff9bb0"/>
+    </linearGradient>
+    <radialGradient id="harmoniTip" cx="40%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#fff3d6"/>
+      <stop offset="100%" stop-color="#ffb347"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="118" r="112" fill="url(#harmoniGlow)"/>
+  <ellipse cx="120" cy="218" rx="44" ry="8" fill="#050814" opacity="0.35"/>
+
+  <!-- starry moth wings -->
+  <g stroke="#161b2e" stroke-width="4" stroke-linejoin="round">
+    <path d="M 96 110 C 70 76 26 72 18 108 C 11 142 46 168 88 152 C 94 140 96 124 96 110 Z" fill="url(#harmoniWing)"/>
+    <path d="M 144 110 C 170 76 214 72 222 108 C 229 142 194 168 152 152 C 146 140 144 124 144 110 Z" fill="url(#harmoniWing)"/>
+  </g>
+  <path d="M 42 108 C 50 94 72 94 82 110 C 72 122 50 124 42 108 Z" fill="#fff3f6" opacity="0.55"/>
+  <path d="M 198 108 C 190 94 168 94 158 110 C 168 122 190 124 198 108 Z" fill="#fff3f6" opacity="0.55"/>
+  <path d="M 28 128 C 40 142 58 148 74 144" fill="none" stroke="#ffe4de" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 212 128 C 200 142 182 148 166 144" fill="none" stroke="#ffe4de" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 48 146 C 58 154 68 156 78 154" fill="none" stroke="#c9a8ff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 192 146 C 182 154 172 156 162 154" fill="none" stroke="#c9a8ff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- antennae -->
+  <path d="M 102 70 C 100 54 92 44 82 38 M 138 70 C 140 54 148 44 158 38" fill="none" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="80" cy="36" r="5.5" fill="#ffb3a7" stroke="#161b2e" stroke-width="3.5"/>
+  <circle cx="160" cy="36" r="5.5" fill="#ffb3a7" stroke="#161b2e" stroke-width="3.5"/>
+
+  <!-- drifting tendrils -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 98 152 C 94 172 106 180 98 198 M 142 152 C 146 172 134 180 142 198 M 120 156 C 116 176 126 188 120 205" stroke="#161b2e" stroke-width="13"/>
+    <path d="M 98 152 C 94 172 106 180 98 198 M 142 152 C 146 172 134 180 142 198 M 120 156 C 116 176 126 188 120 205" stroke="url(#harmoniTendril)" stroke-width="7"/>
+  </g>
+  <circle cx="98" cy="200" r="5" fill="#ffb3a7" stroke="#161b2e" stroke-width="2.5"/>
+  <circle cx="142" cy="200" r="5" fill="#ffb3a7" stroke="#161b2e" stroke-width="2.5"/>
+  <circle cx="120" cy="207" r="6" fill="url(#harmoniTip)" stroke="#161b2e" stroke-width="2.5"/>
+
+  <!-- glowing jelly bell -->
+  <path d="M 60 132 C 60 94 86 66 120 66 C 154 66 180 94 180 132 C 180 148 170 158 156 160 C 144 162 138 154 120 154 C 102 154 96 162 84 160 C 70 158 60 148 60 132 Z" fill="url(#harmoniBell)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 78 120 C 78 96 94 80 116 76" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.4"/>
+  <path d="M 164 112 C 168 120 170 128 168 138" fill="none" stroke="#ffc4e1" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- constellation on the bell -->
+  <path d="M 92 92 l 2.2 -6.4 l 2.2 6.4 l 6.4 2.2 l -6.4 2.2 l -2.2 6.4 l -2.2 -6.4 l -6.4 -2.2 z" fill="#fff3c9"/>
+  <path d="M 148 94 l 1.8 -5.2 l 1.8 5.2 l 5.2 1.8 l -5.2 1.8 l -1.8 5.2 l -1.8 -5.2 l -5.2 -1.8 z" fill="#fff3c9"/>
+  <path d="M 120 80 l 1.6 -4.6 l 1.6 4.6 l 4.6 1.6 l -4.6 1.6 l -1.6 4.6 l -1.6 -4.6 l -4.6 -1.6 z" fill="#ffe9a8"/>
+  <circle cx="104" cy="90" r="2.2" fill="#fff3c9" opacity="0.9"/>
+  <circle cx="138" cy="88" r="2" fill="#fff3c9" opacity="0.9"/>
+
+  <!-- serene face -->
+  <path d="M 94 122 Q 102 112 110 122 M 130 122 Q 138 112 146 122" fill="none" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 114 136 Q 120 142 126 136" fill="none" stroke="#161b2e" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="88" cy="132" rx="7" ry="4.5" fill="#ff9fb4" opacity="0.85"/>
+  <ellipse cx="152" cy="132" rx="7" ry="4.5" fill="#ff9fb4" opacity="0.85"/>
+
+  <!-- drifting sparkles -->
+  <path d="M 34 56 l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#fff3c9"/>
+  <path d="M 210 176 l 1.8 -5.2 l 1.8 5.2 l 5.2 1.8 l -5.2 1.8 l -1.8 5.2 l -1.8 -5.2 l -5.2 -1.8 z" fill="#ffc4e1"/>
+  <circle cx="204" cy="56" r="3" fill="#ffe9a8"/>
+  <circle cx="30" cy="160" r="2.5" fill="#ffc4bc"/>
+  <circle cx="218" cy="124" r="2.2" fill="#fff3c9"/>
+</svg>

@@ -212,6 +212,10 @@ const nextConfig = {
   // Security: Remove X-Powered-By header
   poweredByHeader: false,
 
+  // Hide the floating Next.js dev badge (it sits on top of the footer/nav)
+  devIndicators: false,
+
+
   // Enable production source maps for better debugging
   productionBrowserSourceMaps: true,
 

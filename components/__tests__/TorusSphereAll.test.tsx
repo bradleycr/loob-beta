@@ -1,7 +1,8 @@
+jest.mock('@babylonjs/core', () => require('../../test/mocks/babylonCore'));
 import { render, screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { TorusSphereAll } from '../TorusSphereAll';
+import { renderWithProviders } from '../../test/setup';import TorusSphereAll from '../TorusSphereAll';
 import { renderWithProviders } from '../../test/setup';
 describe('TorusSphereAll', () => {
   it('renders without crashing', () => {

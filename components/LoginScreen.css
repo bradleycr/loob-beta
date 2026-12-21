@@ -18,7 +18,8 @@
   background-color: var(--background-primary, #0F0F0F);
   color: var(--text-primary, #FFFFFF);
   font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   z-index: 1000;
   font-size: calc(14px + 0.390625vw);
   padding: 1rem;
@@ -34,10 +35,38 @@
   background-color: var(--background-primary, #0F0F0F);
   color: var(--text-primary, #FFFFFF);
   font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   z-index: 1000;
   font-size: calc(14px + 0.390625vw);
   padding: 1rem;
+}
+
+/* LoginScreen also carries .splashScreen for its backdrop. SplashScreen.css sets
+   overflow: hidden on that class, which clipped the guest/sign-up actions off-screen
+   on short windows; keep the login screen scrolling instead. */
+.loginScreen.splashScreen {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+/* Auto margins center the content but keep the top reachable when the viewport is short.
+   SplashScreen.css also gives .splashScreenContent a fixed height: 100%, which made the
+   centered children overflow above the top of a short viewport where scrolling could not
+   reach them. Let the login content size to its own height. */
+.loginScreen > .splashScreenContent {
+  height: auto;
+  min-height: 0;
+  margin: auto;
+  box-sizing: border-box;
+}
+
+.loginScreen .linkText,
+.loginScreen a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 /* Content Styling */
@@ -304,6 +333,44 @@
 .linkText {
   color: #f9a8d4; /* pink-300 */
   text-decoration: underline;
+}
+
+/* Modern auth panel sits between the header and the alternative ways in */
+.loginAuthWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.loginAltActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 360px;
+  margin: 1.25rem auto 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Same width as the auth fields above, never wrapping onto two lines */
+.loginScreen .loginAltActions .actionButton,
+.loginScreen .loginAltActions .actionButton.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 0.65rem 1rem;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.loginAltActions .createAccountText {
+  margin-top: 0.5rem !important;
 }
 
 /* Developer Tools Corner - Top right */

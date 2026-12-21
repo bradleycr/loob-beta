@@ -226,3 +226,8 @@ next-env.d.ts
 .Trashes
 ehthumbs.db
 Thumbs.db
+# local dev database (file-backed JSON store, lib/db/local.ts)
+/data/local-db
+# locally uploaded entry photos (app/api/upload -> data/uploads)
+/data/uploads
+.env*

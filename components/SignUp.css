@@ -391,4 +391,48 @@
 .finalPhase button {
   position: relative;
   z-index: 1;
-} 
+}
+
+/* === Modern single-step sign up (AuthPanel) === */
+.signupScreen.modernSignUp {
+  width: 100%;
+}
+
+.modernSignUpContainer {
+  max-width: 380px;
+  padding: 0.5rem 1rem 1rem;
+}
+
+.modernSignUpHeader {
+  min-height: 36px;
+  margin-bottom: 0.25rem;
+  justify-content: flex-end;
+}
+
+.modernSignUpTitle {
+  margin: 0 0 0.35rem;
+  text-align: center;
+  font-family: var(--font-loob, 'Comfortaa'), 'Quicksand', 'Outfit', 'Rubik', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-wrap: balance;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 400% 400%;
+  animation: gradient-shift 15s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #ff9a9e;
+}
+
+.modernSignUpSubtitle {
+  margin: 0 0 1.25rem;
+  text-align: center;
+  max-width: 320px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.66);
+  text-wrap: balance;
+}

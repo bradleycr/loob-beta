@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Nexus, the Alchemist's crystal octopus">
+  <defs>
+    <radialGradient id="nexusGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7fe6e0" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#b48cff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#b48cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nexusCrystal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c8fbf7"/>
+      <stop offset="45%" stop-color="#5cc6d6"/>
+      <stop offset="100%" stop-color="#266f9c"/>
+    </linearGradient>
+    <linearGradient id="nexusLimb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6fd3da"/>
+      <stop offset="100%" stop-color="#2e83a8"/>
+    </linearGradient>
+    <radialGradient id="nexusOrb" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#ffe4dc"/>
+      <stop offset="45%" stop-color="#ff9a9a"/>
+      <stop offset="100%" stop-color="#ff5d7a"/>
+    </radialGradient>
+    <radialGradient id="nexusOrbGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffb3c4" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#ffb3c4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="112" r="112" fill="url(#nexusGlow)"/>
+  <ellipse cx="120" cy="214" rx="60" ry="10" fill="#050814" opacity="0.4"/>
+
+  <!-- tentacle legs -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 98 156 C 90 172 84 182 80 196 M 112 162 C 108 178 108 190 110 202 M 128 162 C 132 178 132 190 130 202 M 142 156 C 150 172 156 182 160 196" stroke="#161b2e" stroke-width="15"/>
+    <path d="M 98 156 C 90 172 84 182 80 196 M 112 162 C 108 178 108 190 110 202 M 128 162 C 132 178 132 190 130 202 M 142 156 C 150 172 156 182 160 196" stroke="url(#nexusLimb)" stroke-width="8.5"/>
+  </g>
+  <circle cx="80" cy="198" r="3" fill="#c8fbf7" opacity="0.9"/>
+  <circle cx="110" cy="204" r="3" fill="#c8fbf7" opacity="0.9"/>
+  <circle cx="130" cy="204" r="3" fill="#c8fbf7" opacity="0.9"/>
+  <circle cx="160" cy="198" r="3" fill="#c8fbf7" opacity="0.9"/>
+
+  <!-- left arm -->
+  <path d="M 76 132 C 56 128 46 116 48 102" fill="none" stroke="#161b2e" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 76 132 C 56 128 46 116 48 102" fill="none" stroke="url(#nexusLimb)" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- orb glow + raised arm offering an elixir orb -->
+  <circle cx="194" cy="84" r="34" fill="url(#nexusOrbGlow)"/>
+  <path d="M 164 132 C 184 128 194 114 193 100" fill="none" stroke="#161b2e" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 164 132 C 184 128 194 114 193 100" fill="none" stroke="url(#nexusLimb)" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="194" cy="84" r="12.5" fill="url(#nexusOrb)" stroke="#161b2e" stroke-width="3.5"/>
+  <path d="M 188 80 C 189 76 192 73 196 72" fill="none" stroke="#fff3f0" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="199" cy="91" r="2.2" fill="#fff3f0" opacity="0.8"/>
+
+  <!-- faceted crystal mantle -->
+  <path d="M 120 48 L 168 82 L 168 128 L 120 164 L 72 128 L 72 82 Z" fill="url(#nexusCrystal)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 120 48 L 72 82 L 120 108 Z" fill="#e8fffc" opacity="0.75"/>
+  <path d="M 120 48 L 168 82 L 120 108 Z" fill="#9fe9e6" opacity="0.5"/>
+  <path d="M 72 82 L 72 128 L 120 164 L 120 108 Z" fill="#3d9fbf" opacity="0.45"/>
+  <path d="M 168 82 L 168 128 L 120 164 L 120 108 Z" fill="#1c6288" opacity="0.55"/>
+  <path d="M 120 108 L 72 82 M 120 108 L 168 82 M 120 108 L 72 128 M 120 108 L 168 128 M 120 108 L 120 164" fill="none" stroke="#e8fffc" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
+  <path d="M 120 52 L 164 82" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- alchemist's core gem on the brow -->
+  <path d="M 120 66 L 129 79 L 120 92 L 111 79 Z" fill="#ff9bb8" stroke="#161b2e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 120 69 L 120 89" stroke="#ffd0dc" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- face -->
+  <ellipse cx="102" cy="120" rx="10" ry="12" fill="#fdfbff" stroke="#161b2e" stroke-width="3"/>
+  <ellipse cx="138" cy="120" rx="10" ry="12" fill="#fdfbff" stroke="#161b2e" stroke-width="3"/>
+  <ellipse cx="103" cy="121" rx="5.5" ry="7" fill="#161c30"/>
+  <ellipse cx="139" cy="121" rx="5.5" ry="7" fill="#161c30"/>
+  <circle cx="101" cy="117" r="2.4" fill="#ffffff"/>
+  <circle cx="137" cy="117" r="2.4" fill="#ffffff"/>
+  <path d="M 110 141 Q 120 149 130 141" fill="none" stroke="#161b2e" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="87" cy="135" rx="6.5" ry="4" fill="#ffb3a7" opacity="0.8"/>
+  <ellipse cx="153" cy="135" rx="6.5" ry="4" fill="#ffb3a7" opacity="0.8"/>
+
+  <!-- floating crystal shards -->
+  <path d="M 38 54 L 47 67 L 38 80 L 29 67 Z" fill="#7fe0e0" stroke="#161b2e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 38 57 L 38 76" stroke="#e8fffc" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 208 148 L 217 159 L 208 170 L 199 159 Z" fill="#a7f3ee" stroke="#161b2e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 208 151 L 208 166" stroke="#e8fffc" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- sparkles -->
+  <path d="M 50 104 l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#c8fbf7"/>
+  <path d="M 208 42 l 1.8 -5.2 l 1.8 5.2 l 5.2 1.8 l -5.2 1.8 l -1.8 5.2 l -1.8 -5.2 l -5.2 -1.8 z" fill="#ffc4d4"/>
+  <circle cx="72" cy="34" r="2.6" fill="#ffe9a8"/>
+  <circle cx="214" cy="118" r="2.4" fill="#c8fbf7"/>
+  <path d="M 34 132 l 1.6 -4.6 l 1.6 4.6 l 4.6 1.6 l -4.6 1.6 l -1.6 4.6 l -1.6 -4.6 l -4.6 -1.6 z" fill="#fff3c9"/>
+</svg>

@@ -1290,5 +1290,93 @@
   color: #718096;
   margin-bottom: 0.5rem;
 }
-  
-  
+
+/* Add page sign-in dialog. Kept on dedicated classes on purpose: several component
+   stylesheets define generic global utilities (.fixed, .absolute, .fixed.inset-0,
+   .fixed.inset-0 > div { max-height… }) that otherwise force display:flex !important,
+   animations, z-index 9999 !important and height clamps onto this modal and hide its
+   controls behind the mobile bottom bar. */
+.add-entry-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000 !important;
+  display: block !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  animation: none !important;
+}
+
+.add-entry-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.add-entry-auth-scroll {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 1rem 1rem 6rem; /* bottom clearance for the ≤767px bottom nav bar */
+}
+
+.add-entry-auth-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #1f2937;
+  border-radius: 0.75rem;
+  background-color: #1a1b26;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  animation: none !important;
+  max-height: none !important;
+}
+
+.add-entry-auth-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  color: #9ca3af;
+  background: transparent;
+  transform: none !important;
+}
+.add-entry-auth-close:hover,
+.add-entry-auth-close:focus-visible {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (min-width: 640px) {
+  .add-entry-auth-scroll {
+    padding: 1.5rem;
+  }
+  .add-entry-auth-card {
+    padding: 1.5rem;
+  }
+}
+
+/* Header.css forces .add-entry-container to height:100% !important inside its ≤767px
+   block while this component pins it with top/bottom offsets. That combination computed
+   to ~viewport height starting at 64px, so the box ran past the bottom of the screen and
+   the fixed bottom nav covered the Submit button. Let the top/bottom offsets size it. */
+@media (max-width: 767px) {
+  .app-content .add-entry-container {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+}

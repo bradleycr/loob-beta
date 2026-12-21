@@ -1,9 +1,6 @@
-import OpenAI from 'openai';
-
+import { openai } from '../lib/openai-client';
 // Initialize OpenAI client
 const apiKey = process.env.OPENAI_API_KEY || '';
-const openai = new OpenAI({ apiKey });
-
 // Enhanced embedding cache with LRU-like behavior
 // This will store more embeddings (250 instead of 100) and track insertion order
 class LRUCache<K, V> {
@@ -30,7 +27,9 @@ class LRUCache<K, V> {
     // Delete oldest entry if at capacity
     if (this.cache.size >= this.capacity) {
       const firstKey = this.cache.keys().next().value;
-      this.cache.delete(firstKey);
+      if (firstKey !== undefined) {
+        this.cache.delete(firstKey);
+      }
     }
     
     this.cache.set(key, value);
@@ -64,12 +63,12 @@ export async function getEmbedding(text: string): Promise<number[] | null> {
     
     // Check cache first to improve performance
     if (embeddingCache.has(cacheKey)) {
-      return embeddingCache.get(cacheKey);
+      return embeddingCache.get(cacheKey) ?? null;
     }
     
     // Use OpenAI embeddings for semantic search
     const response = await openai.embeddings.create({
-      model: "text-embedding-ada-002", 
+      model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3", 
       input: cacheKey,
     });
     

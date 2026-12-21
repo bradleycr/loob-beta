@@ -1,14 +1,10 @@
 // mapData/route.ts
 
 import { NextResponse } from 'next/server';
-import { AstraDB, Collection } from '@datastax/astra-db-ts';
+import { getDb, type Collection } from '../../../lib/db/index';
 
 // Initialize AstraDB with your configuration
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 /**
  * Function to get the 'library' collection (or any collection name you prefer)
@@ -24,25 +20,11 @@ async function getLibraryCollection(): Promise<Collection> {
 }
 
 /**
- * Function to get the 'usersandloobricates' collection for Burning Man data
- */
-async function getUsersAndLoobricatesCollection(): Promise<Collection> {
-  try {
-    const collection = await astraDb.collection('usersandloobricates');
-    return collection;
-  } catch (error) {
-    console.error('Error accessing usersandloobricates collection:', error);
-    throw new Error('Database connection failed.');
-  }
-}
-
-/**
  * Interface for query parameters
  */
 interface MapDataQuery {
   dataType?: string;
   loobricates?: string;
-  mapType?: string;
 }
 
 /**
@@ -51,17 +33,10 @@ interface MapDataQuery {
  * Fetch all documents or filter by a specific Loobricate from the "library" collection.
  * Supports query parameters:
  *  - loobricate: string (optional) - to filter entries by a specific Loobricate
- *  - mapType: string (optional) - to specify map type (e.g., 'burningman')
  */
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const mapType = url.searchParams.get('mapType');
-    
-    // If mapType is 'burningman', fetch Burning Man camp data
-    if (mapType === 'burningman') {
-      return await getBurningManCampData();
-    }
     
     // Handle loobricate-specific request
     if (url.searchParams.get('type') === 'loobricate') {
@@ -190,56 +165,6 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Error in GET /api/mapData:', error);
     return NextResponse.json({ message: 'Internal Server Error' }, { status: 500 });
-  }
-}
-
-/**
- * Helper function to fetch Burning Man camp data
- */
-async function getBurningManCampData() {
-  try {
-    const collection = await getUsersAndLoobricatesCollection();
-    
-    // Query for documents with the 'camp' dataType for Burning Man
-    const camps = await collection.find({ 
-      dataType: 'camp'
-    }).toArray();
-    
-    // Process the camps for map display
-    const processedCamps = camps.map(camp => {
-      // Ensure we have the required fields
-      if (!camp.name || !camp.location_string) {
-        console.warn('Camp missing required fields:', camp.id);
-      }
-      
-      // Convert latitude and longitude if they're stored as strings
-      const latitude = typeof camp.latitude === 'string' 
-        ? parseFloat(camp.latitude) 
-        : camp.latitude;
-        
-      const longitude = typeof camp.longitude === 'string' 
-        ? parseFloat(camp.longitude) 
-        : camp.longitude;
-
-      return {
-        id: camp._id?.toString() || camp.id || camp.uid,
-        name: camp.name || 'Unnamed Camp',
-        description: camp.description || 'No description available',
-        latitude,
-        longitude,
-        location_string: camp.location_string || 'Unknown Location',
-        landmark: camp.landmark,
-        location: camp.location,  // This is the playa_location with frontage, etc.
-        uid: camp.burning_man_uid || camp.uid,
-        year: camp.burning_man_year || camp.year || 2024,
-        // Add any other fields that might be needed for the map
-      };
-    });
-    
-    return NextResponse.json(processedCamps, { status: 200 });
-  } catch (error) {
-    console.error('Error fetching Burning Man camp data:', error);
-    return NextResponse.json({ message: 'Error fetching Burning Man data' }, { status: 500 });
   }
 }
 

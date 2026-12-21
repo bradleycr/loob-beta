@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" role="img" aria-label="Placeholder Black Rock City map">
+  <defs>
+    <radialGradient id="dust" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#f5dfb8"/>
+      <stop offset="70%" stop-color="#d4b27c"/>
+      <stop offset="100%" stop-color="#927252"/>
+    </radialGradient>
+  </defs>
+  <rect width="2000" height="2000" fill="url(#dust)"/>
+  <g fill="none" stroke="#5c4634" stroke-opacity="0.48" stroke-width="10">
+    <circle cx="1000" cy="1050" r="650"/>
+    <circle cx="1000" cy="1050" r="510"/>
+    <circle cx="1000" cy="1050" r="370"/>
+    <path d="M1000 400 L1000 1700"/>
+    <path d="M430 735 Q1000 1120 1570 735"/>
+    <path d="M430 1365 Q1000 980 1570 1365"/>
+  </g>
+  <g fill="#37291f" fill-opacity="0.72">
+    <circle cx="1000" cy="1050" r="44"/>
+    <text x="1000" y="1160" text-anchor="middle" font-family="Arial, sans-serif" font-size="56" letter-spacing="6">PLAYA</text>
+    <text x="1000" y="1240" text-anchor="middle" font-family="Arial, sans-serif" font-size="34">demo placeholder map</text>
+  </g>
+</svg>

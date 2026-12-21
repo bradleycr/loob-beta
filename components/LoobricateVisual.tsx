@@ -1,5 +1,5 @@
 import React from 'react';
-import { Node } from './Map';
+import type { Node } from '../types';
 
 interface LoobricateVisualProps {
   loobricate: Node;

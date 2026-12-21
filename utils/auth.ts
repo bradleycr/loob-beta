@@ -5,8 +5,8 @@ import { NextRequest, NextResponse } from 'next/server';
  * Helper function to check if a user is authenticated for admin routes
  * Use this in API routes and Server Components
  */
-export const isAdminAuthenticated = () => {
-  const cookieStore = cookies();
+export const isAdminAuthenticated = async () => {
+  const cookieStore = await cookies();
   const adminSession = cookieStore.get('admin_session')?.value;
   
   return !!adminSession;
@@ -33,7 +33,7 @@ export const requireAdminAuth = (req: NextRequest) => {
  * Check for valid password reset token in the URL
  */
 export const hasValidResetToken = (url: URL) => {
-  return url.searchParams.has('token') && url.searchParams.get('token')?.length > 10;
+  return url.searchParams.has('token') && (url.searchParams.get('token')?.length ?? 0) > 10;
 };
 
 /**

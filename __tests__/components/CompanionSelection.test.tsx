@@ -1,291 +1,158 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { CompanionSelection } from '@/components/CompanionSelection';
-import { GlobalStateProvider } from '@/components/GlobalStateContext';
-import { Companion } from '@/components/CompanionManager';
+import { CREATURES, creatureStats, defaultCompanions } from '@/lib/companions';
 
-// Mock the framer-motion to avoid animation-related issues in tests
+// framer-motion stub: any tag (motion.div, motion.span, motion.button, …) renders
+// as its plain element with animation-only props stripped. A cache keeps the
+// component identity stable across renders.
 jest.mock('framer-motion', () => {
+  const React = require('react');
   const actual = jest.requireActual('framer-motion');
+  const cache: Record<string, any> = {};
+  const motion = new Proxy(
+    {},
+    {
+      get: (_t, tag: string) => {
+        if (!cache[tag]) {
+          const C = ({
+            children,
+            initial,
+            animate,
+            exit,
+            transition,
+            whileHover,
+            whileTap,
+            whileInView,
+            whileFocus,
+            viewport,
+            variants,
+            layout,
+            layoutId,
+            ...rest
+          }: any) => React.createElement(tag, rest, children);
+          C.displayName = `motion.${tag}`;
+          cache[tag] = C;
+        }
+        return cache[tag];
+      },
+    }
+  );
   return {
     ...actual,
-    motion: {
-      div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
-      button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
-    },
+    motion,
     AnimatePresence: ({ children }: any) => <>{children}</>,
+    useReducedMotion: () => false,
   };
 });
 
-// Mock the fetch function
-global.fetch = jest.fn().mockImplementation(() => 
-  Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({}),
-  })
-);
-
-// Mock localStorage
-const mockLocalStorage = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: jest.fn((key: string) => store[key] || null),
-    setItem: jest.fn((key: string, value: string) => {
-      store[key] = value.toString();
-    }),
-    clear: jest.fn(() => {
-      store = {};
-    }),
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: mockLocalStorage,
-});
-
-// Mock the GlobalStateContext
 jest.mock('@/components/GlobalStateContext', () => ({
   useGlobalState: jest.fn(() => ({
+    userId: null,
+    isAnonymous: true,
+    activeCompanion: null,
+    discoveredCompanions: [],
     setUserState: jest.fn(),
   })),
-  GlobalStateProvider: ({ children, initialState }: any) => <div>{children}</div>,
+  GlobalStateProvider: ({ children }: any) => <div>{children}</div>,
 }));
+
+jest.setTimeout(30000); // the dialog types ~20ms/char
 
 const mockOnSelect = jest.fn();
 const mockOnClose = jest.fn();
 
-const mockCompanion: Companion = {
-  id: 'ash',
-  name: 'Ash',
-  description: 'The Burner\'s Companion',
-  systemPrompt: 'You are Ash, the Burner\'s Companion',
-  icon: '🔥',
-  traits: ['Dusty', 'Resourceful', 'Community-minded'],
-  level: 1,
+const renderSelection = () =>
+  render(<CompanionSelection isOpen={true} onClose={mockOnClose} onSelect={mockOnSelect} />);
+
+const openSelectionPhase = async () => {
+  renderSelection();
+  fireEvent.click(await screen.findByText(/Begin Your Journey/i));
+  await waitFor(() => expect(document.querySelectorAll('.companion-card').length).toBe(6), {
+    timeout: 10000,
+  });
 };
 
-describe('CompanionSelection Component', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockLocalStorage.clear();
-    mockLocalStorage.setItem('userState', JSON.stringify({
-      userId: 'test-user-id',
-      discoveredCompanions: [],
-    }));
-  });
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+});
 
-  test('renders the intro phase correctly', () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    expect(screen.getByText(/Welcome, traveler!/i)).toBeInTheDocument();
+describe('CompanionSelection', () => {
+  test('intro phase types the opening and offers Begin Your Journey', async () => {
+    renderSelection();
     expect(screen.getByText(/Begin Your Journey/i)).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(document.querySelector('.dialog-text')?.textContent).toMatch(/Welcome, traveler!/i);
+      },
+      { timeout: 10000 }
+    );
   });
 
-  test('transitions to selection phase when Begin Your Journey is clicked', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Wait for typing animation to complete
-    await waitFor(() => {
-      expect(screen.getByText(/Welcome, traveler!/i)).toBeInTheDocument();
-    });
-    
-    const beginButton = screen.getByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Four unique companions await your choice/i)).toBeInTheDocument();
-    });
-  });
+  test('selection phase renders all six bespoke creatures from the shared roster', async () => {
+    await openSelectionPhase();
 
-  test('shows companion cards in selection phase', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Transition to selection phase
-    const beginButton = await screen.findByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Logis/i)).toBeInTheDocument();
-    });
-    
-    // Check navigation works
-    const nextButton = screen.getByLabelText(/Next companion/i);
-    fireEvent.click(nextButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Harmoni/i)).toBeInTheDocument();
+    const cards = Array.from(document.querySelectorAll('.companion-card'));
+    expect(cards).toHaveLength(6);
+
+    // Identify the creatures by what actually rendered, not by copy strings.
+    const srcs = Array.from(document.querySelectorAll('img[src^="/creatures/"]'))
+      .map((img) => img.getAttribute('src') || '')
+      .filter((src) => src.startsWith('/creatures/'));
+    const renderedIds = Array.from(
+      new Set(srcs.map((s) => s.replace('/creatures/', '').replace('.svg', '')))
+    ).sort();
+
+    expect(srcs.length).toBeGreaterThanOrEqual(6);
+    expect(renderedIds).toEqual(CREATURES.map((c) => c.id).sort());
+    expect(renderedIds).toHaveLength(6);
+
+    cards.forEach((card, i) => {
+      expect(within(card as HTMLElement).getByText(CREATURES[i].name)).toBeInTheDocument();
+      const img = card.querySelector('img.companion-icon-img');
+      expect(img?.getAttribute('src')).toBe(CREATURES[i].icon);
     });
   });
 
-  test('selects a companion and shows stats toggle', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Transition to selection phase
-    const beginButton = await screen.findByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    // Navigate to Ash companion
-    const nextButton = screen.getByLabelText(/Next companion/i);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Ash/i)).toBeInTheDocument();
-    });
-    
-    // Select Ash companion
-    const ashCard = screen.getByText(/Ash/i).closest('.companion-card');
-    fireEvent.click(ashCard!);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/seems drawn to you/i)).toBeInTheDocument();
-      expect(screen.getByText(/Show Stats/i)).toBeInTheDocument();
-    });
-    
-    // Toggle stats display
-    const statsButton = screen.getByText(/Show Stats/i);
-    fireEvent.click(statsButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Burns/i)).toBeInTheDocument(); // A stat name
-      expect(screen.getByText(/Show Traits/i)).toBeInTheDocument();
+  test('every creature has art and a stat block (no emoji fallbacks, no empty cards)', () => {
+    CREATURES.forEach((c) => {
+      expect(c.icon).toMatch(/^\/creatures\/[a-z]+\.svg$/);
+      expect(c.accent).toMatch(/^#[0-9a-fA-F]{6}$/);
+      expect(c.traits.length).toBeGreaterThan(0);
+      const stats = creatureStats[c.id];
+      expect(stats).toBeDefined();
+      expect(Object.keys(stats.strengths).length).toBeGreaterThanOrEqual(4);
+      expect(stats.elements.length).toBeGreaterThan(0);
     });
   });
 
-  test('completes the companion selection flow', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Transition to selection phase
-    const beginButton = await screen.findByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    // Select Logis
-    const logisCard = screen.getByText(/Logis/i).closest('.companion-card');
-    fireEvent.click(logisCard!);
-    
-    // Begin summoning
-    const summonButton = await screen.findByText(/Begin Summoning/i);
-    fireEvent.click(summonButton);
-    
-    // Wait for ritual to complete (mock the progression)
-    // In a real test environment, we'd need to mock the timers
-    jest.useFakeTimers();
-    
-    // Fast-forward ritual
-    jest.advanceTimersByTime(10000);
-    
-    // Final confirmation (might not be visible due to timer mocks)
-    try {
-      const finalButton = await screen.findByText(/Begin Your Journey/i, {}, { timeout: 100 });
-      fireEvent.click(finalButton);
-      
-      expect(mockOnSelect).toHaveBeenCalled();
-      expect(mockOnClose).toHaveBeenCalled();
-    } catch (e) {
-      // If button not found due to timer issues, that's acceptable for this test
-    }
-    
-    jest.useRealTimers();
-  });
-  
-  test('includes Ash in the available companions', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Transition to selection phase
-    const beginButton = await screen.findByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    // Navigate through companions to find Ash
-    const nextButton = screen.getByLabelText(/Next companion/i);
-    
-    // Click through all companions to find Ash
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    
-    await waitFor(() => {
-      expect(screen.getByText(/Ash/i)).toBeInTheDocument();
-      expect(screen.getByText(/Burner's Companion/i)).toBeInTheDocument();
+  test('cards carry traits and stats from the shared roster', async () => {
+    await openSelectionPhase();
+    const logisCard = Array.from(document.querySelectorAll('.companion-card')).find((c) =>
+      c.textContent?.includes('Logis')
+    ) as HTMLElement;
+    expect(within(logisCard).getByText(CREATURES[0].description)).toBeInTheDocument();
+    CREATURES[0].traits.forEach((t) => {
+      expect(within(logisCard).getByText(t)).toBeInTheDocument();
+    });
+    Object.values(creatureStats.logis.strengths).forEach((v) => {
+      expect(within(logisCard).getAllByText(String(v)).length).toBeGreaterThan(0);
     });
   });
-  
-  test('displays Pokemon-like traits and elements for Ash', async () => {
-    render(
-      <CompanionSelection 
-        isOpen={true} 
-        onClose={mockOnClose} 
-        onSelect={mockOnSelect}
-      />
-    );
-    
-    // Transition to selection phase
-    const beginButton = await screen.findByText(/Begin Your Journey/i);
-    fireEvent.click(beginButton);
-    
-    // Navigate to Ash
-    const nextButton = screen.getByLabelText(/Next companion/i);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    fireEvent.click(nextButton);
-    
-    // Select Ash
-    const ashCard = screen.getByText(/Ash/i).closest('.companion-card');
-    fireEvent.click(ashCard!);
-    
-    // Show stats
-    const statsButton = await screen.findByText(/Show Stats/i);
-    fireEvent.click(statsButton);
-    
-    // Check for Pokemon-like elements and stats
-    await waitFor(() => {
-      // Test will find either the elements or the stats depending on timing
-      try {
-        expect(screen.getByText(/Fire/i)).toBeInTheDocument();
-        expect(screen.getByText(/Dust/i)).toBeInTheDocument();
-        expect(screen.getByText(/Adventure/i)).toBeInTheDocument();
-      } catch (e) {
-        expect(screen.getByText(/Burns/i)).toBeInTheDocument();
-        expect(screen.getByText(/Camps/i)).toBeInTheDocument();
-        expect(screen.getByText(/Survival/i)).toBeInTheDocument();
-      }
-    });
+
+  test('selecting a companion leads to summoning', async () => {
+    await openSelectionPhase();
+    const firstCard = document.querySelectorAll('.companion-card')[0] as HTMLElement;
+    fireEvent.click(firstCard);
+
+    const summon = await screen.findByText(/Begin Summoning/i, {}, { timeout: 20000 });
+    expect(summon).toBeInTheDocument();
+    expect(document.querySelector('.selection-indicator')).not.toBeNull();
   });
-}); 
+
+  test('CompanionManager exposes the same six creatures as the selection ritual', () => {
+    expect(defaultCompanions.map((c) => c.id)).toEqual(CREATURES.map((c) => c.id));
+  });
+});

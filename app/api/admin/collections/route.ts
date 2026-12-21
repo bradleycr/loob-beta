@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { AstraDB } from "@datastax/astra-db-ts"
+import { getDb } from '../../../../lib/db/index'
 import { getToken } from 'next-auth/jwt'
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-)
+const astraDb = getDb()
 
 // Helper function to verify admin access
 async function verifyAdminAccess(request: NextRequest) {
@@ -22,13 +18,13 @@ export async function GET(request: NextRequest) {
     await verifyAdminAccess(request)
 
     // Get list of collections
-    const collections = await astraDb.collection()
+    const collections = await astraDb.listCollections()
     
     // Get count and size for each collection
     const collectionsWithStats = await Promise.all(
       collections.map(async (collection) => {
         const col = await astraDb.collection(collection.name)
-        const count = await col.count({})
+        const count = await col.countDocuments({})
         
         // Note: Size is approximate
         const size = count * 1024 // Assuming average document size of 1KB

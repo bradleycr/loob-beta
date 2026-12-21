@@ -87,7 +87,7 @@ export async function loadModel(modelFiles?: FileList): Promise<tf.LayersModel> 
     return model;
   } catch (error) {
     console.error('Model loading failed:', error);
-    throw new Error(`Model loading failed: ${error.message}`);
+    throw new Error(`Model loading failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

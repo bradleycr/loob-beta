@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Collection } from "@datastax/astra-db-ts";
 import { astraDb } from "../../../lib/astradb";
-import { getLibraryCollection } from "@/lib/auth";
-import { transformDocToVenue } from "../../../lib/transformers";
+import type { Collection } from "../../../lib/db";
 
 // Helper to get "library" collection
 async function getLibraryCollection(): Promise<Collection> {

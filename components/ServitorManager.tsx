@@ -1,3 +1,5 @@
+import type { Companion } from './CompanionManager';
+
 export const baseLoobCompanion: Companion = {
   id: 'base-loob',
   name: 'Loob',

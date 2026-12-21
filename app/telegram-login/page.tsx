@@ -151,7 +151,7 @@ export default function TelegramLoginPage() {
   };
 
   if (showSplash) {
-    return <LoginScreen onClose={handleSplashClose} />;
+    return <LoginScreen isProcessing={loading} />;
   }
 
   return (

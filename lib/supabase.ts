@@ -68,7 +68,7 @@ export async function uploadDataset(
     return { success: true, message: 'Dataset uploaded successfully' };
   } catch (error) {
     console.error('Error uploading dataset:', error);
-    return { success: false, message: error.message };
+    return { success: false, message: error instanceof Error ? error.message : String(error) };
   }
 }
 

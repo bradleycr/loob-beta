@@ -1,60 +1,34 @@
-import { AstraDB } from '@datastax/astra-db-ts';
+// lib/astradb.ts
+// Backwards-compatible wrapper around the app's database client (lib/db).
+// Older code imports { astraDb, getCollection, getAstraDbInstance, connectAstraDb }
+// from here; all of it now routes through lib/db so the storage backend can be
+// switched in one place.
 
-let astraDbInstance: AstraDB | null = null;
-let initPromise: Promise<AstraDB> | null = null;
+import { getDb, getCollection as dbGetCollection, connectDb, type DbClient } from './db';
 
-export async function getAstraDbInstance(): Promise<AstraDB> {
-  if (astraDbInstance) return astraDbInstance;
-  if (initPromise) return initPromise;
-
-  initPromise = (async () => {
-    const token = process.env.ASTRA_DB_APPLICATION_TOKEN;
-    const endpoint = process.env.ASTRA_DB_ENDPOINT;
-    const namespace = process.env.ASTRA_DB_NAMESPACE;
-
-    if (!token || !endpoint || !namespace) {
-      throw new Error(
-        `Missing AstraDB config: Token=${!!token}, Endpoint=${!!endpoint}, Namespace=${!!namespace}`,
-      );
-    }
-
-    astraDbInstance = new AstraDB(token, endpoint, namespace);
-    return astraDbInstance;
-  })();
-
-  try {
-    return await initPromise;
-  } finally {
-    initPromise = null;
-  }
+export async function getAstraDbInstance(): Promise<DbClient> {
+  return getDb();
 }
 
 export const astraDb = {
   async collection(collectionName: string) {
-    const instance = await getAstraDbInstance();
-    return instance.collection(collectionName);
+    return getDb().collection(collectionName);
   },
   async createCollection(collectionName: string, options: any) {
-    const instance = await getAstraDbInstance();
-    return instance.createCollection(collectionName, options);
+    return getDb().createCollection(collectionName, options);
+  },
+  async listCollections() {
+    return getDb().listCollections();
+  },
+  async dropCollection(collectionName: string) {
+    return getDb().dropCollection(collectionName);
   },
 };
 
 export async function getCollection(collectionName: string) {
-  const instance = await getAstraDbInstance();
-  return instance.collection(collectionName);
+  return dbGetCollection(collectionName);
 }
 
 export async function connectAstraDb() {
-  const db = await getAstraDbInstance();
-  const usersCollection = await db.collection('usersandloobricates');
-  const messagesCollection = await db.collection('messages');
-  const memoriesCollection = await db.collection('memories');
-
-  return {
-    db,
-    usersCollection,
-    messagesCollection,
-    memoriesCollection,
-  };
+  return connectDb();
 }

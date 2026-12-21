@@ -1,5 +1,5 @@
 import BaseContextGenerator, { BaseContextConfig } from './baseContext';
-import { AstraDB } from "@datastax/astra-db-ts";
+import type { DbClient as AstraDB } from '../../db/index';
 import OpenAI from "openai";
 
 interface NexusContextConfig extends BaseContextConfig {

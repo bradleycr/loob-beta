@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createHash, randomBytes } from 'crypto';
+import { getCollection } from '@/lib/astradb';
+import { getRequestOrigin } from '@/lib/auth';
+import { sendEmail, magicLinkEmailTemplate } from '@/lib/emailUtils';
+
+/**
+ * POST /api/auth/magic-link  { email }
+ *
+ * Modern, password-free way in: we email a one-time sign-in link. If no account exists for the
+ * address we create a passwordless one on the spot, so "sign up" and "sign in" are the same step.
+ * The response is always the same generic message (no account enumeration).
+ *
+ * In development (NODE_ENV !== 'production') the response also carries `devLink` so the flow can
+ * be tested locally without reading the inbox. Production never includes it.
+ */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TOKEN_TTL_MINUTES = 15;
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+async function derivePseudonym(collection: any, email: string): Promise<string> {
+  let base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
+  if (base.length < 3) base = `loob${base}`;
+  let candidate = base;
+  for (let i = 0; i < 25; i++) {
+    const taken = await collection.findOne({ pseudonym: candidate, dataType: 'userAccount' });
+    if (!taken) return candidate;
+    candidate = `${base}${Math.floor(10 + Math.random() * 89)}`;
+  }
+  return `${base}${Date.now().toString(36).slice(-4)}`;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const email = (body?.email || '').toString().trim().toLowerCase();
+
+    if (!email || !EMAIL_RE.test(email)) {
+      return NextResponse.json(
+        { error: 'Enter a valid email address.', code: 'invalid_email' },
+        { status: 400 }
+      );
+    }
+
+    const collection = await getCollection('usersandloobricates');
+    let user = await collection.findOne({ email, dataType: 'userAccount' });
+
+    // First time we see this email: create a passwordless account right here.
+    if (!user) {
+      const pseudonym = await derivePseudonym(collection, email);
+      const now = new Date().toISOString();
+      const insert = await collection.insertOne({
+        pseudonym,
+        displayPseudonym: pseudonym,
+        email,
+        phone: null,
+        // no `password` field: this account signs in by email link until a password is set
+        dataType: 'userAccount',
+        createdAt: now,
+        updatedAt: now,
+        connectedLoobricates: [],
+        discoveredCompanions: [],
+        hasChosenCompanion: false,
+        activeCompanion: null,
+        settings: { notifications: true, privacy: 'public', theme: 'light' },
+      });
+      user = await collection.findOne({ _id: insert.insertedId, dataType: 'userAccount' });
+      if (!user) {
+        return NextResponse.json({ error: 'Could not create your account. Try again.' }, { status: 500 });
+      }
+    }
+
+    const token = randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString();
+
+    await collection.updateOne(
+      { _id: user._id },
+      { $set: { magicTokenHash: hashToken(token), magicTokenExpiresAt: expiresAt, updatedAt: new Date().toISOString() } }
+    );
+
+    const origin = getRequestOrigin(request);
+    const signInUrl = `${origin}/api/auth/magic-link/verify?token=${token}`;
+
+    let delivery: 'email' | 'failed' = 'email';
+    try {
+      await sendEmail({
+        to: email,
+        subject: 'Your Loob sign-in link ✨',
+        html: magicLinkEmailTemplate(user.displayPseudonym || user.pseudonym || 'friend', signInUrl),
+      });
+    } catch (err) {
+      console.error('[magic-link] email delivery failed:', err);
+      delivery = 'failed';
+      // In production a failed delivery must not silently pretend it worked.
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json(
+          { error: 'We could not send the sign-in email. Please try again in a moment.', code: 'email_failed' },
+          { status: 502 }
+        );
+      }
+    }
+
+    const response: Record<string, any> = {
+      success: true,
+      message: `Check your inbox — we sent a sign-in link to ${email}.`,
+      delivery,
+    };
+    if (process.env.NODE_ENV !== 'production') {
+      // Dev convenience only: lets local tests / QA complete the flow without inbox access.
+      response.devLink = signInUrl;
+    }
+    return NextResponse.json(response);
+  } catch (error) {
+    console.error('Error in /api/auth/magic-link:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

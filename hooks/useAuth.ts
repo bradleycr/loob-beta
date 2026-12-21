@@ -1,7 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useGlobalState } from '../components/GlobalStateContext';
+import type { Companion } from '../components/GlobalStateContext';
 import { useRouter } from 'next/navigation';
 import { UserSession } from '@/lib/auth';
+import { normalizeCompanionIds } from '@/lib/companions';
+
+const companionIdOf = (value: unknown): string | null => {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && 'id' in value) {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === 'string' ? id : null;
+  }
+  return null;
+};
 
 // Singleton to guarantee global state consistency
 class AuthStateManager {
@@ -80,9 +91,11 @@ export const useAuth = () => {
   const instanceId = useRef(`auth-hook-${++hookInstanceCount}`);
   const isDev = process.env.NODE_ENV === 'development';
   
-  console.log(`[useAuth ${instanceId.current}] Hook initialized`, isDev ? '(development mode)' : '');
+  if (isDev) {
+    console.log(`[useAuth ${instanceId.current}] Hook initialized`, '(development mode)');
+  }
   
-  const { userState, setUserState, setSessionId } = useGlobalState();
+  const { userState, setUserState, setSessionId, setActiveCompanion } = useGlobalState();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(authManager.initialized);
@@ -181,7 +194,9 @@ export const useAuth = () => {
    * Force refresh auth state
    */
   const refreshAuthState = useCallback(async () => {
-    console.log(`[useAuth ${instanceId.current}] Manually refreshing auth state`);
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Manually refreshing auth state`);
+    }
     
     try {
       const response = await fetch('/api/auth/session');
@@ -212,23 +227,37 @@ export const useAuth = () => {
   /**
    * Login with credentials
    */
-  const login = useCallback(async (credentials: string | { pseudonym: string; password: string; isAnonymous?: boolean }) => {
-    console.log(`[useAuth ${instanceId.current}] Login attempt`);
+  const login = useCallback(async (
+    credentials: string | { identifier?: string; pseudonym?: string; email?: string; password: string; isAnonymous?: boolean }
+  ) => {
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Login attempt`);
+    }
     setError(null);
     setIsLoading(true);
     
     try {
       // Handle both string and object-based login
-      const pseudonym = typeof credentials === 'string' ? credentials : credentials.pseudonym;
+      const rawIdentifier = typeof credentials === 'string'
+        ? credentials
+        : (credentials.identifier ?? credentials.email ?? credentials.pseudonym ?? '');
+      const identifier = rawIdentifier.trim();
       const password = typeof credentials === 'string' ? '' : credentials.password;
       const isAnonymous = typeof credentials === 'string' ? false : credentials.isAnonymous || false;
+
+      if (isAnonymous && typeof window !== 'undefined') {
+        localStorage.removeItem('userState');
+        localStorage.removeItem('isLoggedIn');
+      }
 
       // API call to verify credentials
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
-          pseudonym: pseudonym.trim(), 
+          // `identifier` is an email or a pseudonym; `pseudonym` stays for anonymous sessions
+          identifier, 
+          pseudonym: identifier || undefined,
           password,
           isAnonymous 
         }),
@@ -241,7 +270,7 @@ export const useAuth = () => {
         console.error(`[useAuth ${instanceId.current}] Login error:`, errorMsg);
         setError(errorMsg);
         setIsLoading(false);
-        return { success: false, error: errorMsg };
+        return { success: false, error: errorMsg, code: data.code as string | undefined };
       }
 
       if (isDev) {
@@ -257,6 +286,11 @@ export const useAuth = () => {
         setUserState(data.user);
         const newSessionId = generateSessionId();
         setSessionId(newSessionId);
+
+        if (isAnonymous && typeof window !== 'undefined') {
+          localStorage.removeItem('userState');
+          localStorage.removeItem('isLoggedIn');
+        }
       }
 
       setIsLoading(false);
@@ -274,7 +308,9 @@ export const useAuth = () => {
    * Log out the current user
    */
   const logout = useCallback(async () => {
-    console.log(`[useAuth ${instanceId.current}] Logging out`);
+    if (isDev) {
+      console.log(`[useAuth ${instanceId.current}] Logging out`);
+    }
     
     try {
       // Call logout API endpoint
@@ -287,13 +323,27 @@ export const useAuth = () => {
       // Redirect to home page
       router.push('/');
       
-      console.log(`[useAuth ${instanceId.current}] Logout complete`);
+      if (isDev) {
+        console.log(`[useAuth ${instanceId.current}] Logout complete`);
+      }
     } catch (e) {
       console.error(`[useAuth ${instanceId.current}] Error during logout:`, e);
     }
   }, [setUserState, setSessionId, router, instanceId]);
 
-  // Add companion state sync effect
+  // Restore full companion state from the server. GlobalStateContext stores
+  // activeCompanion as an id string while the API returns the full companion object, so
+  // comparing raw values made every sync look like a change. Each update re-rendered the
+  // provider (recreating setUserState), retriggering this effect in a tight loop that
+  // kept resetting the splash timer. Compare the normalized ids instead, and keep the
+  // effect itself keyed only to the signed-in user.
+  const userStateRef = useRef(userState);
+  const setUserStateRef = useRef(setUserState);
+  useEffect(() => {
+    userStateRef.current = userState;
+    setUserStateRef.current = setUserState;
+  }, [userState, setUserState]);
+
   useEffect(() => {
     if (!userState?.userId || userState.isAnonymous) return;
 
@@ -304,22 +354,30 @@ export const useAuth = () => {
         
         const data = await response.json();
         if (data.user) {
-          // Only update if companion state has changed
-          const currentCompanion = userState.activeCompanion;
-          const newCompanion = data.user.activeCompanion;
-          
-          if (JSON.stringify(currentCompanion) !== JSON.stringify(newCompanion)) {
-            console.log(`[useAuth ${instanceId.current}] Updating companion state:`, {
-              from: currentCompanion?.name,
-              to: newCompanion?.name
+          const current = userStateRef.current;
+          const currentActive = companionIdOf(current.activeCompanion);
+          const nextActive = companionIdOf(data.user.activeCompanion);
+          const currentDiscovered = normalizeCompanionIds(current.discoveredCompanions);
+          const nextDiscovered = normalizeCompanionIds(data.user.discoveredCompanions);
+          const nextChosen = data.user.hasChosenCompanion ?? current.hasChosenCompanion;
+          const changed =
+            currentActive !== nextActive ||
+            currentDiscovered.join('|') !== nextDiscovered.join('|') ||
+            current.hasChosenCompanion !== nextChosen;
+
+          if (changed) {
+            if (isDev) {
+              console.log(`[useAuth ${instanceId.current}] Updating companion state:`, {
+                from: currentActive,
+                to: nextActive
+              });
+            }
+
+            setUserStateRef.current({
+              activeCompanion: nextActive,
+              hasChosenCompanion: nextChosen,
+              discoveredCompanions: nextDiscovered
             });
-            
-            setUserState(prev => ({
-              ...prev,
-              activeCompanion: newCompanion,
-              hasChosenCompanion: data.user.hasChosenCompanion ?? prev.hasChosenCompanion,
-              discoveredCompanions: data.user.discoveredCompanions || prev.discoveredCompanions
-            }));
           }
         }
       } catch (error) {
@@ -334,7 +392,14 @@ export const useAuth = () => {
     const syncInterval = setInterval(syncCompanionState, 30000);
 
     return () => clearInterval(syncInterval);
-  }, [userState?.userId, userState?.isAnonymous, userState?.activeCompanion, setUserState, instanceId]);
+  }, [userState?.userId, userState?.isAnonymous, instanceId, isDev]);
+
+  /**
+   * Update the active companion for the current user
+   */
+  const updateCompanion = useCallback(async (companion: Companion | null) => {
+    await setActiveCompanion(companion);
+  }, [setActiveCompanion]);
 
   return {
     user: userState,
@@ -345,6 +410,7 @@ export const useAuth = () => {
     authReady,
     login,
     logout,
-    refreshAuthState
+    refreshAuthState,
+    updateCompanion
   };
 };

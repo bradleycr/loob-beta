@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { FaMapMarkerAlt, FaUser, FaTools, FaUsers, FaCamera, FaImage, FaTimes, FaExclamationCircle } from 'react-icons/fa';
 import './AddEntry.css';
 import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../hooks/useAddressAutocomplete';
 import { supabase, uploadImage } from '../lib/supabase/client';
+import AuthPanel from './AuthPanel';
 // Styles are managed via AddEntry.css and Tailwind classes
 
 // Add this new type for tag keywords
@@ -51,7 +53,91 @@ interface AddressSuggestion {
   lon: string;
 }
 
-export const AddEntry: React.FC = () => {
+interface AddressInputProps {
+  errorMessage?: string;
+  location?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  onSelect: (address: { formatted: string; lat: number; lon: number }) => void;
+}
+
+// Defined at module scope: a component declared inside AddEntry's render body is
+// recreated on every render, so React remounts it (and re-runs its hooks) on
+// every state change — which broke typing in the address field.
+const AddressInput = ({ errorMessage, location, latitude, longitude, onSelect }: AddressInputProps) => {
+  const {
+    inputValue,
+    suggestions,
+    loading,
+    error: addressError,
+    containerRef,
+    handleInputChange,
+    handleSelectSuggestion,
+  } = useAddressAutocomplete({ onSelect });
+
+  return (
+    <div className="address-input-container" ref={containerRef}>
+      <div className="field-label">
+        <label htmlFor="location" className="block text-sm font-medium text-gray-200">
+          Location
+        </label>
+        <span className="field-required">Required</span>
+      </div>
+      <input
+        type="text"
+        id="location"
+        name="location"
+        value={inputValue}
+        onChange={handleInputChange}
+        placeholder="Enter an address"
+        className={`form-input ${errorMessage ? 'error' : ''}`}
+        autoComplete="off"
+      />
+      {errorMessage && (
+        <div className="input-error-message">
+          <FaExclamationCircle />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+      {loading && (
+        <div className="search-indicator">Searching...</div>
+      )}
+      {suggestions.length > 0 && (
+        <ul className="suggestions-list">
+          {suggestions.map((suggestion, index) => (
+            <li
+              key={index}
+              className="suggestion-item"
+              onClick={() => handleSelectSuggestion(suggestion)}
+            >
+              {suggestion.display_name}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="field-helper">
+        Enter a complete address for accurate mapping
+      </p>
+      {latitude && longitude && (
+        <div className="confirmed-address">
+          <div className="confirmation-header">
+            <span className="checkmark">✓</span>
+            <span>Address Confirmed</span>
+          </div>
+          <p className="confirmed-address-text">{location}</p>
+          <p className="coordinates-text">
+            Coordinates: {latitude.toFixed(6)}, {longitude.toFixed(6)}
+          </p>
+        </div>
+      )}
+      {addressError && (
+        <p className="error-message">{addressError}</p>
+      )}
+    </div>
+  );
+};
+
+export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLoobricateId }) => {
   // Pull initial values from global state
   const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates } = useGlobalState();
 
@@ -64,6 +150,57 @@ export const AddEntry: React.FC = () => {
       isAnonId: typeof userId === 'string' && userId.startsWith('anon-')
     });
   }, [userId, isAnonymous]);
+
+  // Communities the user can add to. Fresh accounts have no connected communities yet,
+  // so we also offer every Loobricate from /api/loobricates and join the chosen one on submit.
+  const [publicLoobricates, setPublicLoobricates] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!userId || (typeof userId === 'string' && userId.startsWith('anon-'))) return;
+    let cancelled = false;
+    fetch('/api/loobricates')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (cancelled || !Array.isArray(list)) return;
+        setPublicLoobricates(
+          list
+            .filter((l: any) => l && l.id && l.name)
+            .map((l: any) => ({ id: l.id as string, name: l.name as string }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const loobricateChoices: { id: string; name: string }[] = (() => {
+    const out: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    const add = (l: any) => {
+      if (!l || typeof l !== 'object' || !l.id || !l.name || typeof l.name !== 'string') return;
+      if (seen.has(l.id)) return;
+      seen.add(l.id);
+      out.push({ id: l.id, name: l.name });
+    };
+    if (Array.isArray(connectedLoobricates)) connectedLoobricates.forEach(add);
+    publicLoobricates.forEach(add);
+    return out;
+  })();
+
+  // Make sure the signed-in user is a member of the community they picked. The route is
+  // idempotent, so calling it on every submit is safe (best effort - never blocks the entry).
+  const ensureMembership = async (loobricateId: string) => {
+    if (!userId || !loobricateId) return;
+    try {
+      await fetch(`/api/loobricates/${loobricateId}/members`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, action: 'add' }),
+      });
+    } catch {
+      /* best effort: the entry is still created */
+    }
+  };
 
   // Default form type is set to "Location"
   const [selectedType, setSelectedType] = useState<string>('Location');
@@ -82,7 +219,7 @@ export const AddEntry: React.FC = () => {
     adminUsername: '',
     adminPassword: '',
     tags: [],
-    loobricateId: '',
+    loobricateId: initialLoobricateId || '',
     latitude: null,
     longitude: null,
     photos: [],
@@ -120,45 +257,78 @@ export const AddEntry: React.FC = () => {
   // Add a state for tracking field-specific errors
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Update the AuthOverlay component to show different message if there's an issue
-  const AuthOverlay = () => (
-    <div className="relative w-full h-full flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <div className="relative z-10 max-w-md w-full bg-[#1a1b26] rounded-xl shadow-lg border border-gray-800 p-6">
-        {/* Lock Icon with subtle styling */}
-        <div className="w-16 h-16 mb-6 mx-auto rounded-full bg-[#2a2b36] flex items-center justify-center">
-          <svg className="w-8 h-8 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-        </div>
+  // Leave the Add view without signing in (X button, Escape, or "Back to Loob").
+  const dismissAddGate = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('loob:navigate', { detail: 'Chat' }));
+    }
+  }, []);
 
-        {/* Title */}
-        <h3 className="text-2xl font-bold text-white text-center mb-4">
-          {!userId ? 'Authentication Required' : 'Authentication Error'}
-        </h3>
+  useEffect(() => {
+    if (!isDisabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissAddGate();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isDisabled, dismissAddGate]);
 
-        {/* Content */}
-        <div className="space-y-6">
-          <p className="text-gray-300 text-center">
-            {!userId ? 
-              'Please sign in to add entries to the Loobrary. Your contributions help grow our community.' :
-              'There was an issue with your authentication. Please try signing in again.'}
-          </p>
-          
-          <button
-            onClick={() => window.location.reload()}
-            className="btn-fleshy w-full py-3"
-          >
-            Sign In
-          </button>
-          
-          <p className="text-gray-400 text-sm text-center">
-            {!userId ? "Don't have an account? Sign up when you sign in." : "Having trouble? Try refreshing the page."}
-          </p>
+  // Plain render function (not a nested component): AddEntry re-renders on its own timers, and a
+  // component type recreated on every render would remount AuthPanel and wipe whatever is typed.
+  // Rendered through a portal to <body> with a viewport-fixed, scrollable backdrop. The old
+  // in-place `absolute` overlay lived inside the page layout, so on short/narrow windows the
+  // fixed mobile bottom bar (z-index 9999) covered the lower half of the form and the submit
+  // button could not be clicked. At z-index 10000 the whole card is always reachable.
+  const renderAuthOverlay = () => {
+    if (typeof document === 'undefined') return null;
+    return createPortal(
+      <div
+        className="add-entry-auth-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-entry-auth-title"
+      >
+        <div className="add-entry-auth-backdrop" aria-hidden="true" />
+        {/* min-height wrapper keeps the card centered when it fits and lets it scroll when
+            taller than the viewport; bottom padding clears the mobile bottom nav bar. */}
+        <div className="add-entry-auth-scroll">
+          <div className="add-entry-auth-card">
+            <button
+              type="button"
+              onClick={dismissAddGate}
+              aria-label="Close sign in"
+              className="add-entry-auth-close"
+            >
+              <FaTimes aria-hidden="true" />
+            </button>
+
+            {/* Title */}
+            <h3 id="add-entry-auth-title" className="text-xl sm:text-2xl font-bold text-white text-center mb-1.5 pr-6">
+              Sign in or create an account
+            </h3>
+            <p className="text-gray-300 text-sm text-center mb-4">
+              Sign in or create an account to add entries — email + password, or a one-tap email link.
+            </p>
+
+            {/* Real auth right where the form is — no redirect to the login screen */}
+            <AuthPanel
+              initialMode="signin"
+              allowModeSwitch={true}
+              onSuccess={() => { /* state change re-renders and lifts this overlay */ }}
+            />
+
+            <p className="text-gray-400 text-xs text-center mt-5">
+              Just browsing?{' '}
+              <button type="button" className="underline text-pink-300 hover:text-pink-200" onClick={dismissAddGate}>
+                Back to Loob
+              </button>
+            </p>
+          </div>
         </div>
-      </div>
-    </div>
-  );
+      </div>,
+      document.body
+    );
+  };
 
   // Update the geocodeAddress function to use Nominatim
   const geocodeAddress = async (address: string): Promise<[number, number] | null> => {
@@ -344,88 +514,20 @@ export const AddEntry: React.FC = () => {
     }));
   };
 
-  // Update the AddressInput component
-  const AddressInput = ({ errorMessage }: { errorMessage?: string }) => {
-    const {
-      inputValue,
-      suggestions,
-      loading,
-      error: addressError,
-      containerRef,
-      handleInputChange,
-      handleSelectSuggestion,
-    } = useAddressAutocomplete({
-      onSelect: (address) => {
-        setFormData(prev => ({
-          ...prev,
-          location: address.formatted,
-          latitude: address.lat,
-          longitude: address.lon
-        }));
-      }
-    });
-
-    return (
-      <div className="address-input-container" ref={containerRef}>
-        <div className="field-label">
-          <label htmlFor="location" className="block text-sm font-medium text-gray-200">
-            Location
-          </label>
-          <span className="field-required">Required</span>
-        </div>
-        <input
-          type="text"
-          id="location"
-          name="location"
-          value={inputValue}
-          onChange={handleInputChange}
-          placeholder="Enter an address"
-          className={`form-input ${errorMessage ? 'error' : ''}`}
-          autoComplete="off"
-        />
-        {errorMessage && (
-          <div className="input-error-message">
-            <FaExclamationCircle />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-        {loading && (
-          <div className="search-indicator">Searching...</div>
-        )}
-        {suggestions.length > 0 && (
-          <ul className="suggestions-list">
-            {suggestions.map((suggestion, index) => (
-              <li
-                key={index}
-                className="suggestion-item"
-                onClick={() => handleSelectSuggestion(suggestion)}
-              >
-                {suggestion.display_name}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="field-helper">
-          Enter a complete address for accurate mapping
-        </p>
-        {formData.latitude && formData.longitude && (
-          <div className="confirmed-address">
-            <div className="confirmation-header">
-              <span className="checkmark">✓</span>
-              <span>Address Confirmed</span>
-            </div>
-            <p className="confirmed-address-text">{formData.location}</p>
-            <p className="coordinates-text">
-              Coordinates: {formData.latitude.toFixed(6)}, {formData.longitude.toFixed(6)}
-            </p>
-          </div>
-        )}
-        {addressError && (
-          <p className="error-message">{addressError}</p>
-        )}
-      </div>
-    );
-  };
+  // Address selection handler (AddressInput is defined at module level below so
+  // it keeps a stable component identity across renders; defining it inline
+  // remounted it on every state change and reset the address input).
+  const handleAddressSelect = useCallback(
+    (address: { formatted: string; lat: number; lon: number }) => {
+      setFormData(prev => ({
+        ...prev,
+        location: address.formatted,
+        latitude: address.lat,
+        longitude: address.lon
+      }));
+    },
+    []
+  );
 
   // Update the renderFormFields function
   const renderFormFields = () => {
@@ -504,30 +606,11 @@ export const AddEntry: React.FC = () => {
                 className={`mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input ${fieldErrors.loobricateId ? 'error' : ''}`}
               >
                 <option value="">Select a Loobricate</option>
-                {connectedLoobricates && Array.isArray(connectedLoobricates) ? 
-                  connectedLoobricates
-                    .filter(loobricate => 
-                      typeof loobricate === 'object' && 
-                      loobricate !== null && 
-                      'id' in loobricate &&
-                      'name' in loobricate &&
-                      typeof loobricate.name === 'string' && 
-                      loobricate.name.trim() !== ''
-                    )
-                    .map(loobricate => {
-                      // This type assertion is safe because of our filter above
-                      const loob = loobricate as { id: string, name: string };
-                      return (
-                        <option 
-                          key={loob.id} 
-                          value={loob.id}
-                        >
-                          {loob.name}
-                        </option>
-                      );
-                    })
-                  : null
-                }
+                {loobricateChoices.map((loob) => (
+<option key={loob.id} value={loob.id}>
+{loob.name}
+</option>
+))}
               </select>
               {renderFieldError('loobricateId')}
             </div>
@@ -553,7 +636,7 @@ export const AddEntry: React.FC = () => {
                   Location
                 </label>
               </div>
-              <AddressInput errorMessage={fieldErrors.location} />
+              <AddressInput errorMessage={fieldErrors.location} location={formData.location} latitude={formData.latitude} longitude={formData.longitude} onSelect={handleAddressSelect} />
             </div>
 
             {/* Tags Input */}
@@ -679,7 +762,7 @@ export const AddEntry: React.FC = () => {
             />
             {renderFieldError('description')}
             
-            <AddressInput errorMessage={fieldErrors.location} />
+            <AddressInput errorMessage={fieldErrors.location} location={formData.location} latitude={formData.latitude} longitude={formData.longitude} onSelect={handleAddressSelect} />
             
             <div className="field-label">
               <label htmlFor="adminUsername" className="block text-sm font-medium text-gray-200">
@@ -906,10 +989,18 @@ export const AddEntry: React.FC = () => {
         }
 
         const loobricate = await loobricateResponse.json();
+        // The creator joins their own community so it shows up in the Add tab right away.
+        if (loobricate && loobricate._id) {
+          await ensureMembership(loobricate._id);
+          setPublicLoobricates((prev) =>
+            prev.some((l) => l.id === loobricate._id) ? prev : [...prev, { id: loobricate._id, name: loobricate.name }]
+          );
+        }
         setSuccessMessage('Loobricate created successfully!');
       } 
       // Handle resource entry creation
       else {
+        await ensureMembership(formData.loobricateId);
         const entryData = {
           title: formData.title,
           description: formData.description,
@@ -1040,7 +1131,7 @@ export const AddEntry: React.FC = () => {
 
   return (
     <div className="add-entry-container relative min-h-[600px]">
-      {isDisabled && <AuthOverlay />}
+      {isDisabled && renderAuthOverlay()}
       <div className={`transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
         <div className="entry-type-sections">
           <div className="loobricate-section">
@@ -1088,48 +1179,6 @@ export const AddEntry: React.FC = () => {
                   : `Add ${selectedType}`}
             </h2>
             <div className="form-container">
-              {selectedType !== 'Loobricate' && (
-                <div className="loobricate-select-container">
-                  <label htmlFor="loobricateId">Select Loobricate Community *</label>
-                  <select
-                    id="loobricateId"
-                    name="loobricateId"
-                    value={formData.loobricateId}
-                    onChange={handleInputChange}
-                    className="form-input"
-                    required
-                  >
-                    <option value="">Select a Loobricate...</option>
-                    {connectedLoobricates && Array.isArray(connectedLoobricates) ? 
-                      connectedLoobricates
-                        .filter(loobricate => 
-                          typeof loobricate === 'object' && 
-                          loobricate !== null && 
-                          'id' in loobricate &&
-                          'name' in loobricate &&
-                          typeof loobricate.name === 'string' && 
-                          loobricate.name.trim() !== ''
-                        )
-                        .map(loobricate => {
-                          // This type assertion is safe because of our filter above
-                          const loob = loobricate as { id: string, name: string };
-                          return (
-                            <option 
-                              key={loob.id} 
-                              value={loob.id}
-                            >
-                              {loob.name}
-                            </option>
-                          );
-                        })
-                      : null
-                    }
-                  </select>
-                  <p className="field-description">
-                    All entries must be associated with a Loobricate community
-                  </p>
-                </div>
-              )}
               {renderFormFields()}
               <button className="btn-fleshy w-full" onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? 'Submitting...' : 'Submit'}

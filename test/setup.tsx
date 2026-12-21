@@ -13,7 +13,8 @@ jest.setTimeout(10000);
 
 // Polyfill for setImmediate in browser environment
 if (typeof setImmediate === 'undefined') {
-  global.setImmediate = (callback) => setTimeout(callback, 0);
+  global.setImmediate = ((callback: (...args: any[]) => void, ...args: any[]) =>
+    setTimeout(callback, 0, ...args)) as unknown as typeof setImmediate;
 }
 
 // Clean up after each test
@@ -300,15 +301,20 @@ export const renderWithProviders = (
   options?: Omit<RenderOptions, 'wrapper'>
 ) => {
   const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    return (
-      <GlobalStateProvider initialState={initialState}>
-        <ModalProvider>
-          <HeaderProvider>
-            {children}
-          </HeaderProvider>
-        </ModalProvider>
-      </GlobalStateProvider>
-    );
+    // Individual tests often mock a context module with only the hook it uses.
+    // In that case the provider export is undefined; skip just that provider
+    // instead of crashing with "Element type is invalid".
+    let content: React.ReactNode = children;
+    if (HeaderProvider) {
+      content = <HeaderProvider>{content}</HeaderProvider>;
+    }
+    if (ModalProvider) {
+      content = <ModalProvider>{content}</ModalProvider>;
+    }
+    if (GlobalStateProvider) {
+      content = <GlobalStateProvider initialState={initialState}>{content}</GlobalStateProvider>;
+    }
+    return <>{content}</>;
   };
 
   return render(ui, { wrapper: Wrapper, ...options });
@@ -355,13 +361,17 @@ export const testComponentWithStateUpdates = async (
 // Mock canvas API
 class CanvasRenderingContext2DMock {
   canvas: HTMLCanvasElement;
-  fillStyle: string = '#000000';
-  strokeStyle: string = '#000000';
+  fillStyle: any = '#000000';
+  strokeStyle: any = '#000000';
   lineWidth: number = 1;
   globalAlpha: number = 1;
   font: string = '10px sans-serif';
   textAlign: string = 'start';
   textBaseline: string = 'alphabetic';
+  shadowBlur: number = 0;
+  shadowColor: string = 'transparent';
+  lineCap: string = 'butt';
+  lineJoin: string = 'miter';
   
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -371,11 +381,30 @@ class CanvasRenderingContext2DMock {
   fillRect = jest.fn();
   fillText = jest.fn();
   beginPath = jest.fn();
+  closePath = jest.fn();
   moveTo = jest.fn();
   lineTo = jest.fn();
+  quadraticCurveTo = jest.fn();
+  bezierCurveTo = jest.fn();
   arc = jest.fn();
+  arcTo = jest.fn();
+  ellipse = jest.fn();
+  rect = jest.fn();
   fill = jest.fn();
   stroke = jest.fn();
+  clip = jest.fn();
+  setLineDash = jest.fn();
+  getLineDash = jest.fn(() => []);
+  createLinearGradient = jest.fn(() => ({ addColorStop: jest.fn() }));
+  createRadialGradient = jest.fn(() => ({ addColorStop: jest.fn() }));
+  createPattern = jest.fn(() => null);
+  getImageData = jest.fn(() => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }));
+  putImageData = jest.fn();
+  setTransform = jest.fn();
+  resetTransform = jest.fn();
+  transform = jest.fn();
+  strokeRect = jest.fn();
+  strokeText = jest.fn();
   measureText = jest.fn().mockReturnValue({ width: 100 });
   save = jest.fn();
   restore = jest.fn();
@@ -386,17 +415,22 @@ class CanvasRenderingContext2DMock {
 }
 
 // Mock HTMLCanvasElement.prototype.getContext
-HTMLCanvasElement.prototype.getContext = function(contextType: string) {
+HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, contextType: string) {
   if (contextType === '2d') {
-    return new CanvasRenderingContext2DMock(this);
+    return new CanvasRenderingContext2DMock(this) as unknown as CanvasRenderingContext2D;
   }
   return null;
-};
+} as typeof HTMLCanvasElement.prototype.getContext;
 
 // Mock webcam API
 class MediaStreamMock {
+  getTracks = jest.fn().mockReturnValue([{ stop: jest.fn(), kind: 'video' }]);
   getVideoTracks = jest.fn().mockReturnValue([{ stop: jest.fn() }]);
   getAudioTracks = jest.fn().mockReturnValue([{ stop: jest.fn() }]);
+  addTrack = jest.fn();
+  removeTrack = jest.fn();
+  addEventListener = jest.fn();
+  removeEventListener = jest.fn();
 }
 
 // Mock navigator.mediaDevices
@@ -407,7 +441,8 @@ Object.defineProperty(global.navigator, 'mediaDevices', {
       { kind: 'videoinput', deviceId: 'mock-camera-id' }
     ])
   },
-  writable: true
+  writable: true,
+  configurable: true
 });
 
 // Mock window.alert
@@ -419,6 +454,7 @@ jest.mock('../lib/astradb', () => {
   const mockEntries = [
     {
       _id: 'entry-1',
+      loobricateId: 'loobricate-1',
       title: 'Test Entry 1',
       description: 'Test Description 1',
       offeringType: 'talent',
@@ -431,6 +467,7 @@ jest.mock('../lib/astradb', () => {
     },
     {
       _id: 'entry-2',
+      loobricateId: 'loobricate-1',
       title: 'Test Entry 2',
       description: 'Test Description 2',
       offeringType: 'venue',
@@ -458,7 +495,7 @@ jest.mock('../lib/astradb', () => {
       }
       
       if (filter.loobricateId) {
-        filteredEntries = filteredEntries.filter(entry => entry.loobricateId === filter.loobricateId);
+        filteredEntries = filteredEntries.filter(entry => (entry as { loobricateId?: string }).loobricateId === filter.loobricateId);
       }
       
       return Promise.resolve({ data: filteredEntries });

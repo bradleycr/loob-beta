@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { 
-  getLibraryCollection, 
+import {
+  buildUserSession,
+  getLibraryCollection,
   setSessionCookie,
-  UserSession 
+  UserSession
 } from '@/lib/auth';
 
 // Utility function for handling errors
@@ -14,28 +15,65 @@ const handleError = (message: string, status: number, code: string = '') => {
 
 export async function POST(request: NextRequest) {
   try {
-    const { pseudonym, password } = await request.json();
+    const body = await request.json();
+    const { isAnonymous, password } = body || {};
+    // `identifier` is the modern field (email or pseudonym). Keep `pseudonym`/`email` for older clients.
+    const identifier = (body?.identifier ?? body?.email ?? body?.pseudonym ?? '').toString().trim();
+    const anonymousPseudonym = body?.pseudonym;
 
-    if (!pseudonym || !password) {
-      return handleError('Missing pseudonym or password.', 400, 'missing_fields');
+    if (isAnonymous) {
+      const anonymousUser: UserSession = {
+        userId: `anon-${crypto.randomUUID()}`,
+        pseudonym: anonymousPseudonym?.trim() || 'Anonymous Explorer',
+        email: null,
+        phone: null,
+        isAnonymous: true,
+        connectedLoobricates: [],
+        discoveredCompanions: [],
+        hasChosenCompanion: false,
+        activeCompanion: null,
+      };
+
+      await setSessionCookie(anonymousUser);
+
+      return NextResponse.json({
+        message: 'Anonymous session started.',
+        user: anonymousUser,
+      });
+    }
+
+    if (!identifier || !password) {
+      return handleError('Missing email/pseudonym or password.', 400, 'missing_fields');
     }
 
     const libraryCollection = await getLibraryCollection();
-    
-    // First try to find by pseudonym
-    const userDoc = await libraryCollection.findOne({ 
-      pseudonym: pseudonym.trim(),
-      dataType: 'userAccount'
-    });
+
+    // Email addresses are stored lowercased; pseudonyms too. Look up by whichever the visitor typed.
+    const isEmail = identifier.includes('@');
+    const userDoc = await libraryCollection.findOne(
+      isEmail
+        ? { email: identifier.toLowerCase(), dataType: 'userAccount' }
+        // Sign-up stores pseudonyms lowercased, so match the same way (case-insensitive login).
+        : { pseudonym: identifier.toLowerCase(), dataType: 'userAccount' }
+    );
 
     if (!userDoc) {
-      return handleError('Invalid pseudonym or password.', 401, 'invalid_credentials');
+      return handleError('Invalid login or password.', 401, 'invalid_credentials');
+    }
+
+    // Accounts created through a magic link have no password yet.
+    if (!userDoc.password) {
+      return handleError(
+        'This account signs in with an email link. Use “Email me a sign-in link”.',
+        401,
+        'magic_link_required'
+      );
     }
 
     const passwordMatch = await bcrypt.compare(password, userDoc.password);
 
     if (!passwordMatch) {
-      return handleError('Invalid pseudonym or password.', 401, 'invalid_credentials');
+      return handleError('Invalid login or password.', 401, 'invalid_credentials');
     }
 
     // Ensure the user document has an _id
@@ -43,21 +81,7 @@ export async function POST(request: NextRequest) {
       return handleError('User document is missing ID.', 500, 'invalid_user');
     }
 
-    // Remove sensitive data and ensure required fields
-    const { password: _, ...userData } = userDoc;
-    
-    // Initialize any missing fields with defaults
-    const safeUserData: UserSession = {
-      userId: userData._id,
-      pseudonym: userData.pseudonym,
-      email: userData.email || null,
-      phone: userData.phone || null,
-      isAnonymous: false,
-      connectedLoobricates: userData.connectedLoobricates || [],
-      discoveredCompanions: userData.discoveredCompanions || [],
-      hasChosenCompanion: userData.hasChosenCompanion || false,
-      activeCompanion: userData.activeCompanion || null
-    };
+    const safeUserData: UserSession = buildUserSession(userDoc);
 
     // Log the user data for debugging (only in development)
     if (process.env.NODE_ENV === 'development') {
@@ -67,11 +91,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Update the user document if any fields were missing
-    if (!userData.connectedLoobricates || !userData.discoveredCompanions) {
+    // Backfill any missing fields on older accounts
+    if (!userDoc.connectedLoobricates || !userDoc.discoveredCompanions) {
       await libraryCollection.updateOne(
-        { _id: userData._id },
-        { 
+        { _id: userDoc._id },
+        {
           $set: {
             connectedLoobricates: safeUserData.connectedLoobricates,
             discoveredCompanions: safeUserData.discoveredCompanions,
@@ -84,13 +108,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Set session cookie
-    setSessionCookie(safeUserData);
+    await setSessionCookie(safeUserData);
 
     return NextResponse.json({
       message: 'Login successful.',
       user: safeUserData
     });
-    
+
   } catch (error) {
     console.error('Error in /api/auth/login:', error);
     return handleError('Internal Server Error', 500, 'internal_error');

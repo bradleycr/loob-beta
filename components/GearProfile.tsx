@@ -25,7 +25,6 @@ interface GearProfileProps {
     photoUrls?: string[]; // Public URLs
   };
   onClose: () => void;
-  onAddToMap?: () => void;
 }
 
 export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
@@ -190,7 +189,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
           </div>
         ) : null}
 
-        {/* Status and Actions Section */}
+        {/* Status Section */}
         <div className="flex items-center justify-between mb-6 p-4 bg-[#22222e] rounded-lg">
           <div className="flex items-center space-x-2">
             <span className={`w-3 h-3 rounded-full ${
@@ -198,12 +197,6 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
             }`} />
             <span className="font-medium">{gear.status}</span>
           </div>
-          <button
-            onClick={() => alert("Feature coming soon!")}
-            className="inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-all focus:outline-none bg-primary text-white hover:bg-primary/90"
-          >
-            Add to Map
-          </button>
         </div>
 
         {/* History Section */}

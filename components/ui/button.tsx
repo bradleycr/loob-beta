@@ -3,7 +3,7 @@
 import * as React from "react";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "outline";
   size?: "sm" | "md";
 };
 
@@ -14,6 +14,7 @@ const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary: "bg-black text-white hover:bg-black/90",
   secondary: "bg-gray-100 text-gray-900 hover:bg-gray-200",
   ghost: "bg-transparent hover:bg-gray-100",
+  outline: "border border-gray-300 bg-transparent hover:bg-gray-100",
 };
 
 const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {

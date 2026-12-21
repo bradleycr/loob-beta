@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
-import { Node } from './Map';
 
 interface LoobCacheProps {
   currentLocation: [number, number] | null;

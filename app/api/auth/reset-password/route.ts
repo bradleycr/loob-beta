@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../lib/db/index';
 import bcrypt from 'bcryptjs';
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '') => {
@@ -41,7 +37,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!user) {
-      return handleError('Hmm, this reset link seems to have drifted away into the playa. Please request a new one.', 400, 'invalid_token');
+      return handleError('Hmm, this reset link seems to have expired. Please request a new one.', 400, 'invalid_token');
     }
 
     // Check if token has expired

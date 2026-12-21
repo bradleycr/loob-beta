@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../../lib/db/index';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 async function getLibraryCollection() {
   try {
@@ -18,9 +14,9 @@ async function getLibraryCollection() {
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { loobricateId: string } }
+  { params }: { params: Promise<{ loobricateId: string }> }
 ) {
-  const loobricateId = await Promise.resolve(params.loobricateId);
+  const { loobricateId } = await params;
 
   try {
     const { userId, action } = await request.json();

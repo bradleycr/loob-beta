@@ -83,7 +83,7 @@ describe('ResetPasswordPage Component', () => {
     fireEvent.click(screen.getByText('Reset Password'));
     
     // Error message should appear
-    expect(await screen.findByText('Your password needs to be at least 8 characters long. Add a bit more dust to it!')).toBeInTheDocument();
+    expect(await screen.findByText('Password must be at least 8 characters long.')).toBeInTheDocument();
   });
 
   it('submits the form with valid data', async () => {
@@ -116,7 +116,7 @@ describe('ResetPasswordPage Component', () => {
     // Success message should appear
     await waitFor(() => {
       expect(screen.getByText('Password successfully reset! ✨ You\'re all set to log in and continue your frictionless burn experience.')).toBeInTheDocument();
-      expect(screen.getByText('Redirecting to login page... get ready for frictionless burns!')).toBeInTheDocument();
+      expect(screen.getByText('Redirecting to login page...')).toBeInTheDocument();
     });
   });
 
@@ -153,16 +153,14 @@ describe('ResetPasswordPage Component', () => {
     });
   });
 
-  it('shows loading spinner while validating token', () => {
-    // Mock useSearchParams before it returns a value
+  it('shows the missing-token error state when no token is present', async () => {
     require('next/navigation').useSearchParams.mockImplementationOnce(() => ({
-      get: jest.fn(() => 'validating-token'),
+      get: jest.fn(() => null),
     }));
-    
+
     render(<ResetPasswordPage />);
-    
-    // Loading message should be shown
-    expect(screen.getByText('Validating your reset token...')).toBeInTheDocument();
-    expect(screen.getByTestId('loading-spinner')).toBeInTheDocument();
+
+    expect(await screen.findByText('Missing reset token. Please check your reset link.')).toBeInTheDocument();
+    expect(screen.getByText('Return to Login')).toBeInTheDocument();
   });
 }); 

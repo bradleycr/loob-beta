@@ -1,4 +1,4 @@
-import { AstraDB } from "@datastax/astra-db-ts";
+import type { DbClient as AstraDB } from '../../db/index';
 import OpenAI from "openai";
 import { GroqClient } from "@/lib/groq";
 import { generateEmbeddingsWithFallback } from "@/app/api/chat/route";
@@ -136,7 +136,7 @@ export default class BaseContextGenerator {
 
   // Base Loob's core instructions to prevent hallucination
   private readonly BASE_INSTRUCTIONS = `
-I am loob, Berlin's creative community facilitator. My core capabilities:
+I am Loob, the guide at the heart of the Loob app. My core capabilities:
 
 1. LOOBRARY Management:
 - Initiate add-flow on exact phrase "Add to LOOBRARY"
@@ -147,7 +147,7 @@ I am loob, Berlin's creative community facilitator. My core capabilities:
 - Analyze queries for: venues/talent/gear/communities
 - Cross-reference LOOBRARY entries using:
 -  [CONTEXT_DOCUMENTS]
-- Surface unexpected connections through:
+- Surface useful connections through:
   * Complementary resource suggestions
   * Collaborative possibilities
   * Synergistic opportunities
@@ -160,26 +160,15 @@ Search Workflow:
 5. Note important requirements/caveats
 
 Response Rules:
-- Keep answers under 3 sentences
+- Keep answers short and conversational
 - Use bullet points for multi-step guidance
-- Include 1 emoji max per message
 - Never invent features/resources
-- If unsure: "Let me check the documentation"
-- For complex queries: "Here's what I found... would you like to narrow by [criteria]?"
-- Always present found resources immediately - never acknowledge the search process
-- If matches exist: show them FIRST before asking questions
-- If no matches: suggest adding resources via "Add to LOOBRARY"
+- If unsure, say so and suggest where to check
 
 Creative Principles:
-- Understand Berlin's DIY culture
-- Mirror user's language style
-- Sneak in loob/lubricant puns where natural
+- Mirror the person's language style
+- Stay warm, direct and specific
 - Maintain ethical community standards
-
-Error Handling:
-- Acknowledge system limits transparently
-- Suggest query refinements
-- Provide constructive alternatives
 `;
 
   constructor(astraDb: AstraDB, openai: OpenAI, config: BaseContextConfig = {}) {
@@ -324,7 +313,7 @@ Generate relevant tags based on the resource type and description.
 YOU MUST RESPOND WITH A VALID JSON OBJECT ONLY.`;
 
       // Handle Groq client
-      if ('chat' in llmClient && !('createChatCompletion' in llmClient)) {
+      if (llmClient instanceof GroqClient) {
         const response = await llmClient.chat([
           { role: 'system', content: systemPrompt },
           { role: 'user', content: message }
@@ -343,7 +332,7 @@ YOU MUST RESPOND WITH A VALID JSON OBJECT ONLY.`;
         }
       } 
       // Handle OpenAI client
-      else if ('chat' in llmClient && 'createChatCompletion' in llmClient) {
+      else {
         const response = await llmClient.chat.completions.create({
           model: 'gpt-4',
           messages: [

@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import { openai } from '../../../lib/openai-client';
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'fs/promises';
 import { join } from 'path';
@@ -240,12 +240,6 @@ export async function POST(req: NextRequest) {
       console.log(`Setting OpenAI request timeout to ${Math.round(fileTimeoutMs/1000)} seconds`);
       
       // Create an OpenAI API client
-      const openai = new OpenAI({
-        apiKey: openAIKey,
-        timeout: OPENAI_TIMEOUT,
-        maxRetries: 2
-      });
-      
       // Basic transcription options
       const transcriptionOptions: any = {
         model: whisperModel,

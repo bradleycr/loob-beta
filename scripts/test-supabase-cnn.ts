@@ -48,10 +48,10 @@ async function testSupabaseSetup() {
       console.log('Query result:', data)
     } catch (error) {
       console.error('Supabase connection test failed:', {
-        message: error.message,
+        message: (error as any).message,
         details: error,
-        hint: error.hint,
-        code: error.code
+        hint: (error as any).hint,
+        code: (error as any).code
       })
       throw error
     }
@@ -137,12 +137,12 @@ async function testSupabaseSetup() {
 
     } catch (error) {
       console.error('Storage test failed:', {
-        message: error.message,
+        message: (error as any).message,
         details: error,
-        hint: error.hint,
-        code: error.code,
-        name: error.name,
-        stack: error.stack
+        hint: (error as any).hint,
+        code: (error as any).code,
+        name: (error as any).name,
+        stack: (error as any).stack
       })
       throw error
     }
@@ -150,10 +150,10 @@ async function testSupabaseSetup() {
     console.log('\n✅ All tests passed!')
   } catch (error) {
     console.error('\n❌ Test failed:', {
-      message: error.message,
-      details: error.toString(),
-      hint: error.hint,
-      code: error.code
+      message: (error as any).message,
+      details: String(error),
+      hint: (error as any).hint,
+      code: (error as any).code
     })
     process.exit(1)
   }

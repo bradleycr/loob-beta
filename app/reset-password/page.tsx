@@ -9,7 +9,7 @@ import './reset-password.css';
 export const ResetPasswordPage = () => {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const token = searchParams.get('token');
+  const token = searchParams?.get('token') ?? null;
   
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -20,7 +20,7 @@ export const ResetPasswordPage = () => {
   const [isValidating, setIsValidating] = useState(true);
 
   // Custom styles for the header and other elements
-  const styles = {
+  const styles: Record<string, React.CSSProperties> = {
     successIconContainer: {
       display: 'flex',
       justifyContent: 'center',

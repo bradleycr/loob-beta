@@ -56,9 +56,6 @@ export const Footer = ({ className = "" }) => {
         <span>Loob Labs</span>
       </a>
 
-      {/* Center Section: Separator (hidden on small screens) */}
-      <span className="hidden md:inline">|</span>
-
       {/* Right Section: Powered By */}
       <div className="flex items-center space-x-2">
         <span>Powered by</span>

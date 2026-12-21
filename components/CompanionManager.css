@@ -1,437 +1,497 @@
-/* TulpaManager.css */
-.fixed {
-  animation: fadeIn 0.2s ease-out;
-  /* Ensure proper stacking and visibility on all devices */
-  z-index: 9999;
-  display: flex !important;
-  opacity: 1 !important;
-  visibility: visible !important;
+/* CompanionManager — roster modal. All selectors are scoped on purpose: the
+   previous file styled every `.fixed` element and every <button> in the app. */
+
+.companion-manager-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 2vh, 18px);
+  overflow: hidden;
+  background: rgba(5, 6, 13, 0.84);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  font-family: inherit;
+  animation: companion-manager-fade 0.22s ease-out both;
 }
 
-@keyframes fadeIn {
+@keyframes companion-manager-fade {
   from {
     opacity: 0;
-    transform: scale(0.95);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
-/* Force component display on all devices */
-.fixed.inset-0 {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex !important;
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.2s ease-out forwards;
-}
-
-/* Companion card hover effects */
-button {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-origin: center;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Disable hover transform on mobile devices to avoid stuck hover states */
-@media (hover: hover) {
-  button:hover:not(:disabled) {
-    transform: translateY(-2px) scale(1.02);
-  }
-}
-
-/* Active state for buttons to provide feedback on tap */
-button:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-/* Level badge glow effect */
-.absolute {
-  animation: glow 2s ease-in-out infinite alternate;
-}
-
-@keyframes glow {
-  from {
-    box-shadow: 0 0 3px rgba(255, 148, 148, 0.3);
-  }
-  to {
-    box-shadow: 0 0 10px rgba(255, 148, 148, 0.4);
-  }
-}
-
-/* Icon hover animation */
-.text-5xl, img.transform {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@media (hover: hover) {
-  .group:hover .text-5xl, .group:hover img.transform {
-    transform: scale(1.15) rotate(5deg);
-  }
-}
-
-/* Trait tags hover effect */
-.bg-gray-700 {
-  transition: all 0.2s ease;
-}
-
-.bg-gray-700:hover {
-  background-color: rgba(236, 72, 153, 0.2);
-  color: rgba(236, 72, 153, 0.9);
-}
-
-/* Custom scrollbar */
-.overflow-y-auto {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 148, 148, 0.3) rgba(26, 27, 38, 0.5);
-}
-
-.overflow-y-auto::-webkit-scrollbar {
-  width: 5px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(26, 27, 38, 0.5);
-  border-radius: 3px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 148, 148, 0.3);
-  border-radius: 3px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 148, 148, 0.5);
-}
-
-/* Selection confirmation button pulse */
-.bg-pink-500\/20 {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: .7;
-  }
-}
-
-/* Mobile-first responsive design */
-.grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 640px) {
-  .grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-/* Ensure trait tags don't get cut off on mobile */
-.text-xs,
-.text-\[10px\] {
-  font-size: 0.75rem;
-  line-height: 1rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-/* Improve card spacing on mobile */
-.p-3\.bg-\[#2a2b36\]\.rounded-lg\.h-full {
-  min-height: 180px;
+.companion-manager-panel {
   display: flex;
   flex-direction: column;
+  width: min(840px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(110% 90% at 10% 0%, rgba(48, 40, 84, 0.55) 0%, transparent 55%),
+    #11131f;
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.025) inset;
+  color: #f4f2ff;
+}
+
+.companion-manager-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  gap: 14px;
+  padding: 16px 20px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.companion-manager-kicker {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #ffb8b3;
+}
+
+.companion-manager-title {
+  margin: 3px 0 0;
+  font-size: clamp(20px, 3.2vh, 26px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.companion-manager-welcome {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #a8a3c8;
+}
+
+.companion-manager-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.companion-manager-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.companion-manager-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 13px 18px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 148, 148, 0.35) transparent;
+}
+
+.companion-manager-body::-webkit-scrollbar {
+  width: 7px;
+}
+
+.companion-manager-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 148, 148, 0.3);
+  border-radius: 99px;
+}
+
+.companion-manager-lede {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #b6b1d4;
+}
+
+.companion-manager-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+
+.companion-manager-section-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+.companion-manager-section-head span {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8e89ad;
+}
+
+.companion-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.companion-manager-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.companion-manager-card:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.17);
+}
+
+.companion-manager-card.is-selected {
+  border-color: var(--card-accent, #ff9494);
+  background: rgba(255, 255, 255, 0.065);
+  box-shadow:
+    0 0 0 1px var(--card-accent, #ff9494),
+    0 14px 32px -20px var(--card-accent, #ff9494);
+}
+
+.companion-manager-card:focus-visible,
+.companion-manager-locked-card:focus-visible,
+.companion-manager-btn:focus-visible,
+.companion-manager-close:focus-visible {
+  outline: 2px solid #ffc4bc;
+  outline-offset: 2px;
+}
+
+.companion-manager-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.companion-manager-card-art {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(6, 7, 16, 0.52);
   overflow: hidden;
 }
 
-/* Make sure active indicator is visible */
-.absolute\.top-2\.right-2\.px-1\.5\.py-0\.5\.sm\:px-2\.sm\:py-0\.5\.bg-\[#ff9494\]\/20\.text-\[#ff9494\]\.text-\[10px\]\.sm\:text-xs\.rounded-full {
-  z-index: 10;
-  white-space: nowrap;
-  min-width: 50px;
-  text-align: center;
-}
-
-/* Improve line clamping on mobile */
-.line-clamp-3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-height: 4.5em;
-  word-break: break-word;
-}
-
-/* Mobile optimizations for companion card layout */
-@media (max-width: 768px) {
-  .grid {
-    grid-gap: 0.75rem;
-  }
-  
-  .p-3\.bg-\[#2a2b36\]\.rounded-lg\.h-full {
-    padding: 0.75rem;
-  }
-  
-  .mb-2.flex.items-center.w-full {
-    margin-bottom: 0.5rem;
-  }
-  
-  .text-gray-300.text-xs.mb-2.line-clamp-3 {
-    margin-bottom: 0.5rem;
-    font-size: 0.7rem;
-  }
-  
-  .w-10.h-10.bg-\[\#1a1b26\].rounded-full {
-    width: 2rem;
-    height: 2rem;
-  }
-  
-  .flex-1.min-w-0 {
-    min-width: 0;
-    max-width: calc(100% - 3rem);
-  }
-}
-
-.companion-card.mystery {
-  background: linear-gradient(45deg, #2a2b36, #32333e);
-  border: 2px solid transparent;
-  position: relative;
-  overflow: hidden;
-  transition: all 0.3s ease;
-}
-
-.companion-card.mystery:hover {
-  border-color: rgba(255, 148, 148, 0.5);
-  transform: translateY(-2px);
-}
-
-.mystery-icon {
-  font-size: 2.5rem;
-  margin-bottom: 1rem;
-  animation: sparkle 2s infinite;
-}
-
-/* Ensure all cards have proper relative positioning for absolute elements */
-button[aria-selected],
-.companion-card {
-  position: relative;
-  overflow: hidden;
-}
-
-/* Fix selection indicators to avoid overlapping */
-div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center {
-  z-index: 10;
-  top: 8px;
-  left: 8px;
-  pointer-events: none;
-}
-
-/* Ensure active indicator is consistent across different selectors */
-div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
-  right: 8px;
-  top: 8px;
-  min-width: 60px;
-  text-align: center;
-  z-index: 10;
-  pointer-events: none;
-}
-
-/* At small sizes, ensure active and selection indicators don't compete for space */
-@media (max-width: 480px) {
-  div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center {
-    top: 5px;
-    left: 5px;
-    width: 14px;
-    height: 14px;
-  }
-  
-  div.absolute.top-2.left-2.w-4.h-4.sm\:w-5.sm\:h-5.rounded-full.bg-\[\#ff9494\]\/30.flex.items-center.justify-center > div {
-    width: 6px;
-    height: 6px;
-  }
-  
-  div.absolute.top-2.right-2.px-1\.5.py-0\.5.sm\:px-2.sm\:py-0\.5.bg-\[\#ff9494\]\/20.text-\[\#ff9494\].text-\[10px\].sm\:text-xs.rounded-full {
-    top: 5px;
-    right: 5px;
-    font-size: 0.65rem;
-    padding: 2px 6px;
-  }
-}
-
-/* Responsive fixes for Safari and iOS */
-@supports (-webkit-touch-callout: none) {
-  .fixed > div {
-    max-height: -webkit-fill-available;
-  }
-  
-  /* Fix for buttons on iOS */
-  button {
-    -webkit-tap-highlight-color: transparent;
-  }
-}
-
-/* Animation for card entries */
-@keyframes cardFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Individual card animations */
-button.animate-fadeIn {
-  animation: cardFadeIn 0.3s ease-out forwards;
-  opacity: 0;
-}
-
-/* Selection indicator pulse */
-.absolute.top-2.left-2 {
-  animation: selectionPulse 2s infinite;
-}
-
-@keyframes selectionPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0.4);
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(255, 148, 148, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 148, 148, 0);
-  }
-}
-
-/* Trait tag hover animations */
-.group-hover\:bg-\[#ff9494\]\/10 {
-  transition: all 0.2s ease;
-}
-
-/* Improved responsive design for better mobile experience */
-@media (max-width: 480px) {
-  button.animate-fadeIn {
-    animation-duration: 0.2s; /* Faster animations on mobile */
-  }
-  
-  .fixed > div {
-    width: 100% !important;
-    max-width: 100% !important;
-    border-radius: 10px !important;
-    height: 85vh !important;
-  }
-  
-  .p-4 {
-    padding: 0.75rem !important;
-  }
-  
-  .text-base {
-    font-size: 0.9rem !important;
-  }
-  
-  .text-xs {
-    font-size: 0.7rem !important;
-  }
-  
-  /* Improve tappability */
-  button {
-    min-height: 44px !important;
-  }
-}
-
-/* Optimal styling for iPhone */
-@supports (-webkit-touch-callout: none) {
-  .fixed > div {
-    height: -webkit-fill-available !important;
-    max-height: 85vh !important;
-  }
-  
-  /* Fix for rounded corners on iOS */
-  .rounded-xl {
-    border-radius: 12px !important;
-  }
-}
-
-/* Desktop specific fixes for modal positioning */
-@media (min-width: 768px) {
-  .fixed.inset-0 {
-    overflow-y: auto;
-  }
-  
-  .fixed.inset-0 > div {
-    margin: auto;
-    max-height: calc(100vh - 40px);
-  }
-}
-
-/* Ensure favicon images render correctly */
-img[src="/favicon.ico"] {
-  object-fit: contain !important;
-  width: 80% !important;
-  height: 80% !important;
-  border-radius: 0 !important;
-  overflow: visible !important;
-}
-
-.flex-shrink-0.w-10.h-10.bg-\[\#1a1b26\].rounded-full img,
-.w-16.h-16.bg-\[\#1a1b26\].rounded-full img,
-.w-8.h-8.relative.flex.items-center.justify-center img {
-  max-width: 100%;
-  max-height: 100%;
+.companion-manager-card-img {
+  width: 34px;
+  height: 34px;
   object-fit: contain;
-  display: inline-block;
 }
 
-/* Fix icon rendering on iOS */
-@supports (-webkit-touch-callout: none) {
-  img[src="/favicon.ico"] {
-    transform: scale(0.8);
+.companion-manager-card-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.companion-manager-card-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+}
+
+.companion-manager-card-role {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #9994bb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-manager-active-pill {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 148, 148, 0.16);
+  color: #ffb9b2;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.companion-manager-radio {
+  flex: 0 0 14px;
+  width: 14px;
+  font-size: 12px;
+  color: var(--card-accent, #ff9494);
+  text-align: center;
+}
+
+.companion-manager-card-desc {
+  margin: 8px 0 8px;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #c2bddf;
+}
+
+.companion-manager-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.companion-manager-trait {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #d8d3f0;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+.companion-manager-locked-section {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.companion-manager-locked-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.companion-manager-locked-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1px dashed rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.02);
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.companion-manager-locked-card:hover {
+  border-color: rgba(255, 196, 188, 0.5);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.companion-manager-locked-art {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.companion-manager-locked-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(0) invert(0.82);
+  opacity: 0.38;
+}
+
+.companion-manager-locked-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.companion-manager-locked-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dedaf0;
+  line-height: 1.2;
+}
+
+.companion-manager-locked-hint {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: #8f8aad;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-manager-locked-go {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffb8b3;
+  white-space: nowrap;
+}
+
+.companion-manager-tip {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #8f8aad;
+}
+
+.companion-manager-error {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 90, 90, 0.1);
+  border: 1px solid rgba(255, 90, 90, 0.25);
+  font-size: 11.5px;
+  color: #ffc0bb;
+}
+
+.companion-manager-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 11px 18px calc(11px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(9, 10, 22, 0.55);
+}
+
+.companion-manager-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8e4fb;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.companion-manager-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.companion-manager-btn--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #ffd5cf 0%, #ff9494 100%);
+  color: #25121a;
+  font-weight: 700;
+}
+
+.companion-manager-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.companion-manager-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .companion-manager-panel {
+    border-radius: 20px;
+  }
+
+  .companion-manager-head {
+    padding: 12px 14px 10px;
+  }
+
+  .companion-manager-body {
+    padding: 10px 12px 12px;
+  }
+
+  .companion-manager-grid,
+  .companion-manager-locked-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-manager-card {
+    padding: 9px 10px;
+  }
+
+  .companion-manager-card-desc {
+    margin: 6px 0;
+  }
+
+  .companion-manager-foot {
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .companion-manager-btn {
+    flex: 1 1 0;
+    padding: 9px 10px;
+    font-size: 12px;
   }
 }
 
-/* Ensure proper spacing in mobile mode */
-@media (max-width: 768px) {
-  .text-gray-300.text-xs.mb-2.line-clamp-3 {
-    margin-bottom: 0.5rem;
-    font-size: 0.7rem;
-    max-height: 5em !important; /* Allow a bit more height on mobile */
-  }
-  
-  .mb-2.flex.items-center.w-full {
-    margin-bottom: 0.5rem;
-    min-height: 2.5rem;
+@media (max-height: 520px) {
+  .companion-manager-head {
+    padding: 9px 16px 8px;
   }
 
-  .mt-auto.w-full.flex.flex-wrap.gap-1.justify-center {
-    margin-top: 0.25rem;
+  .companion-manager-welcome {
+    display: none;
   }
-  
-  img[src="/favicon.ico"] {
-    object-position: center;
+
+  .companion-manager-body {
+    padding: 9px 14px 10px;
   }
-} 
+
+  .companion-manager-lede {
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+
+  .companion-manager-foot {
+    padding: 7px 14px calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-manager-overlay,
+  .companion-manager-card,
+  .companion-manager-locked-card,
+  .companion-manager-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

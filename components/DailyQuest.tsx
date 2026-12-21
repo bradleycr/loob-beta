@@ -54,7 +54,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
             text: data.quest,
             explanation: data.explanation,
             cheatCode: data.cheatCode,
-            completed: false,
+            completed: Boolean(data.completed),
             createdAt: data.createdAt
           });
         }
@@ -93,10 +93,35 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   };
 
   const handleComplete = async () => {
-    // Show toast message
-    setToast({ message: '✨ Feature coming soon!', visible: true });
-    
-    // Hide toast after 3 seconds
+    if (!quest || quest.completed || !userId) return;
+
+    if (!quest.createdAt) {
+      setToast({ message: 'Could not find this quest record. Refresh and try again.', visible: true });
+      setTimeout(() => {
+        setToast(prev => ({ ...prev, visible: false }));
+      }, 3000);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/daily-quest/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, questId: quest.createdAt }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to complete quest');
+      }
+
+      setQuest(prev => (prev ? { ...prev, completed: true } : prev));
+      setToast({ message: '✨ Quest complete!', visible: true });
+    } catch (error) {
+      console.error('Error completing quest:', error);
+      setToast({ message: 'Could not mark quest complete. Try again.', visible: true });
+    }
+
     setTimeout(() => {
       setToast(prev => ({ ...prev, visible: false }));
     }, 3000);

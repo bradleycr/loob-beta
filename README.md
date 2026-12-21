@@ -336,3 +336,44 @@ The Profile page is designed to enhance your Burn experience:
 
 The design embraces the Playa aesthetic with a dust-overlay effect, Burn-themed gradients, and cross-platform responsiveness for both desktop and mobile experiences.
 
+
+## Local development (revived 2026-12)
+
+The original hosted Astra DB was decommissioned, so the app now ships with a
+file-backed JSON document store that implements the subset of the Astra
+`Collection` API the code uses (`lib/db/local.ts`, entry point `lib/db/index.ts`).
+Data lives in `data/local-db/<collection>.json` (override with `LOOB_DATA_DIR`;
+git-ignored). Set `LOOB_DB=astra` plus the original `ASTRA_DB_*` variables to go
+back to a real Astra instance.
+
+### Environment
+
+```bash
+# LLM + embeddings: any OpenAI-compatible endpoint
+LLM_BASE_URL=https://<host>/v1
+LLM_API_KEY=...
+LOOB_CHAT_MODEL=deepseek-v4_1-flash        # default chat model
+LOOB_EMBEDDING_MODEL=BAAI/bge-m3           # cluster embedding model (1024-dim)
+
+# Optional realtime updates (safe to omit — Pusher is disabled without these)
+PUSHER_APP_ID=
+PUSHER_KEY=
+PUSHER_SECRET=
+PUSHER_CLUSTER=eu
+```
+
+If the embedding endpoint is unreachable, `generateEmbeddingsWithFallback`
+falls back to a deterministic local hash embedding (`lib/embeddings.ts`) so the
+chat/RAG paths still work offline.
+
+### Run
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # jest
+npx tsc --noEmit   # typecheck
+```
+
+Login API contract: `POST /api/auth/login` expects `{ pseudonym, password }`.
+Signup sends `{ pseudonym, email, password }` to `POST /api/signup`.

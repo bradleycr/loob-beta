@@ -1,0 +1,1138 @@
+/* ============================================================
+   Loobrary — community resource shelf
+   ============================================================ */
+
+.loobrary-container {
+  width: 100%;
+  min-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgba(255, 147, 164, 0.10), transparent 60%),
+    radial-gradient(900px 420px at 105% 5%, rgba(77, 255, 255, 0.06), transparent 55%),
+    var(--background-primary, #0d0d12);
+  color: var(--text-primary, #f5f5f7);
+  padding: calc(var(--header-height, 4rem) + 1.25rem) 1rem 5rem;
+  box-sizing: border-box;
+}
+
+.loobrary-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+@media (max-width: 768px) {
+  .loobrary-container {
+    padding: 1rem 0.85rem 7rem;
+  }
+}
+
+/* ---------- Hero ---------- */
+
+.loobrary-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.loobrary-title {
+  font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.25rem;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: loobrary-shift 15s ease infinite;
+}
+
+@keyframes loobrary-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.loobrary-subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
+  max-width: 52ch;
+  line-height: 1.45;
+}
+
+.loobrary-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+/* ---------- Buttons ---------- */
+
+.loobrary-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.5rem 0.95rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  color: var(--text-primary, #f5f5f7);
+  white-space: nowrap;
+}
+
+.loobrary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  filter: none !important;
+}
+
+.loobrary-btn-primary {
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background-size: 200% 200%;
+  color: #1a1014;
+  box-shadow: 0 6px 18px rgba(255, 147, 164, 0.28);
+}
+
+.loobrary-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.loobrary-btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary, #f5f5f7);
+}
+
+.loobrary-btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 147, 164, 0.45);
+}
+
+/* ---------- Identity strip ---------- */
+
+.loobrary-idstrip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.loobrary-avatar {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  color: #1a1014;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+}
+
+.loobrary-idtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.loobrary-idname {
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loobrary-idlevel {
+  font-size: 0.78rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loobrary-xpbar {
+  flex: 1;
+  min-width: 60px;
+  max-width: 220px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.loobrary-xpfill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9a9e, #ffd1ff);
+  transition: width 0.4s ease;
+}
+
+/* ---------- Tabs ---------- */
+
+.loobrary-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.loobrary-tab {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.75));
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.loobrary-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary, #fff);
+}
+
+.loobrary-tab.active {
+  background: rgba(255, 147, 164, 0.16);
+  border-color: rgba(255, 147, 164, 0.6);
+  color: #ffd9df;
+}
+
+.loobrary-tab-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.05rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #fff);
+}
+
+/* ---------- Flash / error ---------- */
+
+.loobrary-flash {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  background: rgba(77, 255, 255, 0.08);
+  border: 1px solid rgba(77, 255, 255, 0.28);
+  color: #c9ffff;
+}
+
+.loobrary-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  background: rgba(255, 90, 110, 0.12);
+  border: 1px solid rgba(255, 90, 110, 0.4);
+  color: #ffc9d0;
+}
+
+.loobrary-error-x {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0.15rem;
+}
+
+/* ---------- Filters ---------- */
+
+.loobrary-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.loobrary-search {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+.loobrary-search-icon {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.loobrary-search input {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem 0.55rem 2.1rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: var(--text-primary, #fff);
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.loobrary-search input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.loobrary-search input:focus {
+  border-color: rgba(255, 147, 164, 0.65);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.loobrary-kindchips {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.loobrary-chip-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.75));
+  border-radius: 999px;
+  padding: 0.32rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.loobrary-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.loobrary-chip-btn.active {
+  background: rgba(255, 147, 164, 0.2);
+  border-color: rgba(255, 147, 164, 0.65);
+  color: #ffe3e8;
+}
+
+/* ---------- Grid & cards ---------- */
+
+.loobrary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.loobrary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.95rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.loobrary-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 147, 164, 0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.loobrary-card-photo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.loobrary-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.loobrary-kind-icon {
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: rgba(255, 147, 164, 0.14);
+  color: #ffc2cc;
+  border: 1px solid rgba(255, 147, 164, 0.28);
+}
+
+.loobrary-kind-icon.small {
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 9px;
+  font-size: 0.78rem;
+}
+
+.loobrary-kind-icon.kind-item {
+  background: rgba(255, 184, 140, 0.16);
+  color: #ffd3b0;
+  border-color: rgba(255, 184, 140, 0.34);
+}
+
+.loobrary-kind-icon.kind-space {
+  background: rgba(147, 197, 255, 0.16);
+  color: #c4dcff;
+  border-color: rgba(147, 197, 255, 0.34);
+}
+
+.loobrary-kind-icon.kind-skill {
+  background: rgba(173, 255, 190, 0.14);
+  color: #c6ffd6;
+  border-color: rgba(173, 255, 190, 0.32);
+}
+
+.loobrary-kind-icon.kind-service {
+  background: rgba(255, 147, 236, 0.15);
+  color: #ffd0f5;
+  border-color: rgba(255, 147, 236, 0.34);
+}
+
+.loobrary-card-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.loobrary-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.loobrary-card-owner {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.76rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.68));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loobrary-chip {
+  flex: none;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.loobrary-card-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.78));
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.loobrary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.loobrary-tag {
+  font-size: 0.72rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loobrary-card-foot {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.loobrary-card-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.loobrary-terms {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.loobrary-avail {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.loobrary-avail.avail-available { color: #8dffc0; }
+.loobrary-avail.avail-on_request { color: #ffd68a; }
+.loobrary-avail.avail-unavailable { color: #ff9aa6; }
+
+.loobrary-own-tag {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+
+/* ---------- Empty state ---------- */
+
+.loobrary-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+  padding: 2.4rem 1.2rem;
+  border-radius: 18px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  font-size: 0.92rem;
+}
+
+.loobrary-empty-cta {
+  margin-top: 0.15rem;
+}
+
+/* ---------- Loans ---------- */
+
+.loobrary-loans {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.loobrary-section-title {
+  margin: 0.6rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.loobrary-loan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid rgba(255, 147, 164, 0.6);
+}
+
+.loobrary-loan.status-completed {
+  border-left-color: #8dffc0;
+}
+
+.loobrary-loan.status-declined,
+.loobrary-loan.status-cancelled {
+  border-left-color: rgba(255, 255, 255, 0.22);
+  opacity: 0.78;
+}
+
+.loobrary-loan.status-returned_pending {
+  border-left-color: #ffd68a;
+}
+
+.loobrary-loan-main {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.loobrary-loan-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  word-break: break-word;
+}
+
+.loobrary-loan-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
+}
+
+.loobrary-loan-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-style: italic;
+  word-break: break-word;
+}
+
+.loobrary-loan-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* ---------- Modals ---------- */
+
+.loobrary-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(6, 6, 10, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+.loobrary-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 1.15rem 1.15rem 1rem;
+  background: #16161d;
+  border: 1px solid rgba(255, 147, 164, 0.25);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.loobrary-modal.small {
+  max-width: 430px;
+}
+
+.loobrary-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.loobrary-modal-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.loobrary-modal-x {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.loobrary-modal-x:hover {
+  background: rgba(255, 147, 164, 0.25);
+}
+
+.loobrary-modal-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
+  line-height: 1.45;
+}
+
+.loobrary-kindseg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.loobrary-kindseg-btn {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary, rgba(255, 255, 255, 0.75));
+  border-radius: 12px;
+  padding: 0.5rem 0.3rem;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.15s ease;
+}
+
+.loobrary-kindseg-btn svg {
+  font-size: 1rem;
+}
+
+.loobrary-kindseg-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.loobrary-kindseg-btn.active {
+  background: rgba(255, 147, 164, 0.22);
+  border-color: rgba(255, 147, 164, 0.7);
+  color: #ffe3e8;
+}
+
+.loobrary-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.loobrary-field input,
+.loobrary-field textarea,
+.loobrary-field select {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+  padding: 0.52rem 0.7rem;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 400;
+  color: var(--text-primary, #fff);
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.15s ease;
+}
+
+.loobrary-field input:focus,
+.loobrary-field textarea:focus,
+.loobrary-field select:focus {
+  border-color: rgba(255, 147, 164, 0.65);
+}
+
+.loobrary-field select option {
+  background: #16161d;
+  color: #fff;
+}
+
+.loobrary-field-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 520px) {
+  .loobrary-field-row {
+    flex-direction: column;
+  }
+}
+
+.loobrary-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+
+.loobrary-checkbox input {
+  accent-color: #ff9a9e;
+  width: 1rem;
+  height: 1rem;
+}
+
+.loobrary-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+/* ---------- Loob agent chat ---------- */
+
+.loobrary-modal.chat {
+  max-width: 600px;
+  max-height: min(680px, calc(100dvh - 6rem));
+  overflow: hidden;
+  gap: 0.75rem;
+}
+
+.loobrary-chat-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+  scrollbar-width: thin;
+}
+
+.loobrary-chat-heading {
+  min-width: 0;
+}
+
+.loobrary-chat-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.6);
+  overflow-wrap: anywhere;
+}
+
+.loobrary-chat-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1.5rem 0.5rem 1.2rem;
+  text-align: center;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.loobrary-chat-waiting p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.loobrary-chat-waiting .loobrary-chat-hint {
+  max-width: 38ch;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.loobrary-chat-typing {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.loobrary-chat-typing span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #ff9a9e;
+  animation: loobraryChatDot 1s infinite ease-in-out both;
+}
+
+.loobrary-chat-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loobrary-chat-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes loobraryChatDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-0.18rem);
+  }
+}
+
+.loobrary-chat-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.loobrary-chat-status p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.loobrary-chat-pill {
+  flex: none;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.loobrary-chat-status.status-awaiting_confirmation {
+  border-color: rgba(255, 214, 138, 0.3);
+  background: rgba(255, 214, 138, 0.06);
+}
+
+.loobrary-chat-status.status-awaiting_confirmation .loobrary-chat-pill {
+  background: rgba(255, 214, 138, 0.16);
+  border-color: rgba(255, 214, 138, 0.35);
+  color: #ffd68a;
+}
+
+.loobrary-chat-status.status-confirmed {
+  border-color: rgba(141, 255, 192, 0.28);
+  background: rgba(141, 255, 192, 0.06);
+}
+
+.loobrary-chat-status.status-confirmed .loobrary-chat-pill {
+  background: rgba(141, 255, 192, 0.16);
+  border-color: rgba(141, 255, 192, 0.32);
+  color: #8dffc0;
+}
+
+.loobrary-chat-status.status-declined .loobrary-chat-pill,
+.loobrary-chat-status.status-cancelled .loobrary-chat-pill {
+  color: #ffb2bc;
+  background: rgba(255, 154, 166, 0.12);
+  border-color: rgba(255, 154, 166, 0.28);
+}
+
+.loobrary-chat-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(255, 147, 164, 0.06);
+  border: 1px solid rgba(255, 147, 164, 0.15);
+}
+
+.loobrary-chat-terms > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.loobrary-chat-terms > div.wide {
+  grid-column: 1 / -1;
+}
+
+.loobrary-chat-terms span {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.loobrary-chat-terms strong {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.loobrary-chat-log {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.25rem 0.15rem;
+}
+
+.loobrary-chat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-width: 88%;
+}
+
+.loobrary-chat-row.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.loobrary-chat-row.theirs {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.loobrary-chat-sender {
+  padding: 0 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.loobrary-chat-bubble {
+  padding: 0.6rem 0.75rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top-left-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.loobrary-chat-row.mine .loobrary-chat-bubble {
+  border-color: rgba(255, 147, 164, 0.28);
+  border-top-left-radius: 14px;
+  border-top-right-radius: 4px;
+  background: rgba(255, 147, 164, 0.16);
+}
+
+.loobrary-chat-actions {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.loobrary-chat-footnote {
+  flex: 1 1 180px;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.loobrary-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.loobrary-chat-badge {
+  padding: 0.12rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 560px) {
+  .loobrary-modal.chat {
+    padding: 0.85rem 0.8rem 0.8rem;
+    gap: 0.6rem;
+  }
+
+  .loobrary-chat-body {
+    gap: 0.5rem;
+  }
+
+  .loobrary-chat-status {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .loobrary-chat-row {
+    gap: 0.15rem;
+    max-width: 91%;
+  }
+
+  .loobrary-chat-bubble {
+    padding: 0.52rem 0.65rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .loobrary-chat-terms {
+    gap: 0.4rem 0.5rem;
+    padding: 0.6rem 0.65rem;
+  }
+
+  .loobrary-chat-actions {
+    justify-content: flex-end;
+  }
+}

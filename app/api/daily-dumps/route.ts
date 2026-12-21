@@ -1,11 +1,9 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astradb';
-import OpenAI from "openai";
 import { v4 as uuidv4 } from "uuid";
 
 // Initialize OpenAI
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 export async function POST(req: Request) {
   try {
     const { content, timestamp, userId, pseudonym } = await req.json();
@@ -14,7 +12,7 @@ export async function POST(req: Request) {
     // Generate embedding for the dump content
     console.log("Generating embedding for daily dump...");
     const embeddingResponse = await openai.embeddings.create({
-      model: "text-embedding-ada-002",
+      model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
       input: content,
     });
 

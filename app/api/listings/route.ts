@@ -1,21 +1,30 @@
 import { NextResponse } from 'next/server';
-import { AstraDB, Collection } from '@datastax/astra-db-ts';
+import { getDb, type Collection } from '../../../lib/db/index';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 async function getCollection(): Promise<Collection> {
-  return astraDb.collection('library');
+  // Entries written by the Add flow (and the Loobrary mirror) live in `entries`.
+  // The old `library` collection is no longer written to, so listings read from it were always empty.
+  return astraDb.collection('entries');
 }
 
-function getRandomBerlinLocation() {
-  return {
-    lat: 52.52 + (Math.random() - 0.5) * 0.1,
-    lon: 13.405 + (Math.random() - 0.5) * 0.1
-  };
+function processPhotoUrl(url: string) {
+  if (!url) return url;
+  // Local uploads (/api/uploads/...), absolute URLs and data URIs are already usable.
+  if (url.startsWith('http') || url.startsWith('/') || url.startsWith('data:')) return url;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${url}`;
+}
+
+function belongsToLoobricate(doc: any, loobricateId: string): boolean {
+  if (doc.loobricateId === loobricateId) return true;
+  if (doc.loobricate?.id === loobricateId) return true;
+  if (Array.isArray(doc.loobricates)) {
+    return doc.loobricates.some((l: any) =>
+      typeof l === 'string' ? l === loobricateId : l?.id === loobricateId
+    );
+  }
+  return false;
 }
 
 export async function GET(request: Request) {
@@ -31,60 +40,49 @@ export async function GET(request: Request) {
       );
     }
 
-    const query = {
-      $or: [
-        { 
-          dataType: 'userEntry',
-          loobricates: { $exists: true, $in: [loobricateId] }
+    // Fetch all user entries and filter in JS so every shape of loobricate link is honoured
+    const documents = await collection.find({ dataType: 'userEntry' }).toArray();
+
+    const normalizedListings = documents
+      .filter(doc => belongsToLoobricate(doc, loobricateId))
+      .sort((a: any, b: any) => {
+        const aDate = new Date(a.createdAt || a.metadata?.createdAt || 0).getTime();
+        const bDate = new Date(b.createdAt || b.metadata?.createdAt || 0).getTime();
+        return bDate - aDate;
+      })
+      .slice(0, 50)
+      .map((doc: any) => ({
+        id: String(doc._id ?? doc.id),
+        title: doc.title || 'Untitled listing',
+        description: doc.description || '',
+        type: doc.offeringType || doc.type || 'gear',
+        photos: {
+          gallery: (Array.isArray(doc.photos) ? doc.photos : []).map(processPhotoUrl).filter(Boolean),
         },
-        { 
-          'loobricate.id': loobricateId 
-        }
-      ]
-    };
-
-    const options = {
-      projection: {
-        _id: 1 as 1,
-        title: 1 as 1,
-        description: 1 as 1,
-        type: 1 as 1,
-        photos: 1 as 1,
-        author: 1 as 1,
-        metadata: 1 as 1,
-        location: 1 as 1,
-        loobricates: 1 as 1
-      },
-      sort: { 'metadata.createdAt': -1 as 1 | -1 },
-      limit: 20
-    };
-
-    console.log('Listings Query:', JSON.stringify(query, null, 2));
-    console.log('Listings Options:', JSON.stringify(options, null, 2));
-
-    const documents = await collection.find(query, options).toArray();
-    console.log('Raw Documents:', JSON.stringify(documents, null, 2));
-
-    const processPhotoUrl = (url: string) => {
-      if (url?.startsWith('http')) return url;
-      return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/entry-photos/${url}`;
-    };
-
-    const normalizedListings = documents.map(doc => ({
-      id: doc._id.toString(),
-      title: doc.title,
-      description: doc.description,
-      type: doc.type,
-      photos: {
-        gallery: (doc.photos || []).map(processPhotoUrl)
-      },
-      author: doc.author || { name: 'Anonymous' },
-      metadata: doc.metadata || { createdAt: new Date().toISOString() },
-      location: doc.location || getRandomBerlinLocation(),
-      loobricates: Array.isArray(doc.loobricates) ? doc.loobricates : [],
-      latitude: doc.latitude || doc.location?.lat,
-      longitude: doc.longitude || doc.location?.lon
-    }));
+        author: {
+          name: doc.creatorPseudonym || doc.author?.name || 'Anonymous',
+          location: typeof doc.location === 'string' ? doc.location : doc.author?.location,
+        },
+        metadata: {
+          createdAt: doc.createdAt || doc.metadata?.createdAt || new Date().toISOString(),
+          updatedAt: doc.updatedAt || doc.metadata?.updatedAt,
+        },
+        tags: Array.isArray(doc.tags) ? doc.tags : [],
+        location:
+          doc.location || doc.latitude != null || doc.longitude != null
+            ? {
+                address:
+                  typeof doc.location === 'string' ? doc.location : doc.location?.address || '',
+                lat: doc.latitude ?? doc.location?.lat,
+                lon: doc.longitude ?? doc.location?.lon,
+              }
+            : undefined,
+        loobricates: Array.isArray(doc.loobricates)
+          ? doc.loobricates
+          : doc.loobricateId
+            ? [doc.loobricateId]
+            : [],
+      }));
 
     return NextResponse.json({ listings: normalizedListings }, { status: 200 });
   } catch (error) {

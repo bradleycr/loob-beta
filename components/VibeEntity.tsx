@@ -203,7 +203,7 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Node[]>([]);
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
   const lastUpdateRef = useRef<number>(0);
   const pusherRef = useRef<Pusher | null>(null);
   const channelRef = useRef<Channel | null>(null);
@@ -329,7 +329,7 @@ export const VibeEntity: React.FC<VibeEntityProps> = ({
     if (!entityId) return;
 
     // Initialize Pusher with enabledTransports to avoid using WebSockets fallbacks
-    pusherRef.current = new Pusher('facc28e7df1eec1d7667', {
+    pusherRef.current = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY || 'facc28e7df1eec1d7667', {
       cluster: 'eu',
       enabledTransports: ['ws', 'wss']
     });

@@ -124,7 +124,7 @@ async function populateSurveys() {
       try {
         // Generate embedding for the survey
         const embeddingResponse = await openai.embeddings.create({
-          model: "text-embedding-ada-002",
+          model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
           input: `${survey.title} ${survey.description}`,
         });
 

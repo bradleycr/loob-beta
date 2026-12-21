@@ -1,16 +1,10 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
+import { getDb } from '../../../lib/db/index';
 import { generateEmbeddingsWithFallback } from '../chat/route';
 import AshContextGenerator from '@/lib/companions/contextGenerators/ashContext';
-import OpenAI from 'openai';
-
 // Initialize OpenAI and AstraDB
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN || '',
-  process.env.ASTRA_DB_ENDPOINT || '',
-  process.env.ASTRA_DB_NAMESPACE || ''
-);
+const astraDb = getDb();
 
 /**
  * Calculate the relevance score based on keyword matches and semantic similarity
@@ -66,7 +60,7 @@ export async function GET(req: Request) {
     const collection = url.searchParams.get('collection') || 'usersandloobricates';
     const limit = parseInt(url.searchParams.get('limit') || '10');
     
-    // Default filter is for camps
+    // Default filter for community entries
     const filter = { dataType: "camp" };
     
     // Validate required fields
@@ -151,7 +145,7 @@ async function evaluateRagQuery(query: string, collection: string, filter: any, 
       similarity: Math.round(similarity * 100) / 100,
       relevanceScore: score,
       matchedTerms,
-      location: doc.location || doc.playa_location || 'Unknown location',
+      location: doc.location || doc.location_string || 'Unknown location',
       description: (doc.description || doc.content || doc.pageContent || '').substring(0, 150) + '...',
       id: doc._id || doc.id
     };

@@ -777,7 +777,9 @@ textarea:focus {
   -webkit-overflow-scrolling: touch;
   padding-top: 0;
   padding-bottom: 0;
-  margin: 0;
+  /* The header is position: fixed, so reserve its height above every view. */
+  margin-top: var(--header-height);
+  margin-bottom: var(--footer-height);
   transform: translateZ(0); /* Force hardware acceleration */
   z-index: 1;
 }

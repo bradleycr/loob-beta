@@ -140,7 +140,7 @@ export async function loadDataset() {
           '2. Label file exists with valid coordinates\n' +
           '3. Coordinates are normalized (0-1)\n' +
           '4. Files are in the correct location\n\n' +
-          `Detailed error: ${error.message}`
+          `Detailed error: ${error instanceof Error ? error.message : String(error)}`
         );
       }
     }
@@ -167,7 +167,7 @@ export async function loadDataset() {
   } catch (error) {
     console.error('\n❌ Dataset Loading Failed!');
     console.error('=========================');
-    console.error(error.message);
+    console.error(error instanceof Error ? error.message : String(error));
     console.error('\nFull error:', error);
     console.error('\n📋 Troubleshooting Checklist:');
     console.error('1. Verify directory structure:');

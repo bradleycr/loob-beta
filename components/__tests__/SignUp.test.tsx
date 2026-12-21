@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { SignUp } from '../SignUp';
+import { renderWithProviders } from '../../test/setup';import SignUp from '../SignUp';
 import { renderWithProviders } from '../../test/setup';
 describe('SignUp', () => {
   it('renders without crashing', () => {

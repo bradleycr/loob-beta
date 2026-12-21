@@ -1,3 +1,39 @@
+// Polyfill web Fetch/Stream APIs that jsdom does not provide.
+// Route handlers import `next/server` at module load time, which needs Request/Response globals.
+const { TextEncoder: NodeTextEncoder, TextDecoder: NodeTextDecoder } = require('node:util');
+const nodeStreamWeb = require('node:stream/web');
+if (typeof global.TextEncoder === 'undefined') global.TextEncoder = NodeTextEncoder;
+if (typeof global.TextDecoder === 'undefined') global.TextDecoder = NodeTextDecoder;
+for (const key of ['ReadableStream', 'WritableStream', 'TransformStream', 'TextEncoderStream', 'TextDecoderStream']) {
+  if (typeof global[key] === 'undefined') global[key] = nodeStreamWeb[key];
+}
+if (typeof global.structuredClone === 'undefined') {
+  global.structuredClone = (value) => JSON.parse(JSON.stringify(value));
+}
+if (typeof global.atob === 'undefined' && typeof Buffer !== 'undefined') {
+  global.atob = (b64) => Buffer.from(b64, 'base64').toString('binary');
+  global.btoa = (bin) => Buffer.from(bin, 'binary').toString('base64');
+}
+const edgeRuntime = require('next/dist/compiled/@edge-runtime/ponyfill');
+const webGlobals = [
+  'fetch', 'Request', 'Response', 'Headers',
+  'ReadableStream', 'WritableStream', 'TransformStream',
+  'TextEncoder', 'TextDecoder', 'TextEncoderStream', 'TextDecoderStream',
+];
+for (const key of webGlobals) {
+  if (typeof global[key] === 'undefined' && typeof edgeRuntime[key] !== 'undefined') {
+    global[key] = edgeRuntime[key];
+  }
+}
+
+// Provide test-safe Supabase configuration for modules that validate env vars at import time.
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321';
+}
+if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-supabase-anon-key';
+}
+
 // Add custom jest matchers from jest-dom
 import '@testing-library/jest-dom';
 
@@ -65,4 +101,4 @@ beforeAll(() => {
 afterAll(() => {
   console.error = originalError;
   console.warn = originalWarn;
-}); 
+});

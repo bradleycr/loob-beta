@@ -17,8 +17,8 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 // Polyfill for TextEncoder/TextDecoder
-global.TextEncoder = TextEncoder;
-global.TextDecoder = TextDecoder;
+(global as any).TextEncoder = TextEncoder;
+(global as any).TextDecoder = TextDecoder;
 
 // Mock IntersectionObserver
 class MockIntersectionObserver {

@@ -39,7 +39,7 @@ describe('ChatModal', () => {
   it('renders without crashing', () => {
     renderWithProviders(<ChatModal {...mockProps} />);
     // Basic assertion to check if component renders
-    expect(screen.getByPlaceholderText(/Type a message/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Send a message/i)).toBeInTheDocument();
   });
 
   // Add more test cases here based on component functionality

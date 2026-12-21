@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Companion } from './CompanionManager';
+import { CompanionIcon } from './CompanionIcon';
+import { defaultCompanions, creatureStats as companionStats } from '@/lib/companions';
 import { useGlobalState } from './GlobalStateContext';
 import './CompanionSelection.css';
 
@@ -13,93 +15,7 @@ interface CompanionSelectionProps {
   initialCompanion?: Companion;
 }
 
-const defaultCompanions: Companion[] = [
-  {
-    id: 'logis',
-    name: 'Logis',
-    description: 'The Architect\'s Companion - Master of event logistics and resource tracking',
-    systemPrompt: 'You are Logis, the Architect\'s Companion, an expert in event logistics, resource tracking, and planning.',
-    icon: '🏗️',
-    traits: ['Organized', 'Efficient', 'Strategic'],
-    level: 1
-  },
-  {
-    id: 'harmoni',
-    name: 'Harmoni',
-    description: 'The Explorer\'s Companion - Guide for vibe curation and conscious exploration',
-    systemPrompt: 'You are Harmoni, the Explorer\'s Companion, specializing in vibe curation, harm reduction, and integration practices.',
-    icon: '🌟',
-    traits: ['Intuitive', 'Mindful', 'Supportive'],
-    level: 1
-  },
-  {
-    id: 'nexus',
-    name: 'Nexus',
-    description: 'The Alchemist\'s Companion - Catalyst for resource-sharing and connections',
-    systemPrompt: 'You are Nexus, the Alchemist\'s Companion, focused on resource-sharing, network building, and community connections.',
-    icon: '🔮',
-    traits: ['Connected', 'Collaborative', 'Visionary'],
-    level: 1
-  },
-  {
-    id: 'ash',
-    name: 'Ash',
-    description: 'The Burner\'s Companion - Dusty guide for navigating burns and finding community',
-    systemPrompt: 'You are Ash, the Burner\'s Companion, specialized in helping users navigate burn events, find camps that match their interests, and integrate the principles of burn culture.',
-    icon: '🔥',
-    traits: ['Dusty', 'Resourceful', 'Community-minded'],
-    level: 1
-  }
-];
-
-// Update companion stats to use consistent stats across all companions
-const companionStats: Record<string, { strengths: Record<string, number> }> = {
-  'logis': {
-    strengths: {
-      Efficiency: 95,
-      Vibes: 65,
-      Protection: 80,
-      Collaboration: 75,
-      Personability: 70
-    }
-  },
-  'harmoni': {
-    strengths: {
-      Efficiency: 70,
-      Vibes: 95,
-      Protection: 85,
-      Collaboration: 75,
-      Personability: 90
-    }
-  },
-  'nexus': {
-    strengths: {
-      Efficiency: 75,
-      Vibes: 80,
-      Protection: 70,
-      Collaboration: 95,
-      Personability: 85
-    }
-  },
-  'ash': {
-    strengths: {
-      Efficiency: 80,
-      Vibes: 85,
-      Protection: 75,
-      Collaboration: 90,
-      Personability: 80
-    }
-  }
-};
-
-// Type for companion element strengths (for Pokémon-like type effectiveness)
-const companionElements: Record<string, string[]> = {
-  'logis': ['Structure', 'Order', 'Precision'],
-  'harmoni': ['Flow', 'Spirit', 'Balance'],
-  'nexus': ['Community', 'Connection', 'Exchange'],
-  'ash': ['Fire', 'Dust', 'Adventure']
-};
-
+// Roster, stats and elements all come from lib/companions.ts (single source of truth).
 export const CompanionSelection: React.FC<CompanionSelectionProps> = ({ 
   isOpen, 
   onClose, 
@@ -168,22 +84,11 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
     }
   }, [isOpen]);
 
+  // Set the greeting once; the typewriter effect below animates it. (This used
+  // to grow dialogText a character at a time every 30 ms, which re-triggered the
+  // typewriter on every character and restarted it from zero for ~5 s.)
   useEffect(() => {
-    const initialDialog = getInitialGreeting();
-    
-    let currentText = '';
-    let index = 0;
-    const timeoutId = setInterval(() => {
-      if (index < initialDialog.length) {
-        currentText += initialDialog.charAt(index);
-        setDialogText(currentText);
-        index++;
-      } else {
-        clearInterval(timeoutId);
-      }
-    }, 30);
-
-    return () => clearInterval(timeoutId);
+    setDialogText(getInitialGreeting());
   }, [previousCompanion, isReturningUser]);
 
   // Optimized typing effect
@@ -463,7 +368,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
   const handleContinue = () => {
     if (phase === 'intro') {
       setPhase('selection');
-      setDialogText('Four unique companions await your choice. Each has special powers and abilities. Look closely, and choose the one that calls to you...');
+      setDialogText('Six unique companions await your choice. Each has special powers and abilities. Look closely, and choose the one that calls to you...');
     }
   };
 
@@ -512,7 +417,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
       }
       return "Welcome back! It's good to see you again. Your companion awaits your return. Which one will guide your journey today?";
     } else {
-      return "Welcome, explorer! I'm here to guide you on your journey. First, you'll need to choose a companion to join you on your adventure. Each has unique traits that complement different exploration styles.";
+      return "Welcome, traveler! To begin your journey with Loob, you must choose a companion who will guide and assist you. Each has unique powers and abilities that resonate differently with each person.";
     }
   };
 
@@ -691,7 +596,9 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                       </div>
                       
                       <div className="companion-icon-container">
-                        <div className="companion-icon">{companion.icon}</div>
+                        <div className="companion-icon">
+                          <CompanionIcon icon={companion.icon} name={companion.name} />
+                        </div>
                         <div className="icon-glow"></div>
                       </div>
                       
@@ -742,7 +649,9 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                       onClick={() => handleSelectIndex(index)}
                       aria-label={`Select ${companion.name}`}
                     >
-                      <div className="thumbnail-icon">{companion.icon}</div>
+                      <div className="thumbnail-icon">
+                        <CompanionIcon icon={companion.icon} name={companion.name} />
+                      </div>
                       <div className="thumbnail-name">{companion.name}</div>
                     </button>
                   ))}
@@ -783,7 +692,7 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
                       repeatType: "reverse"
                     }}
                   >
-                    {selectedCompanion?.icon}
+                    <CompanionIcon icon={selectedCompanion?.icon} name={selectedCompanion?.name} />
                   </motion.div>
                   
                   <div className="ritual-particles">
@@ -857,7 +766,11 @@ export const CompanionSelection: React.FC<CompanionSelectionProps> = ({
         <div className="journey-animation">
           <div className="journey-glow"></div>
           <div className="journey-companion">
-            {selectedCompanion ? selectedCompanion.icon : '✨'}
+            {selectedCompanion ? (
+              <CompanionIcon icon={selectedCompanion.icon} name={selectedCompanion.name} fallback="✨" />
+            ) : (
+              '✨'
+            )}
           </div>
           <div className="journey-particles">
             {/* Generate 20 particles with random positions */}

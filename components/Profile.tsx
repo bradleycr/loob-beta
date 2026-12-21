@@ -18,6 +18,7 @@ import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
 import CompanionManager from './CompanionManager';
+import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 // Conversion helper
@@ -176,7 +177,19 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
 
-  // Add this new state for the SendOmiUpdate modal
+  // Companion circle summary: shown for guests too, because it comes from local session state.
+  const circleIds = useMemo(() => {
+    const ids = normalizeCompanionIds(user.discoveredCompanions || []);
+    if (user.activeCompanion) ids.unshift(user.activeCompanion);
+    return Array.from(new Set(ids));
+  }, [user.discoveredCompanions, user.activeCompanion]);
+  const circleCompanions = useMemo(
+    () => circleIds.map((id) => getCompanionById(id)).filter((c): c is (typeof CREATURES)[number] => !!c),
+    [circleIds]
+  );
+  const walkingCompanion = user.activeCompanion ? getCompanionById(user.activeCompanion) : null;
+
+  // Add this new state for SendOmiUpdate modal
   const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
   // Add state for CompanionManager modal
   const [showCompanionManager, setShowCompanionManager] = useState(false);
@@ -549,43 +562,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     window.location.reload();
   };
 
-  // Placeholder for button clicks
-  const handlePlaceholderClick = () => {
-    alert('Feature coming soon!');
-  };
-
-  // Update the handleLoobricateClick function
-  const handleLoobricateClick = async (loobricate: Loobricate) => {
-    try {
-      setIsLoobricateLoading(true);
-      const response = await fetch(`/api/auth/loobricate-auth`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: loobricate.adminUsername,
-          loobricateId: loobricate.id
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to authenticate with loobricate');
-      }
-
-      const data = await response.json();
-      setSelectedLoobricate(data);
-      setShowLoobricateModal(true);
-      if (setActiveLoobricate) {
-        setActiveLoobricate(data);
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to authenticate with loobricate';
-      alert(errorMessage);
-      console.error('Error authenticating with loobricate:', error);
-    } finally {
-      setIsLoobricateLoading(false);
+  // Open the community profile. Viewing needs no admin login — the profile
+  // component handles admin authentication itself when the user opens admin tools.
+  const handleLoobricateClick = (loobricate: Loobricate) => {
+    setSelectedLoobricate(loobricate);
+    setShowLoobricateModal(true);
+    if (setActiveLoobricate) {
+      setActiveLoobricate(loobricate);
     }
   };
 
@@ -738,7 +721,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const getUserJoinDate = () => {
     if (!hasLoadedInitialData) return '...';
     if (user.isAnonymous) return new Date().toLocaleDateString();
-    
+
+    // The account's own creation date is the one honest answer.
+    if (user.createdAt) {
+      const accountCreated = new Date(user.createdAt);
+      if (!Number.isNaN(accountCreated.getTime())) return accountCreated.toLocaleDateString();
+    }
+
     if (entries && entries.length > 0) {
       const oldestEntry = [...entries].sort((a, b) => 
         new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -746,9 +735,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       return new Date(oldestEntry.createdAt).toLocaleDateString();
     }
     
-    const approxDate = new Date();
-    approxDate.setMonth(approxDate.getMonth() - 1);
-    return approxDate.toLocaleDateString();
+    return new Date().toLocaleDateString();
   };
 
   // Add function to handle companion selection
@@ -807,10 +794,15 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
           <p className="text-sm text-center text-gray-300 mb-1">
             {user.isAnonymous 
-              ? 'Viewing as guest' 
+              ? 'Guest explorer · your circle stays on this device until you sign in' 
               : `Loobricating since ${getUserJoinDate()}`
             }
           </p>
+          {user.isAnonymous && (
+            <a href="/?signin=1" className="profile-guest-signin">
+              Sign in to keep your circle
+            </a>
+          )}
           {errorMessage && (
             <div className="network-error-message text-xs text-center my-1 px-2 py-1 bg-red-900/30 rounded-md mx-auto max-w-xs">
               <span className="text-red-300">{errorMessage}</span>
@@ -821,6 +813,52 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
       {/* Mobile-first content container with improved overflow handling */}
       <div className="profile-content-container">
+        <section className="profile-section mb-3">
+          <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
+            <span>🧭</span> Your circle
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3 rounded-lg bg-gray-800/50">
+              <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">Walking with you</div>
+              {walkingCompanion ? (
+                <div className="flex items-center gap-3">
+                  <img src={walkingCompanion.icon} alt="" className="w-12 h-12 object-contain" />
+                  <div>
+                    <div className="font-medium text-gray-100">{walkingCompanion.name}</div>
+                    <div className="text-xs text-gray-400">{walkingCompanion.role}</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-gray-300">
+                  No companion yet — open chat to choose your first one.
+                </div>
+              )}
+            </div>
+            <div className="p-3 rounded-lg bg-gray-800/50">
+              <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
+                In your circle · {circleCompanions.length} of {CREATURES.length}
+              </div>
+              {circleCompanions.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {circleCompanions.map((companion) => (
+                    <span
+                      key={companion.id}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-gray-700/60 text-xs text-gray-200"
+                    >
+                      <img src={companion.icon} alt="" className="w-6 h-6 object-contain" />
+                      {companion.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-gray-300">
+                  Everyone else is still wild. Get close on the Map to unlock them.
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           {/* Column 1: Memory & Companions */}
           <div className="space-y-3 md:col-span-4 order-1">
@@ -934,10 +972,10 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           
           {/* Column 2: Main Content - Camps and Discoveries */}
           <div className="space-y-3 md:col-span-8 order-2">
-            {/* My Camps Section */}
+            {/* My Loobricates Section */}
             <section className="profile-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-                <span>👥</span> My Camps
+                <span>👥</span> My Loobricates
               </h2>
               
               {/* Camps list - Mobile-first grid */}
@@ -1005,7 +1043,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                       <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
                   </div>
-                  <div className="font-medium text-sm sm:text-base">Add Camp</div>
+                  <div className="font-medium text-sm sm:text-base">Add Loobricate</div>
                   <div className="text-xs text-gray-400 mt-1">Join or create</div>
                 </div>
               </div>

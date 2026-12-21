@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../lib/db/index';
 import { sendEmail } from '@/lib/emailUtils';
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '') => {

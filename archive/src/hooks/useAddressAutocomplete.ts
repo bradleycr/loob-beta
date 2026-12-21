@@ -35,7 +35,7 @@ export const useAddressAutocomplete = ({ onSelect }: UseAddressAutocompleteProps
 
   const formatAddress = useCallback((result: AddressResult) => {
     const { address } = result;
-    const parts = [];
+    const parts: string[] = [];
 
     if (address.house_number && address.road) {
       parts.push(`${address.house_number} ${address.road}`);

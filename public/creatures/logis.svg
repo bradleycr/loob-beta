@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Logis, the Architect's hard-hat beetle">
+  <defs>
+    <radialGradient id="logisGlow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#ffc857" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#ffc857" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logisShell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe9a3"/>
+      <stop offset="55%" stop-color="#ffc857"/>
+      <stop offset="100%" stop-color="#e8962f"/>
+    </linearGradient>
+    <linearGradient id="logisBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#aebfdd"/>
+      <stop offset="100%" stop-color="#5c6f95"/>
+    </linearGradient>
+    <linearGradient id="logisBrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffdc80"/>
+      <stop offset="100%" stop-color="#e8962f"/>
+    </linearGradient>
+    <radialGradient id="logisBob" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#ffd0c8"/>
+      <stop offset="100%" stop-color="#ff8080"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="120" cy="118" r="110" fill="url(#logisGlow)"/>
+  <ellipse cx="118" cy="212" rx="66" ry="11" fill="#050814" opacity="0.45"/>
+
+  <!-- plumb-line tail -->
+  <path d="M 176 168 C 202 170 214 184 210 200" fill="none" stroke="#161b2e" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 176 168 C 202 170 214 184 210 200" fill="none" stroke="#ffc857" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 210 193 L 222 207 L 210 221 L 198 207 Z" fill="url(#logisBob)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 205 202 L 210 197" stroke="#fff3f0" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- six little legs -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 74 180 L 58 200 M 92 190 L 82 206 M 112 194 L 110 208" stroke="#161b2e" stroke-width="14"/>
+    <path d="M 74 180 L 58 200 M 92 190 L 82 206 M 112 194 L 110 208" stroke="#7f93b8" stroke-width="7"/>
+    <path d="M 166 180 L 182 200 M 148 190 L 158 206 M 128 194 L 130 208" stroke="#161b2e" stroke-width="14"/>
+    <path d="M 166 180 L 182 200 M 148 190 L 158 206 M 128 194 L 130 208" stroke="#7f93b8" stroke-width="7"/>
+  </g>
+
+  <!-- antennae with coral compass bulbs -->
+  <path d="M 100 62 C 94 48 88 40 80 34 M 140 62 C 146 48 152 40 160 34" fill="none" stroke="#161b2e" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="78" cy="32" r="7.5" fill="#ff9494" stroke="#161b2e" stroke-width="4"/>
+  <circle cx="162" cy="32" r="7.5" fill="#ff9494" stroke="#161b2e" stroke-width="4"/>
+  <circle cx="76" cy="29.5" r="2.2" fill="#fff3f0"/>
+  <circle cx="160" cy="29.5" r="2.2" fill="#fff3f0"/>
+
+  <!-- stone body -->
+  <path d="M 120 86 C 168 86 192 120 188 158 C 184 190 158 200 120 200 C 82 200 56 190 52 158 C 48 120 72 86 120 86 Z" fill="url(#logisBody)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 120 150 C 142 150 156 160 156 174 C 156 188 140 192 120 192 C 100 192 84 188 84 174 C 84 160 98 150 120 150 Z" fill="#c9d7ec" opacity="0.5"/>
+  <path d="M 62 170 C 64 180 70 186 78 190" fill="none" stroke="#dbe6f6" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- eyes -->
+  <ellipse cx="98" cy="166" rx="11" ry="13" fill="#161c30"/>
+  <ellipse cx="142" cy="166" rx="11" ry="13" fill="#161c30"/>
+  <circle cx="94" cy="161" r="4.2" fill="#ffffff"/>
+  <circle cx="138" cy="161" r="4.2" fill="#ffffff"/>
+  <circle cx="102" cy="171" r="2.2" fill="#9fc6ff"/>
+  <circle cx="146" cy="171" r="2.2" fill="#9fc6ff"/>
+
+  <!-- cheeks and mouth -->
+  <ellipse cx="78" cy="179" rx="8" ry="5" fill="#ff9494" opacity="0.75"/>
+  <ellipse cx="162" cy="179" rx="8" ry="5" fill="#ff9494" opacity="0.75"/>
+  <path d="M 112 184 Q 120 191 128 184" fill="none" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- hard hat dome -->
+  <path d="M 50 140 C 50 92 80 54 120 54 C 160 54 190 92 190 140 Z" fill="url(#logisShell)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 120 57 L 120 140" stroke="#e8962f" stroke-width="4" opacity="0.85"/>
+  <path d="M 84 62 C 74 78 68 104 68 140 M 156 62 C 166 78 172 104 172 140" fill="none" stroke="#fff3c9" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 92 78 C 96 68 104 62 112 58" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- blueprint compass emblem -->
+  <circle cx="120" cy="105" r="14.5" fill="#2b3f66" stroke="#fff3c9" stroke-width="3.5"/>
+  <path d="M 120 92 L 124.5 105 L 120 118 L 115.5 105 Z" fill="#ff9494"/>
+  <path d="M 109 105 L 131 105" stroke="#7fd3ff" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- hat brim -->
+  <path d="M 34 134 Q 34 123 47 123 L 193 123 Q 206 123 206 134 L 206 141 Q 206 150 195 150 L 45 150 Q 34 150 34 141 Z" fill="url(#logisBrim)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 48 130 L 192 130" stroke="#fff3c9" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+
+  <!-- sparkles -->
+  <path d="M 36 74 l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#fff3c9"/>
+  <path d="M 208 62 l 1.6 -4.8 l 1.6 4.8 l 4.8 1.6 l -4.8 1.6 l -1.6 4.8 l -1.6 -4.8 l -4.8 -1.6 z" fill="#ffc4bc"/>
+  <circle cx="210" cy="98" r="3" fill="#ffe08a"/>
+  <circle cx="30" cy="106" r="2.5" fill="#ffc4bc"/>
+</svg>

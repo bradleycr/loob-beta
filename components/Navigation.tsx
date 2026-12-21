@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ViewType } from '../app/page';
+import type { ViewType } from './HomePage';
 import { FaUser, FaMap, FaComment, FaQrcode, FaPlus } from 'react-icons/fa';
 
 interface NavigationProps {

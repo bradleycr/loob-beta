@@ -1,19 +1,38 @@
 import { NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../lib/db/index';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const collection = await astraDb.collection('entries');
+    const entry = await collection.findOne({ _id: id });
+
+    if (!entry) {
+      return NextResponse.json({ error: 'Entry not found' }, { status: 404 });
+    }
+
+    return NextResponse.json(entry);
+  } catch (error) {
+    console.error('Error fetching entry:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch entry' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const collection = await astraDb.collection('library');
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     // Validate the entry exists and belongs to the user

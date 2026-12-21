@@ -1,0 +1,359 @@
+// Loobrary Graph — headless HTTP router
+//
+// Framework-free so the same handler is used by the Next.js route at
+// app/api/loobrary/[[...path]]/route.ts and by tests.
+
+import * as engine from './engine';
+import {
+  confirmNegotiation,
+  declineNegotiation,
+  getNegotiation,
+  listNegotiations,
+  startNegotiation,
+} from './negotiation';
+import { notifyNegotiation } from './notify';
+import { getDbPath, resetDb } from './db';
+import {
+  getUnlockQr,
+  listUnlocks,
+  mintUnlock,
+  previewUnlock,
+  redeemUnlock,
+  revokeUnlock,
+} from './unlock';
+import { LoobError, type LoanAction, type ResourceKind } from './types';
+
+export interface RouteRequest {
+  method: string;
+  segments: string[];
+  query: URLSearchParams;
+  body: any;
+  headers: Record<string, string | undefined>;
+}
+
+export interface RouteResult {
+  status: number;
+  body: any;
+}
+
+const ENDPOINTS = [
+  'GET  /api/loobrary/health',
+  'GET  /api/loobrary/stats',
+  'GET  /api/loobrary/search?q=',
+  'GET  /api/loobrary/resources?kind=&tag=&communityId=&agentId=&q=&business=1&available=1',
+  'POST /api/loobrary/resources                { agentId, kind: item|space|skill|service, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business? }',
+  'GET  /api/loobrary/resources/:id',
+  'PATCH /api/loobrary/resources/:id           { actorAgentId, title?, description?, tags?, availability? }',
+  'GET  /api/loobrary/agents?communityId=',
+  'POST /api/loobrary/agents                   { ownerId, name, kind?: person|business, communityId?, description? }',
+  'GET  /api/loobrary/agents/:id               -> trust + level + pending actions',
+  'GET  /api/loobrary/agents/:id/nudges        -> prompts the companion should ask its human',
+  'GET  /api/loobrary/agents/:id/briefing      -> trust + nudges + topAsk',
+  'GET  /api/loobrary/leaderboard?communityId=&limit=',
+  'POST /api/loobrary/intents                  { agentId, kind: need|offer|open_to, text, tags?, category?, communityId? }',
+  'GET  /api/loobrary/intents/:id/matches?limit=',
+  'POST /api/loobrary/loans                    { resourceId, borrowerAgentId, note? }',
+  'GET  /api/loobrary/loans?agentId=&status=&resourceId=',
+  'GET  /api/loobrary/loans/:id',
+  'POST /api/loobrary/loans/:id/transition     { action: accept|decline|handover|return|receipt|cancel, actorAgentId, proof? }',
+  'POST /api/loobrary/negotiations             { resourceId, borrowerAgentId } -> agents chat + proposed deal',
+  'GET  /api/loobrary/negotiations?agentId=    -> conversations for one agent',
+  'GET  /api/loobrary/negotiations/:id         -> transcript, terms + confirmation state',
+  'POST /api/loobrary/negotiations/:id/confirm { agentId } -> both confirmations accept the loan',
+  'POST /api/loobrary/negotiations/:id/decline { agentId, note? }',
+  'POST /api/loobrary/vouch                    { fromAgentId, toAgentId, loanId }',
+  'GET  /api/loobrary/communities',
+  'POST /api/loobrary/communities              { name, description?, location? }',
+  'POST /api/loobrary/communities/sync         (imports Loobricates from the app store)',
+  'GET  /api/loobrary/communities/:id/graph    -> nodes + edges for visualisation',
+  'POST /api/loobrary/unlocks                  { kind: daemon|loobricate, targetId, label?, note?, maxRedemptions?, singleUse?, expiresAt? } -> code + URL + QR SVG (mint; x-loob-admin-key when LOOB_UNLOCK_ADMIN_KEY is set)',
+  'GET  /api/loobrary/unlocks?kind=&targetId=&status=&agentId=',
+  'GET  /api/loobrary/unlocks/:code            -> preview: what the QR/NFC tag unlocks + how to redeem',
+  'GET  /api/loobrary/unlocks/:code/qr         -> QR code SVG for the unlock link',
+  'POST /api/loobrary/unlocks/:code/redeem     { agentId?, ownerId?, name?, via?, note? } -> adds the daemon / joins the loobricate (headless)',
+  'POST /api/loobrary/unlocks/:code/revoke     { by?, reason? } (x-loob-admin-key when configured)',
+];
+
+function ok(body: any, status = 200): RouteResult {
+  return { status, body };
+}
+
+function qBool(v: string | null): boolean {
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+function qInt(v: string | null): number | undefined {
+  if (v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function requireBody(body: any): any {
+  if (!body || typeof body !== 'object') {
+    throw new LoobError(400, 'invalid_body', 'JSON object body required');
+  }
+  return body;
+}
+
+export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
+  const { method, segments, query, headers } = req;
+  const seg = segments.filter((s) => s !== '');
+
+  const apiKey = process.env.LOOBRARY_API_KEY;
+  if (apiKey && seg[0] !== 'health' && headers['x-loobrary-key'] !== apiKey) {
+    return { status: 401, body: { error: 'Invalid or missing x-loobrary-key', code: 'unauthorized' } };
+  }
+
+  try {
+    // --- root ---------------------------------------------------------------
+    if (seg.length === 0 && method === 'GET') {
+      return ok({
+        name: 'loobrary-graph',
+        version: '0.1.0',
+        description:
+          'Loob\'s headless community resource graph: offers (items, spaces, skills, services), needs, verified loans, derived trust levels.',
+        docs: 'docs/loobrary-graph.md',
+        unlockDocs: 'docs/headless-unlock.md',
+        mcp: 'mcp/loobrary-server.ts',
+        endpoints: ENDPOINTS,
+      });
+    }
+
+    if (seg[0] === 'health' && method === 'GET') {
+      // stats() opens the DB connection on first call, so compute it before
+      // reporting the path.
+      const st = engine.stats();
+      return ok({ ok: true, db: getDbPath(), ...st });
+    }
+    if (seg[0] === 'stats' && method === 'GET') {
+      return ok(engine.stats());
+    }
+    if (seg[0] === 'search' && method === 'GET') {
+      return ok({ query: query.get('q') || '', results: engine.searchGraph(query.get('q') || '', qInt(query.get('limit'))) });
+    }
+
+    // --- resources ----------------------------------------------------------
+    if (seg[0] === 'resources') {
+      if (seg.length === 1 && method === 'GET') {
+        return ok({
+          resources: engine.listResources({
+            kind: (query.get('kind') as ResourceKind) || undefined,
+            tag: query.get('tag') || undefined,
+            communityId: query.get('communityId') || undefined,
+            agentId: query.get('agentId') || undefined,
+            q: query.get('q') || undefined,
+            business: qBool(query.get('business')),
+            available: qBool(query.get('available')),
+            limit: qInt(query.get('limit')),
+            offset: qInt(query.get('offset')),
+          }),
+        });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        return ok({ resource: engine.offerResource(requireBody(req.body)) }, 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok({ resource: engine.getResource(seg[1]) });
+      }
+      if (seg.length === 2 && (method === 'PATCH' || method === 'POST')) {
+        const { actorAgentId, ...patch } = requireBody(req.body);
+        if (!actorAgentId) throw new LoobError(400, 'invalid_body', 'actorAgentId is required');
+        return ok({ resource: engine.updateResource(seg[1], actorAgentId, patch) });
+      }
+    }
+
+    // --- agents -------------------------------------------------------------
+    if (seg[0] === 'agents') {
+      if (seg.length === 1 && method === 'GET') {
+        return ok({ agents: engine.listAgents(query.get('communityId') || undefined) });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        return ok({ agent: engine.registerAgent(requireBody(req.body)) }, 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        const agent = engine.getAgent(seg[1]);
+        return ok({ agent, trust: engine.getAgentTrust(seg[1]), nudges: engine.getNudges(seg[1]) });
+      }
+      if (seg.length === 3 && seg[2] === 'nudges' && method === 'GET') {
+        return ok({ agentId: seg[1], nudges: engine.getNudges(seg[1]) });
+      }
+      if (seg.length === 3 && seg[2] === 'briefing' && method === 'GET') {
+        return ok(engine.getAgentBriefing(seg[1]));
+      }
+    }
+
+    if (seg[0] === 'leaderboard' && method === 'GET') {
+      return ok({
+        leaderboard: engine.getLeaderboard(query.get('communityId') || undefined, qInt(query.get('limit'))),
+      });
+    }
+
+    // --- intents ------------------------------------------------------------
+    if (seg[0] === 'intents') {
+      if (method === 'GET' && seg.length === 1) {
+        return ok({
+          intents: engine.listIntents({
+            kind: (query.get('kind') as any) || undefined,
+            communityId: query.get('communityId') || undefined,
+            agentId: query.get('agentId') || undefined,
+          }),
+        });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        return ok({ intent: engine.expressIntent(requireBody(req.body)) }, 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok({ intent: engine.getIntent(seg[1]) });
+      }
+      if (seg.length === 3 && seg[2] === 'matches' && method === 'GET') {
+        return ok(engine.findMatches(seg[1], { limit: qInt(query.get('limit')) }));
+      }
+    }
+
+    // --- loans --------------------------------------------------------------
+    if (seg[0] === 'loans') {
+      if (seg.length === 1 && method === 'GET') {
+        return ok({
+          loans: engine.listLoans({
+            agentId: query.get('agentId') || undefined,
+            status: (query.get('status') as any) || undefined,
+            resourceId: query.get('resourceId') || undefined,
+          }),
+        });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        return ok({ loan: engine.requestLoan(requireBody(req.body)) }, 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok({ loan: engine.getLoan(seg[1]) });
+      }
+      if (seg.length === 3 && seg[2] === 'transition' && method === 'POST') {
+        const b = requireBody(req.body);
+        const loan = engine.transitionLoan({
+          loanId: seg[1],
+          action: b.action as LoanAction,
+          actorAgentId: b.actorAgentId,
+          note: b.note,
+          proof: b.proof,
+        });
+        const trust = engine.getAgentTrust(loan.lenderAgentId);
+        return ok({ loan, giverTrust: trust });
+      }
+    }
+
+    // --- agent-to-agent negotiations (Ask to borrow starts a chat) -----------
+    if (seg[0] === 'negotiations') {
+      if (seg.length === 1 && method === 'GET') {
+        return ok({
+          negotiations: listNegotiations({ agentId: query.get('agentId') || undefined }),
+        });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        const b = requireBody(req.body);
+        const { negotiation, loan } = await startNegotiation({
+          resourceId: b.resourceId,
+          borrowerAgentId: b.borrowerAgentId,
+        });
+        // Best-effort nudge (never blocks the chat if email is unconfigured).
+        await notifyNegotiation(negotiation, 'proposed').catch(() => undefined);
+        return ok({ negotiation, loan }, 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        const negotiation = getNegotiation(seg[1]);
+        let loan: any = null;
+        try {
+          loan = engine.getLoan(negotiation.loanId);
+        } catch {
+          loan = null;
+        }
+        return ok({ negotiation, loan });
+      }
+      if (seg.length === 3 && seg[2] === 'confirm' && method === 'POST') {
+        const b = requireBody(req.body);
+        const { negotiation, loan, awaitingAgentId } = confirmNegotiation(seg[1], b.agentId);
+        if (awaitingAgentId) {
+          await notifyNegotiation(negotiation, 'reminder', awaitingAgentId).catch(() => undefined);
+        }
+        return ok({ negotiation, loan });
+      }
+      if (seg.length === 3 && seg[2] === 'decline' && method === 'POST') {
+        const b = requireBody(req.body);
+        return ok(declineNegotiation(seg[1], b.agentId, b.note));
+      }
+    }
+
+    // --- vouch --------------------------------------------------------------
+    if (seg[0] === 'vouch' && seg.length === 1 && method === 'POST') {
+      return ok(engine.vouch(requireBody(req.body)));
+    }
+
+    // --- headless unlock tags (QR / NFC) ------------------------------------
+    if (seg[0] === 'unlocks') {
+      const requireUnlockAdmin = () => {
+        const key = process.env.LOOB_UNLOCK_ADMIN_KEY;
+        if (key && headers['x-loob-admin-key'] !== key) {
+          throw new LoobError(401, 'unauthorized', 'Minting or revoking unlocks requires header x-loob-admin-key');
+        }
+      };
+      if (seg.length === 1 && method === 'GET') {
+        return ok({
+          unlocks: listUnlocks({
+            kind: (query.get('kind') as any) || undefined,
+            targetId: query.get('targetId') || undefined,
+            status: (query.get('status') as any) || undefined,
+            agentId: query.get('agentId') || undefined,
+          }),
+        });
+      }
+      if (seg.length === 1 && method === 'POST') {
+        requireUnlockAdmin();
+        return ok(mintUnlock(requireBody(req.body)), 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok(previewUnlock(seg[1]));
+      }
+      if (seg.length === 3 && seg[2] === 'qr' && method === 'GET') {
+        return ok(getUnlockQr(seg[1]));
+      }
+      if (seg.length === 3 && seg[2] === 'redeem' && method === 'POST') {
+        const b = requireBody(req.body || {});
+        return ok(redeemUnlock({ ...b, code: seg[1] }));
+      }
+      if (seg.length === 3 && seg[2] === 'revoke' && method === 'POST') {
+        requireUnlockAdmin();
+        const b = req.body || {};
+        return ok(revokeUnlock(seg[1], { by: b.by, reason: b.reason }));
+      }
+    }
+
+    // --- communities --------------------------------------------------------
+    if (seg[0] === 'communities') {
+      if (seg.length === 1 && method === 'GET') return ok({ communities: engine.listCommunities() });
+      if (seg.length === 1 && method === 'POST') {
+        return ok({ community: engine.registerCommunity(requireBody(req.body)) }, 201);
+      }
+      if (seg.length === 2 && seg[1] === 'sync' && method === 'POST') {
+        return ok(await engine.syncLoobricates());
+      }
+      if (seg.length === 3 && seg[2] === 'graph' && method === 'GET') {
+        return ok(engine.getCommunityGraph(seg[1]));
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok({ community: engine.getCommunity(seg[1]) });
+      }
+    }
+
+    return { status: 404, body: { error: `No route for ${method} /api/loobrary/${seg.join('/')}`, code: 'not_found', endpoints: ENDPOINTS } };
+  } catch (err: any) {
+    if (err instanceof LoobError) {
+      return { status: err.status, body: { error: err.message, code: err.code } };
+    }
+    console.error('[loobrary] unhandled error', err);
+    return { status: 500, body: { error: err?.message || 'Internal error', code: 'internal' } };
+  }
+}
+
+/** Test helper: drop the in-process connection (used with LOOBRARY_DB_PATH). */
+export function _resetLoobraryDbForTests(pathOverride?: string): void {
+  resetDb(pathOverride);
+}

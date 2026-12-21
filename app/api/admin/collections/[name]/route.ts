@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { AstraDB } from "@datastax/astra-db-ts"
-import { getToken } from 'next-auth/jwt'
+import { getDb } from '../../../../../lib/db/index';import { getToken } from 'next-auth/jwt'
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-)
+const astraDb = getDb()
 
 async function verifyAdminAccess(request: NextRequest) {
   const token = await getToken({ req: request })
@@ -17,12 +12,13 @@ async function verifyAdminAccess(request: NextRequest) {
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { name: string } }
+  { params }: { params: Promise<{ name: string }> }
 ) {
+    const { name } = await params;
   try {
     await verifyAdminAccess(request)
     
-    const collection = await astraDb.collection(params.name)
+    const collection = await astraDb.collection(name)
     const searchParams = request.nextUrl.searchParams
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '10')
@@ -47,7 +43,7 @@ export async function GET(
       }
     })
   } catch (error) {
-    console.error(`Error fetching collection ${params.name}:`, error)
+    console.error(`Error fetching collection ${name}:`, error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'An error occurred' },
       { status: error instanceof Error && error.message === 'Unauthorized' ? 401 : 500 }
@@ -57,16 +53,17 @@ export async function GET(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { name: string } }
+  { params }: { params: Promise<{ name: string }> }
 ) {
+    const { name } = await params;
   try {
     await verifyAdminAccess(request)
     
-    await astraDb.dropCollection(params.name)
+    await astraDb.dropCollection(name)
     
     return NextResponse.json({ message: 'Collection deleted successfully' })
   } catch (error) {
-    console.error(`Error deleting collection ${params.name}:`, error)
+    console.error(`Error deleting collection ${name}:`, error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'An error occurred' },
       { status: error instanceof Error && error.message === 'Unauthorized' ? 401 : 500 }
@@ -76,8 +73,9 @@ export async function DELETE(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { name: string } }
+  { params }: { params: Promise<{ name: string }> }
 ) {
+    const { name } = await params;
   try {
     await verifyAdminAccess(request)
     
@@ -90,7 +88,7 @@ export async function PATCH(
       )
     }
 
-    const collection = await astraDb.collection(params.name)
+    const collection = await astraDb.collection(name)
     await collection.updateOne(
       { _id: documentId },
       { $set: updates }
@@ -98,7 +96,7 @@ export async function PATCH(
     
     return NextResponse.json({ message: 'Document updated successfully' })
   } catch (error) {
-    console.error(`Error updating document in collection ${params.name}:`, error)
+    console.error(`Error updating document in collection ${name}:`, error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'An error occurred' },
       { status: error instanceof Error && error.message === 'Unauthorized' ? 401 : 500 }

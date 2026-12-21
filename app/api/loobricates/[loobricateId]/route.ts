@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../lib/db/index';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 async function getCollection() {
   try {
@@ -18,10 +14,10 @@ async function getCollection() {
 
 export async function GET(
   request: Request,
-  context: { params: { loobricateId: string } }
+  context: { params: Promise<{ loobricateId: string }> }
 ) {
   try {
-    const { loobricateId } = context.params;
+    const { loobricateId } = await context.params;
     if (!loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
@@ -52,10 +48,11 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { loobricateId: string } }
+  { params }: { params: Promise<{ loobricateId: string }> }
 ) {
+    const { loobricateId } = await params;
   try {
-    if (!params?.loobricateId) {
+    if (!loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
@@ -83,7 +80,7 @@ export async function PUT(
     // Update the loobricate
     const result = await collection.updateOne(
       { 
-        _id: params.loobricateId,
+        _id: loobricateId,
         dataType: 'loobricate'
       },
       { $set: allowedUpdates }
@@ -105,7 +102,7 @@ export async function PUT(
         { 
           $addToSet: { 
             connectedLoobricates: {
-              id: params.loobricateId,
+              id: loobricateId,
               name: updates.name,
               type: updates.type || 'community',
               role: updates.admins.includes(username) ? 'admin' : 'member'
@@ -118,7 +115,7 @@ export async function PUT(
 
     // Fetch and return the updated document
     const updated = await collection.findOne({
-      _id: params.loobricateId,
+      _id: loobricateId,
       dataType: 'loobricate'
     });
 
@@ -134,10 +131,11 @@ export async function PUT(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { loobricateId: string } }
+  { params }: { params: Promise<{ loobricateId: string }> }
 ) {
+    const { loobricateId } = await params;
   try {
-    if (!params?.loobricateId) {
+    if (!loobricateId) {
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
@@ -156,7 +154,7 @@ export async function PATCH(
     // Update the loobricate
     const result = await collection.updateOne(
       { 
-        _id: params.loobricateId,
+        _id: loobricateId,
         dataType: 'loobricate'
       },
       { $set: allowedUpdates }
@@ -171,7 +169,7 @@ export async function PATCH(
 
     // Fetch and return the updated document
     const updated = await collection.findOne({
-      _id: params.loobricateId,
+      _id: loobricateId,
       dataType: 'loobricate'
     });
 

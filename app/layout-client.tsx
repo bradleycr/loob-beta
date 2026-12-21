@@ -9,7 +9,7 @@ import { LoginScreen } from "../components/LoginScreen";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import dynamic from 'next/dynamic';
-import { ViewType } from "./page";
+import type { ViewType } from "../components/HomePage";
 
 // PWA Service Worker Registration
 const registerServiceWorker = () => {
@@ -50,13 +50,18 @@ const Profile = dynamic(() => import("../components/Profile").then(mod => ({ def
   loading: () => <LoadingComponent message="Loading profile..." />
 });
 
-const Map = dynamic(() => import("../components/Map").then(mod => ({ default: mod.Map })), {
+const Map = dynamic(() => import("../components/LoobCompanionMap"), {
   ssr: false,
   loading: () => <LoadingComponent message="Loading map..." />
 });
 
 const ConfigureModal = dynamic(() => import("../components/ConfigureModal").then(mod => ({ default: mod.ConfigureModal })), {
   ssr: false
+});
+
+const LoobraryView = dynamic(() => import("../components/LoobraryView").then(mod => ({ default: mod.LoobraryView })), {
+  ssr: false,
+  loading: () => <LoadingComponent message="Loading the Loobrary..." />
 });
 
 const ChatModal = dynamic(() => import("../components/ChatModal").then(mod => ({ default: mod.ChatModal })), {
@@ -103,6 +108,10 @@ export default function ClientLayout({
   const [showSplash, setShowSplash] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
   const [hideContent, setHideContent] = useState(true);
+  // A valid session cookie (set by password login, signup, guest mode or a magic-link
+  // email) is the source of truth. Without checking it on load, someone arriving from
+  // an email link — where localStorage is empty — kept seeing the login screen.
+  const [authChecked, setAuthChecked] = useState(false);
   const pathname = usePathname();
   
   // Define special routes that should bypass the splash screen
@@ -136,25 +145,55 @@ export default function ClientLayout({
     
     setIsMounted(true);
     setViewportHeight();
-    
-    // Check localStorage for existing session
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    
-    // Handle different cases with conditional logic inside the useEffect
+    window.addEventListener('resize', setViewportHeight);
+
     if (shouldBypassSplash()) {
       setShowSplash(false);
       setHideContent(false);
-    } else if (isLoggedIn) {
-      // If already logged in, show splash briefly then hide it
-      const timer = setTimeout(() => {
-        handleSplashComplete();
-      }, 500);
-      return () => clearTimeout(timer);
+      setAuthChecked(true);
+      return () => window.removeEventListener('resize', setViewportHeight);
     }
-    
-    // Always set up resize event listener
-    window.addEventListener('resize', setViewportHeight);
-    return () => window.removeEventListener('resize', setViewportHeight);
+
+    let cancelled = false;
+    const checkSession = async () => {
+      let user: any = null;
+      try {
+        const response = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (response.ok) {
+          const data = await response.json();
+          user = data?.user || null;
+        }
+      } catch {
+        // Network problem: fall through to the login screen.
+      }
+      if (cancelled) return;
+
+      if (user) {
+        try {
+          localStorage.setItem('isLoggedIn', 'true');
+        } catch {
+          /* localStorage can be blocked; the cookie is enough */
+        }
+        setShowSplash(false);
+        setHideContent(false);
+      } else {
+        try {
+          localStorage.removeItem('isLoggedIn');
+          localStorage.removeItem('userState');
+        } catch {
+          /* ignore */
+        }
+        setShowSplash(true);
+        setHideContent(true);
+      }
+      setAuthChecked(true);
+    };
+    checkSession();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', setViewportHeight);
+    };
   }, [pathname]);
 
   const handleSplashComplete = () => {
@@ -177,8 +216,18 @@ export default function ClientLayout({
     <GlobalStateProvider>
       <ModalProvider>
         <main className="app-container">
+          {/* Don't flash the login form while we ask the server whether a session exists */}
+          {!shouldBypassSplash() && !authChecked && (
+            <div className="splashScreen">
+              <div className="gridBackground" />
+              <div className="splashScreenContent">
+                <p className="tagline">Opening Loob…</p>
+              </div>
+            </div>
+          )}
+
           {/* Only display the splash screen if not on special routes and when it should be shown */}
-          {!shouldBypassSplash() && showSplash && (
+          {!shouldBypassSplash() && authChecked && showSplash && (
             <LoginScreen onComplete={handleSplashComplete} />
           )}
           
@@ -276,9 +325,11 @@ function AppContent({
       case 'Profile':
         return <Profile toggleView={handleToggleView} setActiveLoobricate={setActiveLoobricate} />;
       case 'Map':
-        return <Map onShowLoobricate={navigateToLoobricate} />;
+        return <Map />;
       case 'Chat':
         return <ChatModal />;
+      case 'Loobrary':
+        return <LoobraryView />;
       case 'NFCReader':
         return <NFCReader />;
       case 'AddEntry':
@@ -304,6 +355,7 @@ function AppContent({
   return (
     <div className="flex flex-col w-full h-screen overflow-hidden bg-background-primary">
       <Header 
+        toggleView={handleToggleView}
         activeView={view}
         onConfigureClick={handleConfigureClick} 
       />

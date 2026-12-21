@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/199</span>
+                <span class='fraction'>0/200</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/66</span>
+                <span class='fraction'>0/67</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/197</span>
+                <span class='fraction'>0/198</span>
             </div>
         
             
@@ -738,7 +738,9 @@
 <a name='L673'></a><a href='#L673'>673</a>
 <a name='L674'></a><a href='#L674'>674</a>
 <a name='L675'></a><a href='#L675'>675</a>
-<a name='L676'></a><a href='#L676'>676</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L676'></a><a href='#L676'>676</a>
+<a name='L677'></a><a href='#L677'>677</a>
+<a name='L678'></a><a href='#L678'>678</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -934,6 +936,8 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -1417,7 +1421,7 @@
 import { Telegraf, Context } from <span class="cstat-no" title="statement not covered" >'telegraf';</span>
 import { message } from <span class="cstat-no" title="statement not covered" >'telegraf/filters';</span>
 import { InlineKeyboardMarkup } from '@telegraf/types';
-import { getCollection } from <span class="cstat-no" title="statement not covered" >'../../../lib/astraDB';</span>
+import { getCollection } from <span class="cstat-no" title="statement not covered" >'../../../lib/astradb';</span>
 import { createChatCompletionWithFallback } from <span class="cstat-no" title="statement not covered" >'../chat/route';</span>
 import { baseLoobCompanion } from <span class="cstat-no" title="statement not covered" >'../../../lib/companions';</span>
 import { ChatCompletionChunk } from 'openai/resources/chat';
@@ -1426,7 +1430,7 @@ import generateDocContext from <span class="cstat-no" title="statement not cover
 import { AstraDB } from "@datastax/astra-db-ts";
 import { OpenAI } from <span class="cstat-no" title="statement not covered" >'openai';</span>
 import { handleFileUpload, createResourceFromTelegram } from '../../../lib/telegram';
-import { astraDb } from '../../../lib/astraDB';
+import { astraDb } from '../../../lib/astradb';
 &nbsp;
 interface TogetherResponse extends Response {
   body: ReadableStream;
@@ -1608,7 +1612,9 @@ async function <span class="fstat-no" title="function not covered" >linkTelegram
 &nbsp;
   const appUrl = <span class="cstat-no" title="statement not covered" >process.env.NEXT_PUBLIC_APP_URL;</span>
 <span class="cstat-no" title="statement not covered" >  bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);</span>
-<span class="cstat-no" title="statement not covered" >  console.log('Telegram bot initialized');</span>
+<span class="cstat-no" title="statement not covered" >  <span class="missing-if-branch" title="if path not taken" >I</span>if (process.env.NODE_ENV === 'development') {</span>
+<span class="cstat-no" title="statement not covered" >    console.log('Telegram bot initialized');</span>
+  }
 &nbsp;
   // Handle /start command
 <span class="cstat-no" title="statement not covered" >  bot.command('start', <span class="fstat-no" title="function not covered" >async (c</span>tx) =&gt; {</span>
@@ -2054,12 +2060,12 @@ async function <span class="fstat-no" title="function not covered" >linkTelegram
 }
 &nbsp;
 // Export the webhook handler
-export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >POST(</span></span>req: Request) {
+export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >POST(r</span></span>eq: Request) {
 <span class="cstat-no" title="statement not covered" >  return webhookHandler(req);</span>
 }
 &nbsp;
 // Export route handlers
-export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >GET(</span></span>req: Request) {
+export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >GET(r</span></span>eq: Request) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const botInfo = <span class="cstat-no" title="statement not covered" >await bot.telegram.getMe();</span>
     const webhookInfo = <span class="cstat-no" title="statement not covered" >await bot.telegram.getWebhookInfo();</span>
@@ -2083,19 +2089,19 @@ export async function <span class="cstat-no" title="statement not covered" ><spa
 }
 &nbsp;
 // Add HEAD handler for webhook verification
-export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >HEAD(</span></span>) {
+export async function <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >HEAD() {</span></span>
 <span class="cstat-no" title="statement not covered" >  return new Response(null, { status: 200 });</span>
 }
 &nbsp;
 // Export bot instance for use in other files
-export { <span class="cstat-no" title="statement not covered" >bot </span>}; </pre></td></tr></table></pre>
+export { <span class="cstat-no" title="statement not covered" >bot }; </span></pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
             </div><!-- /wrapper -->
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2025-03-26T10:13:23.554Z
+                at 2026-12-18T05:26:18.926Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>

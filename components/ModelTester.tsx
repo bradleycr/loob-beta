@@ -78,7 +78,7 @@ export default function ModelTester() {
     minVal: 40
   };
 
-  const objectDetector = useRef<cocossd.ObjectDetection>();
+  const objectDetector = useRef<cocossd.ObjectDetection | null>(null);
 
   // Load model with error handling
   useEffect(() => {

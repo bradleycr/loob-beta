@@ -12,7 +12,7 @@ const STORED_OMI_UID_KEY = 'pendingOmiUid';
 export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const urlOmiUid = searchParams.get('uid');
+  const urlOmiUid = searchParams?.get('uid') ?? null;
   const [username, setUsername] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [step, setStep] = useState<'username' | 'verification'>('username');
@@ -29,7 +29,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
       console.log('Found UID in URL:', urlOmiUid);
       localStorage.setItem(STORED_OMI_UID_KEY, urlOmiUid);
     } else {
-      console.log('No UID found in URL params:', Object.fromEntries(searchParams.entries()));
+      console.log('No UID found in URL params:', searchParams ? Object.fromEntries(searchParams.entries()) : {});
     }
   }, [urlOmiUid, searchParams]);
 

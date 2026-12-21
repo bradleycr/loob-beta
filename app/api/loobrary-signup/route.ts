@@ -1,14 +1,9 @@
+import { openai } from '../../../lib/openai-client';
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getCollection } from '../../../lib/astradb';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
-import OpenAI from 'openai';
-
 // Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
-
 // Text splitter configuration
 const splitter = new RecursiveCharacterTextSplitter({
   chunkSize: 500,

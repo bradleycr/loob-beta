@@ -34,7 +34,7 @@ export default function DatasetCapture({ onStatusChange, onSaveComplete }: Datas
   const [labels, setLabels] = useState<FrameLabel[]>([]);
   const [countdown, setCountdown] = useState(30);
   const [recordingTime, setRecordingTime] = useState(0);
-  const recordingInterval = useRef<NodeJS.Timeout>();
+  const recordingInterval = useRef<NodeJS.Timeout | undefined>(undefined);
   const frames = useRef<string[]>([]);
   const [availableModels, setAvailableModels] = useState<Array<{id: string, name: string}>>([]);
   const [selectedModelId, setSelectedModelId] = useState<string>('');

@@ -87,9 +87,9 @@ export default function StickTracker() {
   const [cameraStatus, setCameraStatus] = useState('Initializing...');
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
-  const recordingTimer = useRef<NodeJS.Timeout>();
+  const recordingTimer = useRef<NodeJS.Timeout | undefined>(undefined);
   const [isWebcamReady, setIsWebcamReady] = useState(false);
-  const rafId = useRef<number>();
+  const rafId = useRef<number | undefined>(undefined);
   const modelLoaded = useRef(false);
 
   // Initialize TensorFlow and MoveNet

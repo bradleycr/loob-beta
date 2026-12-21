@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../../lib/db/index';
 
 // Initialize AstraDB with your configuration
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 /**
  * Function to get the 'library' collection
@@ -46,10 +42,10 @@ function processDocumentPhotos(doc: any) {
  */
 export async function GET(
   request: Request,
-  context: { params: { loobricateId: string } }
+  context: { params: Promise<{ loobricateId: string }> }
 ) {
   try {
-    const { loobricateId } = context.params;
+    const { loobricateId } = await context.params;
     if (!loobricateId) {
       return NextResponse.json(
         { error: 'Loobricate ID is required' },

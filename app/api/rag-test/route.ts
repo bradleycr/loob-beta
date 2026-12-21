@@ -1,13 +1,9 @@
 import { NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
+import { getDb } from '../../../lib/db/index';
 import { generateEmbeddingsWithFallback } from '../chat/route';
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN || '',
-  process.env.ASTRA_DB_ENDPOINT || '',
-  process.env.ASTRA_DB_NAMESPACE || ''
-);
+const astraDb = getDb();
 
 export async function GET(req: Request) {
   try {
@@ -23,7 +19,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ 
         error: 'Missing query parameter',
         usage: '/api/rag-test?query=your+search+query',
-        example: '/api/rag-test?query=camps+with+yoga'
+        example: '/api/rag-test?query=community+events'
       }, { status: 400 });
     }
     
@@ -79,7 +75,7 @@ export async function GET(req: Request) {
       const name = doc.name || doc.title || doc.campName || "Unknown";
       
       // Better handling of similarity values
-      let similarity = null;
+      let similarity: number | null = null;
       if (typeof doc._similarity === 'number') {
         similarity = Math.round(doc._similarity * 100) / 100;
       }
@@ -96,7 +92,7 @@ export async function GET(req: Request) {
         name,
         similarity,
         similarity_available: typeof doc._similarity === 'number',
-        location: doc.location || doc.playa_location || 'Unknown location',
+        location: doc.location || doc.location_string || 'Unknown location',
         description: (doc.description || doc.content || doc.pageContent || '').substring(0, 150) + '...',
         matched_terms: matchedTerms
       };

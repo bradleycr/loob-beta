@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useGlobalState } from '../context/GlobalStateContext';
-import type { ViewType } from '../page';
+import { useGlobalState } from '../../components/GlobalStateContext';
+import type { ViewType } from '../../components/HomePage';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { LoadingState } from '../../components/LoadingState';
 import styles from './Profile.module.css';
@@ -123,7 +123,7 @@ export const Profile: React.FC<ProfileProps> = ({ toggleView, setActiveLoobricat
         </nav>
 
         {loading ? (
-          <LoadingState type="full" message="Loading your entries..." />
+          <LoadingState type="full" message="Loading your entries..." isLoading={loading} />
         ) : error ? (
           <div className={styles.error}>
             <p>{error}</p>

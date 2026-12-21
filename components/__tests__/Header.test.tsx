@@ -52,11 +52,34 @@ describe('Header', () => {
     });
     
     await waitFor(() => {
-      expect(screen.getByLabelText('Add Entry')).toBeInTheDocument();
+      expect(screen.getByLabelText('Add menu')).toBeInTheDocument();
       expect(screen.getByLabelText('NFC Reader')).toBeInTheDocument();
       expect(screen.getByLabelText('Profile')).toBeInTheDocument();
       expect(screen.getByLabelText('Settings')).toBeInTheDocument();
     });
+  });
+
+  it('keeps the centre pill to Chat and Explore, with the Loobrary under "+"', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    // Centre navigation has only the two main views now.
+    const slider = document.querySelector('.slider-container') as HTMLElement;
+    expect(slider).not.toBeNull();
+    const sliderButtons = slider.querySelectorAll('.slider-button');
+    expect(sliderButtons).toHaveLength(2);
+
+    // The Loobrary tab is gone from the centre; it lives in the "+" menu.
+    expect(screen.getByLabelText('Explore the map')).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Loobrary/i })).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Add menu'));
+    });
+
+    expect(screen.getByRole('menuitem', { name: /Add an entry/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Loobrary/i })).toBeInTheDocument();
   });
 
   it('calls toggleView when navigation buttons are clicked', async () => {
@@ -64,12 +87,43 @@ describe('Header', () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
     
-    const addEntryButton = screen.getByLabelText('Add Entry');
-    
     await act(async () => {
-      fireEvent.click(addEntryButton);
+      fireEvent.click(screen.getByLabelText('Add menu'));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: /Add an entry/i }));
     });
     
     expect(mockToggleView).toHaveBeenCalledWith('AddEntry');
+  });
+
+  it('hides the tab highlight on views that are not a centre tab', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"Loobrary"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('is-hidden');
+    expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
+    expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
+    // ...and the "+" trigger carries the active state instead.
+    expect(screen.getByLabelText('Add menu')).toHaveClass('active');
+  });
+
+  it('opens the Loobrary from the "+" menu', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Add menu'));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: /Loobrary/i }));
+    });
+
+    expect(mockToggleView).toHaveBeenCalledWith('Loobrary');
   });
 });

@@ -8,7 +8,6 @@ export type { Listing } from './ListingCard';
 
 // Other components
 export { LoobricateProfile } from './LoobricateProfile';
-export * from './CampCard';
 export { MemoryBank } from './MemoryBank';
 
-// Note: ExampleComponent and PlayaMapButton have been removed to reduce bundle size 
+// Note: legacy demo-only components were removed to reduce bundle size. 

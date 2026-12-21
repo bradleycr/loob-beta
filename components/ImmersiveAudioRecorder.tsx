@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useGlobalState } from './GlobalStateContext';
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
 import "./ImmersiveAudioRecorder.css";
+import { CompanionIcon } from './CompanionIcon';
 import { Companion } from './GlobalStateContext';
 
 // Helper function to resolve companion ID to companion object
@@ -26,7 +27,8 @@ const resolveCompanion = (companion: string | Companion | null): Companion | nul
 interface ImmersiveAudioRecorderProps {
   isOpen: boolean;
   onClose: () => void;
-  onRecordingComplete: (audioBlob: Blob) => void;
+  onRecordingComplete: (audioBlob: Blob) => void | Promise<void>;
+  className?: string;
 }
 
 // Mobile-optimized wisp settings
@@ -48,6 +50,7 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
   isOpen,
   onClose,
   onRecordingComplete,
+  className,
 }) => {
   // IMPORTANT: Remove the early return and DO NOT conditionally call hooks
   // if (!isOpen) return null;
@@ -1188,7 +1191,7 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
   }
 
   return (
-    <div className="immersive-audio-overlay">
+    <div className={`immersive-audio-overlay${className ? ` ${className}` : ''}`}>
       <div className="immersive-audio-container">
         {/* Companion Header */}
         <div className="companion-header">
@@ -1197,7 +1200,11 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
               {resolvedActiveCompanion?.isBaseCompanion ? (
                 <img src="/favicon.ico" alt="Loob" />
               ) : (
-                <span>{resolvedActiveCompanion?.icon || '🤖'}</span>
+                <CompanionIcon
+                  icon={resolvedActiveCompanion?.icon}
+                  name={resolvedActiveCompanion?.name}
+                  className="w-7 h-7 object-contain"
+                />
               )}
             </div>
             <div>

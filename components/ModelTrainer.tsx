@@ -82,7 +82,7 @@ export default function ModelTrainer() {
       setTrainingStatus('success');
     } catch (error) {
       console.error('Training failed:', error);
-      setErrorMessage(error.message);
+      setErrorMessage(error instanceof Error ? error.message : String(error));
       setTrainingStatus('error');
     }
   };

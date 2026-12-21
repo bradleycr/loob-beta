@@ -25,7 +25,7 @@ describe('ForgotPassword Component', () => {
   it('renders the component correctly', () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    expect(screen.getByText('Password Retrieval Portal')).toBeInTheDocument();
+    expect(screen.getByText("Forgot your password? Enter your email and we'll send you a reset link.")).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Enter your email')).toBeInTheDocument();
     expect(screen.getByText('Send Reset Instructions')).toBeInTheDocument();
     expect(screen.getByText('Cancel')).toBeInTheDocument();
@@ -37,17 +37,18 @@ describe('ForgotPassword Component', () => {
     const emailInput = screen.getByPlaceholderText('Enter your email');
     const submitButton = screen.getByText('Send Reset Instructions');
     
-    // Empty email
+    // Empty email (submit the form directly to bypass jsdom's native
+    // constraint validation on the required email input)
     fireEvent.change(emailInput, { target: { value: '' } });
-    fireEvent.click(submitButton);
+    fireEvent.submit(emailInput.closest('form')!);
     
-    expect(await screen.findByText('Please enter a valid email address. We need to know where to send the dust!')).toBeInTheDocument();
+    expect(await screen.findByText('Please enter a valid email address.')).toBeInTheDocument();
     
     // Invalid email format
     fireEvent.change(emailInput, { target: { value: 'invalid-email' } });
-    fireEvent.click(submitButton);
+    fireEvent.submit(emailInput.closest('form')!);
     
-    expect(await screen.findByText('Please enter a valid email address. We need to know where to send the dust!')).toBeInTheDocument();
+    expect(await screen.findByText('Please enter a valid email address.')).toBeInTheDocument();
   });
 
   it('submits the form with valid email', async () => {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astradb';
+import type { Doc } from '../../../lib/db';
 
 // Default user ID for universal Omi memories
 const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";
@@ -145,7 +146,7 @@ export async function GET(req: Request) {
       const cursor = messagesCollection.find(query, findOptions);
       
       // Get all documents
-      const memories = await cursor.toArray();
+      const memories: Doc[] = await cursor.toArray();
       
       if (!memories || !Array.isArray(memories)) {
         console.error('Invalid memories response from DB:', memories);
@@ -174,11 +175,11 @@ export async function GET(req: Request) {
       console.log(`Found ${memories.length} memories for user ${userId}`);
       
       // Filter out duplicates by content
-      const uniqueMemories = Array.from(
-        memories.reduce((map, memory) => {
+      const uniqueMemories: Doc[] = Array.from(
+        memories.reduce((map: Map<string, Doc>, memory: Doc) => {
           // Use content as key for detecting duplicates
           // If we already have this content, only keep the newer one
-          if (!map.has(memory.content) || new Date(memory.createdAt) > new Date(map.get(memory.content).createdAt)) {
+          if (!map.has(memory.content) || new Date(memory.createdAt) > new Date(map.get(memory.content)!.createdAt)) {
             map.set(memory.content, memory);
           }
           return map;
@@ -188,14 +189,14 @@ export async function GET(req: Request) {
       console.log(`Filtered to ${uniqueMemories.length} unique memories after removing duplicates`);
       
       // Sort by date after removing duplicates (manual sort since DB sort is limited)
-      const sortedMemories = uniqueMemories.sort((a, b) => {
+      const sortedMemories = uniqueMemories.sort((a: Doc, b: Doc) => {
         const dateA = new Date(a.createdAt || a.timestamp || Date.now()).getTime();
         const dateB = new Date(b.createdAt || b.timestamp || Date.now()).getTime();
         return dateB - dateA; // Sort in descending order
       });
 
       // Format the memories for display with better handling of legacy formats
-      const formattedMemories = sortedMemories.map(memory => {
+      const formattedMemories = sortedMemories.map((memory: Doc) => {
         // Extract source from either type or metadata.source
         let source = memory.type || (memory.metadata?.source) || 'unknown';
         
@@ -228,7 +229,7 @@ export async function GET(req: Request) {
     } catch (dbError) {
       console.error('Database query error:', dbError);
       return NextResponse.json(
-        { error: 'Database query failed: ' + (dbError.message || 'Unknown error') },
+        { error: 'Database query failed: ' + ((dbError as Error).message || 'Unknown error') },
         { status: 500 }
       );
     }

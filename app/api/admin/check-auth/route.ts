@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server';
  * Used by the ProtectedRoute component for admin routes
  */
 export async function GET() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const adminSession = cookieStore.get('admin_session')?.value;
   
   if (!adminSession) {

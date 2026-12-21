@@ -5,14 +5,14 @@ import { renderWithProviders } from '../../test/setup';import DatasetCapture fro
 import { renderWithProviders } from '../../test/setup';
 describe('DatasetCapture', () => {
   it('renders without crashing', () => {
-    renderWithProviders(<DatasetCapture />);
+    renderWithProviders(<DatasetCapture onStatusChange={jest.fn()} onSaveComplete={jest.fn()} />);
   });
 
   // Add more test cases here based on component functionality
   // Example:
   // it('responds to user interaction', async () => {
   //   const user = userEvent.setup();
-  //   renderWithProviders(<DatasetCapture />);
+  //   renderWithProviders(<DatasetCapture onStatusChange={jest.fn()} onSaveComplete={jest.fn()} />);
   //   const element = screen.getByRole('button');
   //   await user.click(element);
   //   expect(screen.getByText('Expected Text')).toBeInTheDocument();

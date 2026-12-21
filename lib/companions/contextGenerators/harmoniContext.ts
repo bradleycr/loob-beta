@@ -1,5 +1,5 @@
 import BaseContextGenerator, { BaseContextConfig } from './baseContext';
-import { AstraDB } from "@datastax/astra-db-ts";
+import type { DbClient as AstraDB } from '../../db/index';
 import OpenAI from "openai";
 
 interface HarmoniContextConfig extends BaseContextConfig {
@@ -229,7 +229,7 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
     return response;
   }
 
-  protected override formatDocument(doc: any): StructuredResponse {
+  protected formatStructuredDocument(doc: any): StructuredResponse {
     console.log('Formatting document:', { type: doc.dataType, title: doc.title });
     
     if (!doc || !doc.dataType) {
@@ -336,7 +336,7 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
           if (!survey.$vector) {
             // Generate embedding for survey if not present
             const embeddingResponse = await this.openai.embeddings.create({
-              model: "text-embedding-ada-002",
+              model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
               input: `${survey.title} ${survey.description}`,
             });
             survey.$vector = embeddingResponse.data[0].embedding;
@@ -402,7 +402,7 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
       
       if (surveys && surveys.length > 0) {
           console.log(`Found ${surveys.length} relevant surveys`);
-          const surveyResponses = surveys.map(survey => this.formatDocument(survey));
+          const surveyResponses = surveys.map(survey => this.formatStructuredDocument(survey));
           
           // Format the combined response with a clear introduction
           const combinedResponse = {
@@ -455,7 +455,7 @@ export default class HarmoniContextGenerator extends BaseContextGenerator {
         max_tokens: 10
       });
 
-      return completion.choices[0].message.content.trim().toLowerCase();
+      return (completion.choices[0]?.message?.content ?? '').trim().toLowerCase();
     } catch (error) {
       console.error("Error detecting topic:", error);
       return 'harm_reduction'; // Default to harm reduction as the safest fallback

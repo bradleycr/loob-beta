@@ -50,7 +50,7 @@ async function validateImage(imagePath: string): Promise<{ isValid: boolean; err
     return { isValid: true, metadata };
   } catch (error) {
     console.error('Image validation error:', imagePath, error);
-    return { isValid: false, error: error.message };
+    return { isValid: false, error: (error as Error).message };
   }
 }
 
@@ -84,7 +84,7 @@ function validateLabel(labelPath: string): { isValid: boolean; error?: string } 
     return { isValid: true };
   } catch (error) {
     console.error('Label validation error:', labelPath, error);
-    return { isValid: false, error: error.message };
+    return { isValid: false, error: (error as Error).message };
   }
 }
 
@@ -252,16 +252,16 @@ export async function GET() {
         type: 'error',
         message: 'Validation failed',
         details: {
-          error: error.message,
-          stack: error.stack
+          error: (error as Error).message,
+          stack: (error as Error).stack
         },
         code: 'VALIDATION_ERROR'
       }],
       stats: null,
       debug: {
         error: {
-          message: error.message,
-          stack: error.stack
+          message: (error as Error).message,
+          stack: (error as Error).stack
         }
       }
     }, { status: 500 });

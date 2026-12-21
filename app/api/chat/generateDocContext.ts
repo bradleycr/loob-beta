@@ -1,4 +1,4 @@
-import { AstraDB } from "@datastax/astra-db-ts";
+import type { DbClient as AstraDB } from '../../../lib/db/index';
 import OpenAI from "openai";
 import { GroqClient, createGroqClient } from '@/lib/groq';
 import BaseContextGenerator from "@/lib/companions/contextGenerators/baseContext";
@@ -110,7 +110,7 @@ export default async function generateDocContext(
 
     // Special handling for Ash companion
     if (companionType === 'ash') {
-      console.log(`Using specialized Ash context generator for Burning Man camp data`);
+      console.log(`Using specialized Ash context generator for community data`);
       
       try {
         // Check if contextGenerator has the vector-based interface
@@ -158,9 +158,9 @@ export default async function generateDocContext(
               return context;
             } else {
               // Basic formatting if formatter not available
-              const context = `Found ${relevantDocs.length} relevant camps:\n\n` + 
+              const context = `Found ${relevantDocs.length} relevant community entries:\n\n` + 
                 relevantDocs.map(doc => 
-                  `CAMP: ${doc.name || doc.title || 'Unknown'}\n` +
+                  `ENTRY: ${doc.name || doc.title || 'Unknown'}\n` +
                   `LOCATION: ${doc.location || 'Unknown'}\n` +
                   `DESCRIPTION: ${doc.description?.substring(0, 100) || 'No description'}\n`
                 ).join('\n---\n');
@@ -169,7 +169,7 @@ export default async function generateDocContext(
             }
           } else {
             console.log("No relevant camp documents found");
-            return "No specific Burning Man camps matching this query were found in the database.";
+            return "No specific community entries matching this query were found in the database.";
           }
         }
       } catch (error) {

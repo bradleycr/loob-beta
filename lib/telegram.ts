@@ -1,7 +1,19 @@
 import { Telegram } from 'telegraf';
-import { FormData } from '../components/AddEntry';
 
 const telegram = new Telegram(process.env.TELEGRAM_BOT_TOKEN!);
+
+// Payload shape expected by the loobrary-signup API (mirrors AddEntry's form data)
+interface TelegramFormDataPayload {
+  title: string;
+  offeringType: string;
+  description: string;
+  tags: string[];
+  loobricateId: string;
+  photoUrls: string[];
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+}
 
 // Define the structure for Telegram resource upload
 interface TelegramResourceUpload {
@@ -47,7 +59,8 @@ export async function deleteMessage(chatId: number | string, messageId: number) 
 
 export async function sendPhoto(chatId: number | string, photo: string | Buffer, options: any = {}) {
   try {
-    return await telegram.sendPhoto(chatId, photo, options);
+    const input = typeof photo === 'string' ? photo : { source: photo };
+    return await telegram.sendPhoto(chatId, input, options);
   } catch (error) {
     console.error('Error sending Telegram photo:', error);
     throw error;
@@ -78,7 +91,7 @@ export async function createResourceFromTelegram(
 ): Promise<void> {
   try {
     // Convert Telegram resource data to FormData format
-    const formData: Partial<FormData> = {
+    const formData: Partial<TelegramFormDataPayload> = {
       title: resourceData.title,
       offeringType: resourceData.type.toLowerCase(),
       description: resourceData.description,

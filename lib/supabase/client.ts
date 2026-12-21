@@ -86,63 +86,29 @@ export async function uploadImage(file: File, bucket: string, path: string, user
     // Validate file
     validateImageFile(file);
     
-    // Compress if needed
+    // Photos used to go to a hosted Supabase bucket that no longer resolves; uploads now go to
+    // the app's own /api/upload endpoint (local disk under data/uploads, served by /api/uploads).
     const processedFile = await compressImageIfNeeded(file);
-    
-    // Generate unique filename with user ID prefix for better organization
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${userId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-    const fullPath = `${path}/${fileName}`;
 
-    // Upload with retry logic
-    const { data, error } = await retry(async () => {
-      const uploadResult = await supabase.storage
-        .from(bucket)
-        .upload(fullPath, processedFile, {
-          contentType: file.type,
-          upsert: false,
-          cacheControl: '3600',
-        });
-      
-      if (uploadResult.error) {
-        // Check for specific error types
-        if (uploadResult.error.message.includes('Permission denied')) {
-          throw new Error('You do not have permission to upload files. Please sign in.');
-        }
-        if (uploadResult.error.message.includes('Payload too large')) {
-          throw new Error('File size exceeds the maximum limit of 5MB.');
-        }
-        throw uploadResult.error;
-      }
-      return uploadResult;
-    });
+    const body = new FormData();
+    body.append('file', processedFile, file.name);
+    body.append('bucket', bucket);
+    body.append('path', path);
+    body.append('userId', userId || '');
 
-    if (error) throw error;
+    const response = await fetch('/api/upload', { method: 'POST', body });
+    const result = await response.json().catch(() => ({}));
 
-    // Get public URL with retry logic
-    const { data: urlData } = await retry(async () => {
-      return supabase.storage
-        .from(bucket)
-        .getPublicUrl(fullPath);
-    });
-
-    // Verify the URL is accessible
-    try {
-      const response = await fetch(urlData.publicUrl, { method: 'HEAD' });
-      if (!response.ok) {
-        throw new Error('Failed to verify uploaded image URL');
-      }
-    } catch (error) {
-      console.error('URL verification failed:', error);
-      // Don't throw here, just log the error
+    if (!response.ok) {
+      throw new Error(result?.error || 'Failed to upload image. Please try again.');
     }
 
-    return { 
-      url: urlData.publicUrl, 
-      path: fullPath,
+    return {
+      url: result.url as string,
+      path: result.path as string,
       size: processedFile.size,
       type: processedFile.type,
-      userId: userId
+      userId: userId,
     };
   } catch (error) {
     console.error('Error uploading image:', error);

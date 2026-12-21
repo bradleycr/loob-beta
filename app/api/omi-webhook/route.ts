@@ -1,11 +1,9 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
 import { astraDb } from '@/lib/astradb';
-import OpenAI from "openai";
 import { v4 as uuidv4 } from "uuid";
 
 // Initialize OpenAI
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 /**
  * Webhook endpoint for Omi integration
  * This endpoint handles both memory creation and real-time transcript processing
@@ -111,7 +109,7 @@ async function handleMemoryCreation(uid: string, memoryData: any) {
   }
 
   // Get embedding for the transcript
-  let embedding = null;
+  let embedding: number[] | null = null;
   try {
     console.log('Generating embedding for transcript');
     const embeddingResponse = await openai.embeddings.create({

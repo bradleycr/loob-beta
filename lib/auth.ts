@@ -1,15 +1,20 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from './db/index';
+import { createSessionToken, readSessionToken } from './sessionToken';
 
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 export const SESSION_COOKIE_NAME = 'loob_session';
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  maxAge: SESSION_MAX_AGE,
+  path: '/'
+};
 
 export interface UserSession {
   userId: string;
@@ -21,6 +26,35 @@ export interface UserSession {
   activeCompanion: any | null;
   discoveredCompanions: any[];
   connectedLoobricates: any[];
+  /** ISO timestamp of account creation (null for anonymous/legacy accounts). */
+  createdAt?: string | null;
+}
+
+/**
+ * Build the public session payload from a `userAccount` document. Never includes password/hash/tokens.
+ */
+export function buildUserSession(userDoc: any): UserSession {
+  return {
+    userId: userDoc._id,
+    pseudonym: userDoc.displayPseudonym || userDoc.pseudonym || 'Explorer',
+    email: userDoc.email || null,
+    phone: userDoc.phone || null,
+    isAnonymous: false,
+    hasChosenCompanion: userDoc.hasChosenCompanion || false,
+    activeCompanion: userDoc.activeCompanion || null,
+    discoveredCompanions: userDoc.discoveredCompanions || [],
+    connectedLoobricates: userDoc.connectedLoobricates || [],
+    createdAt: userDoc.createdAt || null
+  };
+}
+
+/** Public origin of the incoming request (works behind Vercel's proxy in production). */
+export function getRequestOrigin(request: NextRequest): string {
+  const headers = request.headers;
+  const proto = headers.get('x-forwarded-proto') || (process.env.NODE_ENV === 'production' ? 'https' : 'http');
+  const host = headers.get('x-forwarded-host') || headers.get('host');
+  if (host) return `${proto}://${host}`;
+  return process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
 }
 
 export async function getLibraryCollection() {
@@ -32,35 +66,28 @@ export async function getLibraryCollection() {
   }
 }
 
-export function setSessionCookie(sessionData: UserSession) {
-  const cookieStore = cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, JSON.stringify(sessionData), {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'lax',
-    maxAge: SESSION_MAX_AGE,
-    path: '/'
-  });
+export async function setSessionCookie(sessionData: UserSession) {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, createSessionToken(sessionData), SESSION_COOKIE_OPTIONS);
 }
 
-export function getSessionCookie(): UserSession | null {
-  const cookieStore = cookies();
+export async function getSessionCookie(): Promise<UserSession | null> {
+  const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
   
   if (!sessionCookie?.value) {
     return null;
   }
 
-  try {
-    return JSON.parse(sessionCookie.value);
-  } catch (error) {
-    console.error('Error parsing session cookie:', error);
+  const parsed = readSessionToken<UserSession>(sessionCookie.value);
+  if (!parsed) {
     return null;
   }
+  return parsed.session;
 }
 
-export function clearSessionCookie() {
-  const cookieStore = cookies();
+export async function clearSessionCookie() {
+  const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
@@ -72,7 +99,15 @@ export async function verifySession(request: NextRequest): Promise<UserSession |
   }
 
   try {
-    const sessionData = JSON.parse(sessionCookie.value) as UserSession;
+    const parsed = readSessionToken<UserSession>(sessionCookie.value);
+    if (!parsed) {
+      return null;
+    }
+    const sessionData = parsed.session;
+
+    if (sessionData.isAnonymous) {
+      return sessionData;
+    }
     
     // Verify user exists in database
     const libraryCollection = await getLibraryCollection();

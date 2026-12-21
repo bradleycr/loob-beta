@@ -147,7 +147,7 @@ export const ListingsCards: React.FC<ListingsCardsProps> = ({
   defaultViewMode = 'grid',
   defaultSortOrder = 'newest',
   onListingClick,
-  onAddNew = () => alert('Add listing feature coming soon!'),
+  onAddNew,
   emptyStateMessage,
   loadingMessage = 'Loading listings...',
   className = '',
@@ -435,7 +435,7 @@ export const ListingsCards: React.FC<ListingsCardsProps> = ({
         <div className="listings-cards-empty">
           <h3>No Active Listings</h3>
           <p>{emptyStateMessage || `There are no ${filterType !== 'all' ? filterType : ''} listings at the moment.`}</p>
-          {showAddNew && (
+          {showAddNew && onAddNew && (
             <button className="btn-gradient add-listing-btn" onClick={onAddNew}>
               <FaPlus style={{ marginRight: '0.5rem' }} />
               Add New Listing

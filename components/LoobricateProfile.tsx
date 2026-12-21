@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './LoobricateProfile.css';
 import { VibeEntity } from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
@@ -189,6 +189,7 @@ interface LoobricateProfileProps {
   isAdmin?: boolean;
   onUpdate?: (updatedLoobricate: LoobricateData) => void;
   isMainView?: boolean; // Add this prop to determine if it's a main view
+  onAddNew?: () => void; // Opens the real add-entry flow scoped to this community
 }
 
 const LoginModal = ({ 
@@ -252,7 +253,8 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   onClose,
   isAdmin = false,
   onUpdate,
-  isMainView = false // Default to false for backward compatibility
+  isMainView = false, // Default to false for backward compatibility
+  onAddNew
 }) => {
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(loobricate as LoobricateData);
@@ -264,6 +266,10 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
+  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
+  const profileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   
   // Get userId from global context at the component level
   const { userId } = useGlobalState();
@@ -672,8 +678,8 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   emptyStateMessage={`This community doesn't have any active listings at the moment.`}
                   defaultViewMode="grid"
                   defaultItemsPerPage={6}
-                  showAddNew={true}
-                  onAddNew={() => alert('Add listing feature coming soon!')}
+                  showAddNew={Boolean(onAddNew)}
+                  onAddNew={onAddNew}
                 />
               </div>
             </main>

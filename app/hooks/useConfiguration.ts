@@ -4,6 +4,11 @@ import { useState, useEffect } from 'react';
 
 export type SimilarityMetric = "cosine" | "euclidean" | "dot_product";
 
+const DEFAULT_LLM = 'gpt-3.5-turbo';
+const UNAVAILABLE_DEFAULT_MODELS = new Set([
+  'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free',
+]);
+
 const useConfiguration = () => {
   // Safely get values from localStorage
   const getLocalStorageValue = (key: string, defaultValue: any) => {
@@ -24,6 +29,11 @@ const useConfiguration = () => {
             console.log(`getLocalStorageValue - ${key}: not JSON, treating as string`);
           }
         }
+        if (key === 'llm' && UNAVAILABLE_DEFAULT_MODELS.has(storedValue)) {
+          localStorage.setItem(key, DEFAULT_LLM);
+          return DEFAULT_LLM;
+        }
+
         return storedValue;
       }
     }
@@ -34,7 +44,7 @@ const useConfiguration = () => {
   };
 
   const [useRag, setUseRag] = useState<boolean>(() => getLocalStorageValue('useRag', 'true') === 'true');
-  const [llm, setLlm] = useState<string>(() => getLocalStorageValue('llm', 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free'));
+  const [llm, setLlm] = useState<string>(() => getLocalStorageValue('llm', DEFAULT_LLM));
   const [similarityMetric, setSimilarityMetric] = useState<SimilarityMetric>(
     () => getLocalStorageValue('similarityMetric', 'cosine') as SimilarityMetric
   );
@@ -122,7 +132,9 @@ const useConfiguration = () => {
             showThinking: storedThinking
           });
           
-          if (storedLlm) setLlm(storedLlm);
+          if (storedLlm) {
+            setLlm(UNAVAILABLE_DEFAULT_MODELS.has(storedLlm) ? DEFAULT_LLM : storedLlm);
+          }
           setUseRag(storedUseRag);
           setSimilarityMetric(storedMetric);
           setShowThinking(storedThinking);
@@ -133,7 +145,7 @@ const useConfiguration = () => {
       // Handle storage event
       if (e.key === 'llm' && e.newValue !== null) {
         console.log('useConfiguration: LLM changed to', e.newValue);
-        setLlm(e.newValue);
+        setLlm(UNAVAILABLE_DEFAULT_MODELS.has(e.newValue) ? DEFAULT_LLM : e.newValue);
       } else if (e.key === 'useRag' && e.newValue !== null) {
         setUseRag(e.newValue === 'true');
       } else if (e.key === 'similarityMetric' && e.newValue !== null) {
@@ -146,7 +158,7 @@ const useConfiguration = () => {
           const parsed = JSON.parse(e.newValue);
           console.log('useConfiguration: showThinking parsed from JSON:', parsed);
           setShowThinking(Boolean(parsed));
-        } catch (e) {
+        } catch {
           // If not JSON, use string comparison
           console.log('useConfiguration: showThinking not JSON, comparing as string');
           setShowThinking(e.newValue === 'true');

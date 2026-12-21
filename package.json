@@ -50,12 +50,7 @@
     "setup:eth-denver": "ts-node scripts/setup-eth-denver.ts",
     "test:eth-denver": "ts-node scripts/test-eth-denver.ts",
     "test:eth-denver-2025": "ts-node scripts/test-eth-denver-2025.ts",
-    "dev:burning-man": "NEXT_PUBLIC_BURNING_MAN_MODE=true next dev",
-    "setup:playa-map": "bash public/custom_playa_map.sh",
-    "seed:burning-man:test": "ts-node scripts/populateBurningManCamps.ts test",
-    "seed:burning-man": "ts-node scripts/populateBurningManCamps.ts",
-    "test:playa-map": "ts-node scripts/testBurningManMap.ts",
-    "test:api-route": "ts-node ./scripts/testBurningManApiRoute.ts"
+    "loobrary:mcp": "ts-node --project mcp/tsconfig.json mcp/loobrary-server.ts"
   },
   "dependencies": {
     "@astrajs/collections": "^0.0.2",
@@ -102,6 +97,7 @@
     "@types/leaflet": "^1.9.14",
     "@types/offscreencanvas": "^2019.7.3",
     "@types/react-color": "^3.0.13",
+    "@vercel/blob": "^3.0.0",
     "@vercel/kv": "^3.0.0",
     "ai": "^3.0.0",
     "axios": "^1.8.1",
@@ -129,6 +125,7 @@
     "groq-sdk": "^0.15.0",
     "html2canvas": "^1.4.1",
     "jose": "^5.10.0",
+    "jsqr": "^1.4.0",
     "langchain": "^0.3.15",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
@@ -193,7 +190,6 @@
     "@typescript-eslint/parser": "^8.18.2",
     "autoprefixer": "^10.4.20",
     "buffer": "^6.0.3",
-    "canvas": "^2.11.2",
     "cross-env": "^7.0.3",
     "crypto-browserify": "^3.12.1",
     "cssnano": "^7.0.6",

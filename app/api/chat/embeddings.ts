@@ -74,7 +74,7 @@ export async function generateEmbeddingsWithFallback(input: string): Promise<num
   try {
     // Generate embedding with OpenAI
     const embeddingResponse = await openai.embeddings.create({
-      model: "text-embedding-ada-002",
+      model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
       input: normalizedInput,
     });
     

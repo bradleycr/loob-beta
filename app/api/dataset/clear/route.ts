@@ -30,7 +30,7 @@ export async function POST() {
   } catch (error) {
     console.error('Clear dataset error:', error);
     return NextResponse.json(
-      { status: 'error', message: error.message },
+      { status: 'error', message: (error as Error).message },
       { status: 500 }
     );
   }

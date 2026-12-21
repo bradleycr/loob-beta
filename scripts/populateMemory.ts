@@ -96,7 +96,7 @@ const insertEntry = async (entry: LibraryEntry): Promise<void> => {
     console.log(`Generating embedding for title: "${entry.title}"`);
     const response = await openai.embeddings.create({
       input: getEntryText(entry),
-      model: 'text-embedding-ada-002',
+      model: process.env.LOOB_EMBEDDING_MODEL || 'BAAI/bge-m3',
     });
 
     const embedding = response.data[0]?.embedding || null;

@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from '@datastax/astra-db-ts';
+import { getDb } from '../../../../lib/db/index';
 import { randomBytes } from 'crypto';
 import { sendEmail, passwordResetEmailTemplate } from '../../../../lib/emailUtils';
+import { getRequestOrigin } from '@/lib/auth';
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '') => {
@@ -69,7 +66,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Create reset URL
-    const origin = request.headers.get('origin') || 'https://loob.space';
+    const origin = getRequestOrigin(request);
     const resetUrl = `${origin}/reset-password?token=${resetToken}`;
 
     // Use the email utility to send the reset email

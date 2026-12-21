@@ -64,6 +64,32 @@
   word-break: break-word;
 }
 
+/* Guest-only sign-in link under the profile subtitle */
+.profile-guest-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.65rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1b141a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  text-decoration: none;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.profile-guest-signin:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.profile-guest-signin:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.8);
+  outline-offset: 2px;
+}
+
 /* Modal container styles */
 .modal-container {
   position: fixed;

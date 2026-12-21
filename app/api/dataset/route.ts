@@ -41,7 +41,7 @@ export async function GET() {
     console.error('Dataset API Error:', error);
     return NextResponse.json({
       status: 'error',
-      message: error.message
+      message: (error as Error).message
     }, { status: 500 });
   }
 } 

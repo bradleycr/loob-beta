@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   UserIcon,
   MapIcon,
@@ -8,6 +8,7 @@ import {
   QrCodeIcon,
   PlusCircleIcon,
   ArrowLeftIcon,
+  RectangleStackIcon,
 } from "@heroicons/react/24/outline";
 import "./Header.css";
 import Image from 'next/image';
@@ -36,7 +37,11 @@ export const Header: React.FC<HeaderProps> = ({
   
   // Add state to track the last main navigation selection (Chat or Map)
   const [lastMainView, setLastMainView] = useState<"Chat" | "Map">("Chat");
-  
+
+  // The "+" button opens a small menu: add an entry or browse the Loobrary.
+  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement | null>(null);
+
   // Update the selected LLM when settings are opened
   useEffect(() => {
     if (isSettingsOpen && typeof window !== 'undefined') {
@@ -68,12 +73,49 @@ export const Header: React.FC<HeaderProps> = ({
       setLastMainView(activeView);
     }
   }, [activeView]);
+
+  // Close the "+" menu whenever navigation happens.
+  useEffect(() => {
+    setIsAddMenuOpen(false);
+  }, [activeView]);
+
+  // Close the "+" menu on outside click or Escape.
+  useEffect(() => {
+    if (!isAddMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) {
+        setIsAddMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsAddMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isAddMenuOpen]);
   
   // Custom handler for main navigation views to update the lastMainView
   const handleMainViewToggle = (view: "Chat" | "Map") => {
     setLastMainView(view);
     toggleView(view);
   };
+
+  const handleAddMenuSelect = (view: "AddEntry" | "Loobrary") => {
+    setIsAddMenuOpen(false);
+    toggleView(view);
+  };
+
+  const isAddMenuActive = activeView === "AddEntry" || activeView === "Loobrary";
+  // Views that belong to one of the two centre tabs. Anything else (Loobrary,
+  // AddEntry, NFC, ...) is not a tab, so the pill should not pretend one is active.
+  const isMainView =
+    activeView === "Chat" || activeView === "Map" || activeView === "LoobricateProfile";
   
   return (
     <>
@@ -91,16 +133,59 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           ) : (
             <>
-              {/* Add Entry Icon */}
-              <button
-                className={`icon-button ${
-                  activeView === "AddEntry" ? "active" : ""
-                }`}
-                onClick={() => toggleView("AddEntry")}
-                aria-label="Add Entry"
-              >
-                <PlusCircleIcon className="h-6 w-6" />
-              </button>
+              {/* "+" menu: add to the Loobrary or browse it */}
+              <div className="header-add" ref={addMenuRef}>
+                <button
+                  className={`icon-button ${
+                    isAddMenuActive || isAddMenuOpen ? "active" : ""
+                  }`}
+                  onClick={() => setIsAddMenuOpen((open) => !open)}
+                  aria-label="Add menu"
+                  aria-haspopup="menu"
+                  aria-expanded={isAddMenuOpen}
+                  aria-controls="header-add-menu"
+                >
+                  <PlusCircleIcon className="h-6 w-6" />
+                </button>
+
+                {isAddMenuOpen && (
+                  <div
+                    className="header-add-menu"
+                    id="header-add-menu"
+                    role="menu"
+                    aria-label="Add menu"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`header-add-menu__item ${
+                        activeView === "AddEntry" ? "is-active" : ""
+                      }`}
+                      onClick={() => handleAddMenuSelect("AddEntry")}
+                    >
+                      <PlusCircleIcon className="header-add-menu__icon" aria-hidden="true" />
+                      <span className="header-add-menu__text">
+                        <strong>Add an entry</strong>
+                        <small>Lend gear or a skill</small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`header-add-menu__item ${
+                        activeView === "Loobrary" ? "is-active" : ""
+                      }`}
+                      onClick={() => handleAddMenuSelect("Loobrary")}
+                    >
+                      <RectangleStackIcon className="header-add-menu__icon" aria-hidden="true" />
+                      <span className="header-add-menu__text">
+                        <strong>Loobrary</strong>
+                        <small>Browse what the village shares</small>
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* NFC Reader Icon */}
               <button
@@ -116,16 +201,26 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        <div className={`slider-container ${isMobile ? 'mobile-slider-container' : ''}`}>
+        <div
+          className={`slider-container ${isMobile ? 'mobile-slider-container' : ''} ${
+            isMainView ? '' : 'is-detached'
+          }`}
+        >
           <div
             className={`slider-pill ${
-              lastMainView === "Chat" ? "active-chat" : "active-discover"
+              isMainView
+                ? lastMainView === "Chat"
+                  ? "active-chat"
+                  : "active-discover"
+                : "is-hidden"
             }`}
           ></div>
           <button
             className={`slider-button ${
               activeView === "Chat" ? "active" : ""
             }`}
+            aria-label="Chat"
+            aria-current={activeView === "Chat" ? "page" : undefined}
             onClick={() => handleMainViewToggle("Chat")}
           >
             <Image 
@@ -143,6 +238,12 @@ export const Header: React.FC<HeaderProps> = ({
               activeView === "Map" || activeView === "LoobricateProfile" ? "active" : ""
             }`}
             onClick={() => handleMainViewToggle("Map")}
+            aria-label="Explore the map"
+            aria-current={
+              activeView === "Map" || activeView === "LoobricateProfile"
+                ? "page"
+                : undefined
+            }
           >
             {!isMobile && <span className="mr-1">Explore</span>}
             <MapIcon className="h-6 w-6 ml-1" />
@@ -185,4 +286,3 @@ export const Header: React.FC<HeaderProps> = ({
     </>
   );
 };
-

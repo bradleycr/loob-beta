@@ -38,12 +38,28 @@ const NODE_COLORS = {
 };
 
 interface MemoryGraphProps {
-  userId: string;
+  /** User whose knowledge graph is queried. Optional: the hook falls back to the active user. */
+  userId?: string;
   memoryId?: string;
   className?: string;
+  /** Legacy/compat alias for memoryId used by MemoryBank. */
+  selectedMemoryId?: string;
+  /** Called when a graph node is clicked. */
+  onMemorySelect?: (memoryId: string) => void;
+  width?: number;
+  height?: number;
 }
 
-export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphProps) {
+export function MemoryGraph({
+  userId,
+  memoryId,
+  selectedMemoryId,
+  onMemorySelect,
+  width,
+  height,
+  className = ''
+}: MemoryGraphProps) {
+  const activeMemoryId = memoryId ?? selectedMemoryId;
   const { getMemoryConnections } = useKnowledgeGraph(userId);
   const [graphData, setGraphData] = useState<{ nodes: any[], links: any[] } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -54,13 +70,13 @@ export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphPro
   
   useEffect(() => {
     const fetchGraphData = async () => {
-      if (!memoryId) return;
+      if (!activeMemoryId) return;
       
       setIsLoading(true);
       setError(null);
       
       try {
-        const data = await getMemoryConnections(memoryId);
+        const data = await getMemoryConnections(activeMemoryId);
         
         // Handle empty graph data
         if (!data || !data.nodes || !data.links || data.nodes.length === 0) {
@@ -97,7 +113,7 @@ export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphPro
     };
     
     fetchGraphData();
-  }, [memoryId, userId, getMemoryConnections]);
+  }, [activeMemoryId, userId, getMemoryConnections]);
   
   const handleZoomToFit = () => {
     if (graphRef.current) {
@@ -135,7 +151,7 @@ export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphPro
     );
   }
   
-  if (!graphData || !memoryId) {
+  if (!graphData || !activeMemoryId) {
     return (
       <div className={`p-6 bg-card rounded-lg shadow text-center ${className}`}>
         <p className="text-muted-foreground">Select a memory to view its connections.</p>
@@ -174,7 +190,10 @@ export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphPro
         </div>
       </div>
       
-      <div className="h-[400px] w-full relative">
+      <div
+        className="h-[400px] w-full relative"
+        style={width && height ? { width, height } : undefined}
+      >
         {viewMode === '2d' ? (
           <ForceGraph2D
             ref={graphRef}
@@ -191,6 +210,9 @@ export function MemoryGraph({ userId, memoryId, className = '' }: MemoryGraphPro
               if (graphRef.current) {
                 graphRef.current.centerAt(node.x, node.y, 1000);
                 graphRef.current.zoom(2, 1000);
+              }
+              if (onMemorySelect && node?.id) {
+                onMemorySelect(node.id);
               }
             }}
           />

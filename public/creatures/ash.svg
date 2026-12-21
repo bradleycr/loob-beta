@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Ash, the Burner's ember fox">
+  <defs>
+    <radialGradient id="ashGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff9a6b" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ff9a6b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ashFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffbe8f"/>
+      <stop offset="100%" stop-color="#d95f4a"/>
+    </linearGradient>
+    <linearGradient id="ashHead" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffc79a"/>
+      <stop offset="100%" stop-color="#e8704f"/>
+    </linearGradient>
+    <linearGradient id="ashFlame" x1="0.2" y1="1" x2="0.5" y2="0">
+      <stop offset="0%" stop-color="#ffd166"/>
+      <stop offset="45%" stop-color="#ff9a52"/>
+      <stop offset="100%" stop-color="#ff5d7a"/>
+    </linearGradient>
+    <linearGradient id="ashDust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b9b3cc"/>
+      <stop offset="100%" stop-color="#7f7899"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="116" cy="118" r="112" fill="url(#ashGlow)"/>
+  <ellipse cx="114" cy="214" rx="68" ry="11" fill="#050814" opacity="0.45"/>
+
+  <!-- dust puffs behind -->
+  <g stroke="#161b2e" stroke-width="3.5">
+    <circle cx="44" cy="200" r="15" fill="url(#ashDust)"/>
+    <circle cx="64" cy="196" r="11" fill="url(#ashDust)"/>
+    <circle cx="32" cy="208" r="10" fill="url(#ashDust)"/>
+    <circle cx="58" cy="210" r="9" fill="url(#ashDust)"/>
+    <circle cx="188" cy="200" r="14" fill="url(#ashDust)"/>
+    <circle cx="206" cy="206" r="10" fill="url(#ashDust)"/>
+    <circle cx="172" cy="208" r="9" fill="url(#ashDust)"/>
+  </g>
+  <path d="M 38 194 Q 44 188 52 191" fill="none" stroke="#ded9ec" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 183 193 Q 189 188 196 191" fill="none" stroke="#ded9ec" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- flame tail -->
+  <path d="M 150 184 C 176 190 202 178 210 152 C 216 132 208 122 216 102 C 202 108 190 122 186 138 C 182 122 190 104 198 92 C 176 98 158 118 152 142 C 146 154 142 170 150 184 Z" fill="url(#ashFlame)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 158 176 C 180 178 196 166 200 148 C 204 136 198 128 202 118 C 190 124 180 136 176 150 C 170 158 162 166 158 176 Z" fill="#fff0b3" opacity="0.9"/>
+  <path d="M 166 168 C 180 166 188 156 190 146" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+  <circle cx="212" cy="92" r="3" fill="#ffd36b"/>
+  <circle cx="196" cy="146" r="2.5" fill="#ffb347" opacity="0.9"/>
+
+  <!-- body -->
+  <path d="M 116 126 C 146 126 164 148 162 174 C 160 194 142 204 116 204 C 90 204 72 194 72 172 C 72 146 88 126 116 126 Z" fill="url(#ashFur)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- cream chest fluff -->
+  <path d="M 116 152 C 132 152 142 162 142 176 C 142 190 130 198 116 198 C 102 198 90 190 90 176 C 90 162 100 152 116 152 Z" fill="#ffe6c4" opacity="0.95"/>
+  <path d="M 104 184 Q 110 190 116 184 Q 122 190 128 184" fill="none" stroke="#e8c9a0" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- front paws -->
+  <ellipse cx="98" cy="200" rx="13" ry="8.5" fill="#d95f4a" stroke="#161b2e" stroke-width="4"/>
+  <ellipse cx="136" cy="200" rx="13" ry="8.5" fill="#d95f4a" stroke="#161b2e" stroke-width="4"/>
+  <path d="M 95 198 L 95 203 M 102 197 L 102 203 M 133 197 L 133 203 M 140 198 L 140 203" stroke="#161b2e" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- ears -->
+  <path d="M 66 86 L 46 32 L 94 56 Z" fill="#e8704f" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 68 76 L 57 44 L 83 59 Z" fill="#ffcfc0"/>
+  <path d="M 170 86 L 190 34 L 142 58 Z" fill="#e8704f" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 168 76 L 179 46 L 153 61 Z" fill="#ffcfc0"/>
+
+  <!-- head -->
+  <path d="M 118 56 C 160 56 184 82 180 110 C 176 136 152 146 118 146 C 84 146 60 136 56 110 C 52 82 76 56 118 56 Z" fill="url(#ashHead)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 80 72 C 90 63 104 59 118 59" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.4"/>
+
+  <!-- ember mark on forehead -->
+  <path d="M 118 68 L 126 79 L 118 90 L 110 79 Z" fill="#ffd36b"/>
+  <path d="M 118 73 L 121.5 79 L 118 86 L 114.5 79 Z" fill="#ff8f5a"/>
+
+  <!-- face -->
+  <ellipse cx="98" cy="105" rx="9.5" ry="12" fill="#211827"/>
+  <ellipse cx="138" cy="105" rx="9.5" ry="12" fill="#211827"/>
+  <circle cx="96" cy="108" r="3.4" fill="#ffcf6a"/>
+  <circle cx="136" cy="108" r="3.4" fill="#ffcf6a"/>
+  <circle cx="94" cy="100" r="2.8" fill="#ffffff"/>
+  <circle cx="134" cy="100" r="2.8" fill="#ffffff"/>
+  <ellipse cx="74" cy="122" rx="8" ry="5" fill="#ff8f8f" opacity="0.7"/>
+  <ellipse cx="162" cy="122" rx="8" ry="5" fill="#ff8f8f" opacity="0.7"/>
+
+  <!-- muzzle -->
+  <ellipse cx="118" cy="122" rx="21" ry="14" fill="#ffe6c4"/>
+  <path d="M 118 113 C 114 109 108 112 108 116 C 108 119 113 123 118 126 C 123 123 128 119 128 116 C 128 112 122 109 118 113 Z" fill="#211827"/>
+  <path d="M 118 126 Q 112 133 106 127 M 118 126 Q 124 133 130 127" fill="none" stroke="#161b2e" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- floating embers -->
+  <path d="M 46 118 l 1.8 -5.2 l 1.8 5.2 l 5.2 1.8 l -5.2 1.8 l -1.8 5.2 l -1.8 -5.2 l -5.2 -1.8 z" fill="#ffb347"/>
+  <path d="M 34 62 l 1.6 -4.8 l 1.6 4.8 l 4.8 1.6 l -4.8 1.6 l -1.6 4.8 l -1.6 -4.8 l -4.8 -1.6 z" fill="#fff3c9"/>
+  <circle cx="206" cy="70" r="3.2" fill="#ffd36b"/>
+  <circle cx="58" cy="84" r="2.6" fill="#ffd36b"/>
+  <circle cx="216" cy="186" r="3" fill="#ff8f8f"/>
+</svg>

@@ -1,4 +1,5 @@
 import { Groq } from 'groq-sdk';
+import type { ChatCompletionMessageParam } from 'groq-sdk/resources/chat/completions';
 
 export interface GroqConfig {
   apiKey: string;
@@ -16,7 +17,7 @@ export class GroqClient {
     this.model = config.model;
   }
 
-  async chat(messages: Array<{ role: string; content: string }>, functions?: any) {
+  async chat(messages: Array<ChatCompletionMessageParam>, functions?: any) {
     try {
       const completion = await this.client.chat.completions.create({
         messages,

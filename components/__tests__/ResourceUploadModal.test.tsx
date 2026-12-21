@@ -4,16 +4,19 @@ import { ResourceUploadModal } from '../ResourceUploadModal';
 import { renderWithProviders } from '../../test/setup';
 
 // Mock GlobalStateContext
-jest.mock('../GlobalStateContext', () => ({
-  useGlobalState: () => ({
+jest.mock('../GlobalStateContext', () => {
+  // Stable module-level state: returning fresh objects from useGlobalState on
+  // every call retriggers effects whose deps include them.
+  const state = {
     userId: 'test-user-id',
     isAnonymous: false,
     connectedLoobricates: [
       { id: 'loobricate-1', name: 'Test Loobricate' }
     ],
     activeLoobricate: { id: 'loobricate-1', name: 'Test Loobricate' }
-  })
-}));
+  };
+  return { useGlobalState: () => state };
+});
 
 describe('ResourceUploadModal', () => {
   const mockInitialData = {
@@ -39,7 +42,7 @@ describe('ResourceUploadModal', () => {
     );
     
     // Basic assertion to check if component renders
-    expect(screen.getByText(/Upload a Resource/i)).toBeInTheDocument();
+    expect(screen.getByText(/Add Resource to LOOBRARY/i)).toBeInTheDocument();
   });
 
   // Add more test cases here based on component functionality

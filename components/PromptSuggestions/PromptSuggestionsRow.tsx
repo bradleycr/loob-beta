@@ -1,57 +1,22 @@
 import { PromptSuggestionButton } from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
 import { motion, AnimatePresence } from "framer-motion";
-import { Companion } from "../GlobalStateContext";
 import React from 'react';
 
-// Helper function to resolve companion ID to companion object
-const resolveCompanion = (companion: string | Companion | null): Companion | null => {
-  if (!companion) return null;
-  if (typeof companion === 'string') {
-    // This is just a placeholder, in a real implementation this would fetch the companion
-    return {
-      id: companion,
-      name: companion,
-      icon: '🤖',
-      isBaseCompanion: false
-    };
-  }
-  return companion;
+// Starter prompts are part of each companion's personality — see lib/companions.ts.
+const companionPrompts: Record<string, string[]> = {
+  logis: ['Draft a plan for my week', 'Help me organise a small gathering', 'What should I do first?'],
+  harmoni: ["I'm new somewhere and feel awkward", 'Help me read the vibe of a group', 'I need a calmer evening'],
+  ash: ['Where can I meet creative people here?', 'I want to find my people', 'How do I approach a new group?'],
+  scout: ['Find resources for a project', 'Compare my options', 'Where do I start looking?'],
+  nexus: ['Who should I meet for this idea?', 'Find collaborators for my project', 'How do I introduce these two people?'],
+  civis: ['Help me frame a proposal', 'How should we decide this together?', 'Steelman the other side'],
 };
 
-const companionPrompts = {
-  'logis': [
-    "Help me plan an event layout",
-    "Track equipment inventory",
-    "Create a budget breakdown"
-  ],
-  'harmoni': [
-    "Guide me through a vibe check",
-    "Suggest music for the mood",
-    "Safety guidelines for the space"
-  ],
-  'nexus': [
-    "Find collaboration opportunities",
-    "Connect with similar projects",
-    "Map community connections"
-  ],
-  'base-loob': [
-    "How do I use LOOB?",
-    "Tell me about LOOBRARY",
-    "Add to LOOBRARY"
-  ],
-  'ash': [
-    "Help me find camps at Burning Man",
-    "Playa survival guide tips",
-    "Explain the 10 principles"
-  ]
-};
-
-// Default prompts for anonymous users (same as base-loob but without resource management)
 const defaultPrompts = [
-  "How do I use LOOB?",
-  "Tell me about LOOBRARY",
-  "What can LOOB do?"
+  "Who are you?",
+  "Help me find my people",
+  "What can I do here?"
 ];
 
 interface PromptSuggestionsRowProps {
@@ -60,12 +25,9 @@ interface PromptSuggestionsRowProps {
 }
 
 const PromptSuggestionsRow: React.FC<PromptSuggestionsRowProps> = ({ onPromptClick, hasMessages = false }) => {
-  const { activeCompanion, isAnonymous } = useGlobalState();
-  const resolvedCompanion = resolveCompanion(activeCompanion);
-  
-  const prompts = (!isAnonymous && resolvedCompanion?.id) 
-    ? companionPrompts[resolvedCompanion.id] || defaultPrompts
-    : defaultPrompts;
+  const { activeCompanion } = useGlobalState();
+  const activeId = typeof activeCompanion === 'string' ? activeCompanion : null;
+  const prompts = (activeId && companionPrompts[activeId]) || defaultPrompts;
 
   return (
     <div className="flex flex-col gap-4">

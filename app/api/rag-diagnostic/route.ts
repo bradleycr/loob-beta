@@ -1,15 +1,9 @@
+import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
+import { getDb } from '../../../lib/db/index';
 import { generateEmbeddingsWithFallback } from '../chat/route';
-import OpenAI from 'openai';
-
 // Initialize OpenAI and AstraDB
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN || '',
-  process.env.ASTRA_DB_ENDPOINT || '',
-  process.env.ASTRA_DB_NAMESPACE || ''
-);
+const astraDb = getDb();
 
 export async function GET(req: Request) {
   try {
@@ -331,7 +325,7 @@ export async function GET(req: Request) {
           similarityClass += ' missing';
         }
         
-        const location = doc.location || doc.playa_location || 'Unknown location';
+        const location = doc.location || doc.location_string || 'Unknown location';
         const description = (doc.description || doc.content || doc.pageContent || '').substring(0, 200) + '...';
         
         // Calculate matched terms
@@ -497,20 +491,20 @@ function generateHtmlInterface() {
       <h2>Example Queries</h2>
       <p>Click any example to test it:</p>
       
-      <div class="example" onclick="testQuery('camps with yoga and meditation')">
-        camps with yoga and meditation
+      <div class="example" onclick="testQuery('community events this week')">
+        community events this week
       </div>
       
-      <div class="example" onclick="testQuery('looking for food camps')">
-        looking for food camps
+      <div class="example" onclick="testQuery('people looking for collaborators')">
+        people looking for collaborators
       </div>
       
-      <div class="example" onclick="testQuery('places to dance on the playa')">
-        places to dance on the playa
+      <div class="example" onclick="testQuery('places to dance in Berlin')">
+        places to dance in Berlin
       </div>
       
-      <div class="example" onclick="testQuery('art installations at burning man')">
-        art installations at burning man
+      <div class="example" onclick="testQuery('community art projects')">
+        community art projects
       </div>
     </div>
     

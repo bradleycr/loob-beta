@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Collection } from '@datastax/astra-db-ts';
+import type { Collection } from '../../../lib/db/index';
 import { getCollection } from '../../../lib/astradb';
 
 // Remove direct AstraDB instance creation and use the getCollection function instead

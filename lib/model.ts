@@ -168,6 +168,37 @@ class ModelManager {
     return this.currentModel.model.predict(input) as tf.Tensor;
   }
 
+  async predictImage(
+    image: HTMLImageElement | HTMLVideoElement
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    try {
+      if (!this.currentModel) {
+        throw new ModelError('No model loaded');
+      }
+
+      const tensor = tf.tidy(() => {
+        const img = tf.browser.fromPixels(image);
+        const resized = tf.image.resizeBilinear(img, [MODEL_CONFIG.inputShape[0], MODEL_CONFIG.inputShape[1]]);
+        return resized.expandDims(0).toFloat().div(255);
+      });
+
+      try {
+        const prediction = await this.currentModel.model.predict(tensor) as tf.Tensor;
+        const [x, y, width, height] = Array.from(await prediction.data());
+
+        tensor.dispose();
+        prediction.dispose();
+
+        return { x, y, width, height };
+      } catch (error) {
+        tensor.dispose();
+        throw error;
+      }
+    } catch (error) {
+      throw new ModelError(`Prediction failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
   async dispose() {
     for (const model of this.models.values()) {
       model.model.dispose();

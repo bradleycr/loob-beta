@@ -5,6 +5,10 @@ import { useGlobalState } from './GlobalStateContext';
 
 export const Chat: React.FC = () => {
   const { activeCompanion } = useGlobalState();
+  // activeCompanion is typed as a string (companion id), but at runtime it may be the full object
+  const activeCompanionName = typeof activeCompanion === 'string'
+    ? activeCompanion
+    : (activeCompanion as unknown as { name?: string } | null)?.name || 'Loob';
   const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant', content: string }>>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -77,7 +81,7 @@ export const Chat: React.FC = () => {
       {/* Chat header */}
       <div className="bg-gray-800 p-4 shadow-md">
         <h1 className="text-xl font-semibold text-white">
-          Chat with {activeCompanion?.name || 'Loob'}
+          Chat with {activeCompanionName || 'Loob'}
         </h1>
       </div>
 

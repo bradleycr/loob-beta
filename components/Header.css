@@ -22,6 +22,16 @@
   display: flex;
   gap: 0.8rem;
   align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.left-icons {
+  justify-content: flex-start;
+}
+
+.right-icons {
+  justify-content: flex-end;
 }
 
 /* Icon Buttons */
@@ -30,9 +40,17 @@
   align-items: center;
   justify-content: center;
   padding: 0.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   border-radius: 50%;
   cursor: pointer;
   transition: background 0.3s ease, transform 0.2s ease;
+}
+
+.icon-button:focus-visible,
+.slider-button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
 }
 
 .icon-button:hover {
@@ -44,6 +62,83 @@
   background: var(--background-active, rgba(255, 255, 255, 0.2));
 }
 
+/* The "+" trigger lights up in the brand coral while its views are open */
+.header-add .icon-button.active {
+  color: #ffc7a3;
+  background: rgba(255, 184, 140, 0.18);
+}
+
+/* "+" menu (Add an entry / Loobrary) */
+.header-add {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.header-add-menu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 14.5rem;
+  padding: 0.35rem;
+  border-radius: 1rem;
+  background: var(--background-soft, #1e1e1e);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.header-add-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.header-add-menu__item:hover,
+.header-add-menu__item:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+  outline: none;
+}
+
+.header-add-menu__item.is-active {
+  background: rgba(255, 184, 140, 0.16);
+}
+
+.header-add-menu__icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  color: #ffb88c;
+}
+
+.header-add-menu__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.header-add-menu__text strong {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.header-add-menu__text small {
+  font-size: 0.68rem;
+  opacity: 0.65;
+}
+
 /* Slider Container */
 .slider-container {
   display: flex;
@@ -52,6 +147,7 @@
   position: relative;
   flex-grow: 1;
   max-width: 400px;
+  flex: 0 1 400px;
   padding: 0.4rem;
   background-color: var(--background-soft, #1e1e1e);
   border-radius: 9999px;
@@ -90,7 +186,21 @@
 }
 
 .slider-pill.active-discover {
-  left: calc(50% + 0.2rem);
+  left: 50%;
+}
+
+/* On views reached from the "+" menu (Loobrary, Add entry) neither tab is active. */
+.slider-pill.is-hidden {
+  opacity: 0;
+}
+
+.slider-container.is-detached .slider-button {
+  opacity: 0.62;
+}
+
+.slider-container.is-detached .slider-button:hover,
+.slider-container.is-detached .slider-button:focus-visible {
+  opacity: 1;
 }
 
 /* Slider Buttons */
@@ -122,9 +232,9 @@
   object-fit: contain !important;
 }
 
-/* Active button - dark text for better contrast on gradient */
+/* Active button - dark ink on the light gradient so the label stays legible */
 .slider-button.active {
-  color: white;
+  color: #1b141a;
   transition: color 0.3s ease;
 }
 
@@ -205,8 +315,15 @@
   
   /* Mobile-specific styles for the header components */
   .mobile-slider-container {
-    max-width: 150px !important;
+    max-width: 180px !important;
     padding: 0.3rem !important;
+  }
+
+  /* The header sits at the bottom on mobile, so the "+" menu opens upward. */
+  .header-add-menu {
+    top: auto;
+    bottom: calc(100% + 0.6rem);
+    left: 0;
   }
   
   /* Mobile specific pill adjustments */
@@ -221,7 +338,7 @@
   }
   
   .mobile-slider-container .slider-pill.active-discover {
-    left: calc(50% + 0.15rem) !important;
+    left: 50% !important;
   }
   
   .mobile-left-icons,

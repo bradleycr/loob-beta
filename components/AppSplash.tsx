@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 
 import "./SplashScreen.css";
@@ -18,23 +18,23 @@ export const AppSplash: React.FC<AppSplashProps> = ({
   onComplete, 
   duration = 2000 // Default display duration in milliseconds
 }) => {
-  // Handle completion of splash screen timer
-  const handleComplete = useCallback(() => {
-    if (onComplete) {
-      onComplete();
-    }
+  // Keep the latest callback in a ref so parent re-renders (which hand us a new
+  // onComplete function every time) don't restart the splash timer.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
   }, [onComplete]);
-  
+
   // Setup timer for splash screen duration
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      handleComplete();
+      onCompleteRef.current?.();
     }, duration);
     
     return () => {
       window.clearTimeout(timer);
     };
-  }, [duration, handleComplete]);
+  }, [duration]);
   
   return (
     <div 

@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AstraDB } from "@datastax/astra-db-ts";
+import { getDb } from '../../../lib/db/index';
 import Pusher from 'pusher';
 
 // Initialize AstraDB
-const astraDb = new AstraDB(
-  process.env.ASTRA_DB_APPLICATION_TOKEN!,
-  process.env.ASTRA_DB_ENDPOINT!,
-  process.env.ASTRA_DB_NAMESPACE!
-);
+const astraDb = getDb();
 
-const pusher = new Pusher({
-  appId: "1761208",
-  key: "facc28e7df1eec1d7667",
-  secret: "79b0023a6876ad35a230",
-  cluster: "eu",
-  useTLS: true,
-});
+// Pusher is optional: credentials come from env, never source.
+const pusher =
+  process.env.PUSHER_APP_ID && process.env.PUSHER_KEY && process.env.PUSHER_SECRET
+    ? new Pusher({
+        appId: process.env.PUSHER_APP_ID,
+        key: process.env.PUSHER_KEY,
+        secret: process.env.PUSHER_SECRET,
+        cluster: process.env.PUSHER_CLUSTER || 'eu',
+        useTLS: true,
+      })
+    : null;
 
 // In-memory store for last update times
 const lastUpdateTimes = new Map<string, number>();
@@ -50,11 +50,13 @@ export async function POST(request: Request) {
     lastUpdateTimes.set(id, now);
 
     // Trigger Pusher event for the specific entity
+    if (pusher) {
     await pusher.trigger(`user-${id}`, "vibe-update", {
       ...state,
       entityId: id,
       timestamp: new Date().toISOString()
     });
+    }
 
     return new NextResponse(JSON.stringify({ success: true }), {
       status: 200,

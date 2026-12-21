@@ -1,20 +1,23 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { LoobricateAdminPanel } from '../LoobricateAdminPanel';
+import { screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { LoobricateAdminPanel } from '../LoobricateAdminPanel';
 import { renderWithProviders } from '../../test/setup';
+
+jest.mock('../GlobalStateContext', () => ({
+  useGlobalState: () => ({
+    userId: 'test-user',
+    isAnonymous: false,
+  }),
+}));
+
 describe('LoobricateAdminPanel', () => {
   it('renders without crashing', () => {
-    renderWithProviders(<LoobricateAdminPanel />);
+    renderWithProviders(
+      <LoobricateAdminPanel
+        loobricateId="loobricate-1"
+        onClose={jest.fn()}
+        onUpdate={jest.fn()}
+      />
+    );
   });
-
-  // Add more test cases here based on component functionality
-  // Example:
-  // it('responds to user interaction', async () => {
-  //   const user = userEvent.setup();
-  //   renderWithProviders(<LoobricateAdminPanel />);
-  //   const element = screen.getByRole('button');
-  //   await user.click(element);
-  //   expect(screen.getByText('Expected Text')).toBeInTheDocument();
-  // });
 });
