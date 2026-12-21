@@ -337,8 +337,8 @@ export default function UnlockAdmin() {
             <span className="unlock-admin-kicker">Loobrary</span>
             <h1 className="unlock-admin-title">Unlock tags</h1>
             <p className="unlock-admin-sub">
-              Mint QR / NFC tags that hand a companion or a loobricate to anyone who scans them — no app login
-              needed on the redeeming side. Agents can also redeem with the API; see the{' '}
+              Mint QR / NFC tags that hand a companion or a loobricate to whoever scans them — no login needed.
+              Agents can redeem through the API too; see the{' '}
               <a href="/api/loobrary" target="_blank" rel="noreferrer">
                 API index
               </a>
@@ -365,9 +365,8 @@ export default function UnlockAdmin() {
             />
           </label>
           <p className="unlock-admin-hint">
-            Needed to mint and revoke tags. Kept in this browser tab only (cleared when the tab closes) and sent
-            as the <code>x-loob-admin-key</code> header; it is never stored on the server beyond your deployment
-            settings.
+            Kept in this browser tab only (cleared when it closes) and sent as the{' '}
+            <code>x-loob-admin-key</code> header. Minting and revoking need it.
           </p>
         </section>
 

@@ -1,12 +1,24 @@
-/* /unlocks — mint and manage Loob unlock tags (QR / NFC). */
+/* /unlocks — mint and manage Loob unlock tags (QR / NFC).
+   Same visual language as StarterCompanionPicker: deep indigo canvas, soft
+   purple / blue washes, glassy cards and gold pills. */
+
+html:has(.unlock-admin),
+body:has(.unlock-admin) {
+  background: #0a0b16;
+}
+
 .unlock-admin {
-  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
   padding: 2rem 1rem 4rem;
   background:
-    radial-gradient(1100px 560px at 10% -10%, rgba(255, 147, 164, 0.16), transparent 60%),
-    radial-gradient(900px 480px at 110% 0%, rgba(77, 255, 255, 0.1), transparent 55%),
-    var(--background-color, #0f1115);
-  color: var(--text-color, #f5f7fb);
+    radial-gradient(1100px 620px at 8% -12%, rgba(52, 43, 94, 0.6) 0%, transparent 58%),
+    radial-gradient(900px 520px at 108% 4%, rgba(22, 38, 74, 0.55) 0%, transparent 58%),
+    radial-gradient(600px 420px at 50% 112%, rgba(255, 200, 87, 0.07) 0%, transparent 62%),
+    #0a0b16;
+  color: #f6f3ff;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
 }
 
 .unlock-admin-inner {
@@ -15,8 +27,10 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.1rem;
 }
+
+/* ---------- header ---------- */
 
 .unlock-admin-head {
   display: flex;
@@ -24,53 +38,68 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+  padding: 0.25rem 0.25rem 0.35rem;
 }
 
 .unlock-admin-kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
+  display: inline-block;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--primary-color, #ff93a4);
+  color: #ffc857;
   font-weight: 600;
 }
 
 .unlock-admin-title {
-  margin: 0.2rem 0 0.35rem;
-  font-size: 1.9rem;
-  line-height: 1.15;
+  margin: 0.35rem 0 0.45rem;
+  font-size: 2.05rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #f6f3ff;
 }
 
 .unlock-admin-sub {
   margin: 0;
-  max-width: 62ch;
-  color: rgba(245, 247, 251, 0.72);
-  font-size: 0.92rem;
-  line-height: 1.5;
+  max-width: 66ch;
+  color: rgba(246, 243, 255, 0.66);
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .unlock-admin-sub a {
-  color: var(--primary-color, #ff93a4);
+  white-space: nowrap;
+  color: #ffc857;
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
+
+/* ---------- cards ---------- */
 
 .unlock-admin-panel,
 .unlock-admin-result {
-  padding: 1.25rem;
-  border-radius: 1.1rem;
-  background: rgba(20, 23, 30, 0.92);
-  border: 1px solid rgba(255, 147, 164, 0.22);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.35);
+  padding: 1.4rem 1.45rem;
+  border-radius: 24px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
 }
 
-.unlock-admin-panel h2 {
-  margin: 0 0 0.85rem;
-  font-size: 1.05rem;
+.unlock-admin-panel h2,
+.unlock-admin-result-head h2 {
+  margin: 0 0 0.9rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: #f6f3ff;
 }
 
 .unlock-admin-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 1.25rem;
+  gap: 1.1rem;
   align-items: start;
 }
 
@@ -82,45 +111,81 @@
 
 .unlock-admin-hint {
   margin: 0.55rem 0 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: rgba(245, 247, 251, 0.6);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: rgba(246, 243, 255, 0.62);
 }
 
 .unlock-admin-hint code,
 .unlock-admin-item-code code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  padding: 0.08rem 0.32rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.32);
+  color: rgba(246, 243, 255, 0.82);
 }
+
+/* ---------- fields ---------- */
 
 .unlock-admin-field {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.85rem;
 }
 
 .unlock-admin-field > span {
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
-  color: rgba(245, 247, 251, 0.72);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 243, 255, 0.68);
+  font-weight: 600;
 }
 
 .unlock-admin-field input,
 .unlock-admin-field select {
   width: 100%;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.6rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 11, 15, 0.85);
-  color: var(--text-color, #f5f7fb);
+  padding: 0.66rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  background: rgba(3, 4, 10, 0.55);
+  color: #f6f3ff;
   font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.unlock-admin-field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, rgba(246, 243, 255, 0.55) 50%),
+    linear-gradient(135deg, rgba(246, 243, 255, 0.55) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 2rem;
+}
+
+.unlock-admin-field select option {
+  background: #14162a;
+  color: #f6f3ff;
+}
+
+.unlock-admin-field input::placeholder {
+  color: rgba(246, 243, 255, 0.42);
+}
+
+.unlock-admin-field input:hover,
+.unlock-admin-field select:hover {
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .unlock-admin-field input:focus,
 .unlock-admin-field select:focus {
-  outline: 2px solid rgba(255, 147, 164, 0.6);
-  outline-offset: 1px;
+  outline: none;
+  border-color: rgba(255, 200, 87, 0.65);
+  background: rgba(3, 4, 10, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 200, 87, 0.16);
 }
 
 .unlock-admin-field-inline {
@@ -132,26 +197,37 @@
   display: flex;
   align-items: flex-end;
   gap: 1rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.85rem;
   flex-wrap: wrap;
 }
 
 .unlock-admin-check {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   font-size: 0.86rem;
-  padding-bottom: 0.4rem;
+  color: rgba(246, 243, 255, 0.82);
+  padding-bottom: 0.55rem;
+  cursor: pointer;
 }
+
+.unlock-admin-check input {
+  accent-color: #ffc857;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* ---------- segmented controls & filters ---------- */
 
 .unlock-admin-seg,
 .unlock-admin-filters {
   display: inline-flex;
-  padding: 0.2rem;
+  padding: 0.22rem;
   border-radius: 999px;
-  background: rgba(9, 11, 15, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  margin-bottom: 0.9rem;
+  background: rgba(3, 4, 10, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-bottom: 1rem;
   gap: 0.15rem;
   flex-wrap: wrap;
 }
@@ -164,81 +240,117 @@
 .unlock-admin-filters button {
   border: 0;
   background: transparent;
-  color: rgba(245, 247, 251, 0.7);
-  padding: 0.32rem 0.8rem;
+  color: rgba(246, 243, 255, 0.58);
+  padding: 0.36rem 0.95rem;
   border-radius: 999px;
   font-size: 0.8rem;
+  font-family: inherit;
+  font-weight: 500;
   cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.unlock-admin-seg button:hover,
+.unlock-admin-filters button:hover {
+  color: #f6f3ff;
+  background: rgba(255, 255, 255, 0.055);
 }
 
 .unlock-admin-seg button.active,
 .unlock-admin-filters button.active {
-  background: var(--primary-color, #ff93a4);
-  color: #1b141a;
-  font-weight: 600;
+  background: #ffc857;
+  color: #171204;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(255, 200, 87, 0.22);
 }
+
+/* ---------- buttons ---------- */
 
 .unlock-admin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-color, #f5f7fb);
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.055);
+  color: #f6f3ff;
   font-size: 0.82rem;
+  font-family: inherit;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .unlock-admin-btn:hover:not(:disabled) {
-  border-color: rgba(255, 147, 164, 0.55);
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.unlock-admin-btn:focus-visible {
+  outline: 2px solid rgba(255, 200, 87, 0.7);
+  outline-offset: 2px;
 }
 
 .unlock-admin-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: default;
 }
 
 .unlock-admin-btn-primary {
-  background: var(--primary-color, #ff93a4);
+  background: linear-gradient(180deg, #ffd577, #ffc857);
   border-color: transparent;
-  color: #1b141a;
-  font-weight: 600;
+  color: #171204;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(255, 200, 87, 0.24);
+}
+
+.unlock-admin-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffdd8b, #ffd069);
+  border-color: transparent;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(255, 200, 87, 0.32);
 }
 
 .unlock-admin-btn-danger {
-  border-color: rgba(255, 99, 99, 0.45);
-  color: #ff9b9b;
+  border-color: rgba(255, 120, 120, 0.35);
+  color: #ffadad;
+  background: rgba(255, 90, 90, 0.06);
 }
 
 .unlock-admin-btn-danger:hover:not(:disabled) {
-  border-color: rgba(255, 99, 99, 0.85);
-  background: rgba(255, 99, 99, 0.12);
+  border-color: rgba(255, 120, 120, 0.7);
+  background: rgba(255, 90, 90, 0.14);
 }
 
 .unlock-admin-mint {
   width: 100%;
-  padding: 0.65rem 1rem;
-  font-size: 0.9rem;
+  padding: 0.82rem 1.2rem;
+  font-size: 0.94rem;
+  margin-top: 0.25rem;
 }
 
 .unlock-admin-error {
-  margin: 0.4rem 0 0.7rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.6rem;
+  margin: 0.4rem 0 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 14px;
   font-size: 0.82rem;
-  line-height: 1.45;
-  background: rgba(255, 90, 90, 0.12);
-  border: 1px solid rgba(255, 90, 90, 0.4);
+  line-height: 1.5;
+  background: rgba(255, 90, 90, 0.1);
+  border: 1px solid rgba(255, 120, 120, 0.38);
   color: #ffb3b3;
 }
 
+/* ---------- minted tag result ---------- */
+
 .unlock-admin-result {
-  border-color: rgba(255, 147, 164, 0.55);
+  border-color: rgba(255, 200, 87, 0.4);
+  background:
+    radial-gradient(520px 260px at 96% -20%, rgba(255, 200, 87, 0.14), transparent 62%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
 }
 
 .unlock-admin-result-head {
@@ -246,26 +358,33 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.9rem;
 }
 
 .unlock-admin-result-head h2 {
-  margin: 0.15rem 0 0;
-  font-size: 1.15rem;
+  margin: 0.28rem 0 0;
+  font-size: 1.2rem;
 }
 
 .unlock-admin-brand {
   border: 0;
   background: transparent;
-  color: rgba(245, 247, 251, 0.65);
+  color: rgba(246, 243, 255, 0.55);
   font-size: 0.8rem;
+  font-family: inherit;
   cursor: pointer;
   text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0.2rem 0;
+}
+
+.unlock-admin-brand:hover {
+  color: #f6f3ff;
 }
 
 .unlock-admin-result-body {
   display: flex;
-  gap: 1.25rem;
+  gap: 1.4rem;
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -274,12 +393,13 @@
   flex: 0 0 auto;
   width: 220px;
   height: 220px;
-  padding: 0.6rem;
-  border-radius: 0.8rem;
+  padding: 0.7rem;
+  border-radius: 20px;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
 
 .unlock-admin-qr svg {
@@ -297,8 +417,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.2rem 0 0.2rem;
+  margin: 0.25rem 0 0.2rem;
 }
+
+/* ---------- tag list ---------- */
 
 .unlock-admin-list-head {
   display: flex;
@@ -306,7 +428,7 @@
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
-  margin-bottom: 0.85rem;
+  margin-bottom: 1rem;
 }
 
 .unlock-admin-list-head h2 {
@@ -316,7 +438,7 @@
 .unlock-admin-empty {
   margin: 0.4rem 0;
   font-size: 0.86rem;
-  color: rgba(245, 247, 251, 0.6);
+  color: rgba(246, 243, 255, 0.52);
 }
 
 .unlock-admin-list {
@@ -325,18 +447,24 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .unlock-admin-item {
   display: flex;
   justify-content: space-between;
   gap: 0.85rem;
-  padding: 0.75rem 0.8rem;
-  border-radius: 0.8rem;
-  background: rgba(9, 11, 15, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.85rem 0.95rem;
+  border-radius: 18px;
+  background: rgba(3, 4, 10, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   flex-wrap: wrap;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.unlock-admin-item:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(3, 4, 10, 0.55);
 }
 
 .unlock-admin-item-main {
@@ -350,42 +478,48 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .unlock-admin-item-meta {
-  margin: 0.2rem 0 0.15rem;
-  font-size: 0.78rem;
-  color: rgba(245, 247, 251, 0.62);
+  margin: 0.25rem 0 0.2rem;
+  font-size: 0.77rem;
+  color: rgba(246, 243, 255, 0.55);
 }
 
 .unlock-admin-item-code {
   margin: 0;
-  color: rgba(245, 247, 251, 0.75);
+  color: rgba(246, 243, 255, 0.72);
 }
 
 .unlock-admin-badge {
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
+  font-size: 0.64rem;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  padding: 0.12rem 0.45rem;
+  font-weight: 600;
+  padding: 0.16rem 0.52rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: rgba(245, 247, 251, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(246, 243, 255, 0.8);
 }
 
 .unlock-admin-badge.status-active {
-  border-color: rgba(110, 231, 183, 0.55);
-  color: #8ff0c8;
+  border-color: rgba(255, 200, 87, 0.5);
+  background: rgba(255, 200, 87, 0.1);
+  color: #ffd577;
 }
 
 .unlock-admin-badge.status-redeemed {
-  border-color: rgba(147, 197, 253, 0.55);
+  border-color: rgba(147, 197, 253, 0.45);
+  background: rgba(147, 197, 253, 0.08);
   color: #a9d2ff;
 }
 
 .unlock-admin-badge.status-revoked,
 .unlock-admin-badge.status-expired {
-  border-color: rgba(255, 120, 120, 0.5);
+  border-color: rgba(255, 120, 120, 0.42);
+  background: rgba(255, 90, 90, 0.08);
   color: #ffadad;
 }
 
@@ -396,13 +530,24 @@
   flex-wrap: wrap;
 }
 
+.unlock-admin-item-actions .unlock-admin-btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.78rem;
+}
+
 @media (max-width: 520px) {
   .unlock-admin {
     padding: 1.25rem 0.75rem 3rem;
   }
 
   .unlock-admin-title {
-    font-size: 1.5rem;
+    font-size: 1.6rem;
+  }
+
+  .unlock-admin-panel,
+  .unlock-admin-result {
+    padding: 1.15rem 1.05rem;
+    border-radius: 20px;
   }
 
   .unlock-admin-qr {
