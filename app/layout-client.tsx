@@ -118,7 +118,9 @@ export default function ClientLayout({
   const bypassSplashRoutes = [
     '/reset-password',
     '/admin',
-    '/telegram-login'
+    '/telegram-login',
+    '/u',
+    '/unlocks'
   ];
   
   // Check if current path should bypass splash screen
@@ -265,6 +267,8 @@ function AppContent({
   const isSpecialRoute = 
     pathname?.startsWith('/reset-password') || 
     pathname?.startsWith('/telegram-login') ||
+    pathname?.startsWith('/u') ||
+    pathname?.startsWith('/unlocks') ||
     isAdminRoute;
 
   // Handle viewport height for mobile browsers

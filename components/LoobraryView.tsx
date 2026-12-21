@@ -14,6 +14,7 @@ import {
   FaComments,
 } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
+import Link from 'next/link';
 import './LoobraryView.css';
 
 // ---------------------------------------------------------------------------
@@ -750,14 +751,19 @@ export const LoobraryView: React.FC = () => {
               What we have, what we can offer — items, spaces, skills and services shared inside the community.
             </p>
           </div>
-          <button
-            type="button"
-            className="loobrary-btn loobrary-btn-primary loobrary-share-btn"
-            onClick={() => setShowShare(true)}
-            disabled={!myAgent}
-          >
-            <FaPlus aria-hidden /> Share a resource
-          </button>
+          <div className="loobrary-hero-actions">
+            <button
+              type="button"
+              className="loobrary-btn loobrary-btn-primary loobrary-share-btn"
+              onClick={() => setShowShare(true)}
+              disabled={!myAgent}
+            >
+              <FaPlus aria-hidden /> Share a resource
+            </button>
+            <Link href="/unlocks" className="loobrary-btn" title="Mint and manage QR / NFC unlock tags">
+              Unlock tags
+            </Link>
+          </div>
         </div>
 
         {/* Identity / trust strip */}

@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: 'Redeem a Loob unlock tag to add a companion or join a loobricate.',
 };
 
-export default function UnlockPage({ params }: { params: { code: string } }) {
-  return <UnlockLanding code={decodeURIComponent(params.code)} />;
+export default async function UnlockPage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  return <UnlockLanding code={decodeURIComponent(code)} />;
 }

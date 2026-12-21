@@ -41,6 +41,13 @@
   flex-wrap: wrap;
 }
 
+.loobrary-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
 .loobrary-title {
   font-size: clamp(1.7rem, 3.4vw, 2.3rem);
   font-weight: 800;
