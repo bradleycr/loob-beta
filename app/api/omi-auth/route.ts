@@ -79,8 +79,8 @@ export async function GET(request: NextRequest) {
       );
     }
     
-    // Construct redirect URL to browser link page with full protocol
-    const redirectUrl = `https://www.loob.club/omi-browser-link?uid=${omiUid}`;
+    // Redirect to the browser link page on whichever origin served this request
+    const redirectUrl = `/omi-browser-link?uid=${encodeURIComponent(omiUid)}`;
     
     // Create an HTML response that will redirect browser
     return new NextResponse(

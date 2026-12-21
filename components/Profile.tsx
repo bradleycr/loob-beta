@@ -481,8 +481,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             }
           }
           
-          // Skip entries data - temporarily disabled
-          /*
           if (data.entries) {
             // Sort entries by creation date, newest first
             const sortedEntries = data.entries.sort((a: Entry, b: Entry) => 
@@ -490,7 +488,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             );
             setEntries(sortedEntries);
           }
-          */
           
           setRecentDiscoveries(data.discoveries || []);
           setLoadingState('success');
@@ -894,7 +891,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <div className="memory-stats grid grid-cols-2 gap-2 mb-4">
                   <div className="stat-card p-2 bg-gray-800/30 rounded-lg text-center">
                     <div className="stat-value text-lg font-bold text-gray-200">
-                      <span title="Entries feature temporarily disabled">--</span>
+                      <span title="Entries in your memory bank">{entries.length}</span>
                     </div>
                     <div className="stat-label text-xs text-gray-400">
                       Memories

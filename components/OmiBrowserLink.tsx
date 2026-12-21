@@ -210,7 +210,7 @@ export const OmiBrowserLink = ({ onSuccess }: OmiBrowserLinkProps) => {
               )}
 
               <div className="text-sm text-gray-400">
-                <p>Don't have a Loob account? <a href="https://loob.club/signup" target="_blank" rel="noopener noreferrer" className="text-pink-400 hover:text-pink-300">Create one first</a>.</p>
+                <p>Don't have a Loob account? <a href="/?signin=1" className="text-pink-400 hover:text-pink-300">Create one first</a>.</p>
               </div>
 
               <button

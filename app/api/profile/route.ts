@@ -38,7 +38,12 @@ const transformDiscovery = (doc: any) => ({
   id: doc._id,
   type: doc.type,
   timestamp: doc.timestamp,
-  details: doc.details
+  details: doc.details,
+  // Flatten the fields the profile card renders so older discovery docs
+  // (which only carry type/timestamp/details) display their real content.
+  title: doc.title || doc.name || (doc.details && (doc.details.title || doc.details.name)) || undefined,
+  description: doc.description || (doc.details && doc.details.description) || undefined,
+  discoveredAt: doc.discoveredAt || doc.timestamp || doc.createdAt || undefined
 });
 
 export async function GET(request: NextRequest) {

@@ -1,8 +1,5 @@
 'use client';
 
-// settings.tsx
-"use client";
-
 import React, { useState, useEffect, useContext, useCallback } from "react";
 import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
@@ -61,6 +58,9 @@ export const Settings: React.FC<Props> = ({
   const [showJoinInfo, setShowJoinInfo] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
+  // When the deployment pins chat to one model (cluster LLM configured), the
+  // picker cannot affect anything — show the pinned model instead.
+  const [pinnedModel, setPinnedModel] = useState<string | null>(null);
 
   // Account: display name edit + sign out
   const [displayName, setDisplayName] = useState("");
@@ -93,6 +93,14 @@ export const Settings: React.FC<Props> = ({
     if (isOpen) {
       setNameMessage(null);
       setNameError(null);
+      let cancelled = false;
+      fetch('/api/chat/config')
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          if (!cancelled) setPinnedModel(d && d.pinned && d.model ? String(d.model) : null);
+        })
+        .catch(() => {});
+      return () => { cancelled = true; };
     }
   }, [isOpen]);
 
@@ -353,16 +361,28 @@ export const Settings: React.FC<Props> = ({
 
             <div className="bg-gray-800 p-4 rounded-md">
               <h3 className="text-lg font-medium mb-3">LLM Configuration</h3>
-              <Dropdown
-                fieldId="llm"
-                label="LLM Model"
-                options={llmOptions}
-                value={selectedLlm}
-                onSelect={setSelectedLlm}
-              />
-              <div className="mt-3 text-sm text-gray-400">
-                Select the LLM model to use for chat interactions. Changes are saved automatically.
-              </div>
+              {pinnedModel ? (
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">Chat model</div>
+                  <div className="text-white font-mono" data-testid="pinned-llm-model">{pinnedModel}</div>
+                  <div className="mt-3 text-sm text-gray-400">
+                    This deployment runs chat on a fixed model, so model choice is set for you.
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <Dropdown
+                    fieldId="llm"
+                    label="LLM Model"
+                    options={llmOptions}
+                    value={selectedLlm}
+                    onSelect={setSelectedLlm}
+                  />
+                  <div className="mt-3 text-sm text-gray-400">
+                    Select the LLM model to use for chat interactions. Saved when you close Settings.
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -426,7 +446,8 @@ export const Settings: React.FC<Props> = ({
                 </button>
                 {showJoinInfo && (
                   <div className="p-3 bg-gray-800 rounded-md text-sm text-gray-300">
-                    At the moment, the only way to join a Loobricate is to have an admin add you. Find an admin to join a Loobricate :)
+                    Loobricates are invite-only today: an admin has to add you. If you use an AI agent, it can
+                    claim a Loobricate for you with the headless unlock flow documented in the README.
                   </div>
                 )}
               </div>
@@ -454,10 +475,17 @@ export const Settings: React.FC<Props> = ({
 
             <div className="flex flex-col md:flex-row gap-6">
               {/* Settings Navigation */}
-              <div className="settings-nav md:w-1/4 border-b md:border-b-0 md:border-r border-gray-700 pb-4 md:pb-0 md:pr-4">
+              <div
+                className="settings-nav md:w-1/4 border-b md:border-b-0 md:border-r border-gray-700 pb-4 md:pb-0 md:pr-4"
+                role="tablist"
+                aria-label="Settings sections"
+              >
                 {settingsSections.map(section => (
-                  <div
+                  <button
                     key={section.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeSection === section.id}
                     onClick={() => setActiveSection(section.id)}
                     className={`settings-nav-item ${
                       activeSection === section.id ? 'active' : ''
@@ -465,7 +493,7 @@ export const Settings: React.FC<Props> = ({
                   >
                     <span className="mr-2">{section.icon}</span>
                     <span>{section.title}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
 
@@ -478,11 +506,8 @@ export const Settings: React.FC<Props> = ({
             </div>
 
             <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-gray-600">
-              <button className="base-button" onClick={onClose}>
-                Cancel
-              </button>
-              <button className="base-button" onClick={handleSave}>
-                Save Settings
+              <button type="button" className="base-button" onClick={handleSave}>
+                Done
               </button>
             </div>
           </div>

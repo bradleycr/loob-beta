@@ -59,7 +59,7 @@ const verificationCodeEmailTemplate = (
           ${verificationCode}
         </div>
         
-        <p class="email-content" style="margin-bottom: 1rem; line-height: 1.6; color: #FFFFFF;">Enter this code in the Omi app to complete the account linking process.</p>
+        <p class="email-content" style="margin-bottom: 1rem; line-height: 1.6; color: #FFFFFF;">Enter this code on the Loob account-linking page in your browser to complete the Omi linking process.</p>
         
         <div class="note-box" style="background-color: #2A2A2A; border-radius: 8px; padding: 1rem; margin-top: 2rem;">
           <p class="note-text" style="margin: 0; font-size: 0.85rem; color: rgba(255, 255, 255, 0.7);">This code will expire in 15 minutes for security reasons. If you didn't request this code, you can safely ignore this email.</p>
