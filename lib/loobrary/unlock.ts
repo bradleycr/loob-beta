@@ -345,7 +345,8 @@ export function listUnlocks(
       if (q.status && unlockStatus(t) !== q.status) return false;
       if (q.agentId && !(t.redemptions || []).some((r) => r.agentId === q.agentId)) return false;
       return true;
-    });
+    })
+    .map((t) => view(t));
 }
 
 /** One consistent shape for an unlock tag wherever it is returned (preview, redeem, revoke). */

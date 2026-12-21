@@ -331,6 +331,15 @@ describe('listing and ledger', () => {
     expect(redeemed.body.unlocks.map((u: any) => u.code)).toEqual([b.code]);
     const byAgent = await req('GET', `/api/loobrary/unlocks?agentId=${r.body.agent.id}`);
     expect(byAgent.body.unlocks.map((u: any) => u.code)).toEqual([b.code]);
+
+    // list items use the same derived view as preview/redeem: status, count, remaining
+    const usedUp = redeemed.body.unlocks[0];
+    expect(usedUp).toMatchObject({ status: 'redeemed', redemptionCount: 1, remaining: 0, maxRedemptions: 1 });
+    expect(all.body.unlocks.find((u: any) => u.code === a.code)).toMatchObject({
+      status: 'active',
+      redemptionCount: 1,
+      remaining: null,
+    });
   });
 
   it('writes minted/redeemed/revoked events to the hash-chained ledger', async () => {
