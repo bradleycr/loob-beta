@@ -4,14 +4,11 @@ import '@testing-library/jest-dom';
 import { LoginScreen } from '../LoginScreen';
 import { renderWithProviders } from '../../test/setup';
 import { act } from 'react-dom/test-utils';
+import { useAuth } from '../../hooks/useAuth';
 
 // Mock GlobalStateContext
 jest.mock('../../hooks/useAuth', () => ({
-  useAuth: () => ({
-    login: jest.fn().mockResolvedValue({ success: true }),
-    error: null,
-    isLoading: false
-  })
+  useAuth: jest.fn(),
 }));
 
 // Mock next/navigation
@@ -29,9 +26,9 @@ jest.mock('framer-motion', () => {
     AnimatePresence: ({ children }) => children,
     motion: {
       div: ({ children, className, ...props }) => (
-        <div 
-          data-testid={className ? `motion-${className}` : 'motion-div'} 
-          className={className || ''} 
+        <div
+          data-testid={className ? `motion-${className}` : 'motion-div'}
+          className={className || ''}
           {...props}
         >
           {children}
@@ -51,100 +48,89 @@ jest.mock('next/image', () => ({
 }));
 
 describe('LoginScreen', () => {
-  // Clear all mocks before each test
+  const mockLogin = jest.fn();
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLogin.mockResolvedValue({ success: true });
+    (useAuth as jest.Mock).mockReturnValue({
+      login: mockLogin,
+      error: null,
+      isLoading: false,
+      refreshAuthState: jest.fn().mockResolvedValue(true),
+    });
   });
 
-  // Clean up after each test
   afterEach(() => {
     jest.clearAllTimers();
   });
 
   it('renders without crashing', async () => {
     const mockOnComplete = jest.fn();
-    
-    // Use async render with act
+
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
-    
-    // Check if component rendered
+
     expect(screen.getByTestId('motion-loginScreen')).toBeInTheDocument();
   });
 
   it('renders the Loob logo', async () => {
     const mockOnComplete = jest.fn();
-    
+
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
-    
-    // Check for the logo
+
     expect(screen.getByAltText('Loob Logo')).toBeInTheDocument();
   });
 
-  it('renders login form', async () => {
+  it('renders only the email magic-link form (no password fields)', async () => {
     const mockOnComplete = jest.fn();
-    
+
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
-    
-    // Verify login form elements (modern AuthPanel: email/pseudonym + password, or a magic link)
+
     expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Your password')).toBeInTheDocument();
-    expect(screen.getByText('Log In')).toBeInTheDocument();
-    expect(screen.getByText('Continue as guest')).toBeInTheDocument();
     expect(screen.getByText(/Email me a sign-in link/i)).toBeInTheDocument();
+    expect(screen.getByText('Continue as guest')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByText('Log In')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forgot password/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Create an account')).not.toBeInTheDocument();
   });
 
-  it('allows users to enter credentials', async () => {
+  it('allows users to enter their email', async () => {
     const mockOnComplete = jest.fn();
     const user = userEvent.setup();
-    
+
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
-    
-    const usernameInput = screen.getByPlaceholderText('you@example.com');
-    const passwordInput = screen.getByPlaceholderText('Your password');
-    
-    await user.type(usernameInput, 'testuser');
-    await user.type(passwordInput, 'password');
-    
-    expect(usernameInput).toHaveValue('testuser');
-    expect(passwordInput).toHaveValue('password');
+
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    await user.type(emailInput, 'testuser@example.com');
+
+    expect(emailInput).toHaveValue('testuser@example.com');
   });
 
-  it('calls login function when login button is clicked', async () => {
+  it('continues as guest without any password', async () => {
     const mockOnComplete = jest.fn();
     const user = userEvent.setup();
-    const mockLogin = jest.fn().mockResolvedValue({ success: true });
-    
-    // Update mock for this specific test
-    jest.mock('../../hooks/useAuth', () => ({
-      useAuth: () => ({
-        login: mockLogin,
-        error: null,
-        isLoading: false
-      })
-    }));
-    
+
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
-    
-    // Fill in the form (email/pseudonym + password)
-    await user.type(screen.getByPlaceholderText('you@example.com'), 'testuser@example.com');
-    await user.type(screen.getByPlaceholderText('Your password'), 'password');
-    
-    // Click login button
-    await user.click(screen.getByText('Log In'));
-    
-    // Wait for the form submission logic
+
+    await user.click(screen.getByText('Continue as guest'));
+
     await waitFor(() => {
+      expect(mockLogin).toHaveBeenCalledWith({
+        pseudonym: 'Anonymous Explorer',
+        isAnonymous: true,
+      });
       expect(mockOnComplete).toHaveBeenCalled();
     });
   });
-}); 
+});

@@ -115,9 +115,8 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   }
   
   // 2. After splash, show login if needed (or when explicitly requested). Once the real
-  // sign-in screen is up it stays mounted until LoginScreen calls onComplete — signing up
-  // flips isAuthenticated before the starter companion choice, and that choice renders
-  // inside LoginScreen's SignUpScreen.
+  // sign-in screen is up it stays mounted until LoginScreen calls onComplete. New accounts
+  // arrive by opening the emailed link, which reloads with a session and lands in the app.
   if ((showLogin && !isAuthenticated && !isAnonymous) || (forceLogin && !appReady)) {
     return <LoginScreen onComplete={handleLoginComplete} />;
   }

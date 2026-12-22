@@ -2,18 +2,16 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
-import ForgotPassword from './ForgotPassword';
 import AuthPanel from './AuthPanel';
 import "./LoginScreen.css";
 import "./SplashScreen.css";
 import Image from 'next/image';
-import { SignUpScreen } from './SignUpScreen';
 
 // Counter for debug purposes
 let instanceCounter = 0;
 
 export const LoginScreen: React.FC<{
-  onComplete?: (username: string, password: string) => void,
+  onComplete?: () => void,
   isProcessing?: boolean
 }> = ({ onComplete, isProcessing }) => {
   const isDev = process.env.NODE_ENV === 'development';
@@ -22,9 +20,7 @@ export const LoginScreen: React.FC<{
   const { login } = useAuth();
 
   const [mounted, setMounted] = useState(false);
-  const [phase, setPhase] = useState<"loginPhase" | "forgotPasswordPhase">("loginPhase");
   const [isProcessingLogin, setIsProcessingLogin] = useState(false);
-  const [showSignUp, setShowSignUp] = useState<boolean>(false);
   const [magicError, setMagicError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,7 +42,6 @@ export const LoginScreen: React.FC<{
     try {
       const result = await login({
         pseudonym: "Anonymous Explorer",
-        password: "",
         isAnonymous: true,
       });
 
@@ -62,27 +57,11 @@ export const LoginScreen: React.FC<{
     }
 
     setIsProcessingLogin(false);
-    onComplete?.("anonymous", "");
-  };
-
-  const handleSignUp = () => {
-    if (isProcessing || isProcessingLogin) return;
-    setShowSignUp(true);
+    onComplete?.();
   };
 
   if (!mounted) {
     return null;
-  }
-
-  if (showSignUp) {
-    return (
-      <SignUpScreen
-        onClose={() => {
-          setShowSignUp(false);
-        }}
-        onComplete={() => onComplete?.("", "")}
-      />
-    );
   }
 
   const busy = isProcessingLogin || isProcessing;
@@ -113,51 +92,24 @@ export const LoginScreen: React.FC<{
           </p>
         </div>
 
-        {phase === "loginPhase" && (
-          <div className="loginAuthWrap">
-            {magicError && (
-              <p className="error loginMagicError" role="alert" style={{ maxWidth: 360, marginBottom: '0.85rem', fontSize: '0.85rem' }}>
-                {magicError}
-              </p>
-            )}
-            <AuthPanel
-              initialMode="signin"
-              allowModeSwitch={false}
-              onSuccess={() => onComplete?.("", "")}
-              onForgotPassword={() => setPhase("forgotPasswordPhase")}
-            />
+        <div className="loginAuthWrap">
+          {magicError && (
+            <p className="error loginMagicError" role="alert" style={{ maxWidth: 360, marginBottom: '0.85rem', fontSize: '0.85rem' }}>
+              {magicError}
+            </p>
+          )}
+          <AuthPanel />
 
-            <div className="loginAltActions">
-              <button
-                className="actionButton secondary"
-                onClick={() => handleStayAnonymous()}
-                disabled={busy}
-              >
-                {busy ? "Launching..." : "Continue as guest"}
-              </button>
-
-              <p className="createAccountText">
-                New to Loob?{' '}
-                <button
-                  type="button"
-                  className="loginInlineLink"
-                  onClick={handleSignUp}
-                  disabled={busy}
-                >
-                  Create an account
-                </button>
-              </p>
-            </div>
+          <div className="loginAltActions">
+            <button
+              className="actionButton secondary"
+              onClick={() => handleStayAnonymous()}
+              disabled={busy}
+            >
+              {busy ? "Launching..." : "Continue as guest"}
+            </button>
           </div>
-        )}
-
-        {phase === "forgotPasswordPhase" && (
-          <div style={{ width: '100%' }}>
-            <ForgotPassword
-              onBack={() => setPhase("loginPhase")}
-            />
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

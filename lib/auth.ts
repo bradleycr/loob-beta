@@ -34,7 +34,7 @@ export interface UserSession {
 }
 
 /**
- * Build the public session payload from a `userAccount` document. Never includes password/hash/tokens.
+ * Build the public session payload from a `userAccount` document. Never includes auth hashes or tokens.
  */
 export function buildUserSession(userDoc: any): UserSession {
   return {

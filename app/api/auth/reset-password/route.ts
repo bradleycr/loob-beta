@@ -1,68 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '../../../../lib/db/index';
-import bcrypt from 'bcryptjs';
+import { NextResponse } from 'next/server';
 
-// Initialize AstraDB
-const astraDb = getDb();
-
-// Utility function for handling errors
-const handleError = (message: string, status: number, code: string = '') => {
-  console.error(`[ERROR]: ${message}`);
-  return NextResponse.json({ error: message, code }, { status });
-};
-
-// Utility function to get the users collection
-const getUsersCollection = async () => {
-  return await astraDb.collection('usersandloobricates');
-};
-
-export async function POST(request: NextRequest) {
-  try {
-    const { token, password } = await request.json();
-
-    if (!token || !password) {
-      return handleError('Both the magic token and your new password are required.', 400, 'missing_fields');
-    }
-
-    if (password.length < 8) {
-      return handleError('Your password needs to be at least 8 characters long. Add a bit more dust to it!', 400, 'invalid_password');
-    }
-
-    const usersCollection = await getUsersCollection();
-    
-    // Find user by reset token
-    const user = await usersCollection.findOne({ 
-      resetToken: token,
-      dataType: 'userAccount'
-    });
-
-    if (!user) {
-      return handleError('Hmm, this reset link seems to have expired. Please request a new one.', 400, 'invalid_token');
-    }
-
-    // Check if token has expired
-    if (user.resetTokenExpiry && new Date(user.resetTokenExpiry) < new Date()) {
-      return handleError('This reset link has expired like yesterday\'s ice. Please request a fresh one!', 400, 'token_expired');
-    }
-
-    // Hash the new password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Update user with new password and remove reset token
-    await usersCollection.updateOne(
-      { _id: user._id },
-      { 
-        $set: { password: hashedPassword },
-        $unset: { resetToken: "", resetTokenExpiry: "" }
-      }
-    );
-
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Password successfully reset! ✨ You\'re all set to log in and continue your frictionless burn experience.' 
-    });
-  } catch (error) {
-    console.error('Reset password error:', error);
-    return handleError('Looks like our servers got caught in a dust storm. Please try again when the winds settle.', 500, 'server_error');
-  }
-} 
+/**
+ * Password reset is retired. Passwordless accounts sign in with an email link
+ * from POST /api/auth/magic-link.
+ */
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: 'Password reset is no longer used. Request a sign-in link instead.',
+      code: 'magic_link_only',
+    },
+    { status: 410 }
+  );
+}

@@ -226,24 +226,23 @@ export const useAuth = () => {
   }, [setUserState, setSessionId, generateSessionId, instanceId, isDev]);
 
   /**
-   * Login with credentials
+   * Start or leave sessions. Accounts sign in with an emailed link from AuthPanel;
+   * this hook keeps the anonymous guest entry (and refuses password-shaped attempts).
    */
   const login = useCallback(async (
-    credentials: string | { identifier?: string; pseudonym?: string; email?: string; password: string; isAnonymous?: boolean }
+    credentials: string | { pseudonym?: string; isAnonymous?: boolean }
   ) => {
     if (isDev) {
-      console.log(`[useAuth ${instanceId.current}] Login attempt`);
+      console.log(`[useAuth ${instanceId.current}] Session entry attempt`);
     }
     setError(null);
     setIsLoading(true);
     
     try {
-      // Handle both string and object-based login
-      const rawIdentifier = typeof credentials === 'string'
+      const rawPseudonym = typeof credentials === 'string'
         ? credentials
-        : (credentials.identifier ?? credentials.email ?? credentials.pseudonym ?? '');
-      const identifier = rawIdentifier.trim();
-      const password = typeof credentials === 'string' ? '' : credentials.password;
+        : (credentials.pseudonym ?? '');
+      const pseudonym = rawPseudonym.trim();
       const isAnonymous = typeof credentials === 'string' ? false : credentials.isAnonymous || false;
 
       if (isAnonymous && typeof window !== 'undefined') {
@@ -251,16 +250,13 @@ export const useAuth = () => {
         localStorage.removeItem('isLoggedIn');
       }
 
-      // API call to verify credentials
+      // Anonymous guest sessions only; account entry is handled by /api/auth/magic-link.
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          // `identifier` is an email or a pseudonym; `pseudonym` stays for anonymous sessions
-          identifier, 
-          pseudonym: identifier || undefined,
-          password,
-          isAnonymous 
+        body: JSON.stringify({
+          pseudonym: pseudonym || undefined,
+          isAnonymous
         }),
       });
 
