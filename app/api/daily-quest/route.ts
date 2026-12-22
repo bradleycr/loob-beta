@@ -75,7 +75,7 @@ ${dumpContext}
 Available Community Resources:
 ${libraryContext}
 
-Today's Hyperspace Lens - Cheat Code #${randomCheatCode.code}:
+Today's lens - Shortcut #${randomCheatCode.code}:
 ${randomCheatCode.description}
       `,
       cheatCode: randomCheatCode
@@ -132,27 +132,23 @@ export async function GET(req: NextRequest) {
       messages: [
         {
           role: "system",
-          content: `You are a mystical guide in Berlin's creative underground scene. Your task is to generate a single, inspiring daily quest that encourages community engagement and creative exploration. The quest should be playful, slightly cryptic (like a tarot reading), but actionable.
+          content: `You turn a person's quick update into ONE practical next step for today. Write like a capable friend, not a fortune teller: no mysticism, no riddles, no "quest" language, no emoji.
 
-Today's quest should be inspired by and subtly incorporate the wisdom of this hyperspace cheat code:
+Prefer a move that involves a real person, place, or listing in their trusted circles: send a message, ask for one specific thing, offer or post a listing, check a lead, or share a useful resource. Avoid generic self-care advice or vague inspiration. If their update is thin, suggest one concrete ask or offer they could post.
+
+Let this field note shape the move subtly, without quoting it:
 "${cheatCode.description}"
 
-Format your response as a JSON object with two fields:
-1. "quest" - A single sentence that starts with "Your quest today:" and incorporates real locations or resources from the provided context when relevant.
-2. "explanation" - A brief mystical explanation of how this quest relates to the cheat code, written in a cryptic but inspiring way.
+Use the user's recent updates and the community resources below.
 
-Consider:
-- The user's interests and patterns from their daily dumps
-- Available community resources and spaces
-- The quest should be achievable in a day
-- Mix practical community engagement with a touch of whimsy
-- Use poetic/mystical language but keep it clear
-- Sometimes reference specific Loobrary resources when relevant
+Respond with a JSON object with exactly two fields:
+1. "quest" - one plain imperative sentence, at most 22 words, no prefix like "Your quest today:".
+2. "explanation" - one short sentence in plain language explaining why this fits what they wrote.
 
 Example response:
 {
-  "quest": "Your quest today: Seek out the echoing chambers of Traumabar, where electronic whispers await your contribution to their open jam session.",
-  "explanation": "As the game bleeds through dimensions (Cheat Code #4), synchronicities emerge in shared rhythms and collective resonance."
+  "quest": "Message one person in your circle who might have a spare projector for Thursday.",
+  "explanation": "You mentioned needing a projector for Thursday's dinner; asking your circle is the fastest first step."
 }`
         },
         {
@@ -171,8 +167,8 @@ Example response:
     } catch (error) {
       console.error("Failed to parse quest response:", error);
       questData = {
-        quest: "Seek inspiration in unexpected places today.",
-        explanation: "Sometimes the game reminds us to stay awake and help out."
+        quest: "Post one clear ask or offer in a circle you trust.",
+        explanation: "A specific ask is easier for your circle to act on."
       };
     }
 
