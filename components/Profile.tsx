@@ -17,6 +17,7 @@ import { EditEntryModal } from './EditEntryModal';
 import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
+import { FEATURES } from '@/lib/featureFlags';
 import CompanionManager from './CompanionManager';
 import AvatarCustomizer from './AvatarCustomizer';
 import AvatarFigure from './AvatarFigure';
@@ -819,10 +820,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       {/* User Profile Header - Simplified header for better mobile display */}
       <section className="profile-header">
         <div className="profile-header-content">
+          <div className="profile-avatar" aria-hidden="true">
+            {(user.pseudonym || 'Anonymous').slice(0, 1).toUpperCase()}
+          </div>
+          {user.isAnonymous && <span className="profile-eyebrow">Guest explorer</span>}
           <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
-          <p className="text-sm text-center text-gray-300 mb-1">
+          <p className="profile-subtitle">
             {user.isAnonymous 
-              ? 'Guest explorer · your circle stays on this device until you sign in' 
+              ? 'Your circle stays on this device until you sign in.' 
               : `Loobricating since ${getUserJoinDate()}`
             }
           </p>
@@ -875,11 +880,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             <ProfileIcon name="compass" /> Your circle
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-lg bg-gray-800/50">
-              <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">Walking with you</div>
+            <div className="profile-panel">
+              <div className="profile-panel-label">Walking with you</div>
               {walkingCompanion ? (
                 <div className="flex items-center gap-3">
-                  <img src={walkingCompanion.icon} alt="" className="w-12 h-12 object-contain" />
+                  <img src={walkingCompanion.icon} alt="" className="w-11 h-11 object-contain" />
                   <div>
                     <div className="font-medium text-gray-100">{walkingCompanion.name}</div>
                     <div className="text-xs text-gray-400">{walkingCompanion.role}</div>
@@ -891,17 +896,14 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               )}
             </div>
-            <div className="p-3 rounded-lg bg-gray-800/50">
-              <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
+            <div className="profile-panel">
+              <div className="profile-panel-label">
                 In your circle · {circleCompanions.length} of {CREATURES.length}
               </div>
               {circleCompanions.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {circleCompanions.map((companion) => (
-                    <span
-                      key={companion.id}
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-gray-700/60 text-xs text-gray-200"
-                    >
+                    <span key={companion.id} className="profile-chip">
                       <img src={companion.icon} alt="" className="w-6 h-6 object-contain" />
                       {companion.name}
                     </span>
@@ -918,7 +920,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           {/* Column 1: Memory & Companions */}
-          <div className="space-y-3 md:col-span-4 order-1">
+          <div className="space-y-3 md:col-span-5 order-1">
             {/* Memory & Companions Section */}
             <section className="profile-section memory-companions-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
@@ -927,7 +929,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               
               {/* Memory Bank Access - More compact for mobile */}
               <div className="mb-4">
-                <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
+                <div className="profile-note mb-3">
                   <p className="text-gray-300 text-sm mb-2">Your memories and shared ones, in one bank.</p>
                   
                   <div className="buttons-container flex flex-col gap-2">
@@ -949,7 +951,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
                 
                 <div className="memory-stats grid grid-cols-2 gap-2 mb-4">
-                  <div className="stat-card p-2 bg-gray-800/30 rounded-lg text-center">
+                  <div className="stat-card p-2 bg-white/[0.03] border border-white/[0.06] rounded-xl text-center">
                     <div className="stat-value text-lg font-bold text-gray-200">
                       <span title="Entries in your memory bank">{entries.length}</span>
                     </div>
@@ -957,7 +959,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                       Memories
                     </div>
                   </div>
-                  <div className="stat-card p-2 bg-gray-800/30 rounded-lg text-center">
+                  <div className="stat-card p-2 bg-white/[0.03] border border-white/[0.06] rounded-xl text-center">
                     <div className="stat-value text-lg font-bold text-gray-200">
                       {recentDiscoveries.length}
                     </div>
@@ -974,7 +976,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   <ProfileIcon name="user" /> Companions
                 </h3>
                 
-                <div className="p-2 bg-gray-800/50 rounded-lg mb-3">
+                <div className="profile-note mb-3">
                   <p className="text-gray-300 text-sm">Companions see the memories you share and help you find things.</p>
                 </div>
                 
@@ -986,13 +988,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </button>
               </div>
               
-              {/* Omi Integration Section - More compact */}
+{FEATURES.omiIntegration && (
               <div className="border-t border-gray-800 pt-3">
                 <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
                   <ProfileIcon name="mic" /> Omi Integration
                 </h3>
                 
-                <div className="bg-gray-800/50 p-2 rounded-lg mb-3">
+                <div className="profile-note mb-3">
                   <p className="text-sm text-gray-300">
                     Sync your Memory Bank with Omi. Create memories there, send updates to your device, keep both in step.
                   </p>
@@ -1016,11 +1018,12 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   </a>
                 </div>
               </div>
+            )}
             </section>
           </div>
           
           {/* Column 2: Main Content - Camps and Discoveries */}
-          <div className="space-y-3 md:col-span-8 order-2">
+          <div className="space-y-3 md:col-span-7 order-2">
             {/* My Loobricates Section */}
             <section className="profile-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
@@ -1233,7 +1236,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           </div>
         )}
 
-        {showOmiUpdateModal && (
+        {FEATURES.omiIntegration && showOmiUpdateModal && (
           <div 
             className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
             onClick={(e) => {

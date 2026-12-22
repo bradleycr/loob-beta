@@ -59,6 +59,11 @@ export async function PUT(
     // Initialize arrays if they don't exist
     const members = loobricate.members || [];
     const connectedLoobricates = user.connectedLoobricates || [];
+    // Entries may be legacy id strings or objects ({ id, name, role }).
+    const connectionId = (c: any) => (typeof c === 'string' ? c : c?.id);
+    const alreadyConnected = connectedLoobricates.some(
+      (c: any) => connectionId(c) === loobricateId
+    );
 
     let updatedMembers, updatedConnections;
 
@@ -71,8 +76,11 @@ export async function PUT(
       }
 
       // Add loobricate to user's connections if not already present
-      if (!connectedLoobricates.includes(loobricateId)) {
-        updatedConnections = [...connectedLoobricates, loobricateId];
+      if (!alreadyConnected) {
+        updatedConnections = [
+          ...connectedLoobricates,
+          { id: loobricateId, name: loobricate.name || 'Loobricate', type: loobricate.type || 'community', role: 'member' },
+        ];
       } else {
         updatedConnections = connectedLoobricates;
       }
@@ -80,7 +88,9 @@ export async function PUT(
       // Remove user from loobricate members
       updatedMembers = members.filter(id => id !== userId);
       // Remove loobricate from user's connections
-      updatedConnections = connectedLoobricates.filter(id => id !== loobricateId);
+      updatedConnections = connectedLoobricates.filter(
+        (c: any) => connectionId(c) !== loobricateId
+      );
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },
@@ -98,6 +108,9 @@ export async function PUT(
         } 
       }
     );
+    if (loobricateResult && loobricateResult.acknowledged === false) {
+      throw new Error('Failed to update loobricate document');
+    }
 
     // Update user document
     const userResult = await libraryCollection.updateOne(
@@ -109,13 +122,6 @@ export async function PUT(
         } 
       }
     );
-
-    if (loobricateResult.modifiedCount === 0 || userResult.modifiedCount === 0) {
-      return NextResponse.json(
-        { error: 'Failed to update one or both documents' },
-        { status: 500 }
-      );
-    }
 
     return NextResponse.json({
       message: `Successfully ${action}ed user to loobricate`,

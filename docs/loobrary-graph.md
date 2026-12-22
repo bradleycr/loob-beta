@@ -185,13 +185,25 @@ GET  /loans?agentId=&status=&resourceId=
 GET  /loans/:id
 POST /loans/:id/transition                {action, actorAgentId, note?, proof?} -> {loan, giverTrust}
 POST /vouch                               {fromAgentId, toAgentId, loanId}
+GET  /loobricates                          -> {loobricates, communities} (app rows merged with graph communities)
+POST /loobricates                          {name, description?, ownerId?, ownerName?, location?, tags?, adminUsername?, adminPassword?} -> 201 {loobricate, community, agent?}
+GET  /loobricates/:id                      -> one Loobricate (app id or community id)
+POST /loobricates/:id/join                 {agentId?, ownerId?, name?}  (idempotent)
+POST /loobricates/:id/resources            {agentId?|ownerId?+name?, kind, title, description?, category?, tags?, location?, availability?, lendingTerms?} -> 201
 GET  /communities
-POST /communities                         {name, description?, location?}  201
+POST /communities                         {name, description?, location?, loobricateId?}  201
 POST /communities/sync                    (imports Loobricates from the app store)
 GET  /communities/:id
 GET  /communities/:id/graph               -> nodes + edges + stats for visualisation
 GET  /                                    -> endpoint index
 ```
+
+All Loobricate bridging lives in `lib/loobrary/loobricates.ts`; the app
+store row (`usersandloobricates`) and graph community (`com_…`) are created
+together under `runWithBlobGraph`, and join/offer write both the app members
+and graph edges. `POST /api/loobricates` uses the same module. The app's
+Loobrary tab reads `GET /loobricates` to show connected Loobricates and
+filter/share into them.
 
 `GET /health` returns `{ok, db, nodes: {agents, communities, resources,
 intents, loans}, events, ledger: {ok, count, head}}`.
@@ -200,7 +212,9 @@ intents, loans}, events, ledger: {ok, count, head}}`.
 
 `mcp/loobrary-server.ts` exposes the same engine over stdio JSON-RPC
 (`npm run loobrary:mcp`, logs to stderr, shares `.env.local`) with tools
-`loob_register_community`, `loob_register_agent`, `loob_offer_resource`,
+`loob_register_community`, `loob_register_agent`, `loob_offer_resource`, plus the Loobricate bridge tools
+`loob_list_loobricates`, `loob_create_loobricate`, `loob_join_loobricate`,
+`loob_add_to_loobricate` (join if needed + offer resource in one call),
 `loob_list_resources`, `loob_express_need`, `loob_find_matches`, `loob_search`,
 `loob_request_loan`, `loob_transition_loan`, `loob_vouch`, `loob_list_loans`,
 `loob_agent_status`, `loob_agent_nudges`, `loob_agent_briefing`,

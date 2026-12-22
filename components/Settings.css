@@ -522,4 +522,33 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+  /* Settings dialog focus and close affordances */
+  .modal-content:focus {
+    outline: none;
+  }
+
+  .settings-close {
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+  }
+
+  .settings-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .settings-close:focus-visible,
+  .settings-nav-item:focus-visible,
+  .base-button:focus-visible {
+    outline: 2px solid #8ab4f8;
+    outline-offset: 2px;
+  }
+
+  .settings-section:focus {
+    outline: none;
+  }
   

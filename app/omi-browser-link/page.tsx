@@ -3,6 +3,8 @@
 import React, { Suspense } from 'react';
 import { OmiBrowserLink } from '../../components/OmiBrowserLink';
 import { use } from 'react';
+import { FEATURES } from '@/lib/featureFlags';
+import { notFound } from 'next/navigation';
 
 // Loading fallback component
 const Loading = () => (
@@ -12,6 +14,7 @@ const Loading = () => (
 );
 
 export default function OmiBrowserLinkPage({ searchParams }: { searchParams: { uid?: string } }) {
+  if (!FEATURES.omiIntegration) notFound();
   return (
     <Suspense fallback={<Loading />}>
       <OmiBrowserLink />

@@ -106,7 +106,7 @@ export function MemoryGraph({
         setGraphData(processedData);
       } catch (err) {
         console.error('Error fetching memory connections:', err);
-        setError(`Error connecting to the knowledge graph API. The Smithery Knowledge Graph service may be unavailable or experiencing issues. Please check your server configuration and ensure the \`SMITHERY_API_KEY\` is set correctly in the \`.env.local\` file on the server, and that the API endpoints are correctly configured.`);
+        setError('Could not load memory connections right now.');
       } finally {
         setIsLoading(false);
       }
@@ -141,10 +141,9 @@ export function MemoryGraph({
         <div className="bg-card p-4 rounded-md text-sm mb-4">
           <p className="font-semibold mb-2">Possible solutions:</p>
           <ul className="list-disc list-inside text-left">
-            <li>Ensure the Smithery API key is configured on the server</li>
-            <li>Check if the Smithery Knowledge Graph service is operational</li>
-            <li>Try refreshing the page or creating more memories</li>
-            <li>Verify you're using the correct API endpoints in your configuration</li>
+            <li>Try refreshing the page</li>
+            <li>Create more memories to build connections</li>
+            <li>Select the memory again from your memory bank</li>
           </ul>
         </div>
       </div>

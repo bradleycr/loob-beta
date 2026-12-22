@@ -1250,6 +1250,60 @@
   }
 }
 
+@media (max-height: 560px) {
+  /* Very short windows: the bonding ritual's art, lines and CTA must fit in one
+     viewport instead of hiding the primary action below a 520px min-height. */
+  .starter-bonding {
+    min-height: 0;
+    gap: 8px;
+    padding: 10px 16px 16px;
+    justify-content: flex-start;
+  }
+
+  .starter-bond-visual {
+    width: 118px;
+    height: 118px;
+  }
+
+  .starter-bond-creature {
+    width: 82px;
+    height: 82px;
+  }
+
+  .starter-bond-glow {
+    inset: 22px;
+  }
+
+  .starter-ring--mid {
+    inset: 14px;
+  }
+
+  .starter-ring--inner {
+    inset: 28px;
+  }
+
+  .starter-bond-lines {
+    min-height: 84px;
+    gap: 4px;
+  }
+
+  .starter-bond-line {
+    font-size: 17px;
+  }
+
+  .starter-bond-line.is-past {
+    font-size: 11px;
+  }
+
+  .starter-bond-note {
+    display: none;
+  }
+
+  .starter-bond-action {
+    min-height: 40px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .starter-panel,
   .starter-star,

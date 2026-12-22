@@ -32,7 +32,7 @@ const renderSettings = (state: Record<string, unknown> = {}) =>
   );
 
 const openGeneralSettings = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByText('General Settings'));
+  await user.click(screen.getByRole('tab', { name: /connections/i }));
 };
 
 describe('Settings', () => {
@@ -72,13 +72,13 @@ describe('Settings', () => {
     expect(await screen.findByText('Display name updated.')).toBeInTheDocument();
   });
 
-  it('shows Omi integration section on General Settings when user is not anonymous', async () => {
+  it('hides the not-yet-ready Omi integration section by default', async () => {
     const user = userEvent.setup();
     renderSettings();
     await openGeneralSettings(user);
 
-    expect(screen.getByText('Omi Integration')).toBeInTheDocument();
-    expect(screen.getByText('Link Omi Account')).toBeInTheDocument();
+    expect(screen.queryByText('Omi Integration')).not.toBeInTheDocument();
+    expect(screen.queryByText('Link Omi Account')).not.toBeInTheDocument();
   });
 
   it('shows Telegram integration section on General Settings when user is not anonymous', async () => {
@@ -88,16 +88,6 @@ describe('Settings', () => {
 
     expect(screen.getByText('Telegram Integration')).toBeInTheDocument();
     expect(screen.getByText('Link Telegram Account')).toBeInTheDocument();
-  });
-
-  it('opens Omi link modal when Link Omi Account button is clicked', async () => {
-    const user = userEvent.setup();
-    renderSettings();
-    await openGeneralSettings(user);
-
-    await user.click(screen.getByText('Link Omi Account'));
-
-    expect(await screen.findByTestId('omi-account-link')).toBeInTheDocument();
   });
 
   it('opens Telegram link modal when Link Telegram Account button is clicked', async () => {
@@ -122,12 +112,42 @@ describe('Settings', () => {
   });
 
   it('does not show integration sections when user is anonymous', async () => {
-    const user = userEvent.setup();
     renderSettings({ isAnonymous: true, userId: 'anonymous-user' });
-    await openGeneralSettings(user);
 
+    // Guests see only the Account sign-in prompt: no Connections tab at all.
+    expect(screen.queryByRole('tab', { name: /connections/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Omi Integration')).not.toBeInTheDocument();
     expect(screen.queryByText('Telegram Integration')).not.toBeInTheDocument();
+  });
+
+  it('switches tabs with arrow keys and toggles aria-selected', async () => {
+    const user = userEvent.setup();
+    renderSettings({ pseudonym: 'Test Explorer', email: 'explorer@example.com' });
+
+    const accountTab = screen.getByRole('tab', { name: /account/i });
+    accountTab.focus();
+    await user.keyboard('{ArrowDown}');
+
+    const connectionsTab = screen.getByRole('tab', { name: /connections/i });
+    expect(connectionsTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Telegram Integration')).toBeInTheDocument();
+  });
+
+  it('closes on Escape and on overlay click', async () => {
+    const onClose = jest.fn();
+    renderWithProviders(
+      <Settings isOpen={true} onClose={onClose} llm="meta-llama/Llama-3.3-70B-Instruct-Turbo-Free" />,
+      { userId: 'test-user-id', isAnonymous: false }
+    );
+
+    const user = userEvent.setup();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const dialog = screen.getByRole('dialog');
+    const overlay = dialog.parentElement as HTMLElement;
+    await user.click(overlay);
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('shows a Sign in prompt for anonymous users on the Account section', () => {

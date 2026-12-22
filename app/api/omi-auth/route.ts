@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       
       // Update user document
       const result = await usersCollection.updateOne(
-        { id: userId },
+        { $or: [{ _id: userId }, { id: userId }] },
         { $set: { omiUid } }
       );
 

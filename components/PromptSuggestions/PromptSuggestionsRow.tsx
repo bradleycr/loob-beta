@@ -30,15 +30,15 @@ const PromptSuggestionsRow: React.FC<PromptSuggestionsRowProps> = ({ onPromptCli
   const prompts = (activeId && companionPrompts[activeId]) || defaultPrompts;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="chat-starters-wrap">
       {/* Regular prompt suggestions - only show when no messages */}
       <AnimatePresence>
         {!hasMessages && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="flex flex-row flex-wrap items-center justify-center gap-3 py-6 px-2 opacity-90"
+            exit={{ opacity: 0, y: -12 }}
+            className="chat-starters-row"
           >
             {prompts.map((prompt, index) => (
               <PromptSuggestionButton

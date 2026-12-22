@@ -55,7 +55,7 @@ describe('Header', () => {
       expect(screen.getByLabelText('Add menu')).toBeInTheDocument();
       expect(screen.getByLabelText('NFC Reader')).toBeInTheDocument();
       expect(screen.getByLabelText('Profile')).toBeInTheDocument();
-      expect(screen.getByLabelText('Settings')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     });
   });
 

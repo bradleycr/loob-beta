@@ -347,3 +347,69 @@
     padding: 0.45rem 0.5rem;
   }
 }
+
+/* ============================================================
+   UX pass — contrast and touch targets inside the auth panel
+   ============================================================ */
+
+.authPanel .authPanelInput {
+  border-color: rgba(255, 255, 255, 0.18);
+  height: 46px;
+}
+.authPanel .authPanelInput:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.authPanelLabel {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.8);
+}
+.authPanel .authPanelShowBtn {
+  height: 34px;
+  min-width: 3.6rem;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.07);
+}
+.authPanel .authPanelShowBtn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+.authPanelDivider {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.72rem;
+}
+.authPanelDivider::before,
+.authPanelDivider::after {
+  background: rgba(255, 255, 255, 0.16);
+}
+.authPanelMagicBtn {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.03);
+}
+.authPanelMagicBtn:hover:not(:disabled) {
+  border-color: rgba(255, 147, 164, 0.7);
+  background: rgba(255, 147, 164, 0.1);
+}
+.authPanelHint {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.75rem;
+}
+.authPanelTab.isActive {
+  box-shadow: 0 4px 14px -4px rgba(255, 147, 164, 0.35);
+}
+
+/* UX pass round 2 — active tab distinct from the gradient submit button */
+.authPanelTab.isActive {
+  background: rgba(255, 147, 164, 0.22);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 147, 164, 0.5);
+}
+.authPanel .authPanelShowBtn {
+  height: 32px;
+  border-radius: 999px;
+  right: 0.4rem;
+}
+.authPanelDivider {
+  color: rgba(255, 255, 255, 0.68);
+}

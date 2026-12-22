@@ -1380,3 +1380,103 @@
     min-height: 0 !important;
   }
 }
+
+/* ============================================================
+   UX pass — sign-in dialog surface
+   ============================================================ */
+
+.add-entry-auth-scroll {
+  padding: 1.25rem 1rem 6rem;
+}
+.add-entry-auth-card {
+  max-width: 26.5rem;
+  padding: 1.5rem 1.4rem 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #1b1a23 0%, #17161d 100%);
+  box-shadow: 0 30px 70px -18px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.add-entry-auth-close {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.82rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.add-entry-auth-close:hover,
+.add-entry-auth-close:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.add-entry-auth-close:focus-visible {
+  outline: 2px solid rgba(255, 147, 164, 0.75);
+  outline-offset: 2px;
+}
+
+/* Left-aligned heading shares the form's axis; only the close button sits off-axis */
+.add-entry-auth-title {
+  margin: 0 2.2rem 0.35rem 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  text-align: left;
+}
+.add-entry-auth-sub {
+  margin: 0 0 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.62);
+  text-align: left;
+  max-width: 40ch;
+}
+.add-entry-auth-footer {
+  margin: 1.15rem 0 0;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.52);
+  text-align: center;
+}
+.add-entry-auth-backlink {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #ffb3c0;
+  text-decoration: none;
+  cursor: pointer;
+}
+.add-entry-auth-backlink:hover {
+  color: #ffd3db;
+  text-decoration: underline;
+}
+.add-entry-auth-backlink:focus-visible {
+  outline: 2px solid rgba(255, 147, 164, 0.75);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (max-width: 480px) {
+  .add-entry-auth-card {
+    padding: 1.25rem 1.05rem 1.05rem;
+    border-radius: 18px;
+  }
+  .add-entry-auth-title {
+    font-size: 1.2rem;
+  }
+}
+
+/* UX pass round 2 — calmer title block + Show toggle */
+.add-entry-auth-sub {
+  color: rgba(255, 255, 255, 0.7);
+}
+.add-entry-auth-backlink {
+  font-weight: 600;
+}

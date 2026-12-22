@@ -6,6 +6,7 @@ import { format, parseISO } from 'date-fns';
 import './MemoryBank.css';
 import { MemoryGraph } from './MemoryGraph';
 import { useKnowledgeGraph } from '../hooks/useKnowledgeGraph';
+import { FEATURES } from '@/lib/featureFlags';
 
 interface MemoryBankProps {
   onClose: () => void;
@@ -209,114 +210,13 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
       }
       
       if (validMemories.length === 0) {
-        console.log('MemoryBank: No memories found, adding demo placeholder memories');
-        
-        // Create demo placeholder memories
-        const placeholderMemories: MemoryEntry[] = [
-          {
-            id: 'placeholder-1',
-            content: "Just had a fantastic conversation with the Omi team! They showed me the latest memory features and how they're integrating with various apps. Excited to explore more of what Omi can do.",
-            createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // Yesterday
-            pseudonym: "Demo User",
-            analysis: {
-              mood: "excited",
-              topics: ["Omi", "technology", "integration"],
-              actionItems: ["Explore Omi features", "Try memory integration"],
-              sentiment: "positive"
-            },
-            metadata: {
-              source: "omi",
-              version: "1.0",
-              hasEmbedding: true,
-              formatVersion: "v2",
-              hasSpeakers: false
-            }
-          },
-          {
-            id: 'placeholder-2',
-            content: "Today's thoughts: Need to finish the Loob memory integration project by Friday. Also remember to buy groceries and call mom for her birthday.",
-            createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
-            pseudonym: "Demo User",
-            analysis: {
-              mood: "neutral",
-              topics: ["work", "personal", "tasks"],
-              actionItems: ["Finish memory integration", "Buy groceries", "Call mom"],
-              sentiment: "neutral"
-            },
-            metadata: {
-              source: "loob",
-              version: "1.0",
-              hasEmbedding: true
-            }
-          },
-          {
-            id: 'placeholder-3',
-            content: "You: Hey Omi, what's the weather like today?\n\nOmi: It's currently 72°F and sunny in your location. Perfect day for a walk!\n\nYou: Thanks, that sounds great. Any rain in the forecast?\n\nOmi: There's a 20% chance of light rain tomorrow evening, but today should remain clear.",
-            createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days ago
-            pseudonym: "Conversation",
-            analysis: {
-              mood: "curious",
-              topics: ["weather", "forecast", "outdoor activities"],
-              actionItems: [],
-              sentiment: "positive"
-            },
-            metadata: {
-              source: "omi",
-              version: "1.0",
-              hasEmbedding: true,
-              hasSpeakers: true,
-              formatVersion: "v2"
-            }
-          },
-          {
-            id: 'placeholder-4',
-            content: "Memory: Had a productive day. Met with the design team to discuss UI improvements for the dashboard. Outlined next steps for the memory archive feature. Need to follow up with Bradley about the new visualizations.",
-            createdAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(), // 4 days ago
-            pseudonym: "Demo User",
-            analysis: {
-              mood: "productive",
-              topics: ["work", "design", "meetings", "planning"],
-              actionItems: ["Follow up with design team", "Outline memory archive feature", "Contact Bradley"],
-              sentiment: "positive"
-            },
-            metadata: {
-              source: "loob",
-              version: "1.0",
-              hasEmbedding: true
-            }
-          },
-          {
-            id: 'placeholder-5',
-            content: "Brain snapshot: Read an interesting article about memory techniques today. The method of loci seems particularly useful for remembering structured information. Should try applying it to learning the new API endpoints. Also, don't forget to water plants tomorrow morning!",
-            createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
-            pseudonym: "Demo User",
-            analysis: {
-              mood: "thoughtful",
-              topics: ["learning", "memory techniques", "personal"],
-              actionItems: ["Try method of loci", "Learn API endpoints", "Water plants"],
-              sentiment: "positive"
-            },
-            metadata: {
-              source: "loob",
-              version: "1.0",
-              hasEmbedding: true
-            }
-          }
-        ];
-        
-        allMemories = placeholderMemories;
-        
-        // Use these placeholders instead of the empty data
-        setMemories(placeholderMemories);
+        setMemories([]);
         setLastFetchTime(Date.now());
-        console.log('MemoryBank: Added placeholder memories for demo');
-        
-        // Early return as we've set the memories
         setLoading(false);
         setIsRefreshing(false);
         return;
       }
-      
+
       // Sort memories by date, newest first
       validMemories.sort((a: MemoryEntry, b: MemoryEntry) => 
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -691,6 +591,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
               >
                 All
               </button>
+{FEATURES.omiIntegration && (
               <button
                 onClick={() => setMemoryTypeView('omi')}
                 className={`py-2 px-3 text-sm font-medium transition-all ${
@@ -703,6 +604,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
               >
                 Omi
               </button>
+              )}
               <button
                 onClick={() => setMemoryTypeView('other')}
                 className={`py-2 px-3 text-sm font-medium transition-all ${
@@ -726,7 +628,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
               <div className="mb-4 text-6xl opacity-25">🧠</div>
               <h3 className="text-xl mb-3">No memories found</h3>
               <p className="text-gray-400 mb-4 max-w-sm">
-                Create your first memory using the Create a Memory feature or connect your Omi device.
+                Create your first memory using the Create a Memory feature.
               </p>
               <div className="flex justify-center gap-4">
                 <button
@@ -738,12 +640,14 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose, setView }) => {
                 >
                   Create a Memory
                 </button>
+{FEATURES.omiIntegration && (
                 <button
                   onClick={toggleOmiInstructions}
                   className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white"
                 >
                   Connect Omi
                 </button>
+                )}
               </div>
             </div>
           </div>

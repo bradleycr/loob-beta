@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useGlobalState } from './GlobalStateContext';
 import Image from 'next/image';
+import { FEATURES } from '@/lib/featureFlags';
 
 interface UserProfileProps {
   onClose: () => void;
@@ -92,7 +93,7 @@ export const UserProfile: React.FC<UserProfileProps> = ({ onClose }) => {
             </p>
           </div>
 
-          {/* Integration Instructions Toggle */}
+{FEATURES.omiIntegration && (
           <div>
             <button 
               onClick={() => setShowOmiInstructions(!showOmiInstructions)}
@@ -130,6 +131,7 @@ export const UserProfile: React.FC<UserProfileProps> = ({ onClose }) => {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
     </div>

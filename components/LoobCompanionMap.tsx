@@ -991,7 +991,7 @@ export default function LoobCompanionMap() {
                     }
                     title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
                   >
-                    {unlocked ? "Walk" : inReach ? "Unlock" : "Find"}
+                    {unlocked ? "Walk" : inReach ? "Unlock" : "Show"}
                   </button>
                 </div>
               );

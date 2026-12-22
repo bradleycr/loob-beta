@@ -1,0 +1,461 @@
+/* Scan screen (NFC + QR). Scoped under .scan-screen so nothing leaks into the app shell. */
+
+.scan-screen {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+/* Auto margins centre the stack when it fits and degrade to a clean top-aligned
+   scroll when it does not (never clips the title on short viewports). */
+.scan-inner {
+  margin: auto 0;
+  width: 100%;
+  max-width: 30rem;
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scan-head {
+  text-align: center;
+  max-width: 24rem;
+}
+
+.scan-title {
+  margin: 0;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.scan-subtitle {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+/* Segmented NFC / QR switch */
+.scan-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-top: 1.25rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.scan-tab {
+  min-height: 40px;
+  min-width: 5.25rem;
+  padding: 0 1.1rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.62);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.scan-tab:hover {
+  color: #fff;
+}
+
+.scan-tab.is-active {
+  background: #ff93a4;
+  color: #1b141a;
+  box-shadow: 0 4px 14px rgba(255, 147, 164, 0.25);
+}
+
+.scan-tab:focus-visible,
+.scan-orb:focus-visible,
+.scan-btn:focus-visible,
+.scan-btn--ghost:focus-within {
+  outline: 2px solid #ff93a4;
+  outline-offset: 2px;
+}
+
+/* NFC orb */
+.scan-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 11rem;
+  height: 11rem;
+  margin-top: 1.5rem;
+  flex: 0 0 auto;
+}
+
+.scan-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 2px solid #ff93a4;
+  pointer-events: none;
+  animation: scan-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.scan-ring--1 {
+  inset: 0;
+  opacity: 0.35;
+  animation-duration: 1.6s;
+}
+
+.scan-ring--2 {
+  inset: 0.75rem;
+  opacity: 0.45;
+  animation-duration: 2s;
+  animation-delay: 0.2s;
+}
+
+.scan-ring--3 {
+  inset: 1.5rem;
+  opacity: 0.55;
+  animation-duration: 2.4s;
+  animation-delay: 0.4s;
+}
+
+@keyframes scan-ping {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+.scan-orb {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 7.5rem;
+  height: 7.5rem;
+  min-height: 0;
+  padding: 0;
+  border-radius: 9999px;
+  background: linear-gradient(140deg, #ffb0bc 0%, #ff93a4 48%, #e57c8c 100%);
+  color: #1b141a;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 30px rgba(255, 147, 164, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.scan-orb:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 16px 34px rgba(255, 147, 164, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.scan-orb:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.scan-orb:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.scan-orb svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  display: block;
+}
+
+.scan-orb-spinner {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 9999px;
+  border: 2px solid rgba(27, 20, 26, 0.25);
+  border-top-color: #1b141a;
+  animation: scan-spin 0.8s linear infinite;
+}
+
+@keyframes scan-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* QR camera frame + actions */
+.scan-qr {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+
+.scan-qr-frame {
+  position: relative;
+  /* Square, but never taller than 46% of the viewport or wider than the column. */
+  width: min(19rem, 100%, 46vh);
+  aspect-ratio: 1 / 1;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0b0b0b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scan-qr-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-qr-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+}
+
+.scan-qr-reticle {
+  position: absolute;
+  inset: 1.25rem;
+  border-radius: 1rem;
+  border: 2px solid rgba(255, 147, 164, 0.8);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.scan-qr-beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 2px;
+  width: 65%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 147, 164, 0.85);
+  animation: scan-pulse 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.scan-qr-placeholder {
+  text-align: center;
+  padding: 0 1.5rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.scan-qr-badge {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  border: 2px dashed rgba(255, 147, 164, 0.6);
+  color: #ff93a4;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.scan-qr-placeholder p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+.scan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.4rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.scan-btn--primary {
+  background: #ff93a4;
+  color: #1b141a;
+  border: 1px solid transparent;
+}
+
+.scan-btn--primary:hover {
+  background: #ffa7b5;
+}
+
+.scan-btn--ghost {
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.scan-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+/* Status line: reserved height so the layout never jumps when copy changes */
+.scan-status {
+  margin-top: 0.75rem;
+  min-height: 2.5rem;
+  width: 100%;
+  max-width: 22rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.scan-status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-status .is-active {
+  color: #ff93a4;
+  font-weight: 600;
+}
+
+.scan-status .is-payload {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.scan-status .is-error {
+  color: #ff8080;
+}
+
+.scan-result {
+  width: 100%;
+  max-width: 28rem;
+  margin-top: 1rem;
+}
+
+/* Short viewports (landscape phones, 756x413 QA target) */
+@media (max-height: 560px) {
+  .scan-screen {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .scan-title {
+    font-size: 1.25rem;
+  }
+
+  .scan-subtitle {
+    display: none;
+  }
+
+  .scan-tabs {
+    margin-top: 0.6rem;
+  }
+
+  .scan-tab {
+    min-height: 36px;
+  }
+
+  .scan-stage {
+    width: 8.25rem;
+    height: 8.25rem;
+    margin-top: 0.5rem;
+  }
+
+  .scan-orb {
+    width: 5.5rem;
+    height: 5.5rem;
+    font-size: 0.8125rem;
+    gap: 0.2rem;
+  }
+
+  .scan-orb svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .scan-qr {
+    margin-top: 0.6rem;
+  }
+
+  .scan-qr-frame {
+    width: min(17rem, 100%, 34vh);
+    border-radius: 1rem;
+  }
+
+  .scan-qr-placeholder {
+    padding: 0 0.5rem;
+    text-align: center;
+  }
+
+  .scan-qr-badge {
+    width: 2rem;
+    height: 2rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.75rem;
+    border-radius: 0.6rem;
+  }
+
+  .scan-qr-placeholder p {
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+
+  .scan-actions {
+    margin-top: 0.5rem;
+  }
+
+  .scan-btn {
+    min-height: 38px;
+  }
+
+  .scan-status {
+    margin-top: 0.35rem;
+    min-height: 1.1rem;
+  }
+}

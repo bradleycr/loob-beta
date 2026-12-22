@@ -12,6 +12,7 @@ import {
   FaCheck,
   FaHandshake,
   FaComments,
+  FaUsers,
 } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import Link from 'next/link';
@@ -210,7 +211,22 @@ function termsLine(res: ResourceLite): string | null {
 // Component
 // ---------------------------------------------------------------------------
 
-type Tab = 'browse' | 'loans' | 'mine';
+type Tab = 'browse' | 'loans' | 'mine' | 'loobricates';
+
+interface LoobricateLite {
+  id: string;
+  name: string;
+  description?: string;
+  address?: string;
+  members?: string[];
+  admins?: string[];
+  communityId?: string;
+  community?: { id: string; name: string } | null;
+}
+
+function loobricateCommunityId(l: LoobricateLite): string {
+  return l.community?.id || l.communityId || l.id;
+}
 
 export const LoobraryView: React.FC = () => {
   const gs = useGlobalState();
@@ -243,6 +259,8 @@ export const LoobraryView: React.FC = () => {
   }, [userId]);
 
   const [resources, setResources] = useState<ResourceLite[]>([]);
+  const [loobricates, setLoobricates] = useState<LoobricateLite[]>([]);
+  const [communityFilter, setCommunityFilter] = useState<string>('all');
   const [agents, setAgents] = useState<Record<string, AgentLite>>({});
   const [myAgent, setMyAgent] = useState<AgentLite | null>(null);
   const [trust, setTrust] = useState<TrustLite | null>(null);
@@ -266,6 +284,14 @@ export const LoobraryView: React.FC = () => {
   const [formFree, setFormFree] = useState(true);
   const [formAvailability, setFormAvailability] = useState<'available' | 'on_request'>('available');
   const [formLocation, setFormLocation] = useState('');
+  const [formCommunityId, setFormCommunityId] = useState('');
+
+  // Inline "new Loobricate" form on the Loobricates tab.
+  const [showNewLoobricate, setShowNewLoobricate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newLocation, setNewLocation] = useState('');
+  const [newBusy, setNewBusy] = useState(false);
 
   const [pendingAsk, setPendingAsk] = useState<ResourceLite | null>(null);
   const [chatOpen, setChatOpen] = useState<NegotiationLite | null>(null);
@@ -273,11 +299,13 @@ export const LoobraryView: React.FC = () => {
   const refresh = useCallback(
     async (agent: AgentLite | null) => {
       try {
-        const [{ resources: res }, { agents: ag }] = await Promise.all([
+        const [{ resources: res }, { agents: ag }, loob] = await Promise.all([
           api<{ resources: ResourceLite[] }>('/resources?limit=200'),
           api<{ agents: AgentLite[] }>('/agents'),
+          api<{ loobricates: LoobricateLite[] }>('/loobricates').catch(() => ({ loobricates: [] })),
         ]);
         setResources(res || []);
+        setLoobricates(loob?.loobricates || []);
         const map: Record<string, AgentLite> = {};
         for (const a of ag || []) map[a.id] = a;
         setAgents(map);
@@ -366,6 +394,7 @@ export const LoobraryView: React.FC = () => {
     const q = query.trim().toLowerCase();
     return resources.filter((r) => {
       if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
+      if (communityFilter !== 'all' && r.communityId !== communityFilter) return false;
       if (tab === 'mine' && myAgent && r.ownerAgentId !== myAgent.id) return false;
       if (q) {
         const hay = `${r.title} ${r.description} ${(r.tags || []).join(' ')} ${r.owner?.name || ''}`.toLowerCase();
@@ -373,7 +402,7 @@ export const LoobraryView: React.FC = () => {
       }
       return true;
     });
-  }, [resources, kindFilter, query, tab, myAgent]);
+  }, [resources, kindFilter, query, tab, myAgent, communityFilter]);
 
   const myCount = useMemo(
     () => (myAgent ? resources.filter((r) => r.ownerAgentId === myAgent.id).length : 0),
@@ -390,10 +419,105 @@ export const LoobraryView: React.FC = () => {
   );
 
   const agentName = (id: string) => agents[id]?.name || 'someone';
+  const isMemberOf = (l: LoobricateLite) =>
+    !!ownerId &&
+    ((l.members || []).includes(ownerId) || (l.admins || []).includes(ownerId));
 
   // -------------------------------------------------------------------------
   // Actions
   // -------------------------------------------------------------------------
+
+  const createNewLoobricate = async () => {
+    if (!newName.trim()) {
+      setError('Give your Loobricate a name first.');
+      return;
+    }
+    try {
+      setNewBusy(true);
+      setError(null);
+      const res = await fetch('/api/loobricates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newName.trim(),
+          description: newDesc.trim(),
+          location: newLocation.trim(),
+          ownerId: ownerId || undefined,
+          creatorPseudonym: pseudonym,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+      const created: LoobricateLite = {
+        id: data._id || data.id,
+        name: data.name,
+        description: data.description,
+        address: data.address,
+        members: data.members || [],
+        admins: data.admins || [],
+        communityId: data.communityId,
+        community: data.community || null,
+      };
+      setLoobricates((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
+      try {
+        const current = (gs.connectedLoobricates || []).map((c: any) =>
+          typeof c === 'string' ? { id: c } : c
+        ).filter((c: any) => c.id !== created.id);
+        gs.setConnectedLoobricates?.([
+          ...current,
+          { ...created, role: 'admin', isLoobricate: true, dataType: 'loobricate' },
+        ] as any);
+      } catch {
+        /* global state is a convenience mirror; the server row is authoritative */
+      }
+      setNewName('');
+      setNewDesc('');
+      setNewLocation('');
+      setShowNewLoobricate(false);
+      setFlash(`Created “${created.name}”.`);
+      await refresh(myAgent);
+    } catch (e: any) {
+      setError(e?.message || 'Could not create that Loobricate');
+    } finally {
+      setNewBusy(false);
+    }
+  };
+
+  const joinExistingLoobricate = async (l: LoobricateLite) => {
+    if (!myAgent) {
+      setError('Your Loobrary agent is still starting. Try again in a moment.');
+      return;
+    }
+    const cid = loobricateCommunityId(l);
+    try {
+      setBusy(`join-${l.id}`);
+      setError(null);
+      const joined = await api<any>(`/loobricates/${encodeURIComponent(cid)}/join`, {
+        method: 'POST',
+        body: JSON.stringify({ agentId: myAgent.id, ownerId: ownerId || undefined, name: pseudonym }),
+      });
+      if (joined?.loobricate) {
+        setLoobricates((prev) =>
+          prev.map((x) =>
+            x.id === l.id
+              ? {
+                  ...x,
+                  ...joined.loobricate,
+                  communityId: joined.community?.id || x.communityId,
+                  community: joined.community || x.community,
+                }
+              : x
+          )
+        );
+      }
+      setFlash(`Joined “${l.name}”.`);
+      await refresh(myAgent);
+    } catch (e: any) {
+      setError(e?.message || 'Could not join that Loobricate');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const submitShare = async () => {
     if (!myAgent) return;
@@ -408,10 +532,24 @@ export const LoobraryView: React.FC = () => {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean);
+      const targetCommunity =
+        formCommunityId || (communityFilter !== 'all' ? communityFilter : '');
+      if (targetCommunity) {
+        // Make sure this agent belongs to the chosen Loobricate before offering there.
+        try {
+          await api(`/loobricates/${encodeURIComponent(targetCommunity)}/join`, {
+            method: 'POST',
+            body: JSON.stringify({ agentId: myAgent.id }),
+          });
+        } catch {
+          /* the offer below still reports a clear error if the community is unknown */
+        }
+      }
       await api('/resources', {
         method: 'POST',
         body: JSON.stringify({
           agentId: myAgent.id,
+          communityId: targetCommunity || undefined,
           kind: formKind,
           title: formTitle.trim(),
           description: formDesc.trim(),
@@ -433,8 +571,10 @@ export const LoobraryView: React.FC = () => {
       setFormFree(true);
       setFormKind('item');
       setFormAvailability('available');
+      setFormCommunityId('');
       setFlash('Shared. It is on the shelf now.');
       await refresh(myAgent);
+      if (targetCommunity) setCommunityFilter(targetCommunity);
       setTab('browse');
     } catch (e: any) {
       setError(e?.message || 'Could not share that resource');
@@ -644,7 +784,11 @@ export const LoobraryView: React.FC = () => {
           </div>
           <span className={`loobrary-chip kind-chip-${r.kind}`}>{Meta.label}</span>
         </div>
-        {r.description ? <p className="loobrary-card-desc">{r.description}</p> : null}
+        {r.description ? (
+          <p className="loobrary-card-desc">{r.description}</p>
+        ) : (
+          <p className="loobrary-card-desc is-empty">No description yet — ask {mine ? 'yourself' : 'the owner'} to add one.</p>
+        )}
         {r.tags && r.tags.length > 0 ? (
           <div className="loobrary-tags">
             {r.tags.slice(0, 5).map((t) => (
@@ -670,7 +814,11 @@ export const LoobraryView: React.FC = () => {
               disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
               onClick={() => startAsk(r)}
             >
-              {pendingAsk?.id === r.id || busy === 'ask' ? 'Starting chat…' : 'Ask to borrow'}
+              {pendingAsk?.id === r.id || busy === 'ask'
+                ? 'Starting chat…'
+                : r.kind === 'service' || r.kind === 'skill'
+                  ? 'Request'
+                  : 'Ask to borrow'}
             </button>
           )}
         </div>
@@ -760,7 +908,7 @@ export const LoobraryView: React.FC = () => {
             >
               <FaPlus aria-hidden /> Share a resource
             </button>
-            <Link href="/unlocks" className="loobrary-btn" title="Mint and manage QR / NFC unlock tags">
+            <Link href="/unlocks" className="loobrary-btn loobrary-btn-secondary" title="Mint and manage QR / NFC unlock tags">
               Unlock tags
             </Link>
           </div>
@@ -777,7 +925,7 @@ export const LoobraryView: React.FC = () => {
                   <>
                     Level {trust.level.level} · {trust.level.title} · {trust.xp} XP
                     {trust.level.xpToNext != null && trust.level.nextTitle
-                      ? ` · ${trust.level.xpToNext} to ${trust.level.nextTitle}`
+                      ? ` · ${trust.level.xpToNext} XP to ${trust.level.nextTitle}`
                       : ''}
                   </>
                 ) : (
@@ -786,7 +934,14 @@ export const LoobraryView: React.FC = () => {
               </span>
             </div>
             {trust ? (
-              <div className="loobrary-xpbar" aria-label="Level progress">
+              <div
+                className="loobrary-xpbar"
+                role="progressbar"
+                aria-label="Level progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(Math.min(1, Math.max(0, trust.level.progress)) * 100)}
+              >
                 <span
                   className="loobrary-xpfill"
                   style={{ width: `${Math.round(Math.min(1, Math.max(0, trust.level.progress)) * 100)}%` }}
@@ -819,6 +974,13 @@ export const LoobraryView: React.FC = () => {
           >
             My shelf <span className="loobrary-tab-count">{myCount}</span>
           </button>
+          <button
+            type="button"
+            className={`loobrary-tab ${tab === 'loobricates' ? 'active' : ''}`}
+            onClick={() => setTab('loobricates')}
+          >
+            Loobricates <span className="loobrary-tab-count">{loobricates.length}</span>
+          </button>
         </div>
 
         {/* Flash / error */}
@@ -849,6 +1011,16 @@ export const LoobraryView: React.FC = () => {
                   placeholder="Search resources, tags, people…"
                   aria-label="Search resources"
                 />
+                {query ? (
+                  <button
+                    type="button"
+                    className="loobrary-search-clear"
+                    aria-label="Clear search"
+                    onClick={() => setQuery('')}
+                  >
+                    <FaTimes aria-hidden />
+                  </button>
+                ) : null}
               </div>
               <div className="loobrary-kindchips">
                 <button
@@ -869,32 +1041,238 @@ export const LoobraryView: React.FC = () => {
                   </button>
                 ))}
               </div>
+              {loobricates.length > 0 ? (
+                <div className="loobrary-kindchips loobrary-communitychips" aria-label="Filter by Loobricate">
+                  <button
+                    type="button"
+                    className={`loobrary-chip-btn ${communityFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setCommunityFilter('all')}
+                  >
+                    All Loobricates
+                  </button>
+                  {loobricates.map((l) => {
+                    const cid = loobricateCommunityId(l);
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        className={`loobrary-chip-btn ${communityFilter === cid ? 'active' : ''}`}
+                        onClick={() => setCommunityFilter(cid)}
+                      >
+                        {l.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
 
             {loading ? (
               <div className="loobrary-empty">Loading the shelf…</div>
             ) : filtered.length === 0 ? (
               <div className="loobrary-empty">
-                {tab === 'mine'
-                  ? myCount === 0
-                    ? 'Your shelf is empty. Share something you have — a tool, a room, a skill, a hand.'
-                    : 'Nothing on your shelf matches that filter.'
-                  : resources.length === 0
-                  ? 'The shelf is empty. Be the first to share something.'
-                  : 'Nothing matches that search.'}
-                <button
-                  type="button"
-                  className="loobrary-btn loobrary-btn-primary loobrary-empty-cta"
-                  onClick={() => setShowShare(true)}
-                  disabled={!myAgent}
-                >
-                  <FaPlus aria-hidden /> Share a resource
-                </button>
+                <span>
+                  {tab === 'mine'
+                    ? myCount === 0
+                      ? 'Your shelf is empty. Share something you have — a tool, a room, a skill, a hand.'
+                      : 'Nothing on your shelf matches that filter.'
+                    : resources.length === 0
+                    ? 'The shelf is empty. Be the first to share something.'
+                    : 'Nothing matches that search.'}
+                </span>
+                <div className="loobrary-empty-actions">
+                  {resources.length > 0 && (query || kindFilter !== 'all' || communityFilter !== 'all') ? (
+                    <button
+                      type="button"
+                      className="loobrary-btn loobrary-btn-secondary"
+                      onClick={() => {
+                        setQuery('');
+                        setKindFilter('all');
+                        setCommunityFilter('all');
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="loobrary-btn loobrary-btn-primary"
+                    onClick={() => setShowShare(true)}
+                    disabled={!myAgent}
+                  >
+                    <FaPlus aria-hidden /> Share a resource
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="loobrary-grid">{filtered.map(renderCard)}</div>
             )}
           </>
+        ) : null}
+
+        {/* Loobricates */}
+        {tab === 'loobricates' ? (
+          <div className="loobrary-communities">
+            <div className="loobrary-community-toolbar">
+              <div className="loobrary-community-toolbar-text">
+                <strong>Loobricates</strong>
+                <span>Each one is its own shelf. Join one to borrow and share there.</span>
+              </div>
+              <button
+                type="button"
+                className="loobrary-btn loobrary-btn-primary"
+                onClick={() => {
+                  setError(null);
+                  setShowNewLoobricate((v) => !v);
+                }}
+              >
+                <FaPlus aria-hidden /> {showNewLoobricate ? 'Close form' : 'New Loobricate'}
+              </button>
+            </div>
+
+            {showNewLoobricate ? (
+              <form
+                className="loobrary-community-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createNewLoobricate();
+                }}
+              >
+                <label className="loobrary-field">
+                  <span>Name</span>
+                  <input
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="e.g. Kottbusser Tool Circle"
+                    maxLength={80}
+                    autoFocus
+                  />
+                </label>
+                <label className="loobrary-field">
+                  <span>Description</span>
+                  <input
+                    value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    placeholder="What is this Loobricate for?"
+                    maxLength={240}
+                  />
+                </label>
+                <label className="loobrary-field">
+                  <span>Location</span>
+                  <input
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    placeholder="Neighbourhood or city"
+                    maxLength={120}
+                  />
+                </label>
+                <div className="loobrary-community-form-actions">
+                  <button
+                    type="submit"
+                    className="loobrary-btn loobrary-btn-primary"
+                    disabled={newBusy || !newName.trim()}
+                  >
+                    {newBusy ? 'Creating…' : 'Create Loobricate'}
+                  </button>
+                  <button
+                    type="button"
+                    className="loobrary-btn loobrary-btn-ghost"
+                    onClick={() => setShowNewLoobricate(false)}
+                    disabled={newBusy}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {loading ? (
+              <div className="loobrary-empty">Loading Loobricates…</div>
+            ) : loobricates.length === 0 ? (
+              <div className="loobrary-empty">
+                <span>No Loobricates yet. Create one and it will show up here as its own shelf.</span>
+                <div className="loobrary-empty-actions">
+                  <button
+                    type="button"
+                    className="loobrary-btn loobrary-btn-primary"
+                    onClick={() => setShowNewLoobricate(true)}
+                  >
+                    <FaPlus aria-hidden /> New Loobricate
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="loobrary-community-grid">
+                {[...loobricates]
+                  .sort((a, b) => Number(isMemberOf(b)) - Number(isMemberOf(a)))
+                  .map((l) => {
+                  const cid = loobricateCommunityId(l);
+                  const count = resources.filter((r) => r.communityId === cid).length;
+                  const memberCount = (l.members || []).length || (l.admins || []).length;
+                  const member = isMemberOf(l);
+                  const joining = busy === `join-${l.id}`;
+                  return (
+                    <article key={l.id} className="loobrary-community-card">
+                      <div className="loobrary-community-head">
+                        <span className="loobrary-community-icon" aria-hidden>
+                          <FaUsers />
+                        </span>
+                        <div>
+                          <h3 className="loobrary-community-name">
+                            {l.name}
+                            {member ? (
+                              <span className="loobrary-community-badge">Joined</span>
+                            ) : null}
+                          </h3>
+                          {l.address ? <p className="loobrary-community-sub">{l.address}</p> : null}
+                        </div>
+                      </div>
+                      {l.description ? (
+                        <p className="loobrary-community-desc">{l.description}</p>
+                      ) : null}
+                      <p className="loobrary-community-meta">
+                        {memberCount} {memberCount === 1 ? 'member' : 'members'} · {count}{' '}
+                        {count === 1 ? 'resource' : 'resources'}
+                      </p>
+                      <div className="loobrary-community-actions">
+                        {!member ? (
+                          <button
+                            type="button"
+                            className="loobrary-btn loobrary-btn-secondary"
+                            onClick={() => joinExistingLoobricate(l)}
+                            disabled={!myAgent || joining}
+                          >
+                            {joining ? 'Joining…' : 'Join'}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="loobrary-btn loobrary-btn-primary"
+                          onClick={() => {
+                            setCommunityFilter(cid);
+                            setTab('browse');
+                          }}
+                        >
+                          View shelf
+                        </button>
+                        <button
+                          type="button"
+                          className="loobrary-btn loobrary-btn-ghost"
+                          onClick={() => {
+                            setFormCommunityId(cid);
+                            setShowShare(true);
+                          }}
+                          disabled={!myAgent}
+                        >
+                          <FaPlus aria-hidden /> Share here
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : null}
 
         {/* Loans */}
@@ -946,6 +1324,22 @@ export const LoobraryView: React.FC = () => {
             <p className="loobrary-modal-sub">
               Put it on the community shelf. Your Loob agent will lend it under your name and earn trust when the loan completes.
             </p>
+            {loobricates.length > 0 ? (
+              <label className="loobrary-field">
+                <span>Loobricate</span>
+                <select
+                  value={formCommunityId || (communityFilter !== 'all' ? communityFilter : '')}
+                  onChange={(e) => setFormCommunityId(e.target.value)}
+                >
+                  <option value="">My main shelf</option>
+                  {loobricates.map((l) => (
+                    <option key={l.id} value={loobricateCommunityId(l)}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <div className="loobrary-kindseg">
               {KIND_ORDER.map((k) => {
                 const Meta = KIND_META[k];

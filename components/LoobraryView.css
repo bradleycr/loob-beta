@@ -1143,3 +1143,458 @@
     justify-content: flex-end;
   }
 }
+
+/* Loobricates tab + community filter */
+.loobrary-communitychips {
+  margin-top: 8px;
+}
+.loobrary-community-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.loobrary-community-card {
+  border: 1px solid var(--loob-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--loob-card, rgba(255, 255, 255, 0.03));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.loobrary-community-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.loobrary-community-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  flex: 0 0 auto;
+}
+.loobrary-community-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.loobrary-community-sub,
+.loobrary-community-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.loobrary-community-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  opacity: 0.85;
+  line-height: 1.4;
+}
+.loobrary-community-actions {
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.loobrary-community-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.loobrary-community-toolbar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.loobrary-community-toolbar-text strong {
+  font-size: 0.98rem;
+}
+.loobrary-community-toolbar-text span {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.loobrary-community-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--loob-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  background: var(--loob-card, rgba(255, 255, 255, 0.03));
+}
+.loobrary-community-form-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.loobrary-community-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  background: rgba(120, 220, 160, 0.18);
+  color: rgba(150, 235, 180, 0.95);
+  border: 1px solid rgba(120, 220, 160, 0.3);
+}
+.loobrary-field select {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--loob-border, rgba(255, 255, 255, 0.15));
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+}
+
+/* ============================================================
+   UX pass — Loobrary layout polish
+   ============================================================ */
+
+.loobrary-inner {
+  gap: 0.95rem;
+}
+
+/* Hero: centre the action cluster on the title block, calmer subtitle */
+.loobrary-hero {
+  align-items: center;
+}
+.loobrary-subtitle {
+  max-width: 62ch;
+  margin: 0.3rem 0 0;
+  line-height: 1.5;
+}
+.loobrary-hero-actions {
+  gap: 0.5rem;
+}
+
+/* Secondary button: quiet surface so it reads as a button, not a text link */
+.loobrary-btn-secondary {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.loobrary-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Identity strip */
+.loobrary-idstrip {
+  padding: 0.6rem 0.9rem;
+  gap: 0.8rem;
+}
+.loobrary-avatar {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.92rem;
+}
+.loobrary-xpbar {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.loobrary-xpfill {
+  min-width: 6px;
+}
+
+/* Primary tabs: underline tabs so they read differently from filter chips */
+.loobrary-tabs {
+  gap: 1.35rem;
+  row-gap: 0.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  margin-top: 0.1rem;
+}
+.loobrary-tab {
+  position: relative;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.45rem 0 0.7rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.58);
+}
+.loobrary-tab:hover {
+  background: transparent;
+  color: #ffffff;
+}
+.loobrary-tab.active {
+  background: transparent;
+  border-color: transparent;
+  color: #ffffff;
+}
+.loobrary-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffb88c, #ff93a4);
+}
+.loobrary-tab:focus-visible {
+  outline: 2px solid rgba(255, 147, 164, 0.7);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.loobrary-tab.active .loobrary-tab-count {
+  background: rgba(255, 147, 164, 0.22);
+  color: #ffd9df;
+}
+
+/* Filters: search + chips on one comfortable baseline */
+.loobrary-search input {
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 2.4rem;
+}
+.loobrary-search-clear {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.loobrary-search-clear:hover {
+  background: rgba(255, 147, 164, 0.3);
+  color: #ffffff;
+}
+.loobrary-chip-btn {
+  min-height: 34px;
+  padding: 0.32rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+/* Cards: pin tags + footer to the bottom so rows of cards line up */
+.loobrary-tags {
+  margin-top: auto;
+}
+.loobrary-tags + .loobrary-card-foot {
+  margin-top: 0;
+}
+.loobrary-tag {
+  white-space: nowrap;
+}
+
+/* Empty state */
+.loobrary-empty {
+  gap: 0.75rem;
+  padding: 2rem 1.2rem;
+}
+.loobrary-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Give the shelf runway above the footer */
+.loobrary-container {
+  padding-bottom: 6.5rem;
+}
+
+/* UX pass round 2 — filter row rhythm + missing-description copy */
+.loobrary-search input {
+  height: 38px;
+  font-size: 0.85rem;
+}
+.loobrary-chip-btn {
+  min-height: 36px;
+  padding: 0.36rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+}
+.loobrary-search-clear {
+  width: 26px;
+  height: 26px;
+}
+.loobrary-card-desc.is-empty {
+  color: rgba(255, 255, 255, 0.42);
+  font-style: italic;
+}
+
+/* UX pass round 3 — single page primary, readable metadata, consistent controls */
+.loobrary-card .loobrary-btn-primary {
+  background: rgba(255, 147, 164, 0.14);
+  background-image: none;
+  color: #ffd9df;
+  border: 1px solid rgba(255, 147, 164, 0.45);
+  box-shadow: none;
+  font-weight: 600;
+}
+.loobrary-card .loobrary-btn-primary:hover:not(:disabled) {
+  background: rgba(255, 147, 164, 0.24);
+  border-color: rgba(255, 147, 164, 0.65);
+  color: #ffffff;
+}
+.loobrary-card .loobrary-btn-primary:disabled {
+  opacity: 0.55;
+}
+.loobrary-card-owner {
+  color: rgba(255, 255, 255, 0.66);
+}
+.loobrary-tag {
+  color: rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.06);
+}
+.loobrary-terms {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.66);
+}
+.loobrary-card-desc.is-empty {
+  color: rgba(255, 255, 255, 0.52);
+}
+.loobrary-search input {
+  height: 38px;
+}
+.loobrary-chip-btn {
+  min-height: 38px;
+}
+.loobrary-card-foot {
+  padding-top: 0.55rem;
+}
+
+/* UX pass round 4 — align filters, fix term/status flow, neutral card actions */
+.loobrary-filters {
+  align-items: center;
+}
+.loobrary-filters .loobrary-search input {
+  height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 38px;
+}
+.loobrary-kindchips {
+  align-items: center;
+}
+.loobrary-terms {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+}
+.loobrary-card .loobrary-btn-primary {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+.loobrary-card .loobrary-btn-primary:hover:not(:disabled) {
+  background: rgba(255, 147, 164, 0.2);
+  border-color: rgba(255, 147, 164, 0.55);
+}
+
+/* UX pass round 5 — single-row scrolling tabs and chips, untruncated level line */
+.loobrary-tabs,
+.loobrary-kindchips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.loobrary-tabs::-webkit-scrollbar,
+.loobrary-kindchips::-webkit-scrollbar {
+  display: none;
+}
+.loobrary-tab {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.loobrary-kindchips .loobrary-chip-btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+@media (max-width: 640px) {
+  .loobrary-idstrip {
+    flex-wrap: wrap;
+    row-gap: 0.55rem;
+  }
+  .loobrary-idtext {
+    min-width: 0;
+    flex: 1 1 60%;
+  }
+  .loobrary-idlevel {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
+    font-size: 0.78rem;
+  }
+  .loobrary-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 0.15rem;
+  }
+  .loobrary-search {
+    flex: 1 0 58%;
+  }
+}
+
+/* UX pass round 6 — mobile: stacked search, compact tabs that fit */
+@media (max-width: 640px) {
+  .loobrary-filters {
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    gap: 0.5rem;
+  }
+  .loobrary-search {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .loobrary-tabs {
+    gap: 0.8rem;
+    overflow-x: visible;
+    flex-wrap: nowrap;
+  }
+  .loobrary-tab {
+    font-size: 0.82rem;
+    padding: 0.45rem 0 0.6rem;
+    gap: 0.3rem;
+  }
+  .loobrary-tab-count {
+    font-size: 0.7rem;
+    padding: 0 0.32rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .loobrary-tabs {
+    gap: 0.62rem;
+  }
+  .loobrary-kindchips {
+    gap: 0.3rem;
+  }
+  .loobrary-kindchips .loobrary-chip-btn {
+    padding: 0.36rem 0.66rem;
+    font-size: 0.78rem;
+  }
+}

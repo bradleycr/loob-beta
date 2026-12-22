@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { astraDb } from '@/lib/astradb';
+import { getOmiApiKey, omiUserUrl, omiAuthHeaders, readOmiErrorDetails } from '@/lib/omi';
 
 /**
  * Creates a memory in the Omi app
@@ -38,20 +39,14 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Get Omi API key from environment with detailed logging
-    const envApiKey = process.env.OMI_API_KEY;
-    console.log(`Environment OMI_API_KEY value exists: ${!!envApiKey}`);
-    
-    // Fallback to the known API key from .env.local
-    const omiApiKey = envApiKey || "sk_d19f8636e625905e44dd723ca1de5573"; // Value from .env.local
-    
-    // Get app ID from environment or use the value provided by user
-    const appId = "01JQCQ7JKCCQN27WXR2SHVCQQR"; // Correct app ID
-    
-    // Log auth details (safely)
-    console.log(`Using Omi API key: ${omiApiKey.substring(0, 5)}...${omiApiKey.substring(omiApiKey.length - 4)}`);
-    console.log(`Using Omi App ID: ${appId}`);
-    console.log(`User Omi UID: ${user.omiUid}`);
+    const omiApiKey = getOmiApiKey();
+    if (!omiApiKey) {
+      console.error('OMI_API_KEY is not configured');
+      return NextResponse.json(
+        { success: false, error: 'Omi integration is not configured on the server' },
+        { status: 500 },
+      );
+    }
 
     // Create payload for Omi API based on documentation requirements
     const payload = {
@@ -71,50 +66,28 @@ export async function POST(request: NextRequest) {
       text_source_spec: "loob_memory"
     };
     
-    // Send to Omi API
-    console.log('Sending memory to Omi API:', JSON.stringify(payload));
-    
-    // Format matches the example from provided Flask sample code
-    const apiUrl = `https://api.omi.me/v2/integrations/${appId}/user/memories?uid=${user.omiUid}`;
-    console.log(`Using API URL: ${apiUrl}`);
-    
+    const apiUrl = omiUserUrl('memories', user.omiUid);
     const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${omiApiKey}`
-        },
-        body: JSON.stringify(payload)
-      }
-    );
+      method: 'POST',
+      headers: omiAuthHeaders(omiApiKey),
+      body: JSON.stringify(payload),
+    });
 
-    // Check the response
     if (!response.ok) {
-      let errorDetails;
-      try {
-        errorDetails = await response.json();
-      } catch (e) {
-        errorDetails = await response.text();
-      }
-      
-      console.error(`Failed to create memory in Omi: ${response.status} ${response.statusText}`);
-      console.error(`Response body:`, errorDetails);
-      
-      // Additional debug info for 403 errors
-      if (response.status === 403) {
-        console.error('403 Forbidden error details:');
-        console.error('1. Check if API key is valid and not expired');
-        console.error('2. Verify app_id is correctly registered with Omi');
-        console.error('3. Confirm app has create_memories capability');
-        console.error('4. Ensure user has authorized this app in their Omi account');
-        console.error(`5. API URL used: ${apiUrl}`);
-      }
-      
-      return NextResponse.json({ 
-        success: false, 
-        error: `Failed to create memory in Omi: ${response.status} ${response.statusText}`,
-        details: errorDetails
-      }, { status: 500 });
+      const errorDetails = await readOmiErrorDetails(response);
+      console.error(`Failed to create memory in Omi: ${response.status} ${response.statusText}`, errorDetails);
+
+      const statusMessage =
+        response.status === 403
+          ? 'Omi rejected the request (403). Make sure your Omi account has authorised Loob.'
+          : response.status === 404
+            ? 'Omi could not find this integration or user.'
+            : `Failed to create memory in Omi: ${response.status} ${response.statusText}`;
+
+      return NextResponse.json(
+        { success: false, error: statusMessage, details: errorDetails },
+        { status: 502 },
+      );
     }
 
     // Get the successful response data

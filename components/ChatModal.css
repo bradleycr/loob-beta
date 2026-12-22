@@ -1205,3 +1205,329 @@ body.in-chat-view {
     font-size: 16px !important; /* Prevents iOS zoom */
   }
 }
+
+/* ============ UX pass: chat thread, starters, composer ============ */
+
+.chat-thread {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.25rem 0.5rem 0.75rem;
+  box-sizing: border-box;
+}
+
+/* Only centre the starter stack vertically while the thread is empty,
+   so long conversations keep anchoring to the bottom as before. */
+.chat-thread.is-empty {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+/* Companion chip in the chat header */
+.chat-companion-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.85rem 0.4rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.chat-companion-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 147, 164, 0.45);
+}
+
+.chat-companion-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #ffb4c6;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.chat-companion-btn:hover .chat-companion-change {
+  color: #ffffff;
+}
+
+/* Starter prompts under the intro message */
+.chat-starters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+  padding: 0 0.25rem;
+}
+
+.chat-starters-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.chat-starters-wrap {
+  width: 100%;
+}
+
+.chat-starters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Composer bar */
+.chat-composer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+}
+
+.chatbot-input {
+  height: 46px;
+  padding: 0 1rem;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.chatbot-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.chatbot-input:focus {
+  outline: none;
+  border-color: rgba(255, 147, 164, 0.55);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.chat-composer .send-button {
+  height: 46px;
+  min-width: 88px;
+  padding: 0 1.15rem;
+  border-radius: 1.25rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .chat-composer {
+    gap: 0.4rem;
+  }
+
+  .chat-composer .chatbot-input {
+    height: 44px;
+    padding: 0 0.9rem;
+  }
+
+  .chat-composer .send-button {
+    height: 44px;
+    min-width: 76px;
+    padding: 0 0.95rem;
+  }
+
+  .chat-starters-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 0.25rem;
+    max-width: 100%;
+  }
+
+  .chat-starters-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chat-starters-row .prompt-suggestion-btn {
+    flex: 0 0 auto;
+  }
+}
+
+.chatbot-section .native-scroll-container {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Disabled send looks inert rather than a ready primary action */
+.chat-composer .send-button:disabled {
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.4);
+  box-shadow: none;
+  opacity: 1;
+}
+
+@media (min-width: 768px) {
+  .chat-starters-row {
+    gap: 0.45rem;
+  }
+
+  .chat-starters-row .prompt-suggestion-btn {
+    font-size: 0.82rem;
+    padding: 0.45rem 0.9rem;
+  }
+}
+
+.chat-starters-label {
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.14em;
+}
+
+.chat-companion-btn {
+  gap: 0.7rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.5rem;
+}
+
+/* Assistant bubble: neutral surface that matches the app palette */
+.chat-thread .message-bubble.assistant-message,
+.chat-thread .message-bubble.system-message {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.055));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+  border-radius: 18px 18px 18px 6px;
+}
+
+.chat-thread .message-bubble.assistant-message .message-text,
+.chat-thread .message-bubble.system-message .message-text {
+  color: #ffffff;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.chatbot-input {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* UX pass round 2 — palette-aligned panel, readable controls */
+
+.chatbot-section {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.chatbot-section > div:first-child {
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+/* Greeting row: avatar rides the top line of the bubble */
+.chat-thread .bubble-container {
+  align-items: flex-start;
+}
+.chat-thread .bubble-container img {
+  margin-top: 10px;
+}
+
+/* Companion change control reads as a button */
+.chat-companion-btn .chat-companion-change,
+.chat-companion-btn:hover .chat-companion-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.26rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chat-companion-btn:hover .chat-companion-change {
+  background: rgba(255, 147, 164, 0.2);
+  border-color: rgba(255, 147, 164, 0.45);
+}
+
+/* Starter chips: real surface + hairline so they read as tappable */
+.chat-starters .prompt-suggestion-btn {
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: none;
+}
+.chat-starters .prompt-suggestion-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 180, 200, 0.55);
+}
+.chat-starters-label {
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 700;
+}
+
+/* Disabled Send stays clearly disabled but its label is legible */
+.chat-composer .send-button:disabled {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.58);
+}
+
+/* Companion "writing" indicator — matches the dark assistant bubble */
+.chat-thread .chat-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 13px 16px;
+  margin: 4px 0;
+  border-radius: 20px;
+  border-bottom-left-radius: 4px;
+  background: rgba(42, 43, 54, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: chat-typing-in 0.22s ease-out both;
+}
+
+.chat-thread .chat-typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff93a4;
+  opacity: 0.35;
+  animation: chat-typing-wave 1.25s ease-in-out infinite;
+}
+
+.chat-thread .chat-typing-dot:nth-child(1) { animation-delay: 0s; }
+.chat-thread .chat-typing-dot:nth-child(2) { animation-delay: 0.16s; }
+.chat-thread .chat-typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes chat-typing-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes chat-typing-wave {
+  0%, 60%, 100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.35;
+  }
+  30% {
+    transform: translateY(-4px) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-thread .chat-typing-dot {
+    animation: none;
+    opacity: 0.8;
+  }
+}
