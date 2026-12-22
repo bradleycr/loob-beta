@@ -24,12 +24,12 @@ import {
   type CompanionData,
 } from "@/lib/companions";
 
-// Saved neighbourhood (Kottbusser Damm 103A, 10967 Berlin — from Nominatim).
-const FALLBACK_HOME = {
-  lat: 52.4953444,
-  lng: 13.4208975,
-  label: "Kreuzberg, Berlin · approx",
-};
+// No hard-coded fallback city: without a real fix the map stays in a neutral
+// world view and asks for location instead of pretending you are in Berlin.
+// The last real position is remembered locally across visits.
+const LAST_POSITION_KEY = "loobMapLastRealPosition";
+const WORLD_CENTER: [number, number] = [15, 25];
+const WORLD_ZOOM = 1.6;
 
 // OpenFreeMap hosts free, keyless vector tiles of OpenStreetMap data.
 const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
@@ -50,6 +50,31 @@ type UserLocation = {
 };
 
 type Anchor = { lat: number; lng: number };
+
+function readSavedPosition(): UserLocation | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(LAST_POSITION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { lat?: unknown; lng?: unknown };
+    const lat = parsed?.lat;
+    const lng = parsed?.lng;
+    if (typeof lat !== "number" || typeof lng !== "number") return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { lat, lng, label: "Last seen area", isReal: false };
+  } catch {
+    return null;
+  }
+}
+
+function rememberPosition(lat: number, lng: number): void {
+  try {
+    window.localStorage.setItem(LAST_POSITION_KEY, JSON.stringify({ lat, lng }));
+  } catch {
+    // Storage may be unavailable (private mode / quota): location still works live.
+  }
+}
 
 type Spawn = {
   companion: CompanionData;
@@ -160,17 +185,16 @@ export default function LoobCompanionMap() {
     return ids;
   }, [discoveredCompanions, activeCreature]);
 
-  const [loc, setLoc] = useState<UserLocation>({
-    ...FALLBACK_HOME,
-    isReal: false,
-  });
+  const savedStart = useMemo(() => readSavedPosition(), []);
+  const [loc, setLoc] = useState<UserLocation | null>(savedStart);
   // The wild companions roam around the first real place you opened the Map,
   // so walking changes the distance between you and them.
-  const [spawnAnchor, setSpawnAnchor] = useState<Anchor>({
-    lat: FALLBACK_HOME.lat,
-    lng: FALLBACK_HOME.lng,
-  });
-  const anchorSetRef = useRef(false);
+  const [spawnAnchor, setSpawnAnchor] = useState<Anchor | null>(
+    savedStart ? { lat: savedStart.lat, lng: savedStart.lng } : null
+  );
+  const anchorSetRef = useRef(!!savedStart);
+  const locRef = useRef<UserLocation | null>(loc);
+  locRef.current = loc;
   const watchIdRef = useRef<number | null>(null);
   const [locating, setLocating] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
@@ -185,15 +209,14 @@ export default function LoobCompanionMap() {
   const beamMarkerRef = useRef<Marker | null>(null);
 
   // Street-level camera: pitched down toward the horizon with a slight
-  // bearing so extruded buildings read as a city around your feet.
-  // On short viewports (e.g. a half-height browser window) the HUD covers a
-  // large share of the map, so start wider and flatter to keep the roaming
-  // companions inside the visible band.
+  // bearing so extruded buildings read as a city around your feet. Start
+  // close (street level), and slightly wider/flatter only on short viewports
+  // where the HUD covers a larger share of the map.
   const camera = useMemo(() => {
     const isShort = typeof window !== "undefined" && window.innerHeight < 560;
     return isShort
-      ? { zoom: 15.4, pitch: 46, bearing: -16 }
-      : { zoom: 16.2, pitch: 58, bearing: -20 };
+      ? { zoom: 16.4, pitch: 46, bearing: -16 }
+      : { zoom: 17.1, pitch: 58, bearing: -20 };
   }, []);
   const [tilted, setTilted] = useState(true);
 
@@ -236,20 +259,46 @@ export default function LoobCompanionMap() {
   }, []);
 
   const locate = useCallback(() => {
-    const fallBackToHome = () => {
-      setLoc({ ...FALLBACK_HOME, isReal: false });
-      const m = mapRef.current;
-      if (m) m.flyTo({ center: [FALLBACK_HOME.lng, FALLBACK_HOME.lat], zoom: camera.zoom, pitch: tilted ? camera.pitch : 0, bearing: tilted ? camera.bearing : 0, speed: 1.1 });
+    const settleWithoutFix = (message: string) => {
+      setLocating(false);
+      const known = locRef.current ?? readSavedPosition();
+      if (known && !locRef.current) {
+        locRef.current = known;
+        setLoc(known);
+        if (!anchorSetRef.current) {
+          anchorSetRef.current = true;
+          setSpawnAnchor({ lat: known.lat, lng: known.lng });
+        }
+        const m = mapRef.current;
+        if (m) {
+          m.flyTo({
+            center: [known.lng, known.lat],
+            zoom: camera.zoom,
+            pitch: tilted ? camera.pitch : 0,
+            bearing: tilted ? camera.bearing : 0,
+            speed: 1.1,
+          });
+        }
+      }
+      setLocNote(
+        known
+          ? "Location off — showing your last seen area"
+          : message
+      );
     };
 
     const applyPosition = (pos: GeolocationPosition, fly: boolean) => {
-      setLoc({
+      const next: UserLocation = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
         label: "Your location",
         isReal: true,
-      });
+      };
+      const isFirstFix = locRef.current === null || !locRef.current.isReal;
+      locRef.current = next;
+      setLoc(next);
+      rememberPosition(next.lat, next.lng);
       // GPS only reports a heading while you are moving; keep it as a fallback
       // for the facing cone when no compass is available.
       const gpsHeading = pos.coords.heading;
@@ -263,27 +312,25 @@ export default function LoobCompanionMap() {
         anchorSetRef.current = true;
         setSpawnAnchor({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       }
-      if (fly) {
+      if (fly || isFirstFix) {
         const m = mapRef.current;
         if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: tilted ? camera.pitch : 0, bearing: tilted ? camera.bearing : 0, speed: 1.1 });
       }
     };
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocNote("This browser has no geolocation — showing your saved neighbourhood.");
-      fallBackToHome();
+      settleWithoutFix("This browser has no geolocation — enable location to see who's nearby.");
       return;
     }
     setLocating(true);
     let settled = false;
     // Some browsers leave a geolocation request hanging on a permission prompt.
-    // Never strand the Map on "Locating…" — fall back to the saved neighbourhood.
+    // Never strand the Map on "Locating…": after a short wait, keep any last
+    // known real position and otherwise ask for location.
     const safetyTimer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
-      setLocating(false);
-      setLocNote("Location off — using saved area");
-      fallBackToHome();
+      settleWithoutFix("No location yet — turn on location to see who's nearby.");
     }, 9000);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -297,9 +344,7 @@ export default function LoobCompanionMap() {
         if (settled) return;
         settled = true;
         window.clearTimeout(safetyTimer);
-        setLocating(false);
-        setLocNote("Location off — using saved area");
-        fallBackToHome();
+        settleWithoutFix("Location off — turn on location to see who's nearby.");
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
     );
@@ -408,13 +453,17 @@ export default function LoobCompanionMap() {
   // Init the map.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const startLoc = loc;
+    const startRing = startLoc
+      ? ringAround(startLoc.lat, startLoc.lng, 400)
+      : { type: "FeatureCollection" as const, features: [] };
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: MAP_STYLE_URL,
-      center: [loc.lng, loc.lat],
-      zoom: camera.zoom,
-      pitch: camera.pitch,
-      bearing: camera.bearing,
+      center: startLoc ? [startLoc.lng, startLoc.lat] : WORLD_CENTER,
+      zoom: startLoc ? camera.zoom : WORLD_ZOOM,
+      pitch: startLoc ? camera.pitch : 0,
+      bearing: startLoc ? camera.bearing : 0,
       attributionControl: false,
       maxPitch: 72,
       antialias: true,
@@ -496,8 +545,8 @@ export default function LoobCompanionMap() {
           // Older renderers without sky layers still get the extruded city.
         }
       }
-      // Soft "walk zone" ring around the user (~400 m).
-      map.addSource("walk-zone", { type: "geojson", data: ringAround(loc.lat, loc.lng, 400) });
+      // Soft "walk zone" ring around the user (~400 m), empty until a real fix.
+      map.addSource("walk-zone", { type: "geojson", data: startRing });
       map.addLayer({
         id: "walk-zone-fill",
         type: "fill",
@@ -528,7 +577,7 @@ export default function LoobCompanionMap() {
   // Move the walk-zone ring when the user moves / geolocation resolves.
   useEffect(() => {
     const m = mapRef.current;
-    if (!m || !m.isStyleLoaded()) return;
+    if (!m || !m.isStyleLoaded() || !loc) return;
     const src = m.getSource("walk-zone") as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(ringAround(loc.lat, loc.lng, 400));
   }, [loc, mapReady]);
@@ -536,7 +585,7 @@ export default function LoobCompanionMap() {
   // User pin + floating companion.
   useEffect(() => {
     const m = mapRef.current;
-    if (!m || !mapReady) return;
+    if (!m || !mapReady || !loc) return;
 
     // Facing cone first so it sits underneath the pin in the marker pane.
     if (!beamMarkerRef.current) {
@@ -623,6 +672,7 @@ export default function LoobCompanionMap() {
   // Spawns: anchored at discoveryLocation when near it, otherwise roaming
   // around the anchor at least a short walk away.
   const spawns: Spawn[] = useMemo(() => {
+    if (!loc || !spawnAnchor) return [];
     return CREATURES.map((c, index) => {
       const seed = roamSeed(c.id);
       if (c.discoveryLocation) {
@@ -862,15 +912,17 @@ export default function LoobCompanionMap() {
           <span className="loobmap-chip__you" aria-hidden="true">
             <AvatarFigure avatar={avatar} size={26} />
           </span>
-          <span className={`loobmap-chip__pulse ${loc.isReal ? "is-live" : ""}`} />
+          <span className={`loobmap-chip__pulse ${loc?.isReal ? "is-live" : ""}`} />
           <span className="loobmap-chip__text">
-            <strong>{loc.isReal ? "You are here" : FALLBACK_HOME.label}</strong>
+            <strong>{loc ? (loc.isReal ? "You are here" : loc.label) : "Location off"}</strong>
             <small>
-              {loc.isReal
-                ? facing
-                  ? `Live GPS · facing ${facing}`
-                  : "Live GPS"
-                : locNote ?? "Tap Locate to use GPS"}
+              {loc
+                ? loc.isReal
+                  ? facing
+                    ? `Live GPS · facing ${facing}`
+                    : "Live GPS"
+                  : locNote ?? "Last seen area · tap Locate to refresh"
+                : locNote ?? "Turn on location to explore"}
             </small>
           </span>
         </div>
@@ -895,6 +947,7 @@ export default function LoobCompanionMap() {
         className={`loobmap-tilt ${tilted ? "is-3d" : ""}`}
         onClick={handleTiltToggle}
         aria-pressed={tilted}
+        disabled={!loc}
         title={tilted ? "Flat map" : "Street-level 3D"}
       >
         {tilted ? "3D" : "2D"}
@@ -903,65 +956,86 @@ export default function LoobCompanionMap() {
         {locating ? "Locating…" : "Locate me"}
       </button>
 
-      {/* Bottom sheet: nearby companions */}
-      <div className="loobmap-hud loobmap-hud--bottom">
-        <div className="loobmap-nearby__head">
-          <span className="loobmap-nearby__title">Wild nearby</span>
-          <span className="loobmap-nearby__count">
-            {unlockedIds.size} of {CREATURES.length} in your circle
+      {/* Bottom sheet: nearby companions (only once we know where you are) */}
+      {loc ? (
+        <div className="loobmap-hud loobmap-hud--bottom">
+          <div className="loobmap-nearby__head">
+            <span className="loobmap-nearby__title">Wild nearby</span>
+            <span className="loobmap-nearby__count">
+              {unlockedIds.size} of {CREATURES.length} in your circle
+            </span>
+          </div>
+          <div className="loobmap-nearby__list">
+            {nearby.map((s) => {
+              const unlocked = unlockedIds.has(s.companion.id);
+              const inReach = s.inRange && !unlocked;
+              return (
+                <div
+                  key={s.companion.id}
+                  className={`loobmap-nearby__item ${inReach ? "is-in-range" : ""} ${unlocked ? "is-unlocked" : ""}`}
+                  style={{ ["--accent" as string]: s.companion.accent }}
+                >
+                  <button
+                    type="button"
+                    className="loobmap-nearby__main"
+                    onClick={() => flyTo(s.lat, s.lng)}
+                    aria-label={`Show ${s.companion.name} on the map`}
+                  >
+                    <img src={s.companion.icon} alt="" />
+                    <span>
+                      <strong>{s.companion.name}</strong>
+                      <small>
+                        {unlocked
+                          ? `in your circle · ${formatDist(s.distanceM)} away`
+                          : inReach
+                          ? "within reach — unlock here"
+                          : `still wild · ${formatDist(s.distanceM)} away`}
+                      </small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`loobmap-nearby__invite ${!unlocked && !inReach ? "is-go" : ""}`}
+                    onClick={() => void handleNearbyAction(s)}
+                    aria-label={
+                      unlocked
+                        ? `Walk with ${s.companion.name}`
+                        : inReach
+                        ? `Unlock ${s.companion.name}`
+                        : `Show where ${s.companion.name} is — ${formatDist(s.distanceM)} away`
+                    }
+                    title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
+                  >
+                    {unlocked ? "Walk" : inReach ? "Unlock" : "Find"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
+            {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
           </span>
         </div>
-        <div className="loobmap-nearby__list">
-          {nearby.map((s) => {
-            const unlocked = unlockedIds.has(s.companion.id);
-            const inReach = s.inRange && !unlocked;
-            return (
-              <div
-                key={s.companion.id}
-                className={`loobmap-nearby__item ${inReach ? "is-in-range" : ""} ${unlocked ? "is-unlocked" : ""}`}
-                style={{ ["--accent" as string]: s.companion.accent }}
-              >
-                <button
-                  type="button"
-                  className="loobmap-nearby__main"
-                  onClick={() => flyTo(s.lat, s.lng)}
-                  aria-label={`Show ${s.companion.name} on the map`}
-                >
-                  <img src={s.companion.icon} alt="" />
-                  <span>
-                    <strong>{s.companion.name}</strong>
-                    <small>
-                      {unlocked
-                        ? `in your circle · ${formatDist(s.distanceM)} away`
-                        : inReach
-                        ? "within reach — unlock here"
-                        : `still wild · ${formatDist(s.distanceM)} away`}
-                    </small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`loobmap-nearby__invite ${!unlocked && !inReach ? "is-go" : ""}`}
-                  onClick={() => void handleNearbyAction(s)}
-                  aria-label={
-                    unlocked
-                      ? `Walk with ${s.companion.name}`
-                      : inReach
-                      ? `Unlock ${s.companion.name}`
-                      : `Show where ${s.companion.name} is — ${formatDist(s.distanceM)} away`
-                  }
-                  title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
-                >
-                  {unlocked ? "Walk" : inReach ? "Unlock" : "Find"}
-                </button>
-              </div>
-            );
-          })}
+      ) : (
+        <div className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
+          <div className="loobmap-need-location" role="status">
+            <strong>Turn on location to start exploring</strong>
+            <p>Loob only shows companions around where you really are — it never guesses a city.</p>
+            <button
+              type="button"
+              className="loobmap-need-location__btn"
+              onClick={handleLocateClick}
+              disabled={locating}
+            >
+              {locating ? "Finding you…" : "Use my location"}
+            </button>
+            {locNote ? <small className="loobmap-need-location__note">{locNote}</small> : null}
+            <span className="loobmap-credit">
+              Map data © OpenStreetMap · OpenFreeMap · MapLibre
+            </span>
+          </div>
         </div>
-        <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
-          {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
-        </span>
-      </div>
+      )}
     </div>
   );
 }

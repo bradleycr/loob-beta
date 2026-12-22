@@ -68,4 +68,24 @@ describe('avatar model', () => {
     expect(html).toContain(palette.skin);
     expect(html).toContain(palette.top);
   });
+
+  it('embeds the DiceBear-designed head in the figure', () => {
+    const html = avatarFigureMarkup(DEFAULT_AVATAR);
+    // The cropped Avataaars head is nested inside the standing body SVG.
+    expect(html).toContain('viewBox="96 8 88 184"');
+    expect(html).toMatch(/<svg x="30" y="4" width="60" height="70"/);
+    expect(html).toContain('preserveAspectRatio="none"');
+  });
+
+  it('renders every hair and accessory option through DiceBear', () => {
+    for (const hair of AVATAR_HAIR_STYLES) {
+      for (const accessory of AVATAR_ACCESSORIES) {
+        const html = avatarFigureMarkup({ ...DEFAULT_AVATAR, hair: hair.id, accessory: accessory.id }, 'Test');
+        expect(html).toContain('viewBox="0 0 120 168"');
+        expect(html).toContain('viewBox="96 8 88 184"');
+        expect(html).toContain('role="img"');
+        expect(html).not.toContain('undefined');
+      }
+    }
+  });
 });
