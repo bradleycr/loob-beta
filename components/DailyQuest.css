@@ -1,0 +1,407 @@
+/* Daily Quest — full-screen ritual sheet */
+
+.dq-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(90% 60% at 50% 12%, rgba(255, 138, 148, 0.14), transparent 65%),
+    rgba(5, 3, 13, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+  animation: dq-fade 0.2s ease both;
+}
+
+.dq-panel {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 28px;
+  padding: 20px 18px 22px;
+  color: #fff7f4;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(118, 78, 170, 0.5), transparent 58%),
+    radial-gradient(80% 45% at 100% 100%, rgba(255, 138, 148, 0.16), transparent 68%),
+    linear-gradient(165deg, #21183a 0%, #171126 52%, #100d1d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-family: var(--font-family-primary);
+  animation: dq-rise 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  scrollbar-width: none;
+}
+.dq-panel::-webkit-scrollbar { display: none; }
+
+/* Header */
+.dq-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.dq-eyebrow {
+  margin: 0 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ffd9d4;
+}
+.dq-eyebrow-dot { color: #ffc857; font-size: 0.8rem; }
+.dq-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: #fffaf7;
+}
+.dq-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.055);
+  color: #f5e6ea;
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.dq-close:hover { background: rgba(255, 255, 255, 0.11); }
+.dq-close:active { transform: scale(0.94); }
+.dq-close:focus-visible { outline: 2px solid #ffc857; outline-offset: 2px; }
+
+.dq-body { display: flex; flex-direction: column; gap: 14px; }
+
+/* Quest card */
+.dq-quest-card {
+  position: relative;
+  border-radius: 22px;
+  padding: 15px 15px 16px;
+  background:
+    radial-gradient(75% 90% at 88% 15%, rgba(255, 200, 87, 0.16), transparent 62%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 200, 87, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.dq-quest-card.is-complete {
+  border-color: rgba(255, 200, 87, 0.45);
+  background:
+    radial-gradient(80% 95% at 85% 12%, rgba(255, 200, 87, 0.24), transparent 65%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+}
+.dq-quest-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.dq-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffc857;
+}
+.dq-status {
+  flex: none;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #ffd9d4;
+  background: rgba(255, 138, 148, 0.12);
+  border: 1px solid rgba(255, 138, 148, 0.26);
+}
+.dq-status.is-done {
+  color: #ffe6a6;
+  background: rgba(255, 200, 87, 0.12);
+  border-color: rgba(255, 200, 87, 0.32);
+}
+.dq-quest-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dq-quest-text {
+  flex: 1;
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: #fffaf7;
+  text-wrap: balance;
+}
+.dq-quest-art {
+  flex: none;
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+}
+.dq-sigil {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 12px rgba(255, 200, 87, 0.16));
+}
+.dq-explanation {
+  margin: 11px 0 0;
+  padding: 9px 0 0 11px;
+  border-left: 2px solid rgba(255, 200, 87, 0.42);
+  font-size: 0.81rem;
+  line-height: 1.5;
+  color: rgba(244, 233, 238, 0.78);
+}
+
+/* Cheat code */
+.dq-cheat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 18px;
+  padding: 11px 13px;
+  background: rgba(255, 138, 148, 0.07);
+  border: 1px solid rgba(255, 138, 148, 0.2);
+}
+.dq-cheat-badge {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px;
+  padding-top: 11px;
+  background: linear-gradient(150deg, rgba(255, 138, 148, 0.22), rgba(255, 180, 140, 0.08));
+  border: 1px solid rgba(255, 158, 164, 0.34);
+  color: #ffe1da;
+}
+.dq-cheat-badge small { font-size: 0.64rem; opacity: 0.7; font-weight: 700; }
+.dq-cheat-badge strong { font-size: 1.05rem; line-height: 1; font-weight: 750; }
+.dq-cheat-copy { min-width: 0; }
+.dq-cheat-label {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffb3ac;
+  margin-bottom: 2px;
+}
+.dq-cheat-text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: rgba(248, 237, 240, 0.8);
+}
+
+/* Actions */
+.dq-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 2px;
+}
+.dq-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 15px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+.dq-btn svg { width: 18px; height: 18px; flex: none; }
+.dq-btn:active:not(:disabled) { transform: scale(0.985); }
+.dq-btn:focus-visible { outline: 2px solid #ffc857; outline-offset: 2px; }
+.dq-btn:disabled { cursor: default; }
+.dq-btn--primary {
+  color: #24141d;
+  background: linear-gradient(135deg, #ff8a94 0%, #ffb199 58%, #ffc48a 100%);
+  box-shadow: 0 10px 24px rgba(255, 138, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.dq-btn--primary:hover:not(:disabled) { filter: brightness(1.05); }
+.dq-btn--primary.is-complete,
+.dq-btn--primary:disabled {
+  color: #ffe7ab;
+  background: rgba(255, 200, 87, 0.12);
+  border: 1px solid rgba(255, 200, 87, 0.32);
+  box-shadow: none;
+  opacity: 1;
+}
+.dq-btn--secondary {
+  color: #ffe2de;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.dq-btn--secondary:hover { background: rgba(255, 255, 255, 0.095); }
+
+/* Locked / empty / loading */
+.dq-body--locked,
+.dq-body--empty {
+  align-items: center;
+  text-align: center;
+  padding: 4px 4px 2px;
+}
+.dq-locked-art {
+  width: 138px;
+  height: 138px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-top: 2px;
+}
+.dq-locked-art::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 138, 148, 0.2), transparent 65%);
+  filter: blur(8px);
+}
+.dq-locked-art .dq-sigil { position: relative; animation: dq-float 5s ease-in-out infinite; }
+.dq-locked-lead {
+  margin: 6px 0 0;
+  font-size: 1.16rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #fffaf7;
+}
+.dq-locked-text {
+  margin: 0;
+  max-width: 30ch;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: rgba(242, 231, 236, 0.74);
+}
+.dq-locked-steps {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 4px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: rgba(246, 233, 238, 0.56);
+  white-space: nowrap;
+}
+.dq-locked-steps span { display: inline-flex; align-items: center; gap: 5px; }
+.dq-locked-steps span i {
+  font-style: normal;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.58rem;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.7);
+}
+.dq-locked-steps span.is-current { color: #ffd9d4; }
+.dq-locked-steps span.is-current i { background: rgba(255, 138, 148, 0.28); color: #fff0ed; }
+.dq-locked-steps b { width: 11px; height: 1px; background: rgba(255, 255, 255, 0.16); }
+.dq-body--locked .dq-btn,
+.dq-body--empty .dq-btn { max-width: 280px; margin-top: 6px; }
+
+/* Loading */
+.dq-skeleton { display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 16px 4px 10px; }
+.dq-skeleton-orb {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  margin-bottom: 8px;
+  background: radial-gradient(circle, rgba(255, 200, 87, 0.28), rgba(255, 138, 148, 0.08) 55%, transparent 72%);
+  animation: dq-pulse 1.5s ease-in-out infinite;
+}
+.dq-skeleton-line {
+  height: 12px;
+  width: 78%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.06));
+  background-size: 200% 100%;
+  animation: dq-shimmer 1.4s linear infinite;
+}
+.dq-skeleton-line--lg { height: 18px; width: 62%; }
+.dq-skeleton-line--short { width: 46%; }
+.dq-skeleton-card {
+  width: 100%;
+  height: 64px;
+  margin-top: 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Toast */
+.dq-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 10041;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: rgba(24, 18, 36, 0.96);
+  border: 1px solid rgba(255, 200, 87, 0.36);
+  color: #ffe6a6;
+  font-size: 0.82rem;
+  font-weight: 650;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  animation: dq-toast-in 0.25s ease both;
+  white-space: nowrap;
+}
+
+@keyframes dq-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dq-rise { from { opacity: 0; transform: translateY(18px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes dq-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes dq-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes dq-pulse { 0%, 100% { opacity: 0.65; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.02); } }
+@keyframes dq-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (max-width: 380px) {
+  .dq-panel { padding: 17px 14px 18px; border-radius: 24px; }
+  .dq-quest-text { font-size: 1.08rem; }
+  .dq-quest-art { width: 58px; height: 58px; }
+  .dq-locked-steps { gap: 5px; padding: 7px 9px; font-size: 0.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dq-overlay, .dq-panel, .dq-toast, .dq-locked-art .dq-sigil, .dq-skeleton-orb, .dq-skeleton-line { animation: none; }
+  .dq-btn, .dq-close { transition: none; }
+}

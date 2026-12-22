@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useGlobalState } from './GlobalStateContext';
+import './DailyQuest.css';
 
 interface Quest {
   text: string;
@@ -20,31 +22,60 @@ interface DailyQuestProps {
   onClose: () => void;
 }
 
+const QuestSigil = ({ completed }: { completed?: boolean }) => (
+  <svg className="dq-sigil" viewBox="0 0 120 120" aria-hidden="true">
+    <defs>
+      <radialGradient id="dq-sigil-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#ffc857" stopOpacity="0.38" />
+        <stop offset="100%" stopColor="#ffc857" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx="60" cy="60" r="56" fill="url(#dq-sigil-glow)" />
+    <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(255, 200, 87, 0.28)" strokeWidth="1" strokeDasharray="2 5" />
+    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255, 138, 148, 0.32)" strokeWidth="1.2" />
+    <path
+      d="M60 22 L66.8 50.4 L94 60 L66.8 69.6 L60 98 L53.2 69.6 L26 60 L53.2 50.4 Z"
+      fill={completed ? 'rgba(255, 200, 87, 0.28)' : 'rgba(255, 138, 148, 0.18)'}
+      stroke={completed ? '#ffc857' : '#ff9ca4'}
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+    />
+    <circle cx="60" cy="60" r="4.5" fill="#fff3c9" />
+    <circle cx="26" cy="32" r="1.8" fill="#fff3c9" opacity="0.8" />
+    <circle cx="95" cy="38" r="1.4" fill="#ffd9d4" opacity="0.8" />
+    <circle cx="91" cy="91" r="1.6" fill="#ffc857" opacity="0.7" />
+  </svg>
+);
+
 export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDump, onClose }) => {
   const { userId } = useGlobalState();
   const [quest, setQuest] = useState<Quest | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false });
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const overlayMouseDown = useRef(false);
 
   const checkQuestExpiry = (questCreatedAt: string) => {
     const createdDate = new Date(questCreatedAt);
     const now = new Date();
-    
+
     // Reset at midnight UTC
     const midnight = new Date(now);
     midnight.setUTCHours(0, 0, 0, 0);
-    
+
     return createdDate < midnight;
   };
 
   const fetchQuest = async () => {
     if (!userId) return;
-    
+
     setLoading(true);
     try {
       const response = await fetch(`/api/daily-quest?userId=${userId}`);
       const data = await response.json();
-      
+
       if (response.ok) {
         // If quest exists but is expired, don't set it
         if (data.createdAt && checkQuestExpiry(data.createdAt)) {
@@ -87,6 +118,21 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
 
     return () => clearInterval(checkInterval);
   }, [quest?.createdAt]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const timer = window.setTimeout(() => closeRef.current?.focus(), 40);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const handleRefresh = () => {
     fetchQuest();
@@ -131,7 +177,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
     if (!quest) return;
 
     const shareText = `Loob gave me this quest today. Want to help me complete it?\n\n"${quest.text}"\n\n${
-      quest.cheatCode 
+      quest.cheatCode
         ? `Inspired by Cheat Code #${quest.cheatCode.number}: ${quest.cheatCode.description}`
         : ''
     }`;
@@ -146,141 +192,203 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
       } else {
         // Fallback for browsers that don't support Web Share API
         await navigator.clipboard.writeText(shareText);
-        // You might want to show a toast notification here
-        console.log('Copied to clipboard!');
+        setToast({ message: 'Copied to clipboard', visible: true });
+        setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 2200);
       }
     } catch (error) {
       console.error('Error sharing:', error);
     }
   };
 
+  if (typeof document === 'undefined') return null;
+
+  const shell = (children: React.ReactNode) =>
+    createPortal(
+      <div
+        className="dq-overlay"
+        onMouseDown={(e) => {
+          overlayMouseDown.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (overlayMouseDown.current && e.target === e.currentTarget) onClose();
+          overlayMouseDown.current = false;
+        }}
+      >
+        <div
+          className="dq-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="daily-quest-title"
+          data-testid="daily-quest"
+        >
+          <header className="dq-head">
+            <div>
+              <p className="dq-eyebrow">
+                <span className="dq-eyebrow-dot" aria-hidden="true">✦</span> Daily quest
+              </p>
+              <h2 id="daily-quest-title" className="dq-title">
+                {!hasDumpedToday ? 'The quest is waiting' : loading ? 'Drawing your quest' : quest ? "Today's quest" : 'Fresh slate'}
+              </h2>
+            </div>
+            <button
+              ref={closeRef}
+              type="button"
+              className="dq-close"
+              onClick={onClose}
+              aria-label="Close daily quest"
+            >
+              ✕
+            </button>
+          </header>
+          {children}
+        </div>
+      </div>,
+      document.body
+    );
+
   // Locked state
   if (!hasDumpedToday) {
-    return (
-      <button 
-        onClick={onOpenDump}
-        className="w-full bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800/30 space-y-2 text-left transition-all hover:border-gray-700/50 group"
-      >
-        <div className="flex justify-between items-start">
-          <h2 className="text-xl font-semibold text-gray-400">Daily Quest</h2>
-          <span className="text-sm px-3 py-1 rounded-full bg-gray-800 text-gray-500 border border-gray-700/50">
-            Locked
-          </span>
+    return shell(
+      <div className="dq-body dq-body--locked">
+        <div className="dq-locked-art">
+          <QuestSigil />
         </div>
-        
-        <p className="text-gray-500 text-sm leading-relaxed">
-          Share your thoughts in a Daily Dump first so Loob can better understand where you're at and suggest a meaningful quest.
+        <p className="dq-locked-lead">First, empty your head.</p>
+        <p className="dq-locked-text">
+          Share what&apos;s on your mind in a Mind Unload. Loob listens, then hand-picks
+          one small quest for your day.
         </p>
-
-        <div className="flex items-center gap-2 text-gray-400 group-hover:text-gray-300 transition-colors">
-          <span className="text-sm">Start Daily Dump</span>
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
+        <div className="dq-locked-steps" aria-hidden="true">
+          <span className="is-current"><i>1</i> Unload</span>
+          <b />
+          <span><i>2</i> Receive quest</span>
+          <b />
+          <span><i>3</i> Go do it</span>
         </div>
-      </button>
+        <button type="button" className="dq-btn dq-btn--primary" onClick={onOpenDump}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+          </svg>
+          Start Mind Unload
+        </button>
+      </div>
     );
   }
 
   // Loading state
   if (loading) {
-    return (
-      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div className="w-full max-w-xl bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800 space-y-4 animate-pulse">
-          <div className="h-7 bg-gray-800 rounded-lg w-1/3"></div>
-          <div className="h-4 bg-gray-800 rounded w-3/4"></div>
-          <div className="h-4 bg-gray-800 rounded w-1/2"></div>
+    return shell(
+      <div className="dq-body">
+        <div className="dq-skeleton" aria-label="Loading today's quest">
+          <div className="dq-skeleton-orb" />
+          <div className="dq-skeleton-line dq-skeleton-line--lg" />
+          <div className="dq-skeleton-line" />
+          <div className="dq-skeleton-line dq-skeleton-line--short" />
+          <div className="dq-skeleton-card" />
         </div>
       </div>
     );
   }
 
+  if (!quest) {
+    return shell(
+      <div className="dq-body dq-body--empty">
+        <div className="dq-locked-art">
+          <QuestSigil />
+        </div>
+        <p className="dq-locked-lead">No quest yet.</p>
+        <p className="dq-locked-text">Today&apos;s quest hasn&apos;t arrived. Ask Loob to draw one again.</p>
+        <button type="button" className="dq-btn dq-btn--primary" onClick={handleRefresh}>
+          Draw today&apos;s quest
+        </button>
+      </div>
+    );
+  }
+
   // Active quest state
-  return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="w-full max-w-xl bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 shadow-lg border border-gray-800 space-y-4">
-        {toast.visible && (
-          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full text-white text-sm animate-fade-in-out">
-            {toast.message}
+  const questLine = quest.text.replace(/^Your quest today:\s*/i, '');
+
+  return shell(
+    <>
+      {toast.visible && (
+        <div className="dq-toast" role="status" aria-live="polite">
+          {toast.message}
+        </div>
+      )}
+      <div className="dq-body">
+        <section className={`dq-quest-card ${quest.completed ? 'is-complete' : ''}`}>
+          <div className="dq-quest-top">
+            <span className="dq-kicker">
+              <span aria-hidden="true">✦</span> Your quest today
+            </span>
+            <span className={`dq-status ${quest.completed ? 'is-done' : ''}`}>
+              {quest.completed ? 'Completed' : 'One small thing'}
+            </span>
           </div>
+          <div className="dq-quest-main">
+            <p className="dq-quest-text">{questLine}</p>
+            <div className="dq-quest-art">
+              <QuestSigil completed={quest.completed} />
+            </div>
+          </div>
+          {quest.explanation && (
+            <p className="dq-explanation">{quest.explanation}</p>
+          )}
+        </section>
+
+        {quest.cheatCode && (
+          <section className="dq-cheat">
+            <div className="dq-cheat-badge" aria-hidden="true">
+              <small>#</small>
+              <strong>{quest.cheatCode.number}</strong>
+            </div>
+            <div className="dq-cheat-copy">
+              <span className="dq-cheat-label">Cheat Code {quest.cheatCode.number}</span>
+              <p className="dq-cheat-text">{quest.cheatCode.description}</p>
+            </div>
+          </section>
         )}
-        
-        <div className="flex justify-between items-start mb-4">
-          <h2 className="text-xl font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-            Today's Quest
-          </h2>
+
+        <div className="dq-actions">
           <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-white transition-colors w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10"
+            type="button"
+            onClick={handleComplete}
+            disabled={quest.completed}
+            className={`btn-gradient dq-btn dq-btn--primary ${quest.completed ? 'is-complete' : ''}`}
           >
-            ×
+            {quest.completed ? (
+              <>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                Completed
+              </>
+            ) : (
+              <>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m5 12 5 5L20 7" />
+                </svg>
+                Mark Complete
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="btn-fleshy dq-btn dq-btn--secondary"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
+            </svg>
+            Share Quest
           </button>
         </div>
-
-        {quest && (
-          <div className="space-y-6">
-            <div className="space-y-4">
-              <p className="text-gray-200 text-lg leading-relaxed">
-                {quest.text}
-              </p>
-              
-              {quest.explanation && (
-                <p className="text-gray-400 text-sm italic leading-relaxed border-l-2 border-purple-500/30 pl-4">
-                  {quest.explanation}
-                </p>
-              )}
-            </div>
-
-            {quest.cheatCode && (
-              <div className="text-sm bg-white/5 rounded-lg p-4 border border-white/10 space-y-2 overflow-hidden">
-                <div className="flex items-center gap-2 text-gray-400">
-                  <span className="gradient-text font-semibold">
-                    Cheat Code {quest.cheatCode.number}
-                  </span>
-                </div>
-                <p className="text-gray-500 italic leading-relaxed overflow-y-auto max-h-24">
-                  {quest.cheatCode.description}
-                </p>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                onClick={handleComplete}
-                disabled={quest.completed}
-                className={`btn-gradient flex-1 ${
-                  quest.completed
-                    ? 'opacity-60 cursor-not-allowed'
-                    : ''
-                }`}
-              >
-                {quest.completed ? '✓ Completed' : 'Mark Complete'}
-              </button>
-              
-              <button
-                onClick={handleShare}
-                className="btn-fleshy flex items-center gap-2"
-              >
-                <svg 
-                  className="w-5 h-5" 
-                  fill="none" 
-                  stroke="currentColor" 
-                  viewBox="0 0 24 24"
-                >
-                  <path 
-                    strokeLinecap="round" 
-                    strokeLinejoin="round" 
-                    strokeWidth={2} 
-                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
-                  />
-                </svg>
-                Share Quest
-              </button>
-            </div>
-          </div>
-        )}
       </div>
-    </div>
+    </>
   );
 };
-
