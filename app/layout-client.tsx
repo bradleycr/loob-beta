@@ -108,8 +108,8 @@ export default function ClientLayout({
   const [showSplash, setShowSplash] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
   const [hideContent, setHideContent] = useState(true);
-  // A valid session cookie (set by password login, signup, guest mode or a magic-link
-  // email) is the source of truth. Without checking it on load, someone arriving from
+  // A valid session cookie (set by the email sign-in link or guest mode) is the
+  // source of truth. Without checking it on load, someone arriving from
   // an email link — where localStorage is empty — kept seeing the login screen.
   const [authChecked, setAuthChecked] = useState(false);
   const pathname = usePathname();

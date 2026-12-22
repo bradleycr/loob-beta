@@ -46,7 +46,7 @@ export const useAuthPaths = () => {
     pathname?.startsWith(publicPath)
   );
   
-  // Check if URL has a token parameter (e.g., for password reset)
+  // Check if URL has a token parameter (e.g., for legacy reset links)
   const hasTokenParam = searchParams?.has('token');
   
   // Admin paths handle their own authentication

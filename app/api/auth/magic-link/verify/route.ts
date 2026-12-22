@@ -39,10 +39,20 @@ export async function GET(request: NextRequest) {
       return invalid;
     }
 
-    // Single use: burn the token before issuing the session.
+    // Single use: burn the token before issuing the session. Also drop any legacy
+    // password hash from older accounts now that magic links are the only way in.
     await collection.updateOne(
       { _id: user._id },
-      { $unset: { magicTokenHash: '', magicTokenExpiresAt: '' }, $set: { updatedAt: new Date().toISOString() } }
+      {
+        $unset: {
+          magicTokenHash: '',
+          magicTokenExpiresAt: '',
+          password: '',
+          resetToken: '',
+          resetTokenExpiry: '',
+        },
+        $set: { updatedAt: new Date().toISOString() },
+      }
     );
 
     const session = buildUserSession(user);

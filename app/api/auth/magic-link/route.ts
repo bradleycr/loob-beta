@@ -16,6 +16,27 @@ import { sendEmail, magicLinkEmailTemplate } from '@/lib/emailUtils';
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_TTL_MINUTES = 15;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RATE_LIMIT_MAX = 12;
+
+type RateBucket = { count: number; resetAt: number };
+const rateBuckets: Map<string, RateBucket> =
+  ((globalThis as any).__loobMagicLinkRateBuckets ??= new Map());
+
+/** Per-IP + email burst limit, mirroring foresight-matchmaker's request-link guard. */
+function rateLimit(key: string): { ok: true } | { ok: false; retryAfterSec: number } {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { ok: true };
+  }
+  if (bucket.count >= RATE_LIMIT_MAX) {
+    return { ok: false, retryAfterSec: Math.ceil((bucket.resetAt - now) / 1000) };
+  }
+  bucket.count += 1;
+  return { ok: true };
+}
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -43,6 +64,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const limited = rateLimit(`magic-link:${ip}:${email}`);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many sign-in requests. Try again in a few minutes.', code: 'rate_limited' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+
     const collection = await getCollection('usersandloobricates');
     let user = await collection.findOne({ email, dataType: 'userAccount' });
 
@@ -55,7 +85,7 @@ export async function POST(request: NextRequest) {
         displayPseudonym: pseudonym,
         email,
         phone: null,
-        // no `password` field: this account signs in by email link until a password is set
+        // no `password` field: Loob accounts are passwordless and enter by email link
         dataType: 'userAccount',
         createdAt: now,
         updatedAt: now,

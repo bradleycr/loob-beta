@@ -18,7 +18,6 @@ const PUBLIC_PATHS = [
   '/telegram-login',
   '/auth/login',
   '/auth/register',
-  '/auth/forgot-password',
   '/api/omi-auth',
   '/api/omi-webhook'
 ];

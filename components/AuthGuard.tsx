@@ -47,7 +47,7 @@ export const AuthGuard = ({
   }, [authReady, shouldShowSplash, isAuthenticated, isAnonymous, allowAnonymous, instanceId]);
   
   // Handle login screen completion
-  const handleLoginComplete = useCallback((username?: string, password?: string) => {
+  const handleLoginComplete = useCallback(() => {
     console.log(`[AuthGuard ${instanceId.current}] Login screen completed`);
     
     // We set showLogin to false immediately to improve user experience

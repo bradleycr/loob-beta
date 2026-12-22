@@ -307,15 +307,11 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
               Sign in to add an entry
             </h3>
             <p className="add-entry-auth-sub">
-              Use your password, or get a one-tap link by email. New here? The same form creates your account.
+              Enter your email and we&apos;ll send a one-tap sign-in link. New here? The same link creates your account.
             </p>
 
             {/* Real auth right where the form is — no redirect to the login screen */}
-            <AuthPanel
-              initialMode="signin"
-              allowModeSwitch={true}
-              onSuccess={() => { /* state change re-renders and lifts this overlay */ }}
-            />
+            <AuthPanel />
 
             <p className="add-entry-auth-footer">
               Just browsing?{' '}
