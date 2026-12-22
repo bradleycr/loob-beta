@@ -218,7 +218,6 @@ export default function LoobCompanionMap() {
       ? { zoom: 16.4, pitch: 46, bearing: -16 }
       : { zoom: 17.1, pitch: 58, bearing: -20 };
   }, []);
-  const [tilted, setTilted] = useState(true);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -274,8 +273,8 @@ export default function LoobCompanionMap() {
           m.flyTo({
             center: [known.lng, known.lat],
             zoom: camera.zoom,
-            pitch: tilted ? camera.pitch : 0,
-            bearing: tilted ? camera.bearing : 0,
+            pitch: camera.pitch,
+            bearing: camera.bearing,
             speed: 1.1,
           });
         }
@@ -314,7 +313,7 @@ export default function LoobCompanionMap() {
       }
       if (fly || isFirstFix) {
         const m = mapRef.current;
-        if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: tilted ? camera.pitch : 0, bearing: tilted ? camera.bearing : 0, speed: 1.1 });
+        if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing, speed: 1.1 });
       }
     };
 
@@ -363,7 +362,7 @@ export default function LoobCompanionMap() {
         // watchPosition is optional; tapping Locate still works.
       }
     }
-  }, [camera, applyHeading, tilted]);
+  }, [camera, applyHeading]);
 
   // Ask once for the real position on mount.
   useEffect(() => {
@@ -467,14 +466,25 @@ export default function LoobCompanionMap() {
       attributionControl: false,
       maxPitch: 72,
       antialias: true,
+      // The street-level angle is the look: no rotate/pitch gestures.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
     });
     mapRef.current = map;
+    // Belt-and-braces: also turn off the handlers and keyboard rotation so
+    // pinch/touch/keyboard input can never flatten or rotate the 3D view.
+    map.dragRotate.disable();
+    map.touchPitch.disable();
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
     map.on("error", (event) => {
       // Keep the HUD usable even if a tile host hiccups; don't crash the map.
       console.warn("[loobmap] map error", event?.error ?? event);
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
+    // Zoom only: no compass, because the camera angle is locked.
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.on("load", () => {
       // ----- Street-level 3D -----
       // The dark vector style draws `building` as a flat fill. Swap it for
@@ -855,8 +865,8 @@ export default function LoobCompanionMap() {
     mapRef.current?.flyTo({
       center: [lng, lat],
       zoom: camera.zoom + 0.5,
-      pitch: tilted ? camera.pitch : 0,
-      bearing: tilted ? camera.bearing : 0,
+      pitch: camera.pitch,
+      bearing: camera.bearing,
       speed: 1.1,
     });
   };
@@ -885,21 +895,6 @@ export default function LoobCompanionMap() {
   const handleLocateClick = () => {
     void requestCompass();
     locate();
-  };
-
-  // Swap between the street-level 3D tilt and a flat top-down map.
-  const handleTiltToggle = () => {
-    const next = !tilted;
-    setTilted(next);
-    const m = mapRef.current;
-    if (m) {
-      m.easeTo({
-        pitch: next ? camera.pitch : 0,
-        bearing: next ? camera.bearing : 0,
-        zoom: next ? camera.zoom : camera.zoom + 0.7,
-        duration: 700,
-      });
-    }
   };
 
   return (
@@ -941,17 +936,7 @@ export default function LoobCompanionMap() {
         </div>
       </div>
 
-      {/* Locate button + 3D/2D tilt toggle */}
-      <button
-        type="button"
-        className={`loobmap-tilt ${tilted ? "is-3d" : ""}`}
-        onClick={handleTiltToggle}
-        aria-pressed={tilted}
-        disabled={!loc}
-        title={tilted ? "Flat map" : "Street-level 3D"}
-      >
-        {tilted ? "3D" : "2D"}
-      </button>
+      {/* Locate button */}
       <button type="button" className="loobmap-locate" onClick={handleLocateClick} disabled={locating}>
         {locating ? "Locating…" : "Locate me"}
       </button>
