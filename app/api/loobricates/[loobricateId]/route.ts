@@ -59,27 +59,44 @@ export async function PUT(
     const collection = await getCollection();
     const updates = await request.json();
 
-    // Ensure we're only updating allowed fields
-    const allowedUpdates = {
-      name: updates.name,
-      description: updates.description,
-      addressLine1: updates.addressLine1,
-      city: updates.city,
-      adminUsername: updates.adminUsername,
-      tags: updates.tags,
-      type: updates.type,
-      members: updates.members,
-      admins: updates.admins,
-      profilePhoto: updates.profilePhoto,
-      profilePhotoPath: updates.profilePhotoPath,
-      coverPhoto: updates.coverPhoto,
-      coverPhotoPath: updates.coverPhotoPath,
+    const existing = await collection.findOne({
+      _id: loobricateId,
+      dataType: 'loobricate'
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'Loobricate not found' },
+        { status: 404 }
+      );
+    }
+
+    // Ensure we're only updating allowed fields that were actually provided.
+    const allowedFields = [
+      'name',
+      'description',
+      'addressLine1',
+      'city',
+      'adminUsername',
+      'tags',
+      'type',
+      'profilePhoto',
+      'profilePhotoPath',
+      'coverPhoto',
+      'coverPhotoPath',
+    ] as const;
+    const allowedUpdates: Record<string, any> = {
       updatedAt: new Date().toISOString()
     };
+    for (const field of allowedFields) {
+      if (updates[field] !== undefined) allowedUpdates[field] = updates[field];
+    }
 
-    // Update the loobricate
+    // Membership is deliberately not written here: it has one writer,
+    // lib/loobrary/connections.changeMembership, reachable through the
+    // /members and /users/.../loobricates endpoints. Overwriting the arrays
+    // from a general loobricate save could demote admins or drop mirrors.
     const result = await collection.updateOne(
-      { 
+      {
         _id: loobricateId,
         dataType: 'loobricate'
       },
@@ -90,26 +107,6 @@ export async function PUT(
       return NextResponse.json(
         { error: 'Loobricate not found' },
         { status: 404 }
-      );
-    }
-
-    // Update the connectedLoobricates array for each member and admin
-    const allUsers = [...new Set([...updates.members, ...updates.admins])];
-    
-    for (const username of allUsers) {
-      await collection.updateOne(
-        { pseudonym: username, dataType: 'userAccount' },
-        { 
-          $addToSet: { 
-            connectedLoobricates: {
-              id: loobricateId,
-              name: updates.name,
-              type: updates.type || 'community',
-              role: updates.admins.includes(username) ? 'admin' : 'member'
-            }
-          },
-          $set: { updatedAt: new Date().toISOString() }
-        }
       );
     }
 

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astraDb } from "../../../lib/astradb";
 import type { Collection } from "../../../lib/db";
+import { resolveUserConnections } from "../../../lib/loobrary/connections";
 
-// Helper to get "library" collection
+// Helper to get the legacy "library" collection
 async function getLibraryCollection(): Promise<Collection> {
   try {
     return await astraDb.collection("library");
@@ -12,26 +13,60 @@ async function getLibraryCollection(): Promise<Collection> {
   }
 }
 
-// Transform docs into the shape your Profile expects
-function transformDocToVenue(doc: any) {
-  return {
-    id: doc._id ?? doc.document_id ?? "",
-    label: doc.title ?? "Untitled",
-    details: doc.description ?? doc.content ?? "No details available.",
-    // Decide visualType from dataType/offeringType
-    visualType:
-      doc.offeringType === "talent"
-        ? "ThisWeek"
-        : doc.dataType === "memory"
-        ? "AllTime"
-        : "Today",
-  };
+async function getUsersCollection(): Promise<Collection> {
+  try {
+    return await astraDb.collection("usersandloobricates");
+  } catch (error) {
+    console.error("Error accessing users collection:", error);
+    throw new Error("Database connection failed.");
+  }
 }
 
-// Get the library collection
-const getCollection = async () => {
-  return await getLibraryCollection();
-};
+async function getEntriesCollection(): Promise<Collection> {
+  try {
+    return await astraDb.collection("entries");
+  } catch (error) {
+    console.error("Error accessing entries collection:", error);
+    throw new Error("Database connection failed.");
+  }
+}
+
+const asString = (value: unknown): string =>
+  value === undefined || value === null ? "" : String(value);
+
+function normalizePhotos(doc: any): string[] {
+  if (Array.isArray(doc.photos)) {
+    return doc.photos
+      .map((photo: any) =>
+        typeof photo === "string" ? photo : photo?.url || photo?.src || ""
+      )
+      .filter(Boolean);
+  }
+  if (Array.isArray(doc.photos?.gallery)) return doc.photos.gallery.filter(Boolean);
+  return [];
+}
+
+// Map a stored entry into the Entry shape the Profile renders.
+function transformEntry(doc: any) {
+  return {
+    id: asString(doc._id ?? doc.id ?? doc.document_id),
+    title: doc.title ?? doc.label ?? "Untitled",
+    description: doc.description ?? doc.details ?? doc.content ?? "",
+    offeringType: doc.offeringType ?? "memory",
+    photos: normalizePhotos(doc),
+    createdAt:
+      doc.createdAt ??
+      doc.timestamp ??
+      doc.created_at ??
+      doc.updatedAt ??
+      new Date(0).toISOString(),
+    status: doc.status ?? "available",
+    loobricateId: asString(doc.loobricateId),
+    createdBy: asString(doc.createdBy),
+    creatorPseudonym: doc.creatorPseudonym ?? doc.pseudonym ?? "",
+    ...(doc.location ? { location: doc.location } : {}),
+  };
+}
 
 // Helper function to transform discovery documents
 const transformDiscovery = (doc: any) => ({
@@ -49,9 +84,8 @@ const transformDiscovery = (doc: any) => ({
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const uid = searchParams.get("uid"); // e.g. /api/profile?uid=Brad
+    const uid = searchParams.get("uid"); // e.g. /api/profile?uid=<userId>
 
-    // If no pseudonym or "uid" given
     if (!uid) {
       return NextResponse.json(
         {
@@ -63,7 +97,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // If user is anonymous
     if (uid.startsWith("anon")) {
       return NextResponse.json(
         {
@@ -75,17 +108,29 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get the library collection
     const library = await getLibraryCollection();
+    const users = await getUsersCollection();
+    const entriesCollection = await getEntriesCollection();
 
-    // First, try to find the user account to ensure we're using the correct user document
-    const userAccount = await library.findOne({ 
-      _id: uid, 
-      dataType: 'userAccount'
+    // Canonical account store first; fall back to legacy accounts in library.
+    let userAccount = await users.findOne({
+      _id: uid,
+      dataType: "userAccount",
     });
+    if (!userAccount) {
+      userAccount = await library.findOne({
+        _id: uid,
+        dataType: "userAccount",
+      });
+    }
+    if (!userAccount) {
+      userAccount = await users.findOne({
+        pseudonym: uid,
+        dataType: "userAccount",
+      });
+    }
 
     if (!userAccount) {
-      // If we can't find the user by ID, return an error
       return NextResponse.json(
         {
           user: null,
@@ -96,71 +141,67 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Now find all docs that match this user ID
-    const cursor = await library.find({ pseudonym: userAccount.pseudonym });
-    const docs = await cursor.toArray();
+    const accountId = asString(userAccount._id ?? uid);
 
-    // If none found, respond accordingly
-    if (!docs || docs.length === 0) {
-      return NextResponse.json(
-        {
-          user: null,
-          entries: [],
-          message: `No entries found for pseudonym: ${userAccount.pseudonym}`,
-        },
-        { status: 200 }
-      );
-    }
+    // Canonical entries live in the `entries` collection, keyed by createdBy.
+    const canonicalEntries = await (
+      await entriesCollection.find({ dataType: "userEntry", createdBy: accountId })
+    ).toArray();
 
-    // We already have the user account, so use that
-    const userDoc = userAccount;
+    // Legacy entries and discoveries used the account's pseudonym in library.
+    const legacyDocs = userAccount.pseudonym
+      ? await (await library.find({ pseudonym: userAccount.pseudonym })).toArray()
+      : [];
 
-    // Build the user object
-    const userObj = {
-      userId: uid,
-      pseudonym: userDoc.pseudonym ?? uid,
-      email: userDoc.email ?? "",
-      phone: userDoc.phone ?? "",
-      description: userDoc.description ?? "",
-      hasChosenCompanion: userDoc.hasChosenCompanion ?? false,
-      avatar: userDoc.avatar ?? null,
-      activeCompanion: userDoc.activeCompanion ?? null,
-      discoveredCompanions: userDoc.discoveredCompanions ?? []
-    };
-
-    // Filter docs that are considered "entries"
-    const entryDocs = docs.filter(
-      (doc) =>
+    const legacyEntryDocs = legacyDocs.filter(
+      (doc: any) =>
         doc.dataType === "userEntry" ||
         doc.dataType === "memory" ||
         doc.dataType === "daily_dump" ||
         doc.offeringType
     );
 
-    // Map them to the shape your Profile expects
-    const entries = entryDocs.map(transformDocToVenue);
+    const seenEntryIds = new Set<string>();
+    const entries: any[] = [];
+    for (const doc of [...canonicalEntries, ...legacyEntryDocs]) {
+      const entry = transformEntry(doc);
+      const key = entry.id || `${entry.title}:${entry.createdAt}`;
+      if (seenEntryIds.has(key)) continue;
+      seenEntryIds.add(key);
+      entries.push(entry);
+    }
+    entries.sort((a, b) => {
+      const ta = new Date(a.createdAt).getTime() || 0;
+      const tb = new Date(b.createdAt).getTime() || 0;
+      return tb - ta;
+    });
 
-    // Get discoveries
-    const discoveries = docs.filter(doc => doc.dataType === "discovery")
+    const discoveries = legacyDocs
+      .filter((doc: any) => doc.dataType === "discovery")
       .map(transformDiscovery);
 
-    // Return combined data
+    const connectedLoobricates = await resolveUserConnections(users, userAccount);
+
+    const userObj = {
+      userId: accountId,
+      pseudonym: userAccount.pseudonym ?? uid,
+      email: userAccount.email ?? "",
+      phone: userAccount.phone ?? "",
+      description: userAccount.description ?? "",
+      hasChosenCompanion: userAccount.hasChosenCompanion ?? false,
+      avatar: userAccount.avatar ?? null,
+      activeCompanion: userAccount.activeCompanion ?? null,
+      discoveredCompanions: userAccount.discoveredCompanions ?? [],
+      activeLoobricate: userAccount.activeLoobricate ?? null,
+      connectedLoobricates,
+    };
+
     return NextResponse.json(
       {
         user: userObj,
         entries,
         discoveries,
-        connectedLoobricates: docs.filter(doc => doc.dataType === "loobricate")
-          .map(doc => ({
-            id: doc._id || doc.id || `loobricate-${Date.now()}`,
-            name: doc.name || 'Unnamed Loobricate',
-            type: doc.type || 'community',
-            role: doc.role || 'member',
-            description: doc.description || '',
-            tags: doc.tags || [],
-            members: doc.members || [],
-            admins: doc.admins || []
-          }))
+        connectedLoobricates,
       },
       { status: 200 }
     );

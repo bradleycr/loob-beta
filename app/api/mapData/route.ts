@@ -2,6 +2,7 @@
 
 import { NextResponse } from 'next/server';
 import { getDb, type Collection } from '../../../lib/db/index';
+import { connectionId } from '../../../lib/loobrary/connections';
 
 // Initialize AstraDB with your configuration
 const astraDb = getDb();
@@ -9,12 +10,12 @@ const astraDb = getDb();
 /**
  * Function to get the 'library' collection (or any collection name you prefer)
  */
-async function getLibraryCollection(): Promise<Collection> {
+async function getLoobricateCollection(): Promise<Collection> {
   try {
-    const collection = await astraDb.collection('library');
-    return collection;
+    // Loobricates live alongside user accounts in the canonical collection.
+    return await astraDb.collection('usersandloobricates');
   } catch (error) {
-    console.error('Error accessing library collection:', error);
+    console.error('Error accessing loobricate collection:', error);
     throw new Error('Database connection failed.');
   }
 }
@@ -34,83 +35,99 @@ interface MapDataQuery {
  * Supports query parameters:
  *  - loobricate: string (optional) - to filter entries by a specific Loobricate
  */
+const LOOBRICATE_QUERY = {
+  $and: [
+    {
+      $or: [
+        { dataType: 'loobricate' },
+        { type: 'Loobricate' },
+        { isLoobricate: true }
+      ]
+    },
+    { name: { $exists: true, $ne: '' } }
+  ]
+};
+
+function isLoobricateDoc(doc: any): boolean {
+  return (
+    doc?.dataType === 'loobricate' ||
+    doc?.type === 'Loobricate' ||
+    doc?.isLoobricate === true
+  );
+}
+
+function parseConnectedIds(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    return list.map((item) => connectionId(item)).filter(Boolean);
+  } catch (e) {
+    console.error('Error parsing connectedLoobricates:', e);
+    return [];
+  }
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    
+    const loobricateCollection = await getLoobricateCollection();
+
     // Handle loobricate-specific request
     if (url.searchParams.get('type') === 'loobricate') {
-      const libraryCollection = await getLibraryCollection();
-      const loobricates = await libraryCollection.find({ 
-        $and: [
-          { 
-            $or: [
-              { type: 'Loobricate' },
-              { isLoobricate: true }
-            ]
-          },
-          // Ensure lubricate has a name
-          { name: { $exists: true, $ne: '' } }
-        ]
-      }).toArray();
+      const loobricates = await loobricateCollection.find(LOOBRICATE_QUERY).toArray();
       return NextResponse.json(loobricates, { status: 200 });
     }
 
     const loobricateParam = url.searchParams.get('loobricate');
-    const connectedLoobricatesParam = url.searchParams.get('connectedLoobricates');
-    let connectedLoobricateIds: string[] = [];
-    
+    const connectedLoobricateIds = parseConnectedIds(
+      url.searchParams.get('connectedLoobricates')
+    );
+
+    let entries: any[] = [];
     try {
-      if (connectedLoobricatesParam) {
-        connectedLoobricateIds = JSON.parse(connectedLoobricatesParam);
-      }
-    } catch (e) {
-      console.error('Error parsing connectedLoobricates:', e);
+      const entriesCollection = await astraDb.collection('entries');
+      entries = await (
+        await entriesCollection.find({ dataType: 'userEntry' })
+      ).toArray();
+    } catch (error) {
+      console.error('Error reading entries for mapData:', error);
     }
 
-    const libraryCollection = await getLibraryCollection();
+    const filteredEntries = entries.filter((entry: any) => {
+      const entryLoobricates: string[] = [
+        ...(Array.isArray(entry.loobricates) ? entry.loobricates : []),
+        ...(entry.loobricateId ? [entry.loobricateId] : []),
+      ].map((value) => connectionId(value));
+      if (connectedLoobricateIds.length > 0) {
+        return entryLoobricates.some((id) => connectedLoobricateIds.includes(id));
+      }
+      if (loobricateParam) {
+        return entryLoobricates.includes(loobricateParam);
+      }
+      return true;
+    });
 
-    // If we have connected lubricates, use them to filter
-    let query: any = {
-      $or: [
-        // Include offerings/listings connected to specified lubricates
-        { 
-          dataType: 'userEntry',
-          loobricates: connectedLoobricateIds.length > 0 ? 
-            { $in: connectedLoobricateIds } : 
-            (loobricateParam ? loobricateParam : { $exists: true })
-        },
-        // Include only the connected lubricates themselves
-        { 
-          $and: [
-            {
-              $or: [
-                { type: 'Loobricate' },
-                { isLoobricate: true }
-              ]
-            },
-            // Only include lubricates that have names
-            { name: { $exists: true, $ne: '' } },
-            // Only include connected lubricates if we have them
-            connectedLoobricateIds.length > 0 ? 
-              { _id: { $in: connectedLoobricateIds } } : 
-              {}
-          ]
-        }
-      ]
-    };
+    let loobricates = await loobricateCollection.find(LOOBRICATE_QUERY).toArray();
+    if (connectedLoobricateIds.length > 0) {
+      const wanted = new Set(connectedLoobricateIds);
+      loobricates = loobricates.filter((doc: any) =>
+        wanted.has(String(doc._id ?? doc.id ?? ''))
+      );
+    }
 
-    const documents = await libraryCollection.find(query).toArray();
+    const documents = [...filteredEntries, ...loobricates];
 
     // Normalize data and ensure proper type assignment
     const normalizedDocuments = documents.map(doc => {
+      const isLoob = isLoobricateDoc(doc);
       // Skip documents without required fields
-      if (!doc.name && (doc.type === 'Loobricate' || doc.isLoobricate)) {
-        return null;
-      }
+      if (isLoob && !doc.name) return null;
 
       // Ensure the type field is properly capitalized and matches our constants
-      let normalizedType = doc.type || doc.offeringType || "Unknown";
+      let normalizedType = isLoob
+        ? "Loobricate"
+        : doc.type || doc.offeringType || "Unknown";
       if (typeof normalizedType === 'string') {
         normalizedType = normalizedType.charAt(0).toUpperCase() + normalizedType.slice(1).toLowerCase();
       }

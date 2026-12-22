@@ -450,7 +450,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           location: undefined,
           dataType: 'loobricate' as const,
           isLoobricate: true,
-          role: loobricate.admins?.includes(user.userId || '') ? 'admin' : 'member',
+          role: loobricate.role || (loobricate.admins?.some((value: any) => String(value) === String(user.userId)) ? 'admin' : 'member'),
           profilePhoto: loobricate.profilePhoto,
           profilePhotoPath: loobricate.profilePhotoPath,
           coverPhoto: loobricate.coverPhoto,

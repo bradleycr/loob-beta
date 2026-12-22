@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCollection } from '@/lib/astradb';
+import { resolveUserConnections } from '@/lib/loobrary/connections';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,11 +25,17 @@ export async function GET(
       // Get the collection directly - this will create a connection if needed
       const libraryCollection = await getCollection('usersandloobricates');
       
-      // Find user data using _id
-      const userData = await libraryCollection.findOne({
+      // Find user data by id, falling back to pseudonym for legacy links.
+      let userData = await libraryCollection.findOne({
         _id: userId,
         dataType: 'userAccount'
       });
+      if (!userData) {
+        userData = await libraryCollection.findOne({
+          pseudonym: decodeURIComponent(userId),
+          dataType: 'userAccount'
+        });
+      }
 
       if (!userData) {
         return NextResponse.json(
@@ -40,7 +47,7 @@ export async function GET(
       // Initialize discoveredCompanions if it doesn't exist
       if (!userData.discoveredCompanions) {
         await libraryCollection.updateOne(
-          { _id: userId, dataType: 'userAccount' },
+          { _id: userData._id, dataType: 'userAccount' },
           { 
             $set: { 
               discoveredCompanions: [],
@@ -51,14 +58,8 @@ export async function GET(
         userData.discoveredCompanions = [];
       }
 
-      // Find connected loobricates where user is either a member or admin
-      const loobricates = await libraryCollection.find({
-        dataType: 'loobricate',
-        $or: [
-          { members: userId },
-          { admins: userId }
-        ]
-      }).toArray();
+      // Connected loobricates: union of membership records and stored mirror.
+      const loobricates = await resolveUserConnections(libraryCollection, userData);
 
       // Return both user data and loobricates
       return NextResponse.json({
