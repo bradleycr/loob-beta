@@ -24,10 +24,10 @@ import {
   type CompanionData,
 } from "@/lib/companions";
 
-// No hard-coded fallback city: without a real fix the map stays in a neutral
-// world view and asks for location instead of pretending you are in Berlin.
-// The last real position is remembered locally across visits.
-const LAST_POSITION_KEY = "loobMapLastRealPosition";
+// No hard-coded fallback city and no cached start position: the map always
+// opens in a neutral world view and only moves once THIS visit gets a fresh
+// real fix. A cached fix from an earlier visit can be another city (or stale
+// for any other reason), so it must never decide where the map opens.
 const WORLD_CENTER: [number, number] = [15, 25];
 const WORLD_ZOOM = 1.6;
 
@@ -45,36 +45,9 @@ type UserLocation = {
   lat: number;
   lng: number;
   accuracy?: number;
-  label: string;
-  isReal: boolean;
 };
 
 type Anchor = { lat: number; lng: number };
-
-function readSavedPosition(): UserLocation | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(LAST_POSITION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { lat?: unknown; lng?: unknown };
-    const lat = parsed?.lat;
-    const lng = parsed?.lng;
-    if (typeof lat !== "number" || typeof lng !== "number") return null;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-    return { lat, lng, label: "Last seen area", isReal: false };
-  } catch {
-    return null;
-  }
-}
-
-function rememberPosition(lat: number, lng: number): void {
-  try {
-    window.localStorage.setItem(LAST_POSITION_KEY, JSON.stringify({ lat, lng }));
-  } catch {
-    // Storage may be unavailable (private mode / quota): location still works live.
-  }
-}
 
 type Spawn = {
   companion: CompanionData;
@@ -185,14 +158,13 @@ export default function LoobCompanionMap() {
     return ids;
   }, [discoveredCompanions, activeCreature]);
 
-  const savedStart = useMemo(() => readSavedPosition(), []);
-  const [loc, setLoc] = useState<UserLocation | null>(savedStart);
+  // Start with no position. The map opens at WORLD_CENTER and only flies to
+  // the user when this visit's geolocation returns a fresh fix.
+  const [loc, setLoc] = useState<UserLocation | null>(null);
   // The wild companions roam around the first real place you opened the Map,
   // so walking changes the distance between you and them.
-  const [spawnAnchor, setSpawnAnchor] = useState<Anchor | null>(
-    savedStart ? { lat: savedStart.lat, lng: savedStart.lng } : null
-  );
-  const anchorSetRef = useRef(!!savedStart);
+  const [spawnAnchor, setSpawnAnchor] = useState<Anchor | null>(null);
+  const anchorSetRef = useRef(false);
   const locRef = useRef<UserLocation | null>(loc);
   locRef.current = loc;
   const watchIdRef = useRef<number | null>(null);
@@ -260,30 +232,8 @@ export default function LoobCompanionMap() {
   const locate = useCallback(() => {
     const settleWithoutFix = (message: string) => {
       setLocating(false);
-      const known = locRef.current ?? readSavedPosition();
-      if (known && !locRef.current) {
-        locRef.current = known;
-        setLoc(known);
-        if (!anchorSetRef.current) {
-          anchorSetRef.current = true;
-          setSpawnAnchor({ lat: known.lat, lng: known.lng });
-        }
-        const m = mapRef.current;
-        if (m) {
-          m.flyTo({
-            center: [known.lng, known.lat],
-            zoom: camera.zoom,
-            pitch: camera.pitch,
-            bearing: camera.bearing,
-            speed: 1.1,
-          });
-        }
-      }
-      setLocNote(
-        known
-          ? "Location off — showing your last seen area"
-          : message
-      );
+      // No cached fallback: never present an old city as your current area.
+      setLocNote(message);
     };
 
     const applyPosition = (pos: GeolocationPosition, fly: boolean) => {
@@ -291,13 +241,10 @@ export default function LoobCompanionMap() {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
-        label: "Your location",
-        isReal: true,
       };
-      const isFirstFix = locRef.current === null || !locRef.current.isReal;
+      const isFirstFix = locRef.current === null;
       locRef.current = next;
       setLoc(next);
-      rememberPosition(next.lat, next.lng);
       // GPS only reports a heading while you are moving; keep it as a fallback
       // for the facing cone when no compass is available.
       const gpsHeading = pos.coords.heading;
@@ -345,7 +292,9 @@ export default function LoobCompanionMap() {
         window.clearTimeout(safetyTimer);
         settleWithoutFix("Location off — turn on location to see who's nearby.");
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      // Always take a fresh fix for the opening camera: a browser-cached
+      // position from minutes ago can be a different neighbourhood or city.
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 }
     );
 
     // Keep following you while the Map is open so "walk closer" is real.
@@ -907,16 +856,14 @@ export default function LoobCompanionMap() {
           <span className="loobmap-chip__you" aria-hidden="true">
             <AvatarFigure avatar={avatar} size={26} />
           </span>
-          <span className={`loobmap-chip__pulse ${loc?.isReal ? "is-live" : ""}`} />
+          <span className={`loobmap-chip__pulse ${loc ? "is-live" : ""}`} />
           <span className="loobmap-chip__text">
-            <strong>{loc ? (loc.isReal ? "You are here" : loc.label) : "Location off"}</strong>
+            <strong>{loc ? "You are here" : "Location off"}</strong>
             <small>
               {loc
-                ? loc.isReal
-                  ? facing
-                    ? `Live GPS · facing ${facing}`
-                    : "Live GPS"
-                  : locNote ?? "Last seen area · tap Locate to refresh"
+                ? facing
+                  ? `Live GPS · facing ${facing}`
+                  : "Live GPS"
                 : locNote ?? "Turn on location to explore"}
             </small>
           </span>
