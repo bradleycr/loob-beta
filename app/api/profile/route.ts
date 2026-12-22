@@ -123,6 +123,7 @@ export async function GET(request: NextRequest) {
       phone: userDoc.phone ?? "",
       description: userDoc.description ?? "",
       hasChosenCompanion: userDoc.hasChosenCompanion ?? false,
+      avatar: userDoc.avatar ?? null,
       activeCompanion: userDoc.activeCompanion ?? null,
       discoveredCompanions: userDoc.discoveredCompanions ?? []
     };

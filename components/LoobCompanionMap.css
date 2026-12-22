@@ -746,3 +746,134 @@
     transition: none;
   }
 }
+
+/* ---- Street-level explorer avatar (stands at your coordinates) ---- */
+
+.loobmap-avatar {
+  /* MapLibre owns the root transform; only animate inner children. */
+  width: 46px;
+  height: 68px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.loobmap-avatar__shadow {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 38px;
+  height: 12px;
+  margin-left: -19px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 70%);
+  pointer-events: none;
+}
+
+.loobmap-avatar__figure {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 62px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+  animation: loobmap-avatar-stand 3.4s ease-in-out infinite;
+}
+
+.loobmap-avatar__figure .avatar-figure,
+.loobmap-avatar__figure svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes loobmap-avatar-stand {
+  0%, 100% { transform: translateY(0) rotate(-0.6deg); }
+  50% { transform: translateY(-1.5px) rotate(0.6deg); }
+}
+
+.loobmap-avatar__tag {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(14, 16, 30, 0.86);
+  border: 1px solid rgba(255, 138, 148, 0.55);
+  color: #ffd7db;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Small avatar in the "You are here" chip */
+.loobmap-chip__you {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 34px;
+  flex: 0 0 auto;
+}
+
+.loobmap-chip__you .avatar-figure,
+.loobmap-chip__you svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- 3D / 2D tilt toggle (stacks under Locate) ---- */
+
+.loobmap-tilt {
+  position: absolute;
+  top: 3.55rem;
+  right: 1rem;
+  z-index: 6;
+  padding: 0.42rem 0.66rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 16, 30, 0.78);
+  color: #cfd3e8;
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.loobmap-tilt.is-3d {
+  background: linear-gradient(135deg, rgba(255, 138, 148, 0.9), rgba(255, 200, 87, 0.9));
+  color: #1c1226;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(255, 170, 190, 0.25);
+}
+
+.loobmap-tilt:hover {
+  transform: translateY(-1px);
+}
+
+.loobmap-tilt:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 2px;
+}
+
+@media (max-height: 560px) {
+  .loobmap-tilt {
+    top: 2.95rem;
+    right: 0.5rem;
+    padding: 0.34rem 0.56rem;
+    font-size: 0.66rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loobmap-avatar__figure {
+    animation: none;
+  }
+}

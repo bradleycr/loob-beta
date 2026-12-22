@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from './db/index';
 import { createSessionToken, readSessionToken } from './sessionToken';
+import { AvatarConfig, normalizeAvatar } from './avatar';
 
 const astraDb = getDb();
 
@@ -26,6 +27,8 @@ export interface UserSession {
   activeCompanion: any | null;
   discoveredCompanions: any[];
   connectedLoobricates: any[];
+  /** Street-level explorer look (option ids, see lib/avatar). Absent on legacy sessions. */
+  avatar?: AvatarConfig;
   /** ISO timestamp of account creation (null for anonymous/legacy accounts). */
   createdAt?: string | null;
 }
@@ -44,6 +47,7 @@ export function buildUserSession(userDoc: any): UserSession {
     activeCompanion: userDoc.activeCompanion || null,
     discoveredCompanions: userDoc.discoveredCompanions || [],
     connectedLoobricates: userDoc.connectedLoobricates || [],
+    avatar: normalizeAvatar(userDoc.avatar),
     createdAt: userDoc.createdAt || null
   };
 }

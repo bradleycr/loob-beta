@@ -1,0 +1,393 @@
+/* AvatarCustomizer — profile modal for dressing the street-level explorer.
+   Scoped under .avatar-customizer-* so nothing leaks into the app. */
+
+.avatar-customizer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(62, 46, 108, 0.4), transparent 58%),
+    rgba(4, 5, 12, 0.88);
+  font-family: inherit;
+}
+
+.avatar-customizer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background:
+    radial-gradient(110% 110% at 10% 0%, rgba(62, 48, 96, 0.72) 0%, transparent 55%),
+    radial-gradient(100% 100% at 100% 100%, rgba(38, 32, 70, 0.66) 0%, transparent 60%),
+    #0b0c18;
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  color: #f6f3ff;
+  outline: none;
+  animation: avatar-customizer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes avatar-customizer-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.avatar-customizer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 10px;
+  flex: none;
+}
+
+.avatar-customizer-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffc857;
+}
+
+.avatar-customizer-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.avatar-customizer-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6f3ff;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.avatar-customizer-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: scale(1.04);
+}
+
+.avatar-customizer-close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.avatar-customizer-body {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 20px 12px;
+  overflow-y: auto;
+}
+
+.avatar-customizer-stage {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 10px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background:
+    radial-gradient(70% 52% at 50% 82%, rgba(255, 138, 148, 0.22) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+  overflow: hidden;
+  min-height: 240px;
+}
+
+.avatar-customizer-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 28%, rgba(255, 200, 87, 0.16), transparent 52%);
+}
+
+.avatar-customizer-pair {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+
+.avatar-customizer-figure {
+  display: inline-flex;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+.avatar-customizer-buddy {
+  display: inline-flex;
+  margin-bottom: 10px;
+  margin-left: -6px;
+}
+
+.avatar-customizer-buddy img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+  animation: avatar-customizer-bob 2.8s ease-in-out infinite;
+}
+
+@keyframes avatar-customizer-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+.avatar-customizer-caption {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  text-align: center;
+  color: #a7a1c2;
+}
+
+.avatar-customizer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.avatar-customizer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.avatar-customizer-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9d97bb;
+}
+
+.avatar-customizer-swatches,
+.avatar-customizer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.avatar-customizer-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: var(--swatch, #888);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.avatar-customizer-swatch:hover {
+  transform: scale(1.08);
+}
+
+.avatar-customizer-swatch.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 138, 148, 0.5);
+}
+
+.avatar-customizer-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d9d4ef;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.avatar-customizer-chip:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.avatar-customizer-chip.is-active {
+  background: linear-gradient(135deg, #ff8a94, #ffc857);
+  border-color: transparent;
+  color: #1a1226;
+  font-weight: 650;
+}
+
+.avatar-customizer-swatch:focus-visible,
+.avatar-customizer-chip:focus-visible,
+.avatar-customizer-btn:focus-visible,
+.avatar-customizer-close:focus-visible {
+  outline: 2px solid #ffc857;
+  outline-offset: 2px;
+}
+
+.avatar-customizer-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 12px 20px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(6, 7, 16, 0.5);
+}
+
+.avatar-customizer-error {
+  margin: 0 auto 0 0;
+  font-size: 0.78rem;
+  color: #ff9a9a;
+}
+
+.avatar-customizer-btn {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.avatar-customizer-btn--ghost {
+  margin-left: auto;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f6f3ff;
+}
+
+.avatar-customizer-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.avatar-customizer-btn--primary {
+  background: linear-gradient(135deg, #ff8a94, #ffb37a);
+  color: #1b1220;
+  box-shadow: 0 8px 22px rgba(255, 138, 148, 0.28);
+}
+
+.avatar-customizer-btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(255, 138, 148, 0.36);
+}
+
+.avatar-customizer-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .avatar-customizer-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .avatar-customizer-stage {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    padding: 10px 10px 10px;
+  }
+
+  .avatar-customizer-figure .avatar-figure {
+    width: 104px !important;
+    height: 146px !important;
+  }
+
+  .avatar-customizer-buddy img {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-height: 560px) {
+  .avatar-customizer-head {
+    padding: 12px 16px 6px;
+  }
+
+  .avatar-customizer-title {
+    font-size: 1.1rem;
+  }
+
+  .avatar-customizer-body {
+    padding: 2px 16px 8px;
+    gap: 12px;
+  }
+
+  .avatar-customizer-stage {
+    min-height: 0;
+    padding: 8px 8px 8px;
+  }
+
+  .avatar-customizer-figure .avatar-figure {
+    width: 100px !important;
+    height: 140px !important;
+  }
+
+  .avatar-customizer-buddy img {
+    width: 46px;
+    height: 46px;
+  }
+
+  .avatar-customizer-foot {
+    padding: 8px 16px 10px;
+  }
+
+  .avatar-customizer-btn {
+    padding: 8px 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-customizer-panel,
+  .avatar-customizer-buddy img {
+    animation: none;
+  }
+
+  .avatar-customizer-swatch,
+  .avatar-customizer-btn {
+    transition: none;
+  }
+}

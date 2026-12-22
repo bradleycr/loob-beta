@@ -1015,3 +1015,123 @@ body {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* ---- Profile avatar card (street-level explorer) ---- */
+.profile-avatar-card {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(135deg, rgba(255, 138, 148, 0.1), rgba(255, 200, 87, 0.05) 50%, rgba(116, 146, 255, 0.08));
+}
+
+.profile-avatar-stage {
+  position: relative;
+  flex: none;
+  width: 118px;
+  min-height: 112px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px 6px 6px;
+  border-radius: 14px;
+  background:
+    radial-gradient(70% 55% at 50% 88%, rgba(255, 138, 148, 0.26), transparent 72%),
+    rgba(8, 9, 20, 0.55);
+  overflow: hidden;
+}
+
+.profile-avatar-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 25%, rgba(255, 200, 87, 0.18), transparent 55%);
+}
+
+.profile-avatar-figure {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45));
+}
+
+.profile-avatar-companion {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  margin: 0 0 8px -10px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+  animation: profile-avatar-bob 2.8s ease-in-out infinite;
+}
+
+@keyframes profile-avatar-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+.profile-avatar-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-avatar-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #c9c4e2;
+}
+
+.profile-avatar-edit {
+  align-self: flex-start;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6f3ff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-avatar-edit:hover {
+  background: linear-gradient(135deg, #ff8a94, #ffb37a);
+  color: #1b1220;
+  border-color: transparent;
+  transform: translateY(-1px);
+}
+
+.profile-avatar-edit:focus-visible {
+  outline: 2px solid #ffc857;
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .profile-avatar-stage {
+    width: 100px;
+  }
+
+  .profile-avatar-figure .avatar-figure {
+    width: 64px !important;
+    height: 90px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-avatar-companion {
+    animation: none;
+  }
+}
