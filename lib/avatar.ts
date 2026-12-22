@@ -5,7 +5,14 @@
  * be retuned later without breaking saved profiles. `normalizeAvatar` is the
  * single choke point: it is used on the client (state / render) and on the
  * server (PATCH /api/account), so anything persisted is always render-safe.
+ *
+ * Faces are designed with DiceBear (Avataaars style, open-source, generated
+ * locally from @dicebear/core) so the same avatar appears both on the standing
+ * explorer in the 3D Map and in the profile's avatar/photo area.
  */
+
+import { createAvatar } from "@dicebear/core";
+import * as avataaars from "@dicebear/avataaars";
 
 export interface AvatarOption {
   id: string;
@@ -155,22 +162,14 @@ function escapeAttr(text: string): string {
 export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, label?: string): string {
   const safe = normalizeAvatar(avatar);
   const p = avatarPalette(safe);
-  const ids = { skin: p.skin, skinShade: p.skinShade, hair: p.hair, top: p.top, topShade: p.topShade, bottom: p.bottom };
+  const ids = { skin: p.skin, skinShade: p.skinShade, top: p.top, bottom: p.bottom };
 
   const back: string[] = [];
   const body: string[] = [];
-  const face: string[] = [];
-  const hairFront: string[] = [];
   const extra: string[] = [];
 
   // Ground shadow so the figure feels planted on the street.
   back.push(`<ellipse cx="60" cy="160.5" rx="31" ry="7" fill="#05060d" opacity="0.45"/>`);
-
-  if (safe.hair === "long") {
-    back.push(
-      `<path d="M27 44 Q27 12 60 12 Q93 12 93 44 L93 104 Q93 118 81 118 L39 118 Q27 118 27 104 Z" fill="${ids.hair}"/>`
-    );
-  }
 
   // Shoes + legs (drawn under the torso).
   body.push(
@@ -200,68 +199,18 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
     `<circle cx="88.5" cy="121" r="6" fill="${ids.skin}"/>`
   );
 
-  // Neck, ears, head.
+  // Neck (the head itself is the DiceBear design drawn below) plus a soft
+  // contact shadow where the head meets the shoulders.
   body.push(
-    `<rect x="52" y="64" width="16" height="14" rx="6" fill="${ids.skinShade}"/>`,
-    `<circle cx="34" cy="49" r="6" fill="${ids.skinShade}"/>`,
-    `<circle cx="86" cy="49" r="6" fill="${ids.skinShade}"/>`,
-    `<ellipse cx="60" cy="46" rx="27" ry="26" fill="${ids.skin}"/>`,
-    `<path d="M40 57 Q60 76 80 57 Q60 67 40 57 Z" fill="#000000" opacity="0.06"/>`
+    `<rect x="52" y="62" width="16" height="16" rx="6" fill="${ids.skinShade}"/>`,
+    `<ellipse cx="60" cy="74" rx="15" ry="4.4" fill="#000000" opacity="0.14"/>`
   );
 
-  // Face.
-  face.push(
-    `<ellipse cx="42" cy="56.5" rx="5.5" ry="3" fill="#ff7e8e" opacity="0.38"/>`,
-    `<ellipse cx="78" cy="56.5" rx="5.5" ry="3" fill="#ff7e8e" opacity="0.38"/>`,
-    `<g><ellipse cx="50" cy="48" rx="3.7" ry="5" fill="#231a24"/><circle cx="48.8" cy="46.2" r="1.5" fill="#ffffff"/><circle cx="51.2" cy="50" r="0.8" fill="#ffffff" opacity="0.7"/></g>`,
-    `<g><ellipse cx="70" cy="48" rx="3.7" ry="5" fill="#231a24"/><circle cx="68.8" cy="46.2" r="1.5" fill="#ffffff"/><circle cx="71.2" cy="50" r="0.8" fill="#ffffff" opacity="0.7"/></g>`,
-    `<path d="M54 57 Q60 63 66 57" fill="none" stroke="#6b3a3e" stroke-width="2.4" stroke-linecap="round"/>`
-  );
-
-  // Hair (front layer).
-  switch (safe.hair) {
-    case "bob":
-      hairFront.push(
-        `<path d="M31 52 C29 24 43 10 60 10 C77 10 91 24 89 52 L89 62 C89 68 83 68 83 62 L83 44 C77 40 69 38 60 38 C51 38 43 40 37 44 L37 62 C37 68 31 68 31 62 Z" fill="${ids.hair}"/>`
-      );
-      break;
-    case "long":
-      hairFront.push(
-        `<path d="M31 52 C29 24 43 10 60 10 C77 10 91 24 89 52 L89 76 C89 83 83 83 83 76 L83 44 C77 40 69 38 60 38 C51 38 43 40 37 44 L37 76 C37 83 31 83 31 76 Z" fill="${ids.hair}"/>`
-      );
-      break;
-    case "bun":
-      hairFront.push(
-        `<circle cx="60" cy="12" r="11" fill="${ids.hair}"/>`,
-        `<path d="M49 19 q11 -7 22 0 l-1 5 q-10 -6 -20 0 z" fill="#000000" opacity="0.18"/>`,
-        `<path d="M33 47 C32 23 44 11 60 11 C76 11 88 23 87 47 C85 37 80 32 73 30 C67 36 55 37 47 31 C40 34 35 40 33 47 Z" fill="${ids.hair}"/>`
-      );
-      break;
-    case "curly":
-      hairFront.push(
-        `<g fill="${ids.hair}"><circle cx="41" cy="33" r="11"/><circle cx="52" cy="22" r="12"/><circle cx="68" cy="22" r="12"/><circle cx="79" cy="33" r="11"/><circle cx="60" cy="27" r="12"/><circle cx="33" cy="45" r="6"/><circle cx="87" cy="45" r="6"/></g>`,
-        `<path d="M48 24 q4 -5 10 -5 M66 19 q5 0 9 5" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2.4" stroke-linecap="round" fill="none"/>`
-      );
-      break;
-    case "bald":
-      hairFront.push(
-        `<path d="M46 26 Q58 18 72 24" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round" fill="none"/>`
-      );
-      break;
-    default:
-      hairFront.push(
-        `<path d="M33 47 C32 23 44 11 60 11 C76 11 88 23 87 47 C85 37 80 32 73 30 C67 36 55 37 47 31 C40 34 35 40 33 47 Z" fill="${ids.hair}"/>`
-      );
-  }
+  // DiceBear head: glasses and caps come from the avatar design itself.
+  const head = diceBearHeadMarkup(safe, p);
 
   // Accessories.
   switch (safe.accessory) {
-    case "glasses":
-      extra.push(
-        `<g stroke="#141624" stroke-width="2.4" fill="rgba(205,232,255,0.16)"><circle cx="50" cy="48" r="9"/><circle cx="70" cy="48" r="9"/></g>`,
-        `<path d="M59 48 h2 M41 47 l-7 -2 M79 47 l7 -2" stroke="#141624" stroke-width="2.4" stroke-linecap="round" fill="none"/>`
-      );
-      break;
     case "scarf":
       extra.push(
         `<path d="M42 65 Q60 77 78 65 L81 75 Q60 89 39 75 Z" fill="#f4ead8"/>`,
@@ -279,14 +228,6 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
         `<rect x="89.5" y="42" width="4" height="15" rx="2" fill="#ff8a94"/>`
       );
       break;
-    case "cap":
-      extra.push(
-        `<path d="M32 40 C32 20 45 11 60 11 C75 11 88 20 88 40 Z" fill="${ids.top}"/>`,
-        `<path d="M88 36 Q105 39 105 47 Q95 47 86 43 Z" fill="${ids.topShade}"/>`,
-        `<circle cx="60" cy="11" r="3.2" fill="${ids.topShade}"/>`,
-        `<path d="M60 12 L60 40" stroke="#000000" stroke-opacity="0.12" stroke-width="1.6"/>`
-      );
-      break;
     case "backpack":
       extra.push(
         `<g fill="#232742"><rect x="45" y="76" width="7.5" height="40" rx="3.75"/><rect x="67.5" y="76" width="7.5" height="40" rx="3.75"/></g>`,
@@ -302,9 +243,62 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 168" width="100%" height="100%"${aria} focusable="false">` +
     back.join("") +
     body.join("") +
-    face.join("") +
-    hairFront.join("") +
+    head +
     extra.join("") +
+    `</svg>`
+  );
+}
+
+// Map Loob's stable hair ids onto Avataaars hair pieces; unknown/legacy values
+// fall back to the short cut so old saved profiles always render.
+const DICEBEAR_HAIR: Record<string, string> = {
+  short: "shortFlat",
+  bob: "bob",
+  long: "longButNotTooLong",
+  bun: "bun",
+  curly: "curly",
+  bald: "sides",
+};
+
+// Avataaars accepts 6-digit hex without a leading #. DiceBear validates these
+// values; invalid colours are ignored by the library, so sanitising here keeps
+// every saved profile render-safe.
+function diceBearColor(hex: string): string {
+  return hex.replace("#", "").slice(0, 6);
+}
+
+/**
+ * A DiceBear-designed head to sit on the standing body. Generated locally at
+ * render time (no network request, no API key) and deterministic for a given
+ * AvatarConfig, so the Map marker and the profile avatar always match.
+ */
+function diceBearHeadMarkup(safe: AvatarConfig, p: AvatarPalette): string {
+  const glasses = safe.accessory === "glasses";
+  const cap = safe.accessory === "cap";
+  const options = {
+    seed: ["loob", safe.skin, safe.hair, safe.hairColor, safe.top, safe.bottom, safe.accessory].join("|"),
+    skinColor: [diceBearColor(p.skin)],
+    hairColor: [diceBearColor(p.hair)],
+    clothesColor: [diceBearColor(p.top)],
+    top: [cap ? "hat" : DICEBEAR_HAIR[safe.hair] ?? "shortFlat"],
+    ...(cap ? { hatColor: [diceBearColor(p.top)] } : {}),
+    clothing: ["shirtCrewNeck"],
+    eyes: ["happy"],
+    mouth: ["smile"],
+    eyebrows: ["raisedExcited"],
+    accessories: glasses ? ["round"] : [],
+    accessoriesProbability: glasses ? 100 : 0,
+    facialHairProbability: 0,
+    backgroundColor: ["transparent"],
+    flip: false,
+  };
+  const svg = createAvatar(avataaars, options as unknown as Parameters<typeof createAvatar>[1]).toString();
+  const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+  // Crop the Avataaars 280x280 bust to the head, then draw it chibi-scaled over
+  // the standing body's head/neck area (outer viewBox 120x168).
+  return (
+    `<svg x="30" y="4" width="60" height="70" viewBox="96 8 88 184" preserveAspectRatio="none">` +
+    inner +
     `</svg>`
   );
 }
