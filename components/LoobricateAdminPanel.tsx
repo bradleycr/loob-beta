@@ -48,7 +48,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   });
   const [newUser, setNewUser] = useState('');
   const [userError, setUserError] = useState('');
-  const [isAddingUser, setIsAddingUser] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [userSuggestions, setUserSuggestions] = useState<UserSuggestion[]>([]);
@@ -108,23 +107,8 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     setShowSuggestions(false);
 
     try {
-      // First, update the loobricate with the new member
-      const updatedLoobricate = {
-        ...loobricate,
-        members: [...users.members, user.pseudonym]
-      };
-
-      const loobricateResponse = await fetch(`/api/loobricates/${loobricateId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedLoobricate)
-      });
-
-      if (!loobricateResponse.ok) {
-        throw new Error('Failed to update loobricate');
-      }
-
-      // Then, update the user's connectedLoobricates
+      // One write path: the membership endpoint updates both the loobricate
+      // member lists and the mirrored connection on the user document.
       const userResponse = await fetch(`/api/users/${user.id}/loobricates`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -248,61 +232,11 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     }
   };
 
-  // Add user handler
-  const handleAddUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUserError('');
-    setIsAddingUser(true);
-
-    try {
-      const userExists = await verifyUser(newUser);
-      
-      if (!userExists) {
-        setUserError('User not found');
-        return;
-      }
-
-      setUsers(prev => ({
-        ...prev,
-        members: [...prev.members, newUser]
-      }));
-      
-      setNewUser('');
-      setHasChanges(true);
-    } catch (error) {
-      setUserError('Failed to add user');
-    } finally {
-      setIsAddingUser(false);
-    }
-  };
-
   // Enhanced user management
   const handleRemoveUser = async (username: string, type: 'member' | 'admin') => {
     try {
-      // First update the loobricate
-      const updatedUsers = {
-        ...users,
-        [type + 's']: users[type + 's'].filter(u => u !== username)
-      };
-
-      const updatedData = {
-        ...loobricate,
-        members: updatedUsers.members,
-        admins: updatedUsers.admins
-      };
-
-      const loobricateResponse = await fetch(`/api/loobricates/${loobricateId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedData)
-      });
-
-      if (!loobricateResponse.ok) {
-        throw new Error('Failed to update loobricate');
-      }
-
-      // Then update the user's connections
-      const userResponse = await fetch(`/api/users/by-username/${username}/loobricates`, {
+      // Single write path; the server owns both sides of the relation.
+      const userResponse = await fetch(`/api/users/by-username/${encodeURIComponent(username)}/loobricates`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -315,7 +249,11 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         throw new Error('Failed to update user connections');
       }
 
-      setUsers(updatedUsers);
+      const payload = await userResponse.json().catch(() => ({}));
+      setUsers({
+        admins: Array.isArray(payload.admins) ? payload.admins : users.admins,
+        members: Array.isArray(payload.members) ? payload.members : users.members
+      });
       setHasChanges(true);
     } catch (error) {
       console.error('Error removing user:', error);
@@ -428,8 +366,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
       const updatedData = {
         ...loobricate,
         ...formData,
-        members: users.members,
-        admins: users.admins,
         profilePhoto,
         coverPhoto
       };
@@ -685,6 +621,12 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
                     type="text"
                     value={newUser}
                     onChange={handleUserSearch}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && showSuggestions && userSuggestions.length > 0) {
+                        e.preventDefault();
+                        handleSelectUser(userSuggestions[0]);
+                      }
+                    }}
                     placeholder="Search for users..."
                     className="form-input"
                   />
