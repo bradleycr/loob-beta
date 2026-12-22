@@ -21,6 +21,26 @@
   filter: brightness(1.24) contrast(1.06) saturate(1.08);
 }
 
+/* Dragging the map is a look gesture, not a page scroll: keep the browser from
+   hijacking one-finger drags on the canvas for scrolling/overscroll. */
+.loobmap-canvas,
+.loobmap-canvas .maplibregl-canvas-container,
+.loobmap-canvas .maplibregl-canvas {
+  touch-action: none;
+}
+
+.loobmap-canvas .maplibregl-canvas-container {
+  cursor: grab;
+}
+
+.loobmap-canvas.is-looking .maplibregl-canvas-container {
+  cursor: grabbing;
+}
+
+.loobmap-canvas.is-looking .maplibregl-canvas {
+  cursor: grabbing;
+}
+
 .loobmap-canvas .maplibregl-ctrl-group {
   background: rgba(18, 20, 34, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);

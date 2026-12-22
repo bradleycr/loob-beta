@@ -119,6 +119,213 @@ function cardinalLabel(deg: number): string {
   return CARDINALS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 }
 
+// ---- Look-around camera ----
+// The explorer stays pinned at the centre of the view. There is no map pan:
+// dragging turns and tilts the world around the explorer (Pokémon-GO style),
+// pinch / wheel / +/- only zoom, and every camera change keeps the centre on
+// the explorer's real coordinates.
+const MIN_PITCH = 0;
+const MAX_PITCH = 78;
+const LOOK_BEARING_PER_PX = 0.34; // horizontal drag -> turn around the explorer
+const LOOK_PITCH_PER_PX = 0.22; // vertical drag -> tilt up toward the horizon
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeBearing(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+function bearingBetween(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const φ1 = toRad(aLat);
+  const φ2 = toRad(bLat);
+  const Δλ = toRad(bLng - aLng);
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return normalizeBearing((Math.atan2(y, x) * 180) / Math.PI);
+}
+
+/**
+ * One-finger / left-mouse drag changes the view angle around the user, never
+ * the centre point. MapLibre's own pan handlers stay disabled; two-finger
+ * pinch still goes through MapLibre (configured to zoom around the centre).
+ */
+function installLookControls(
+  map: MlMap,
+  container: HTMLElement,
+  getUser: () => UserLocation | null
+): () => void {
+  const canvas = map.getCanvasContainer();
+  const activePointers = new Set<number>();
+
+  type LookDrag = {
+    id: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    lastBearing: number;
+    lastPitch: number;
+    lastMoveAt: number;
+    vBearing: number;
+    vPitch: number;
+    moved: boolean;
+  };
+  let drag: LookDrag | null = null;
+  let inertiaFrame: number | null = null;
+  let suppressClickTimer: number | null = null;
+
+  const stopInertia = () => {
+    if (inertiaFrame != null) cancelAnimationFrame(inertiaFrame);
+    inertiaFrame = null;
+  };
+
+  const applyLook = (bearing: number, pitch: number) => {
+    const user = getUser();
+    if (!user) return;
+    map.jumpTo({
+      center: [user.lng, user.lat],
+      bearing: normalizeBearing(bearing),
+      pitch: clamp(pitch, MIN_PITCH, MAX_PITCH),
+    });
+  };
+
+  const isOwnUi = (target: EventTarget | null) =>
+    target instanceof Element &&
+    !!target.closest(
+      ".maplibregl-marker, .maplibregl-popup, .maplibregl-ctrl, button, a, input, textarea, select"
+    );
+
+  const onPointerDown = (e: PointerEvent) => {
+    activePointers.add(e.pointerId);
+    if (activePointers.size > 1) {
+      // A second finger starts a pinch: drop the single-finger look.
+      stopInertia();
+      drag = null;
+      container.classList.remove("is-looking");
+      return;
+    }
+    if (!getUser()) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.ctrlKey || e.metaKey) return;
+    if (isOwnUi(e.target)) return;
+    stopInertia();
+    drag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      lastBearing: map.getBearing(),
+      lastPitch: map.getPitch(),
+      lastMoveAt: performance.now(),
+      vBearing: 0,
+      vPitch: 0,
+      moved: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (activePointers.size > 1) {
+      drag = null;
+      container.classList.remove("is-looking");
+      return;
+    }
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      container.classList.add("is-looking");
+      // Swallow the synthetic click that can follow a drag on the map.
+      const swallow = (ev: MouseEvent) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      canvas.addEventListener("click", swallow, { capture: true, once: true });
+      if (suppressClickTimer != null) window.clearTimeout(suppressClickTimer);
+      suppressClickTimer = window.setTimeout(() => {
+        canvas.removeEventListener("click", swallow, true);
+        suppressClickTimer = null;
+      }, 120);
+    }
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastMoveAt);
+    const nextBearing = drag.lastBearing - (e.clientX - drag.lastX) * LOOK_BEARING_PER_PX;
+    const nextPitch = clamp(
+      drag.lastPitch - (e.clientY - drag.lastY) * LOOK_PITCH_PER_PX,
+      MIN_PITCH,
+      MAX_PITCH
+    );
+    const instantVb = (nextBearing - drag.lastBearing) / dt;
+    const instantVp = (nextPitch - drag.lastPitch) / dt;
+    // Light smoothing keeps a flick from feeling twitchy.
+    drag.vBearing = drag.vBearing * 0.45 + instantVb * 0.55;
+    drag.vPitch = drag.vPitch * 0.45 + instantVp * 0.55;
+    drag.lastBearing = nextBearing;
+    drag.lastPitch = nextPitch;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    drag.lastMoveAt = now;
+    applyLook(nextBearing, nextPitch);
+  };
+
+  const endDrag = (e: PointerEvent, allowInertia: boolean) => {
+    activePointers.delete(e.pointerId);
+    if (!drag || e.pointerId !== drag.id) return;
+    const finished = drag;
+    drag = null;
+    container.classList.remove("is-looking");
+    if (!allowInertia || !finished.moved || !getUser()) return;
+    // If the finger paused before lifting, do not fling.
+    if (performance.now() - finished.lastMoveAt > 90) return;
+    let vBearing = clamp(finished.vBearing, -0.32, 0.32);
+    let vPitch = clamp(finished.vPitch, -0.16, 0.16);
+    if (Math.abs(vBearing) < 0.025 && Math.abs(vPitch) < 0.012) return;
+    let bearing = finished.lastBearing;
+    let pitch = finished.lastPitch;
+    let last = performance.now();
+    stopInertia();
+    const tick = (now: number) => {
+      const dt = Math.min(32, now - last);
+      last = now;
+      bearing += vBearing * dt;
+      pitch = clamp(pitch + vPitch * dt, MIN_PITCH, MAX_PITCH);
+      applyLook(bearing, pitch);
+      const decay = Math.exp(-0.011 * dt);
+      vBearing *= decay;
+      vPitch *= decay;
+      if (Math.abs(vBearing) > 0.004 || Math.abs(vPitch) > 0.002) {
+        inertiaFrame = requestAnimationFrame(tick);
+      } else {
+        inertiaFrame = null;
+      }
+    };
+    inertiaFrame = requestAnimationFrame(tick);
+  };
+
+  const onPointerUp = (e: PointerEvent) => endDrag(e, true);
+  const onPointerCancel = (e: PointerEvent) => endDrag(e, false);
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
+
+  return () => {
+    stopInertia();
+    if (suppressClickTimer != null) window.clearTimeout(suppressClickTimer);
+    container.classList.remove("is-looking");
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
+  };
+}
+
 // The "which way am I looking" fan drawn around the pin: apex at the centre,
 // pointing up (= north at rotation 0), a 52° wedge with a soft radial fade —
 // the same language as the blue beam in Google Maps, in Loob coral.
@@ -236,7 +443,7 @@ export default function LoobCompanionMap() {
       setLocNote(message);
     };
 
-    const applyPosition = (pos: GeolocationPosition, fly: boolean) => {
+    const applyPosition = (pos: GeolocationPosition) => {
       const next: UserLocation = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -258,9 +465,21 @@ export default function LoobCompanionMap() {
         anchorSetRef.current = true;
         setSpawnAnchor({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       }
-      if (fly || isFirstFix) {
-        const m = mapRef.current;
-        if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: camera.pitch, bearing: camera.bearing, speed: 1.1 });
+      // The camera is tethered to the explorer: the first fix picks the street
+      // level frame, later GPS updates follow the explorer without resetting
+      // whichever way they have turned or tilted the view.
+      const m = mapRef.current;
+      if (m) {
+        if (isFirstFix) {
+          m.jumpTo({
+            center: [next.lng, next.lat],
+            zoom: camera.zoom,
+            pitch: camera.pitch,
+            bearing: camera.bearing,
+          });
+        } else {
+          m.jumpTo({ center: [next.lng, next.lat] });
+        }
       }
     };
 
@@ -282,7 +501,7 @@ export default function LoobCompanionMap() {
       (pos) => {
         settled = true;
         window.clearTimeout(safetyTimer);
-        applyPosition(pos, true);
+        applyPosition(pos);
         setLocating(false);
         setLocNote(null);
       },
@@ -301,7 +520,7 @@ export default function LoobCompanionMap() {
     if (watchIdRef.current == null && typeof navigator.geolocation.watchPosition === "function") {
       try {
         watchIdRef.current = navigator.geolocation.watchPosition(
-          (pos) => applyPosition(pos, false),
+          (pos) => applyPosition(pos),
           () => {
             // Permission or signal changes: keep the last known position.
           },
@@ -401,40 +620,69 @@ export default function LoobCompanionMap() {
   // Init the map.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const startLoc = loc;
+    const container = containerRef.current;
+    // A GPS fix can arrive before this effect runs (cached fix, fast mock):
+    // prefer the ref so the very first frame already looks at the explorer.
+    const startLoc = locRef.current ?? loc;
     const startRing = startLoc
       ? ringAround(startLoc.lat, startLoc.lng, 400)
       : { type: "FeatureCollection" as const, features: [] };
     const map = new maplibregl.Map({
-      container: containerRef.current,
+      container,
       style: MAP_STYLE_URL,
       center: startLoc ? [startLoc.lng, startLoc.lat] : WORLD_CENTER,
       zoom: startLoc ? camera.zoom : WORLD_ZOOM,
       pitch: startLoc ? camera.pitch : 0,
       bearing: startLoc ? camera.bearing : 0,
       attributionControl: false,
-      maxPitch: 72,
+      minPitch: MIN_PITCH,
+      maxPitch: MAX_PITCH,
       antialias: true,
-      // The street-level angle is the look: no rotate/pitch gestures.
+      // No free panning: the explorer is always the centre of the camera.
+      dragPan: false,
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      // Zooming always pivots on the explorer in the middle of the screen.
+      scrollZoom: { around: "center" },
+      touchZoomRotate: { around: "center" },
     });
     mapRef.current = map;
-    // Belt-and-braces: also turn off the handlers and keyboard rotation so
-    // pinch/touch/keyboard input can never flatten or rotate the 3D view.
+    // Turn off MapLibre's own pan/rotate handlers for good; the look gesture
+    // in installLookControls is the only thing that changes bearing and pitch.
+    map.dragPan.disable();
     map.dragRotate.disable();
     map.touchPitch.disable();
+    map.touchZoomRotate.enable({ around: "center" });
     map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
+    map.scrollZoom.enable({ around: "center" });
+    map.doubleClickZoom.disable();
+    map.boxZoom.disable();
+    map.keyboard.disable();
+    // Hard tether: any programme or browser-driven move snaps back to the
+    // explorer so the map can never drift away from the character.
+    map.on("move", () => {
+      const user = locRef.current;
+      if (!user) return;
+      const center = map.getCenter();
+      if (Math.abs(center.lng - user.lng) > 1e-7 || Math.abs(center.lat - user.lat) > 1e-7) {
+        map.jumpTo({ center: [user.lng, user.lat] });
+      }
+    });
+    const uninstallLook = installLookControls(map, container, () => locRef.current);
     map.on("error", (event) => {
       // Keep the HUD usable even if a tile host hiccups; don't crash the map.
       console.warn("[loobmap] map error", event?.error ?? event);
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
-    // Zoom only: no compass, because the camera angle is locked.
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    // Zoom pill; the compass appears because drag now turns the view.
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "bottom-right");
     map.on("load", () => {
+      // If a fix landed while tiles were loading, make sure the explorer is centred.
+      const user = locRef.current;
+      if (user) map.jumpTo({ center: [user.lng, user.lat] });
       // ----- Street-level 3D -----
       // The dark vector style draws `building` as a flat fill. Swap it for
       // extruded volumes driven by OpenMapTiles' render_height so the city
@@ -521,6 +769,7 @@ export default function LoobCompanionMap() {
       setMapReady(true);
     });
     return () => {
+      uninstallLook();
       spawnMarkersRef.current = {};
       userMarkerRef.current = null;
       beamMarkerRef.current = null;
@@ -696,12 +945,6 @@ export default function LoobCompanionMap() {
       }
 
       if (!spawn.inRange) {
-        mapRef.current?.flyTo({
-          center: [spawn.lng, spawn.lat],
-          zoom: camera.zoom + 0.4,
-          pitch: camera.pitch,
-          speed: 1.1,
-        });
         showNote(`Get within ${Math.round(spawn.unlockRadius)} m of ${companion.name} to unlock them`);
         return;
       }
@@ -718,7 +961,7 @@ export default function LoobCompanionMap() {
         showNote(err instanceof Error ? err.message : `Couldn't unlock ${companion.name}`);
       }
     },
-    [camera.pitch, camera.zoom, showNote]
+    [showNote]
   );
 
   const performSpawnActionRef = useRef(performSpawnAction);
@@ -810,15 +1053,30 @@ export default function LoobCompanionMap() {
       .slice(0, 6);
   }, [spawns, myCompanion.id]);
 
-  const flyTo = (lat: number, lng: number) => {
-    mapRef.current?.flyTo({
-      center: [lng, lat],
-      zoom: camera.zoom + 0.5,
-      pitch: camera.pitch,
-      bearing: camera.bearing,
-      speed: 1.1,
+  // Turn the view toward a companion without ever moving the camera's centre
+  // off the explorer. Zooms out just enough that the target is in frame above
+  // the explorer, keeping whatever tilt the user has chosen.
+  const lookToward = useCallback((lat: number, lng: number) => {
+    const m = mapRef.current;
+    const user = locRef.current;
+    if (!m || !user) return;
+    const distanceM = haversine(user.lat, user.lng, lat, lng);
+    const heightPx = m.getContainer().clientHeight || 640;
+    // Space between the explorer and the top HUD; the target lands there.
+    const targetPx = Math.max(120, Math.min(210, heightPx * 0.24));
+    const resolution = Math.max(distanceM / targetPx, 0.5);
+    const metersPerPxAtZoom0 = 156543.03392 * Math.cos((user.lat * Math.PI) / 180);
+    const fitZoom = Math.log2(metersPerPxAtZoom0 / resolution);
+    const zoom = clamp(Math.min(m.getZoom(), fitZoom), 10.5, 17.8);
+    m.easeTo({
+      center: [user.lng, user.lat],
+      bearing: bearingBetween(user.lat, user.lng, lat, lng),
+      pitch: m.getPitch(),
+      zoom,
+      duration: 850,
+      essential: true,
     });
-  };
+  }, []);
 
   const handleNearbyAction = async (s: Spawn) => {
     const unlocked = unlockedIds.has(s.companion.id);
@@ -830,8 +1088,8 @@ export default function LoobCompanionMap() {
       await performSpawnAction(s);
       return;
     }
-    flyTo(s.lat, s.lng);
-    showNote(`Get within ${Math.round(s.unlockRadius)} m of ${s.companion.name} to unlock them`);
+    lookToward(s.lat, s.lng);
+    showNote(`Turned toward ${s.companion.name} — get within ${Math.round(s.unlockRadius)} m to unlock`);
   };
 
   useEffect(() => {
@@ -910,8 +1168,8 @@ export default function LoobCompanionMap() {
                   <button
                     type="button"
                     className="loobmap-nearby__main"
-                    onClick={() => flyTo(s.lat, s.lng)}
-                    aria-label={`Show ${s.companion.name} on the map`}
+                    onClick={() => lookToward(s.lat, s.lng)}
+                    aria-label={`Turn toward ${s.companion.name} on the map`}
                   >
                     <img src={s.companion.icon} alt="" />
                     <span>
