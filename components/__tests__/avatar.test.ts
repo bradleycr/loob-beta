@@ -69,22 +69,22 @@ describe('avatar model', () => {
     expect(html).toContain(palette.top);
   });
 
-  it('embeds the DiceBear-designed head in the figure', () => {
+  it('draws the explorer in-house in the Loob illustration style', () => {
     const html = avatarFigureMarkup(DEFAULT_AVATAR);
-    // The cropped Avataaars head is nested inside the standing body SVG.
-    expect(html).toContain('viewBox="96 8 88 184"');
-    expect(html).toMatch(/<svg x="30" y="4" width="60" height="70"/);
-    expect(html).toContain('preserveAspectRatio="none"');
+    // One standalone SVG (no nested third-party head) using the companion ink.
+    expect(html.match(/<svg/g)).toHaveLength(1);
+    expect(html).toContain('#161b2e');
+    expect(html).not.toContain('viewBox="96 8 88 184"');
   });
 
-  it('renders every hair and accessory option through DiceBear', () => {
+  it('renders every hair and accessory combination', () => {
     for (const hair of AVATAR_HAIR_STYLES) {
       for (const accessory of AVATAR_ACCESSORIES) {
         const html = avatarFigureMarkup({ ...DEFAULT_AVATAR, hair: hair.id, accessory: accessory.id }, 'Test');
         expect(html).toContain('viewBox="0 0 120 168"');
-        expect(html).toContain('viewBox="96 8 88 184"');
         expect(html).toContain('role="img"');
         expect(html).not.toContain('undefined');
+        expect(html.match(/<svg/g)).toHaveLength(1);
       }
     }
   });

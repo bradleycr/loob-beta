@@ -1039,8 +1039,8 @@ body {
   padding: 8px 6px 6px;
   border-radius: 14px;
   background:
-    radial-gradient(70% 55% at 50% 88%, rgba(255, 138, 148, 0.26), transparent 72%),
-    rgba(8, 9, 20, 0.55);
+    radial-gradient(70% 55% at 50% 88%, rgba(255, 138, 148, 0.3), transparent 72%),
+    linear-gradient(160deg, rgba(66, 48, 104, 0.6), rgba(20, 18, 38, 0.9));
   overflow: hidden;
 }
 
@@ -1048,7 +1048,7 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 25%, rgba(255, 200, 87, 0.18), transparent 55%);
+  background: radial-gradient(circle at 50% 22%, rgba(255, 200, 87, 0.16), transparent 58%);
 }
 
 .profile-avatar-figure {
@@ -1097,9 +1097,9 @@ body {
   align-self: flex-start;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f6f3ff;
+  border: 1px solid rgba(255, 138, 148, 0.42);
+  background: rgba(255, 138, 148, 0.1);
+  color: #ffd9d4;
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.2;
