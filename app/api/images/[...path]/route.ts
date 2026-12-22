@@ -27,11 +27,17 @@ export async function GET(
     if (!result || result.statusCode !== 200 || !result.stream) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
+    // Buffer the object before returning it. Returning the Blob SDK stream
+    // directly produced an empty 200 on Vercel; images are capped at 5MB.
+    const body = new Uint8Array(await new Response(result.stream).arrayBuffer());
+    if (body.byteLength === 0) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     const headers = new Headers();
     headers.set('Content-Type', result.blob.contentType || 'application/octet-stream');
-    headers.set('Content-Length', String(result.blob.size));
+    headers.set('Content-Length', String(body.byteLength));
     headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-    return new NextResponse(result.stream, { status: 200, headers });
+    return new NextResponse(body, { status: 200, headers });
   } catch (error) {
     console.error('Blob image proxy error:', error);
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
