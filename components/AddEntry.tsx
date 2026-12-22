@@ -34,6 +34,7 @@ interface FormData {
   photoUrls: string[];
   profilePhoto?: File | null;
   profilePhotoUrl?: string;
+  profilePhotoPath?: string;
 }
 
 // Add this after your FormData interface
@@ -226,6 +227,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     photoUrls: [],
     profilePhoto: null,
     profilePhotoUrl: '',
+    profilePhotoPath: '',
   });
 
   // Replace the currentTag state with a simpler keyword input
@@ -617,7 +619,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
                 <label className="block text-sm font-medium text-gray-200">
                   Photos
                 </label>
-                <span className="field-required">At least one required</span>
+                <span className="field-optional">Up to 5 · optional</span>
               </div>
               <div className={`photo-upload-container ${fieldErrors.photos ? 'error' : ''}`}>
                 {renderPhotoUpload()}
@@ -841,11 +843,8 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       newFieldErrors.description = 'Description is required';
     }
 
-    // Add photo validation if needed
-    if (formData.offeringType !== 'loobricate' && formData.photoUrls.length === 0) {
-      errors.push('Please add at least one photo');
-      newFieldErrors.photos = 'Please add at least one photo';
-    }
+    // Photos are optional: the server generates a Loob cover when none are uploaded.
+    // Uploaded images are capped at 5 in both the UI and the API.
 
     setFieldErrors(newFieldErrors);
     return errors;
@@ -854,10 +853,10 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
   // Add this after the renderFormFields function
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    const remainingSlots = 4 - formData.photos.length;
+    const remainingSlots = 5 - formData.photos.length;
     
     if (remainingSlots <= 0) {
-      alert('Maximum 4 photos allowed');
+      alert('Maximum 5 photos allowed');
       return;
     }
 
@@ -927,14 +926,19 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
         return;
       }
 
+      setIsUploading(true);
+      const uploaded = await uploadImage(file, 'entry-photos', 'loobricate-profiles', userId);
       setFormData(prev => ({
         ...prev,
         profilePhoto: file,
-        profilePhotoUrl: URL.createObjectURL(file)
+        profilePhotoUrl: uploaded.url,
+        profilePhotoPath: uploaded.path,
       }));
     } catch (error) {
       console.error('Error handling profile photo:', error);
-      setError('Failed to process profile photo');
+      setError(error instanceof Error ? error.message : 'Failed to upload profile photo');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -967,6 +971,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           adminUsername: formData.adminUsername,
           adminPassword: formData.adminPassword,
           profilePhoto: formData.profilePhotoUrl,
+          profilePhotoPath: formData.profilePhotoPath,
           createdBy: userId,
           creatorPseudonym: pseudonym,
           status: 'active'
@@ -1095,6 +1100,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       photoUrls: [],
       profilePhoto: null,
       profilePhotoUrl: '',
+      profilePhotoPath: '',
     });
     setTagInput('');
     setSuggestedTags([]);
@@ -1121,7 +1127,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             </div>
           ))}
           
-          {formData.photoUrls.length < 4 && (
+          {formData.photoUrls.length < 5 && (
             <div 
               className="photo-upload-placeholder"
               onClick={() => document.getElementById('photo-upload')?.click()}
@@ -1137,13 +1143,13 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           type="file"
           accept="image/*"
           onChange={handlePhotoUpload}
-          multiple={formData.photoUrls.length < 3}
+          multiple={formData.photoUrls.length < 5}
           className="hidden"
           data-testid="photo-upload"
         />
         
         <p className="text-xs text-gray-400 mt-2">
-          Upload up to 4 photos (max 5MB each)
+          Upload up to 5 photos (max 5MB each). No photo? We&apos;ll generate a Loob cover automatically.
         </p>
       </div>
     );

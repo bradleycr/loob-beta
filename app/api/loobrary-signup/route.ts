@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getCollection } from '../../../lib/astradb';
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
+import {
+  ensureLoobricateProfileFields,
+  isPersistableImageUrl,
+  resolveResourcePhotos,
+} from '../../../lib/generatedImages';
 // Initialize OpenAI client
 // Text splitter configuration
 const splitter = new RecursiveCharacterTextSplitter({
@@ -71,9 +76,9 @@ const validateEntry = (body: any) => {
     if (!Array.isArray(body.photoUrls)) {
       errors.push('PhotoUrls must be an array');
     } else {
-      // Validate each photo URL
-      const invalidUrls = body.photoUrls.filter((url: any) => 
-        typeof url !== 'string' || !url.startsWith('https://')
+      // Validate each photo URL (IPFS/Blob https, local dev proxy, or inline SVG)
+      const invalidUrls = body.photoUrls.filter(
+        (url: any) => !isPersistableImageUrl(url)
       );
       if (invalidUrls.length > 0) {
         errors.push('Invalid photo URLs detected in photoUrls');
@@ -118,6 +123,44 @@ export async function POST(req: NextRequest) {
     // Hash password if it's a Loobricate entry
     if (body.dataType === 'loobricate' && body.adminPassword) {
       body.adminPassword = await bcrypt.hash(body.adminPassword, 10);
+    }
+
+    // Every Loobricate needs a profile image and every resource needs 1–5
+    // images; generate when the submission did not upload any.
+    if (body.dataType === 'loobricate') {
+      const profile = await ensureLoobricateProfileFields(
+        body.profilePhoto,
+        body.profilePhotoPath,
+        {
+          name: String(body.name || 'Loobricate'),
+          type: String(body.type || 'community'),
+          seed: `${body.createdBy || ''}:${body.name || ''}`,
+        }
+      );
+      body.profilePhoto = profile.profilePhoto;
+      body.profilePhotoPath = profile.profilePhotoPath;
+    } else {
+      const kind =
+        String(body.offeringType || '').toLowerCase().includes('venue') ||
+        String(body.offeringType || '').toLowerCase().includes('space')
+          ? 'space'
+          : String(body.offeringType || '').toLowerCase().includes('talent') ||
+              String(body.offeringType || '').toLowerCase().includes('skill')
+            ? 'skill'
+            : String(body.offeringType || '').toLowerCase().includes('service')
+              ? 'service'
+              : 'item';
+      const photos = await resolveResourcePhotos(
+        Array.isArray(body.photos) && body.photos.length ? body.photos : body.photoUrls,
+        {
+          title: String(body.title || 'Loobrary resource'),
+          kind,
+          tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
+          seed: `${body.loobricateId || ''}:${body.title || ''}`,
+        }
+      );
+      body.photos = photos;
+      body.photoUrls = photos;
     }
 
     // For non-Loobricate entries, ensure we have the Loobricate's location
