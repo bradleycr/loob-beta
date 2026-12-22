@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import Image from 'next/image';
 
 interface ForgotPasswordProps {
   onBack: () => void;
@@ -32,7 +31,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
         body: JSON.stringify({ email: email.trim() }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({} as any));
 
       // Even if the email doesn't exist, we return a success response for security
       // So we always show the success message if the request was processed
@@ -101,37 +100,44 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
           <p className="successSubtext">
             Check your email (including spam folder) and follow the reset link.
           </p>
-          <button onClick={onBack} className="backButton">
-            Return to Login
+          <button type="button" onClick={onBack} className="forgotBackButton">
+            Back to log in
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="forgotPasswordForm">
+        <form onSubmit={handleSubmit} className="forgotPasswordForm" noValidate>
+          <h2 className="forgotPasswordTitle">Reset your password</h2>
           <p className="formDescription">
-            Forgot your password? Enter your email and we'll send you a reset link.
+            Enter your email and we&apos;ll send you a reset link.
           </p>
           
-          {error && <div className="errorMessage">{error}</div>}
+          {error && <div className="errorMessage" role="alert">{error}</div>}
           
           <div className="inputWrapper">
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder="you@example.com"
               className="emailInput"
+              aria-label="Email address"
+              autoComplete="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              autoFocus
               disabled={isSubmitting}
               required
             />
           </div>
           
-          <div className="buttonGroup">
+          <div className="forgotButtonGroup">
             <button
               type="submit"
               className="sendResetButton"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Sending...' : 'Send Reset Instructions'}
+              {isSubmitting ? 'Sending…' : 'Send reset link'}
             </button>
             
             <button
@@ -140,7 +146,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
               className="cancelButton"
               disabled={isSubmitting}
             >
-              Cancel
+              Back to log in
             </button>
           </div>
         </form>

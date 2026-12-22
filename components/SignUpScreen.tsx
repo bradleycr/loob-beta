@@ -50,17 +50,9 @@ export const SignUpScreen: React.FC<{
     );
   }
 
-  const headerContainerStyle = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: '2rem',
-    gap: '0.5rem'
-  };
-
   return (
     <motion.div
-      className="splashScreen"
+      className="loginScreen splashScreen signUpScreenWrap"
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
@@ -69,19 +61,23 @@ export const SignUpScreen: React.FC<{
       <div className="gridBackground" />
 
       <div className="splashScreenContent">
-        <div style={headerContainerStyle}>
-          <Image
-            src="/LoobLogo.png"
-            alt="Loob Logo"
-            width={70}
-            height={70}
-            priority={true}
-          />
-          <h1 className="splashTitle" style={{ margin: 0 }}>Loob</h1>
+        <div className="loginHeader signUpHeader">
+          <div className="logoTitleContainer">
+            <Image
+              src="/LoobLogo.png"
+              alt="Loob Logo"
+              width={58}
+              height={58}
+              priority={true}
+              className="loginLogo signUpLogo"
+            />
+            <h1 className="splashTitle loginTitle signUpTitle">Loob</h1>
+          </div>
         </div>
 
         <motion.div
           key="signup-form"
+          className="signUpAuthWrap"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}

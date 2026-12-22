@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import './AuthPanel.css';
 
@@ -36,8 +36,16 @@ export default function AuthPanel({
   className = '',
 }: AuthPanelProps) {
   const { login, refreshAuthState } = useAuth() as any;
+  const uid = useId();
+  const identifierId = `${uid}-identifier`;
+  const displayNameId = `${uid}-display-name`;
+  const passwordId = `${uid}-password`;
+  const errorId = `${uid}-error`;
+  const identifierRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [errorField, setErrorField] = useState<'identifier' | 'password' | null>(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -51,6 +59,7 @@ export default function AuthPanel({
 
   const clearFeedback = () => {
     setError(null);
+    setErrorField(null);
     setNotice(null);
     setDevLink(null);
     setMagicSent(false);
@@ -72,11 +81,15 @@ export default function AuthPanel({
 
     if (mode === 'signin') {
       if (!id) {
+        setErrorField('identifier');
         setError('Enter your email or pseudonym.');
+        identifierRef.current?.focus();
         return;
       }
       if (!password) {
+        setErrorField('password');
         setError('Enter your password.');
+        passwordRef.current?.focus();
         return;
       }
       setBusy('signin');
@@ -100,11 +113,15 @@ export default function AuthPanel({
 
     // Sign up
     if (!id || !EMAIL_RE.test(id)) {
+      setErrorField('identifier');
       setError('Enter a valid email address.');
+      identifierRef.current?.focus();
       return;
     }
     if (password.length < 8) {
+      setErrorField('password');
       setError('Password must be at least 8 characters.');
+      passwordRef.current?.focus();
       return;
     }
     setBusy('signup');
@@ -161,7 +178,9 @@ export default function AuthPanel({
     clearFeedback();
     const id = identifier.trim().toLowerCase();
     if (!id || !EMAIL_RE.test(id)) {
+      setErrorField('identifier');
       setError('Enter your email address and we’ll send you a sign-in link.');
+      identifierRef.current?.focus();
       return;
     }
     setBusy('magic');
@@ -226,11 +245,13 @@ export default function AuthPanel({
       )}
 
       <form className="authPanelForm" onSubmit={handleSubmit} noValidate>
-        <label className="authPanelField">
-          <span className="authPanelLabel">
+        <div className="authPanelField">
+          <label className="authPanelLabel" htmlFor={identifierId}>
             {mode === 'signin' ? 'Email or pseudonym' : 'Email'}
-          </span>
+          </label>
           <input
+            id={identifierId}
+            ref={identifierRef}
             className="authPanelInput"
             type={mode === 'signin' ? 'text' : 'email'}
             name="identifier"
@@ -238,11 +259,14 @@ export default function AuthPanel({
             inputMode="email"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={mode === 'signin' ? 'you@example.com' : 'you@example.com'}
+            placeholder="you@example.com"
             aria-label={mode === 'signin' ? 'Email or pseudonym' : 'Email'}
+            aria-invalid={errorField === 'identifier' || undefined}
+            aria-describedby={error ? errorId : undefined}
             value={identifier}
             onChange={(e) => {
               setIdentifier(e.target.value);
+              if (errorField === 'identifier') setErrorField(null);
               if (magicSent) {
                 setMagicSent(false);
                 setNotice(null);
@@ -251,14 +275,15 @@ export default function AuthPanel({
             }}
             disabled={!!busy}
           />
-        </label>
+        </div>
 
         {mode === 'signup' && (
-          <label className="authPanelField">
-            <span className="authPanelLabel">
+          <div className="authPanelField">
+            <label className="authPanelLabel" htmlFor={displayNameId}>
               Display name <span className="authPanelOptional">optional</span>
-            </span>
+            </label>
             <input
+              id={displayNameId}
               className="authPanelInput"
               type="text"
               name="displayName"
@@ -270,37 +295,46 @@ export default function AuthPanel({
               onChange={(e) => setDisplayName(e.target.value)}
               disabled={!!busy}
             />
-          </label>
+          </div>
         )}
 
-        <label className="authPanelField">
-          <span className="authPanelLabel">Password</span>
+        <div className="authPanelField">
+          <label className="authPanelLabel" htmlFor={passwordId}>Password</label>
           <div className="authPanelPasswordRow">
             <input
+              id={passwordId}
+              ref={passwordRef}
               className="authPanelInput"
               type={showPassword ? 'text' : 'password'}
               name="password"
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               placeholder={mode === 'signin' ? 'Your password' : 'At least 8 characters'}
               aria-label="Password"
+              aria-invalid={errorField === 'password' || undefined}
+              aria-describedby={error ? errorId : undefined}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorField === 'password') setErrorField(null);
+              }}
               disabled={!!busy}
             />
             <button
               type="button"
               className="authPanelShowBtn"
               onClick={() => setShowPassword((prev) => !prev)}
+              onMouseDown={(e) => e.preventDefault()}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              tabIndex={-1}
+              aria-pressed={showPassword}
+              aria-controls={passwordId}
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
-        </label>
+        </div>
 
         {error && (
-          <p className="authPanelError" role="alert">
+          <p id={errorId} className="authPanelError" role="alert">
             {error}
           </p>
         )}
@@ -345,7 +379,7 @@ export default function AuthPanel({
         </button>
 
         <p className="authPanelHint">
-          No password needed: we email you a one-tap link that signs you in — and creates your account if you're new.
+          No password needed — one tap signs you in or up.
         </p>
       </form>
     </div>
