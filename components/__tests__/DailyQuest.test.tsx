@@ -68,25 +68,25 @@ describe('DailyQuest', () => {
     expect(screen.getByText(mockQuestData.quest)).toBeInTheDocument();
   });
 
-  it('displays cheat code information correctly', async () => {
+  it('displays shortcut information correctly', async () => {
     await renderComponent();
-    expect(screen.getByText(`Cheat Code ${mockQuestData.cheatCode.number}`)).toBeInTheDocument();
+    expect(screen.getByText(`Shortcut ${mockQuestData.cheatCode.number}`)).toBeInTheDocument();
     expect(screen.getByText(mockQuestData.cheatCode.description)).toBeInTheDocument();
   });
 
   it('uses correct button styling', async () => {
     await renderComponent();
-    const completeButton = screen.getByRole('button', { name: /mark complete/i });
-    const shareButton = screen.getByRole('button', { name: /share quest/i });
+    const completeButton = screen.getByRole('button', { name: /mark done/i });
+    const shareButton = screen.getByRole('button', { name: /ask for help/i });
 
     expect(completeButton).toHaveClass('btn-gradient');
     expect(shareButton).toHaveClass('btn-fleshy');
   });
 
-  it('marks the quest complete through the API when clicking complete button', async () => {
+  it('marks the move done through the API when clicking the button', async () => {
     await renderComponent();
 
-    const completeButton = screen.getByRole('button', { name: /mark complete/i });
+    const completeButton = screen.getByRole('button', { name: /mark done/i });
     fireEvent.click(completeButton);
 
     await waitFor(() => {
@@ -104,20 +104,20 @@ describe('DailyQuest', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /completed/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^done$/i })).toBeDisabled();
     });
-    expect(screen.getByText('✨ Quest complete!')).toBeInTheDocument();
+    expect(screen.getByText('Move marked done.')).toBeInTheDocument();
   });
 
   it('handles share functionality with Web Share API', async () => {
     await renderComponent();
 
-    const shareButton = screen.getByRole('button', { name: /share quest/i });
+    const shareButton = screen.getByRole('button', { name: /ask for help/i });
     await userEvent.click(shareButton);
 
     await waitFor(() => {
       expect(navigator.share).toHaveBeenCalledWith({
-        title: 'My Daily Quest from Loob',
+        title: 'A next step from Loob',
         text: expect.stringContaining(mockQuestData.quest),
         url: expect.any(String)
       });
@@ -129,7 +129,7 @@ describe('DailyQuest', () => {
 
     await renderComponent();
 
-    const shareButton = screen.getByRole('button', { name: /share quest/i });
+    const shareButton = screen.getByRole('button', { name: /ask for help/i });
     await userEvent.click(shareButton);
 
     await waitFor(() => {

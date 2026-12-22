@@ -125,11 +125,14 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
     };
     window.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;
+    const hadModalClass = document.body.classList.contains('modal-open');
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('modal-open');
     const timer = window.setTimeout(() => closeRef.current?.focus(), 40);
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
+      if (!hadModalClass) document.body.classList.remove('modal-open');
       window.clearTimeout(timer);
     };
   }, []);
@@ -142,7 +145,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
     if (!quest || quest.completed || !userId) return;
 
     if (!quest.createdAt) {
-      setToast({ message: 'Could not find this quest record. Refresh and try again.', visible: true });
+      setToast({ message: 'Could not find this move. Refresh and try again.', visible: true });
       setTimeout(() => {
         setToast(prev => ({ ...prev, visible: false }));
       }, 3000);
@@ -162,10 +165,10 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
       }
 
       setQuest(prev => (prev ? { ...prev, completed: true } : prev));
-      setToast({ message: '✨ Quest complete!', visible: true });
+      setToast({ message: 'Move marked done.', visible: true });
     } catch (error) {
-      console.error('Error completing quest:', error);
-      setToast({ message: 'Could not mark quest complete. Try again.', visible: true });
+      console.error('Error completing move:', error);
+      setToast({ message: 'Could not update that move. Try again.', visible: true });
     }
 
     setTimeout(() => {
@@ -176,16 +179,16 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   const handleShare = async () => {
     if (!quest) return;
 
-    const shareText = `Loob gave me this quest today. Want to help me complete it?\n\n"${quest.text}"\n\n${
+    const shareText = `Loob suggested one next step for today. Can you help me with it?\n\n"${quest.text}"\n\n${
       quest.cheatCode
-        ? `Inspired by Cheat Code #${quest.cheatCode.number}: ${quest.cheatCode.description}`
+        ? `Shortcut #${quest.cheatCode.number}: ${quest.cheatCode.description}`
         : ''
     }`;
 
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'My Daily Quest from Loob',
+          title: 'A next step from Loob',
           text: shareText,
           url: window.location.origin
         });
@@ -224,10 +227,10 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
           <header className="dq-head">
             <div>
               <p className="dq-eyebrow">
-                <span className="dq-eyebrow-dot" aria-hidden="true">✦</span> Daily quest
+                <span className="dq-eyebrow-dot" aria-hidden="true">✦</span> Today's move
               </p>
               <h2 id="daily-quest-title" className="dq-title">
-                {!hasDumpedToday ? 'The quest is waiting' : loading ? 'Drawing your quest' : quest ? "Today's quest" : 'Fresh slate'}
+                {!hasDumpedToday ? 'Want a quick nudge?' : loading ? 'Finding one next step' : quest ? "Today's move" : 'Nothing queued'}
               </h2>
             </div>
             <button
@@ -235,7 +238,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
               type="button"
               className="dq-close"
               onClick={onClose}
-              aria-label="Close daily quest"
+              aria-label="Close today's move"
             >
               ✕
             </button>
@@ -253,15 +256,15 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
         <div className="dq-locked-art">
           <QuestSigil />
         </div>
-        <p className="dq-locked-lead">First, empty your head.</p>
+        <p className="dq-locked-lead">One useful next step, if there is one.</p>
         <p className="dq-locked-text">
-          Share what&apos;s on your mind in a Mind Unload. Loob listens, then hand-picks
-          one small quest for your day.
+          Brief your companions on what you&apos;re working on. If there&apos;s a concrete
+          move worth making, it lands here — no streak, no homework.
         </p>
         <div className="dq-locked-steps" aria-hidden="true">
-          <span className="is-current"><i>1</i> Unload</span>
+          <span className="is-current"><i>1</i> Brief</span>
           <b />
-          <span><i>2</i> Receive quest</span>
+          <span><i>2</i> Get one move</span>
           <b />
           <span><i>3</i> Go do it</span>
         </div>
@@ -270,7 +273,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
           </svg>
-          Start Mind Unload
+          Update companions
         </button>
       </div>
     );
@@ -280,7 +283,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
   if (loading) {
     return shell(
       <div className="dq-body">
-        <div className="dq-skeleton" aria-label="Loading today's quest">
+        <div className="dq-skeleton" aria-label="Loading today's move">
           <div className="dq-skeleton-orb" />
           <div className="dq-skeleton-line dq-skeleton-line--lg" />
           <div className="dq-skeleton-line" />
@@ -297,17 +300,17 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
         <div className="dq-locked-art">
           <QuestSigil />
         </div>
-        <p className="dq-locked-lead">No quest yet.</p>
-        <p className="dq-locked-text">Today&apos;s quest hasn&apos;t arrived. Ask Loob to draw one again.</p>
+        <p className="dq-locked-lead">Nothing queued today.</p>
+        <p className="dq-locked-text">Your last brief didn&apos;t turn into a specific move. Check again, or add an update.</p>
         <button type="button" className="dq-btn dq-btn--primary" onClick={handleRefresh}>
-          Draw today&apos;s quest
+          Check again
         </button>
       </div>
     );
   }
 
   // Active quest state
-  const questLine = quest.text.replace(/^Your quest today:\s*/i, '');
+  const questLine = quest.text.replace(/^Your (quest|move) today:\s*/i, '');
 
   return shell(
     <>
@@ -320,10 +323,10 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
         <section className={`dq-quest-card ${quest.completed ? 'is-complete' : ''}`}>
           <div className="dq-quest-top">
             <span className="dq-kicker">
-              <span aria-hidden="true">✦</span> Your quest today
+              <span aria-hidden="true">✦</span> Your move
             </span>
             <span className={`dq-status ${quest.completed ? 'is-done' : ''}`}>
-              {quest.completed ? 'Completed' : 'One small thing'}
+              {quest.completed ? 'Done' : 'Optional'}
             </span>
           </div>
           <div className="dq-quest-main">
@@ -344,7 +347,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
               <strong>{quest.cheatCode.number}</strong>
             </div>
             <div className="dq-cheat-copy">
-              <span className="dq-cheat-label">Cheat Code {quest.cheatCode.number}</span>
+              <span className="dq-cheat-label">Shortcut {quest.cheatCode.number}</span>
               <p className="dq-cheat-text">{quest.cheatCode.description}</p>
             </div>
           </section>
@@ -362,14 +365,14 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                Completed
+                Done
               </>
             ) : (
               <>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m5 12 5 5L20 7" />
                 </svg>
-                Mark Complete
+                Mark done
               </>
             )}
           </button>
@@ -385,7 +388,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
               <circle cx="18" cy="19" r="3" />
               <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
             </svg>
-            Share Quest
+            Ask for help
           </button>
         </div>
       </div>

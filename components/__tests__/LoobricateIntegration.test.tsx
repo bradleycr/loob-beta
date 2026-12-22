@@ -240,7 +240,7 @@ describe('Loobricate Integration Tests', () => {
     });
 
     // Find and click the loobricate card
-    const loobricateCard = screen.getByRole('button', { name: /view test loobricate profile/i });
+    const loobricateCard = screen.getByRole('button', { name: /open test loobricate listings and circle/i });
     await act(async () => {
       fireEvent.click(loobricateCard);
     });
@@ -361,7 +361,7 @@ describe('Loobricate Integration Tests', () => {
     });
 
     // Click the loobricate badge
-    const badge = screen.getByRole('button', { name: /view test loobricate profile/i });
+    const badge = screen.getByRole('button', { name: /open test loobricate listings and circle/i });
     await act(async () => {
       fireEvent.click(badge);
     });
@@ -425,7 +425,7 @@ describe('Loobricate Integration Tests', () => {
     });
     
     // Verify the loobricate is shown in the profile
-    const badge = screen.getByRole('button', { name: /view test loobricate profile/i });
+    const badge = screen.getByRole('button', { name: /open test loobricate listings and circle/i });
     expect(badge).toBeInTheDocument();
     
     // Unmount and remount to simulate page reload
@@ -491,7 +491,7 @@ describe('Loobricate Integration Tests', () => {
 
     // Verify loobricate data persists
     await waitFor(() => {
-      const badges = screen.getAllByRole('button', { name: /view test loobricate profile/i });
+      const badges = screen.getAllByRole('button', { name: /open test loobricate listings and circle/i });
       expect(badges.length).toBeGreaterThan(0);
       expect(badges[0]).toBeInTheDocument();
     });

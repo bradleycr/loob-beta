@@ -13,6 +13,12 @@ interface CreateMemoryProps {
   isOpen: boolean;
 }
 
+const QUICK_STARTS = [
+  { key: 'plan', label: 'A plan', starter: 'I’m planning ' },
+  { key: 'update', label: 'An update', starter: 'Update: ' },
+  { key: 'ask', label: 'An ask', starter: 'I’m looking for ' },
+];
+
 export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpComplete, isOpen }) => {
   const {
     userId,
@@ -45,9 +51,12 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
   useEffect(() => {
     if (!isOpen) return;
     const previous = document.body.style.overflow;
+    const hadModalClass = document.body.classList.contains('modal-open');
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('modal-open');
     return () => {
       document.body.style.overflow = previous;
+      if (!hadModalClass) document.body.classList.remove('modal-open');
     };
   }, [isOpen]);
 
@@ -135,8 +144,8 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
       setSaveSuccess(true);
       setDumpText("");
     } catch (err) {
-      setError("Failed to save your memory. Please try again.");
-      console.error('Error saving memory:', err);
+      setError("Could not update your companions. Please try again.");
+      console.error('Error updating companions:', err);
     } finally {
       setIsSaving(false);
     }
@@ -146,6 +155,17 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
     setSaveSuccess(false);
     if (onDumpComplete) onDumpComplete();
     else onClose();
+  };
+
+  const applyQuickStart = (starter: string) => {
+    if (!dumpText.trim()) setDumpText(starter);
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
   };
 
   // Early return if not open
@@ -201,10 +221,10 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
                 <path d="M12 3a6 6 0 0 0-4 10.5V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.5A6 6 0 0 0 12 3Z" />
                 <path d="M10 21h4M9.5 19h5" />
               </svg>
-              Mind unload
+              Update companions
             </p>
             <h2 id="create-memory-title" className="um-title">
-              {saveSuccess ? 'Mind unloaded' : 'Put it down for a moment'}
+              {saveSuccess ? 'Companions updated' : 'What should they know?'}
             </h2>
           </div>
           {!saveSuccess && (
@@ -240,8 +260,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
               </svg>
             </div>
             <p className="um-success-copy">
-              That&apos;s out of your head and tucked safely into your memory bank.
-              Your daily quest is ready.
+              Saved to your circle. They&apos;ll use it next time you ask — today&apos;s move is there if you want it.
             </p>
             <button
               ref={closeRef}
@@ -255,15 +274,29 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
         ) : (
           <div className="um-body">
             <p className="um-lead">
-              Appointments, worries, half-formed thoughts. Let them out here — messy is fine.
+              Drop a plan, a change, or something you&apos;re trying to find. Your circle will use it when you ask.
             </p>
+
+            <div className="um-quickstarts" role="group" aria-label="Quick starts">
+              <span className="um-quickstarts-label">Start with</span>
+              {QUICK_STARTS.map((quickStart) => (
+                <button
+                  key={quickStart.key}
+                  type="button"
+                  className="um-quickstart"
+                  onClick={() => applyQuickStart(quickStart.starter)}
+                >
+                  {quickStart.label}
+                </button>
+              ))}
+            </div>
 
             <div className="um-composer">
               <textarea
                 ref={textareaRef}
-                aria-label="memory text"
+                aria-label="What your companions should know"
                 className="um-textarea"
-                placeholder="What's circling in your head right now?"
+                placeholder="Drop a plan, a change, or an ask…"
                 value={dumpText}
                 onChange={(e) => setDumpText(e.target.value)}
                 maxLength={2000}
@@ -292,13 +325,13 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
             <button
               type="button"
               className="um-bank-link"
-              aria-label="view memory bank"
+              aria-label="see what your companions know"
               onClick={() => setShowMemoryBank(true)}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
               </svg>
-              <span>View Memory Bank</span>
+              <span>See what your companions know</span>
               <svg className="um-bank-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m9 18 6-6-6-6" />
               </svg>
@@ -313,7 +346,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
             <div className="um-actions">
               <button
                 type="button"
-                aria-label="save memory"
+                aria-label="update companions"
                 className="um-btn um-btn--primary"
                 onClick={handleSave}
                 disabled={!dumpText.trim() || isSaving}
@@ -321,7 +354,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
                 {isSaving ? (
                   <>
                     <span className="um-spinner" aria-hidden="true" />
-                    Unloading…
+                    Updating…
                   </>
                 ) : (
                   <>
@@ -329,7 +362,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
                       <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
                       <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />
                     </svg>
-                    Save Memory
+                    Update companions
                   </>
                 )}
               </button>

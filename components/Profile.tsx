@@ -180,7 +180,7 @@ EntryCard.displayName = 'EntryCard';
 
 export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) => {
   const globalState = useGlobalState() as GlobalState;
-  const { user, setUser, setView } = globalState;
+  const { user, setUser } = globalState;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [recentDiscoveries, setRecentDiscoveries] = useState<any[]>([]);
   const [routeMessage, setRouteMessage] = useState<string>('');
@@ -875,7 +875,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             </div>
           </div>
         </section>
-        <section className="profile-section mb-3">
+        <section className="profile-section profile-circle-section mb-3">
           <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
             <ProfileIcon name="compass" /> Your circle
           </h2>
@@ -918,19 +918,18 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           </div>
         </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          {/* Column 1: Memory & Companions */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 profile-hub-grid">
+          {/* Column 1: Brief & Companions */}
           <div className="space-y-3 md:col-span-5 order-1">
-            {/* Memory & Companions Section */}
+            {/* Brief & Companions Section */}
             <section className="profile-section memory-companions-section">
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-                <ProfileIcon name="spark" /> Memory &amp; Companions
+                <ProfileIcon name="spark" /> Brief your companions
               </h2>
               
-              {/* Memory Bank Access - More compact for mobile */}
               <div className="mb-4">
                 <div className="profile-rituals-intro">
-                  <p>Your memories and shared ones, in one bank.</p>
+                  <p>No feed to keep up with. Drop a plan or a change — your companions use it when you ask.</p>
                 </div>
 
                 <div className="profile-rituals">
@@ -947,8 +946,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                       </svg>
                     </span>
                     <span className="profile-ritual-copy">
-                      <span className="profile-ritual-title">Mind Unload</span>
-                      <span className="profile-ritual-sub">Empty your head. Messy is fine.</span>
+                      <span className="profile-ritual-title">Update companions</span>
+                      <span className="profile-ritual-sub">A plan, a change, or an ask.</span>
                     </span>
                     <span className="profile-ritual-chevron" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -965,18 +964,18 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   >
                     <span className="profile-ritual-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m12 3 2.5 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.7 19.5l1.2-6L3.4 9.3l6.1-.7Z" />
+                        <path d="m5 12 5 5L20 7" />
                       </svg>
                     </span>
                     <span className="profile-ritual-copy">
                       <span className="profile-ritual-title-row">
-                        <span className="profile-ritual-title">Daily Quest</span>
+                        <span className="profile-ritual-title">Today&apos;s move</span>
                         <span className="profile-ritual-badge">
-                          {hasDumpedToday ? 'Ready' : 'Locked'}
+                          {hasDumpedToday ? 'Ready' : 'Optional'}
                         </span>
                       </span>
                       <span className="profile-ritual-sub">
-                        {hasDumpedToday ? 'Your quest is waiting for you.' : 'Unload your mind to unlock it.'}
+                        {hasDumpedToday ? 'One small next step, if you want it.' : 'Brief first to get one.'}
                       </span>
                     </span>
                     <span className="profile-ritual-chevron" aria-hidden="true">
@@ -986,35 +985,30 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                     </span>
                   </button>
                 </div>
-                
-                <div className="memory-stats grid grid-cols-2 gap-2 mb-4">
-                  <div className="stat-card p-2 bg-white/[0.03] border border-white/[0.06] rounded-xl text-center">
-                    <div className="stat-value text-lg font-bold text-gray-200">
-                      <span title="Entries in your memory bank">{entries.length}</span>
-                    </div>
-                    <div className="stat-label text-xs text-gray-400">
-                      Memories
-                    </div>
-                  </div>
-                  <div className="stat-card p-2 bg-white/[0.03] border border-white/[0.06] rounded-xl text-center">
-                    <div className="stat-value text-lg font-bold text-gray-200">
-                      {recentDiscoveries.length}
-                    </div>
-                    <div className="stat-label text-xs text-gray-400">
-                      Discoveries
-                    </div>
-                  </div>
-                </div>
+
+                <button
+                  type="button"
+                  className="profile-brief-link"
+                  onClick={() => toggleView('MemoryBank')}
+                >
+                  <span className="profile-brief-link-label">See what your companions know</span>
+                  <span className="profile-brief-link-meta">
+                    {entries.length > 0 ? `${entries.length} saved` : 'Memory bank'}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </span>
+                </button>
               </div>
               
-              {/* Companions Section - More compact */}
+              {/* Companions Section */}
               <div className="border-t border-gray-800 pt-3 mb-4">
                 <h3 className="text-base font-medium text-gray-200 mb-2 flex items-center gap-2">
                   <ProfileIcon name="user" /> Companions
                 </h3>
                 
                 <div className="profile-note mb-3">
-                  <p className="text-gray-300 text-sm">Companions see the memories you share and help you find things.</p>
+                  <p className="text-gray-300 text-sm">Companions use your briefs and shared memories to help you find people, places, and things you need.</p>
                 </div>
                 
                 <button 
@@ -1066,6 +1060,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
                 <ProfileIcon name="users" /> My Loobricates
               </h2>
+              <p className="profile-section-sub">
+                Open a circle to browse its listings — spaces, gear, and people you can ask.
+              </p>
               
               {/* Camps list - Mobile-first grid */}
               <div className="loobricates-grid">
@@ -1083,7 +1080,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                           handleLoobricateClick(loobricate);
                         }
                       }}
-                      aria-label={`View ${loobricate.name} profile`}
+                      aria-label={`Open ${loobricate.name} listings and circle`}
                     >
                       <div className="loobricate-avatar mb-1">
                         {loobricate.profilePhoto ? (
@@ -1111,18 +1108,21 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                       <div className="text-xs text-gray-400 mt-1 text-center">
                         {loobricate.type === 'community' ? 'Community' : 'Venue'}
                       </div>
+                      <div className="loobricate-card-link">
+                        Open listings <span aria-hidden="true">→</span>
+                      </div>
                     </div>
                   ))}
                   
                 {/* Add new camp button */}
                 <div 
                   className="loobricate-card add-card"
-                  onClick={() => setView('AddEntry')}
+                  onClick={() => toggleView('AddEntry')}
                   role="button"
                   tabIndex={0}
                   onKeyPress={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
-                      setView('AddEntry');
+                      toggleView('AddEntry');
                     }
                   }}
                 >
@@ -1171,7 +1171,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   </p>
                   <button 
                     className="mt-3 px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-gray-200 text-xs transition-colors"
-                    onClick={() => setView('Map')}
+                    onClick={() => toggleView('Map')}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="inline mr-1 h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>

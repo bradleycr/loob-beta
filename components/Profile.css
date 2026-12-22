@@ -1631,3 +1631,106 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .profile-ritual, .profile-ritual-chevron { transition: none; }
 }
+
+/* ============================================================
+   Brief hub — actions and listings first, identity below
+   ============================================================ */
+
+.profile-content-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-header {
+  margin-bottom: 0.5rem;
+}
+
+.profile-content-container {
+  padding-top: 0.25rem;
+}
+
+.profile-hub-grid {
+  order: 1;
+  margin-bottom: 0.75rem;
+}
+
+.profile-circle-section {
+  order: 2;
+}
+
+.profile-avatar-section {
+  order: 3;
+}
+
+.profile-section-sub {
+  margin: -0.35rem 0 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: rgba(245, 234, 242, 0.66);
+}
+
+.profile-brief-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 0.55rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(250, 240, 246, 0.86);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.profile-brief-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 200, 87, 0.3);
+  color: #fffaf7;
+}
+.profile-brief-link:focus-visible {
+  outline: 2px solid #ffc857;
+  outline-offset: 2px;
+}
+.profile-brief-link-label {
+  min-width: 0;
+}
+.profile-brief-link-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: rgba(255, 216, 178, 0.76);
+  white-space: nowrap;
+}
+.profile-brief-link-meta svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.loobricate-card-link {
+  margin-top: 0.3rem;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 200, 174, 0.82);
+  transition: color 0.16s ease;
+}
+.loobricate-card:hover .loobricate-card-link {
+  color: #ffc857;
+}
+
+/* Opening a sheet while the profile is scrolled: freeze the page behind it */
+body.modal-open .profile-container,
+body.modal-open .app-content,
+body.modal-open .loobricate-profile-container {
+  overflow-y: hidden !important;
+  overscroll-behavior: none;
+}

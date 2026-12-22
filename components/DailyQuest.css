@@ -2,11 +2,18 @@
 
 .dq-overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   z-index: 10040;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   background:
     radial-gradient(90% 60% at 50% 12%, rgba(255, 138, 148, 0.14), transparent 65%),
@@ -19,6 +26,9 @@
 .dq-panel {
   position: relative;
   width: min(100%, 460px);
+  flex: 0 0 auto;
+  margin: auto;
+  max-height: calc(100vh - 28px);
   max-height: calc(100dvh - 28px);
   overflow-y: auto;
   overscroll-behavior: contain;
