@@ -1,19 +1,30 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import * as THREE from 'three';
 import { useGlobalState } from './GlobalStateContext';
 import { checkPermission, requestMicrophonePermission, getPermissionInstructions } from '../utils/permissions';
 import "./ImmersiveAudioRecorder.css";
 import { CompanionIcon } from './CompanionIcon';
 import { Companion } from './GlobalStateContext';
+import { getCompanionById } from '../lib/companions';
 
-// Helper function to resolve companion ID to companion object
+// Resolve the active companion id to its real catalogue entry so the sheet
+// shows the proper name and creature artwork, not the raw lowercase id.
 const resolveCompanion = (companion: string | Companion | null): Companion | null => {
   if (!companion) return null;
   if (typeof companion === 'string') {
-    // This is just a placeholder, in a real implementation this would fetch the companion
-    // For now, we create a basic companion object with the ID
+    const data = getCompanionById(companion);
+    if (data) {
+      return {
+        id: data.id,
+        name: data.name,
+        type: data.role,
+        description: data.description,
+        icon: data.icon,
+      };
+    }
     return {
       id: companion,
       name: companion,
@@ -1190,8 +1201,13 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
     return null;
   }
 
-  return (
-    <div className={`immersive-audio-overlay${className ? ` ${className}` : ''}`}>
+  const recorder = (
+    <div
+      className={`immersive-audio-overlay${className ? ` ${className}` : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="immersive-recorder-title"
+    >
       <div className="immersive-audio-container">
         {/* Companion Header */}
         <div className="companion-header">
@@ -1203,12 +1219,17 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
                 <CompanionIcon
                   icon={resolvedActiveCompanion?.icon}
                   name={resolvedActiveCompanion?.name}
-                  className="w-7 h-7 object-contain"
+                  className="companion-avatar-icon"
                 />
               )}
             </div>
-            <div>
-              <h3>{resolvedActiveCompanion?.name || 'Companion'}</h3>
+            <div className="companion-meta">
+              <p className="recorder-eyebrow">
+                {isProcessing ? 'Transcribing' : 'Voice note'}
+              </p>
+              <h3 id="immersive-recorder-title">
+                {resolvedActiveCompanion?.name || 'Companion'}
+              </h3>
               <p className="status">{isProcessing ? 'Processing...' : 'Listening...'}</p>
             </div>
           </div>
@@ -1242,6 +1263,7 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
         {/* Controls */}
         <div className="controls">
           <button 
+            type="button"
             className="cancel-button" 
             onClick={cancelRecording}
             aria-label="Cancel recording"
@@ -1249,6 +1271,7 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
             Cancel
           </button>
           <button 
+            type="button"
             className={`done-button ${isProcessing ? 'processing' : ''}`}
             onClick={stopRecording}
             disabled={isProcessing}
@@ -1260,4 +1283,9 @@ export const ImmersiveAudioRecorder: React.FC<ImmersiveAudioRecorderProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  // Portal to body: the opener can live inside transformed / overflow-hidden
+  // panels, which would otherwise clip this fixed overlay and offset it.
+  return createPortal(recorder, document.body);
 }; 
