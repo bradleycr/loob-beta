@@ -128,6 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="icon-button"
               onClick={() => toggleView("Map")}
               aria-label="Back to Map"
+              title="Back to the map"
             >
               <ArrowLeftIcon className="h-6 w-6" />
             </button>
@@ -141,6 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
                   }`}
                   onClick={() => setIsAddMenuOpen((open) => !open)}
                   aria-label="Add menu"
+                  title="Add to the Loobrary or browse it"
                   aria-haspopup="menu"
                   aria-expanded={isAddMenuOpen}
                   aria-controls="header-add-menu"
@@ -194,6 +196,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
                 onClick={() => toggleView("NFCReader")}
                 aria-label="NFC Reader"
+                title="Scan an NFC tag"
               >
                 <QrCodeIcon className="h-6 w-6" />
               </button>
@@ -259,6 +262,7 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
             onClick={() => toggleView("Profile")}
             aria-label="Profile"
+            title="Your profile"
           >
             <UserIcon className="h-6 w-6" />
           </button>
@@ -268,6 +272,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="icon-button"
             onClick={() => setIsSettingsOpen(true)}
             aria-label="Settings"
+            title="Settings"
           >
             <Cog6ToothIcon className="h-6 w-6" />
           </button>

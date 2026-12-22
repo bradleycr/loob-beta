@@ -158,7 +158,13 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
     const index = STARTER_COMPANIONS.findIndex((c) => c.id === focusedId);
     const delta = event.key === 'ArrowRight' ? 1 : -1;
     const next = STARTER_COMPANIONS[(index + delta + STARTER_COMPANIONS.length) % STARTER_COMPANIONS.length];
-    if (next) choose(next.id);
+    if (!next) return;
+    choose(next.id);
+    // Move DOM focus with the selection so screen readers announce the new radio.
+    const nextEl = panelRef.current?.querySelector<HTMLElement>(
+      `[data-starter-id="${next.id}"]`
+    );
+    nextEl?.focus();
   };
 
   const handleEnter = async () => {
@@ -285,9 +291,9 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        tabIndex={selected ? 0 : -1}
                         data-starter-id={companion.id}
                         onClick={() => choose(companion.id)}
-                        onMouseEnter={() => choose(companion.id)}
                         className={`starter-card ${selected ? 'is-selected' : ''}`}
                         style={{ '--card-accent': companion.accent } as React.CSSProperties}
                       >
@@ -366,7 +372,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                       </p>
                     ) : null}
                     <p className="starter-try">
-                      <span>Try asking</span> “{focused.prompts[0]}”
+                      <span>Start with</span> “{focused.prompts[0]}”
                     </p>
                   </div>
                 </motion.section>
@@ -374,6 +380,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                 <footer className="starter-foot">
                   <p className="starter-foot-note">
                     One starter now. Five more companions are still wild.
+                    <span className="starter-key-hint"> Use ← → to preview.</span>
                   </p>
                   <button
                     type="button"

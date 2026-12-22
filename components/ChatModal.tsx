@@ -1694,7 +1694,10 @@ ${insights.join('\n')}
             {isLoading && renderTypingIndicator()}
             {!messages.length && !isLoading && (
               <div className="chat-starters">
-                <span className="chat-starters-label">Try asking</span>
+                <div className="chat-starters-head">
+                  <span className="chat-starters-label">Try asking</span>
+                  <span className="chat-starters-hint">or type your own below</span>
+                </div>
                 <PromptSuggestionsRow
                   onPromptClick={handlePrompt}
                   hasMessages={messages.length > 0}
