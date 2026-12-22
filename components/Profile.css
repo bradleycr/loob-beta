@@ -1462,3 +1462,172 @@ body {
 .profile-panel .profile-chip span {
   color: #ffffff;
 }
+
+
+/* Ritual cards — Mind Unload & Daily Quest */
+.profile-rituals-intro {
+  margin-bottom: 10px;
+}
+.profile-rituals-intro p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(238, 227, 238, 0.68);
+}
+.profile-rituals {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.profile-ritual {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 11px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  color: #fffaf7;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.16);
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.profile-ritual:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px rgba(0, 0, 0, 0.24);
+}
+.profile-ritual:active:not(:disabled) { transform: scale(0.988); }
+.profile-ritual:focus-visible { outline: 2px solid #ffc857; outline-offset: 2px; }
+.profile-ritual:disabled { opacity: 0.55; cursor: wait; }
+
+.profile-ritual--unload {
+  background:
+    radial-gradient(85% 160% at 0% 50%, rgba(255, 138, 148, 0.17), transparent 62%),
+    linear-gradient(135deg, rgba(48, 35, 78, 0.92) 0%, rgba(29, 23, 51, 0.94) 58%, rgba(22, 18, 38, 0.96) 100%);
+  border-color: rgba(255, 164, 154, 0.22);
+}
+.profile-ritual--unload:hover:not(:disabled) {
+  border-color: rgba(255, 164, 154, 0.46);
+}
+.profile-ritual--quest.is-ready {
+  background:
+    radial-gradient(85% 160% at 0% 50%, rgba(255, 200, 87, 0.2), transparent 62%),
+    linear-gradient(135deg, rgba(62, 44, 92, 0.92) 0%, rgba(35, 26, 59, 0.94) 58%, rgba(25, 19, 43, 0.96) 100%);
+  border-color: rgba(255, 200, 87, 0.34);
+}
+.profile-ritual--quest.is-ready:hover:not(:disabled) {
+  border-color: rgba(255, 200, 87, 0.62);
+}
+.profile-ritual--quest.is-locked {
+  background:
+    radial-gradient(85% 160% at 0% 50%, rgba(164, 142, 214, 0.15), transparent 62%),
+    linear-gradient(135deg, rgba(39, 31, 64, 0.92) 0%, rgba(27, 21, 47, 0.95) 100%);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+.profile-ritual-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffd9d4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.profile-ritual-icon svg { width: 22px; height: 22px; display: block; }
+.profile-ritual--unload .profile-ritual-icon {
+  color: #24141d;
+  background: linear-gradient(140deg, #ff8a94 0%, #ffb399 62%, #ffc98d 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 16px rgba(255, 138, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.profile-ritual--quest.is-ready .profile-ritual-icon {
+  color: #2b1c10;
+  background: linear-gradient(140deg, #ffc857 0%, #ffb36b 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 16px rgba(255, 200, 87, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.profile-ritual--quest.is-locked .profile-ritual-icon {
+  color: rgba(236, 226, 248, 0.8);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.profile-ritual-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-ritual-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.profile-ritual-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.22;
+  color: #fffaf7;
+}
+.profile-ritual-sub {
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: rgba(245, 234, 242, 0.76);
+}
+.profile-ritual-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: rgba(242, 234, 248, 0.9);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.profile-ritual--quest.is-ready .profile-ritual-badge {
+  color: #ffe0a0;
+  background: rgba(255, 200, 87, 0.13);
+  border-color: rgba(255, 200, 87, 0.3);
+}
+.profile-ritual-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: rgba(250, 236, 243, 0.56);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+.profile-ritual-chevron svg { width: 100%; height: 100%; display: block; }
+.profile-ritual:hover:not(:disabled) .profile-ritual-chevron {
+  color: #ffc857;
+  transform: translateX(2px);
+}
+
+.profile-section .profile-ritual { max-width: none; min-height: 66px; }
+
+@media (max-width: 380px) {
+  .profile-ritual { padding: 10px; gap: 10px; border-radius: 16px; }
+  .profile-ritual-icon { width: 38px; height: 38px; border-radius: 12px; }
+  .profile-ritual-icon svg { width: 20px; height: 20px; }
+  .profile-ritual-title { font-size: 0.9rem; }
+  .profile-ritual-sub { font-size: 0.7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-ritual, .profile-ritual-chevron { transition: none; }
+}

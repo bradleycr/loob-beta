@@ -929,25 +929,62 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               
               {/* Memory Bank Access - More compact for mobile */}
               <div className="mb-4">
-                <div className="profile-note mb-3">
-                  <p className="text-gray-300 text-sm mb-2">Your memories and shared ones, in one bank.</p>
-                  
-                  <div className="buttons-container flex flex-col gap-2">
-                    <button 
-                      className="daily-dump-button px-3 py-2 rounded-lg transition-colors"
-                      onClick={() => setShowDailyDumpModal(true)}
-                      disabled={isLoading}
-                    >
-                      Unload Your Mind
-                    </button>
-                    <button 
-                      className="daily-quest-button px-3 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      onClick={() => setShowDailyQuestModal(true)}
-                      disabled={isLoading || hasDumpedToday}
-                    >
-                      Daily Quest {hasDumpedToday ? '(✓)' : ''}
-                    </button>
-                  </div>
+                <div className="profile-rituals-intro">
+                  <p>Your memories and shared ones, in one bank.</p>
+                </div>
+
+                <div className="profile-rituals">
+                  <button
+                    type="button"
+                    className="profile-ritual profile-ritual--unload"
+                    onClick={() => setShowDailyDumpModal(true)}
+                    disabled={isLoading}
+                  >
+                    <span className="profile-ritual-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 4a6 6 0 0 0-3.7 10.7c.5.4.7.9.7 1.5V17h6v-.8c0-.6.2-1.1.7-1.5A6 6 0 0 0 12 4Z" />
+                        <path d="M9.6 20h4.8M10.4 22h3.2" />
+                      </svg>
+                    </span>
+                    <span className="profile-ritual-copy">
+                      <span className="profile-ritual-title">Mind Unload</span>
+                      <span className="profile-ritual-sub">Empty your head. Messy is fine.</span>
+                    </span>
+                    <span className="profile-ritual-chevron" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`profile-ritual profile-ritual--quest ${hasDumpedToday ? 'is-ready' : 'is-locked'}`}
+                    onClick={() => setShowDailyQuestModal(true)}
+                    disabled={isLoading}
+                  >
+                    <span className="profile-ritual-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m12 3 2.5 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.7 19.5l1.2-6L3.4 9.3l6.1-.7Z" />
+                      </svg>
+                    </span>
+                    <span className="profile-ritual-copy">
+                      <span className="profile-ritual-title-row">
+                        <span className="profile-ritual-title">Daily Quest</span>
+                        <span className="profile-ritual-badge">
+                          {hasDumpedToday ? 'Ready' : 'Locked'}
+                        </span>
+                      </span>
+                      <span className="profile-ritual-sub">
+                        {hasDumpedToday ? 'Your quest is waiting for you.' : 'Unload your mind to unlock it.'}
+                      </span>
+                    </span>
+                    <span className="profile-ritual-chevron" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </button>
                 </div>
                 
                 <div className="memory-stats grid grid-cols-2 gap-2 mb-4">
@@ -1155,45 +1192,26 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       <div className="modal-container fixed inset-0 z-50 pointer-events-none flex items-center justify-center overflow-hidden">
         {/* Modals */}
         {showDailyDumpModal && (
-          <div 
-            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
-            onClick={(e) => {
-              // Close modal when clicking outside (on the background)
-              if (e.target === e.currentTarget) {
-                setShowDailyDumpModal(false);
-              }
+          <DailyDump
+            onClose={() => setShowDailyDumpModal(false)}
+            onDumpComplete={() => {
+              setShowDailyDumpModal(false);
+              setHasDumpedToday(true);
+              refreshEntries(true);
             }}
-          >
-            <DailyDump 
-              onClose={() => setShowDailyDumpModal(false)} 
-              onDumpComplete={() => {
-                setShowDailyDumpModal(false);
-                setHasDumpedToday(true);
-                refreshEntries(true);
-              }}
-              isOpen={showDailyDumpModal}
-            />
-          </div>
+            isOpen={showDailyDumpModal}
+          />
         )}
 
         {showDailyQuestModal && (
-          <div 
-            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setShowDailyQuestModal(false);
-              }
+          <DailyQuest
+            onClose={() => setShowDailyQuestModal(false)}
+            hasDumpedToday={hasDumpedToday}
+            onOpenDump={() => {
+              setShowDailyQuestModal(false);
+              setShowDailyDumpModal(true);
             }}
-          >
-            <DailyQuest 
-              onClose={() => setShowDailyQuestModal(false)} 
-              hasDumpedToday={hasDumpedToday}
-              onOpenDump={() => {
-                setShowDailyQuestModal(false);
-                setShowDailyDumpModal(true);
-              }}
-            />
-          </div>
+          />
         )}
 
         {isEditModalOpen && editingEntry && (

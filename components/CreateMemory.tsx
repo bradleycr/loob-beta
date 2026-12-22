@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useGlobalState } from './GlobalStateContext';
 import { MemoryBank } from './MemoryBank';
 import { ImmersiveAudioRecorder } from './ImmersiveAudioRecorder';
+import './CreateMemory.css';
 
 interface CreateMemoryProps {
   onClose: () => void;
@@ -15,7 +17,6 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
   const {
     userId,
     pseudonym,
-    isRecording,
     isProcessing,
     transcription,
     setIsRecording,
@@ -28,26 +29,44 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
   const [error, setError] = useState<string | null>(null);
   const [showMemoryBank, setShowMemoryBank] = useState(false);
   const [showImmersiveRecorder, setShowImmersiveRecorder] = useState(false);
-  const modalContentRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (transcription) {
       setDumpText(transcription);
+      setTranscription("");
     }
-  }, [transcription]);
+  }, [transcription, setTranscription]);
 
-  // Prevent background scrolling when modal is open
+  // Prevent background scrolling while the modal is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previous;
     };
   }, [isOpen]);
-  
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    const timer = window.setTimeout(() => {
+      if (saveSuccess) closeRef.current?.focus();
+      else textareaRef.current?.focus();
+    }, 60);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, saveSuccess]);
+
   // Handle immersive audio recording completion
   const handleImmersiveRecordingComplete = async (audioBlob: Blob) => {
     setIsRecording(false);
@@ -65,13 +84,13 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
       if (!response.ok) throw new Error(`Server responded with ${response.status}`);
       const data = await response.json();
       setDumpText(data.transcription);
-    } catch (err) {
+    } catch {
       setError("Failed to transcribe audio. Please try again.");
     } finally {
       setIsProcessing(false);
     }
   };
-  
+
   // Handle saving the dump
   const handleSave = async () => {
     if (!dumpText.trim()) return;
@@ -115,10 +134,6 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
 
       setSaveSuccess(true);
       setDumpText("");
-      
-      if (onDumpComplete) {
-        onDumpComplete();
-      }
     } catch (err) {
       setError("Failed to save your memory. Please try again.");
       console.error('Error saving memory:', err);
@@ -126,27 +141,33 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
       setIsSaving(false);
     }
   };
-  
+
+  const finishSuccess = () => {
+    setSaveSuccess(false);
+    if (onDumpComplete) onDumpComplete();
+    else onClose();
+  };
+
   // Early return if not open
   if (!isOpen) return null;
 
   // Show archive if requested
   if (showMemoryBank) {
-    return <MemoryBank 
-      onClose={() => setShowMemoryBank(false)} 
+    return <MemoryBank
+      onClose={() => setShowMemoryBank(false)}
       setView={(view: string) => {
         setShowMemoryBank(false);
         if (onClose) onClose();
         // Assume parent has access to global navigation
         window.dispatchEvent(new CustomEvent('setView', { detail: { view } }));
-      }} 
+      }}
     />;
   }
-  
+
   // Show immersive recorder if active
   if (showImmersiveRecorder) {
     return (
-      <ImmersiveAudioRecorder 
+      <ImmersiveAudioRecorder
         isOpen={showImmersiveRecorder}
         onClose={() => setShowImmersiveRecorder(false)}
         onRecordingComplete={handleImmersiveRecordingComplete}
@@ -154,408 +175,176 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
     );
   }
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-memory-title"
-      className="create-memory-modal-overlay"
+      className="um-overlay"
+      onMouseDown={(e) => {
+        (e.currentTarget as HTMLDivElement).dataset.down = e.target === e.currentTarget ? '1' : '0';
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && e.currentTarget.dataset.down === '1') onClose();
+        e.currentTarget.dataset.down = '0';
+      }}
     >
-      <div className="create-memory-container" ref={modalContentRef}>
-        <div className="create-memory-header">
-          <h2 id="create-memory-title" className="create-memory-title">
-            Create a Memory
-          </h2>
-          <div className="create-memory-header-buttons">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-memory-title"
+        className="um-panel"
+      >
+        <header className="um-head">
+          <div>
+            <p className="um-eyebrow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0-4 10.5V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.5A6 6 0 0 0 12 3Z" />
+                <path d="M10 21h4M9.5 19h5" />
+              </svg>
+              Mind unload
+            </p>
+            <h2 id="create-memory-title" className="um-title">
+              {saveSuccess ? 'Mind unloaded' : 'Put it down for a moment'}
+            </h2>
+          </div>
+          {!saveSuccess && (
             <button
-              aria-label="view memory bank"
-              className="create-memory-btn-secondary"
-              onClick={() => setShowMemoryBank(true)}
-            >
-              View Memory Bank
-            </button>
-            <button
+              ref={closeRef}
+              type="button"
               aria-label="close"
-              className="create-memory-close-button"
+              className="um-close"
               onClick={onClose}
             >
-              ×
+              ✕
+            </button>
+          )}
+        </header>
+
+        {saveSuccess ? (
+          <div className="um-success">
+            <div className="um-success-art" aria-hidden="true">
+              <svg viewBox="0 0 140 140">
+                <defs>
+                  <radialGradient id="um-success-glow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ffc857" stopOpacity="0.36" />
+                    <stop offset="100%" stopColor="#ffc857" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <circle cx="70" cy="70" r="62" fill="url(#um-success-glow)" />
+                <circle cx="70" cy="70" r="42" fill="rgba(255, 200, 87, 0.1)" stroke="rgba(255, 200, 87, 0.44)" strokeWidth="1.5" strokeDasharray="3 6" />
+                <circle cx="70" cy="70" r="30" fill="none" stroke="#ff9ca4" strokeWidth="2.2" />
+                <path d="m57 70.5 9 9 18-19" fill="none" stroke="#ffc857" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M110 34l1.6 4.4L116 40l-4.4 1.6L110 46l-1.6-4.4L104 40l4.4-1.6Z" fill="#ffc857" opacity="0.8" />
+                <circle cx="30" cy="42" r="2" fill="#ffd9d4" opacity="0.75" />
+                <circle cx="112" cy="96" r="2.4" fill="#ff9ca4" opacity="0.7" />
+              </svg>
+            </div>
+            <p className="um-success-copy">
+              That&apos;s out of your head and tucked safely into your memory bank.
+              Your daily quest is ready.
+            </p>
+            <button
+              ref={closeRef}
+              type="button"
+              className="um-btn um-btn--primary"
+              onClick={finishSuccess}
+            >
+              Back to my profile
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="um-body">
+            <p className="um-lead">
+              Appointments, worries, half-formed thoughts. Let them out here — messy is fine.
+            </p>
 
-        <div className="create-memory-body">
-          {saveSuccess ? (
-            <div className="create-memory-success-container">
-              <div className="create-memory-success-icon">✓</div>
-              <p className="create-memory-success-message">Your memory has been saved!</p>
+            <div className="um-composer">
+              <textarea
+                ref={textareaRef}
+                aria-label="memory text"
+                className="um-textarea"
+                placeholder="What's circling in your head right now?"
+                value={dumpText}
+                onChange={(e) => setDumpText(e.target.value)}
+                maxLength={2000}
+              />
+              <div className="um-composer-bar">
+                <button
+                  type="button"
+                  onClick={() => setShowImmersiveRecorder(true)}
+                  className="um-voice"
+                  aria-label="Record voice message"
+                >
+                  <span className="um-voice-dot" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z" />
+                      <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z" />
+                    </svg>
+                  </span>
+                  <span>{isProcessing ? 'Transcribing…' : 'Speak instead'}</span>
+                </button>
+                <div role="status" className="um-count" aria-live="polite">
+                  {dumpText.length}<span>/2000</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="um-bank-link"
+              aria-label="view memory bank"
+              onClick={() => setShowMemoryBank(true)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+              </svg>
+              <span>View Memory Bank</span>
+              <svg className="um-bank-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+
+            {error && (
+              <div role="alert" className="um-error">
+                {error}
+              </div>
+            )}
+
+            <div className="um-actions">
               <button
-                onClick={() => {
-                  setSaveSuccess(false);
-                  if (onDumpComplete) onDumpComplete();
-                }}
-                className="create-memory-btn-primary"
+                type="button"
+                aria-label="save memory"
+                className="um-btn um-btn--primary"
+                onClick={handleSave}
+                disabled={!dumpText.trim() || isSaving}
               >
-                Close
+                {isSaving ? (
+                  <>
+                    <span className="um-spinner" aria-hidden="true" />
+                    Unloading…
+                  </>
+                ) : (
+                  <>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
+                      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />
+                    </svg>
+                    Save Memory
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="um-btn um-btn--ghost"
+                onClick={onClose}
+              >
+                Not now
               </button>
             </div>
-          ) : (
-            <>
-              <div className="create-memory-audio-section">
-                <div className="create-memory-audio-controls-wrapper">
-                  {/* Single audio recording button that opens the immersive recorder */}
-                  <button 
-                    onClick={() => setShowImmersiveRecorder(true)}
-                    className="create-memory-audio-recorder-button"
-                    aria-label="Record voice message"
-                  >
-                    <div className="create-memory-audio-button-content">
-                      <svg 
-                        xmlns="http://www.w3.org/2000/svg" 
-                        viewBox="0 0 24 24" 
-                        fill="currentColor" 
-                        className="w-6 h-6"
-                      >
-                        <path d="M12 15c1.93 0 3.5-1.57 3.5-3.5V5c0-1.93-1.57-3.5-3.5-3.5S8.5 3.07 8.5 5v6.5c0 1.93 1.57 3.5 3.5 3.5z"/>
-                        <path d="M12 16.5c-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.58c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5z"/>
-                      </svg>
-                      <span className="ml-2">Record Your Memory</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-              <div className="create-memory-form-group">
-                <textarea
-                  aria-label="memory text"
-                  className="create-memory-textarea"
-                  placeholder="What would you like to remember?"
-                  value={dumpText}
-                  onChange={(e) => setDumpText(e.target.value)}
-                  maxLength={2000}
-                />
-                <div role="status" className="create-memory-character-count" aria-live="polite">
-                  {dumpText.length}/2000 characters
-                </div>
-              </div>
-              {error && (
-                <div role="alert" className="create-memory-error-message">
-                  {error}
-                </div>
-              )}
-              <div className="create-memory-button-container">
-                <button
-                  aria-label="save memory"
-                  className="create-memory-btn-primary"
-                  onClick={handleSave}
-                  disabled={!dumpText.trim() || isSaving}
-                >
-                  {isSaving ? "Saving..." : "Save Memory"}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-      
-      <style jsx>{`
-        .create-memory-modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.8);
-          backdrop-filter: blur(4px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-          padding: 1rem;
-          overflow-y: auto;
-          touch-action: none;
-        }
-        
-        .create-memory-container {
-          background: linear-gradient(to bottom right, #1a1a1a, #2d2d2d);
-          color: white;
-          border-radius: 1rem;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-          width: 100%;
-          max-width: 42rem;
-          max-height: 90vh;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          display: flex;
-          flex-direction: column;
-          position: relative;
-          z-index: 1001;
-          overflow: hidden;
-        }
-        
-        .create-memory-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 1.5rem;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-          z-index: 1002;
-          position: relative;
-        }
-        
-        .create-memory-title {
-          font-size: 1.5rem;
-          font-weight: 600;
-          background: linear-gradient(to right, #e6b3cc, #ffccb3);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          margin: 0;
-        }
-        
-        .create-memory-header-buttons {
-          display: flex;
-          gap: 1rem;
-          align-items: center;
-        }
-        
-        .create-memory-btn-secondary {
-          padding: 0.5rem 1rem;
-          background: rgba(255, 255, 255, 0.1);
-          color: white;
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          border-radius: 0.5rem;
-          font-weight: 500;
-          transition: all 0.2s;
-          cursor: pointer;
-        }
-        
-        .create-memory-btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.15);
-        }
-        
-        .create-memory-btn-primary {
-          padding: 0.5rem 1rem;
-          background: linear-gradient(to right, #e6b3cc, #ffccb3);
-          color: #1a1a1a;
-          border: none;
-          border-radius: 0.5rem;
-          font-weight: 500;
-          transition: all 0.2s;
-          cursor: pointer;
-        }
-        
-        .create-memory-btn-primary:hover:not(:disabled) {
-          background: linear-gradient(to right, #e6b3cc, #ffccb3);
-          transform: translateY(-1px);
-          box-shadow: 0 4px 8px rgba(230, 179, 204, 0.3);
-        }
-        
-        .create-memory-btn-primary:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-        
-        .create-memory-close-button {
-          font-size: 1.5rem;
-          color: rgba(255, 255, 255, 0.6);
-          background: none;
-          border: none;
-          transition: color 0.2s;
-          width: 32px;
-          height: 32px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 0;
-          border-radius: 50%;
-          cursor: pointer;
-          z-index: 1003;
-        }
-        
-        .create-memory-close-button:hover {
-          color: white;
-          background: rgba(255, 255, 255, 0.1);
-        }
-        
-        .create-memory-body {
-          padding: 1.5rem;
-          overflow-y: auto;
-          flex: 1;
-          z-index: 1001;
-        }
-        
-        .create-memory-audio-section {
-          margin: 1rem 0;
-        }
-        
-        .create-memory-audio-controls-wrapper {
-          display: flex;
-          justify-content: center;
-        }
-        
-        .create-memory-audio-recorder-button {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 12px 24px;
-          background: linear-gradient(to right, rgba(230, 179, 204, 0.2), rgba(255, 204, 179, 0.2));
-          border: 1px solid rgba(230, 179, 204, 0.3);
-          border-radius: 50px;
-          color: #f5f5f5;
-          font-weight: 500;
-          transition: all 0.2s ease;
-          width: auto;
-          min-width: 220px;
-          cursor: pointer;
-          z-index: 1002;
-          position: relative;
-          -webkit-tap-highlight-color: transparent;
-        }
-        
-        @media (hover: hover) {
-          .create-memory-audio-recorder-button:hover {
-            background: linear-gradient(to right, rgba(230, 179, 204, 0.3), rgba(255, 204, 179, 0.3));
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-          }
-        }
-        
-        .create-memory-audio-recorder-button:active {
-          background: linear-gradient(to right, rgba(230, 179, 204, 0.4), rgba(255, 204, 179, 0.4));
-          transform: translateY(1px);
-        }
-        
-        .create-memory-audio-button-content {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        
-        .create-memory-form-group {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-          position: relative;
-          z-index: 1001;
-        }
-        
-        .create-memory-textarea {
-          width: 100%;
-          min-height: 150px;
-          padding: 0.75rem;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 0.5rem;
-          color: white;
-          resize: vertical;
-          transition: border-color 0.2s;
-          font-family: inherit;
-          line-height: 1.5;
-        }
-        
-        .create-memory-textarea:focus {
-          outline: none;
-          border-color: rgba(230, 179, 204, 0.5);
-          box-shadow: 0 0 0 2px rgba(230, 179, 204, 0.25);
-        }
-        
-        .create-memory-character-count {
-          text-align: right;
-          font-size: 0.75rem;
-          color: rgba(255, 255, 255, 0.6);
-        }
-        
-        .create-memory-button-container {
-          display: flex;
-          justify-content: flex-end;
-          gap: 1rem;
-          margin-top: 1rem;
-          position: relative;
-          z-index: 1002;
-        }
-        
-        .create-memory-error-message {
-          background: rgba(239, 68, 68, 0.1);
-          border: 1px solid rgba(239, 68, 68, 0.2);
-          color: #ef4444;
-          padding: 1rem;
-          border-radius: 0.5rem;
-          text-align: center;
-          margin: 1rem 0;
-        }
-        
-        .create-memory-success-container {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 1rem;
-          padding: 2rem 0;
-        }
-        
-        .create-memory-success-icon {
-          width: 64px;
-          height: 64px;
-          background: rgba(34, 197, 94, 0.1);
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 2rem;
-          color: #22c55e;
-          border: 2px solid rgba(34, 197, 94, 0.2);
-        }
-        
-        .create-memory-success-message {
-          font-size: 1.2rem;
-          text-align: center;
-          color: #f5f5f5;
-        }
-        
-        /* Mobile-specific styles */
-        @media (max-width: 767px) {
-          .create-memory-container {
-            width: 95%;
-            max-height: 85vh;
-            border-radius: 12px;
-          }
-          
-          .create-memory-header {
-            padding: 1rem;
-          }
-          
-          .create-memory-header-buttons {
-            gap: 8px;
-          }
-          
-          .create-memory-close-button {
-            width: 36px;
-            height: 36px;
-            font-size: 24px;
-            background-color: rgba(60, 60, 60, 0.3);
-            margin-left: 8px;
-          }
-          
-          .create-memory-audio-recorder-button {
-            width: 100%;
-            min-width: unset;
-            padding: 14px 20px;
-          }
-          
-          .create-memory-textarea {
-            min-height: 120px;
-          }
-          
-          .create-memory-button-container {
-            flex-direction: column-reverse;
-          }
-          
-          .create-memory-btn-primary,
-          .create-memory-btn-secondary {
-            width: 100%;
-            padding: 0.75rem;
-            text-align: center;
-          }
-        }
-      `}</style>
-    </div>
+    </div>,
+    document.body
   );
-}; 
+};
