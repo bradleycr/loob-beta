@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useContext, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useGlobalState } from "./GlobalStateContext";
 import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
+import { FEATURES } from '@/lib/featureFlags';
 import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt } from 'react-icons/fa';
 
 // Only keep the essential dynamic imports
@@ -55,12 +56,11 @@ export const Settings: React.FC<Props> = ({
   const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
   const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
   const [activeSection, setActiveSection] = useState<string>('account');
-  const [showJoinInfo, setShowJoinInfo] = useState(false);
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
-  // When the deployment pins chat to one model (cluster LLM configured), the
-  // picker cannot affect anything — show the pinned model instead.
-  const [pinnedModel, setPinnedModel] = useState<string | null>(null);
+  // undefined = still loading config, null = unpinned (user picks), string = pinned model
+  const [pinnedModel, setPinnedModel] = useState<string | null | undefined>(undefined);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // Account: display name edit + sign out
   const [displayName, setDisplayName] = useState("");
@@ -93,15 +93,55 @@ export const Settings: React.FC<Props> = ({
     if (isOpen) {
       setNameMessage(null);
       setNameError(null);
+      setPinnedModel(undefined);
       let cancelled = false;
       fetch('/api/chat/config')
         .then(r => (r.ok ? r.json() : null))
         .then(d => {
           if (!cancelled) setPinnedModel(d && d.pinned && d.model ? String(d.model) : null);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setPinnedModel(null);
+        });
       return () => { cancelled = true; };
     }
+  }, [isOpen]);
+
+  // Guests only have the Account section (a sign-in prompt); keep the tab valid.
+  useEffect(() => {
+    if (isAnonymous && activeSection !== 'account') {
+      setActiveSection('account');
+    }
+  }, [isAnonymous, activeSection]);
+
+  // Escape closes Settings (sub-modals stop propagation and handle it first).
+  const subModalOpenRef = useRef(false);
+  subModalOpenRef.current = showTelegramLink || showOmiLink;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !subModalOpenRef.current) {
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  // Move focus into the dialog when it opens, restore it when it closes.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => {
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
   }, [isOpen]);
 
   // Auto-save when values change, but make sure to check if we should save
@@ -214,7 +254,7 @@ export const Settings: React.FC<Props> = ({
   const generateTelegramLinkCode = async () => {
     setIsGeneratingTelegramCode(true);
     setTelegramLinkError(null);
-    
+    setTelegramCode(null);
     try {
       const response = await fetch('/api/telegram/link-code', {
         method: 'POST',
@@ -303,8 +343,8 @@ export const Settings: React.FC<Props> = ({
       )
     },
     {
-      id: 'general',
-      title: 'General Settings',
+      id: 'connections',
+      title: 'Connections',
       icon: <FaCog className="text-lg" />,
       content: (
         <div className="space-y-4">
@@ -332,7 +372,7 @@ export const Settings: React.FC<Props> = ({
                   </div>
                 </div>
 
-                {/* Omi Integration Section */}
+{FEATURES.omiIntegration && (
                 <div className="bg-gray-800 p-4 rounded-md">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-medium">Omi Integration</h3>
@@ -356,41 +396,40 @@ export const Settings: React.FC<Props> = ({
                     </button>
                   </div>
                 </div>
+                )}
               </>
             )}
 
-            <div className="bg-gray-800 p-4 rounded-md">
-              <h3 className="text-lg font-medium mb-3">LLM Configuration</h3>
-              {pinnedModel ? (
-                <div>
-                  <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">Chat model</div>
-                  <div className="text-white font-mono" data-testid="pinned-llm-model">{pinnedModel}</div>
-                  <div className="mt-3 text-sm text-gray-400">
-                    This deployment runs chat on a fixed model, so model choice is set for you.
-                  </div>
+            {pinnedModel === undefined ? null : pinnedModel ? (
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-1">Chat model</h3>
+                <div className="text-white font-mono" data-testid="pinned-llm-model">{pinnedModel}</div>
+                <div className="mt-3 text-sm text-gray-400">
+                  This deployment runs chat on a fixed model, so model choice is set for you.
                 </div>
-              ) : (
-                <>
-                  <Dropdown
-                    fieldId="llm"
-                    label="LLM Model"
-                    options={llmOptions}
-                    value={selectedLlm}
-                    onSelect={setSelectedLlm}
-                  />
-                  <div className="mt-3 text-sm text-gray-400">
-                    Select the LLM model to use for chat interactions. Saved when you close Settings.
-                  </div>
-                </>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-3">LLM Configuration</h3>
+                <Dropdown
+                  fieldId="llm"
+                  label="LLM Model"
+                  options={llmOptions}
+                  value={selectedLlm}
+                  onSelect={setSelectedLlm}
+                />
+                <div className="mt-3 text-sm text-gray-400">
+                  Select the LLM model to use for chat interactions. Saved when you close Settings.
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )
     },
     {
-      id: 'loobricate',
-      title: 'Loobricate Settings',
+      id: 'loobricates',
+      title: 'Loobricates',
       icon: <FaBuilding className="text-lg" />,
       content: (
         <div className="space-y-4">
@@ -437,19 +476,13 @@ export const Settings: React.FC<Props> = ({
                 </div>
               </div>
               
-              <div className="space-y-2">
-                <button 
-                  className="base-button w-full"
-                  onClick={() => setShowJoinInfo(!showJoinInfo)}
-                >
-                  Join a Loobricate
-                </button>
-                {showJoinInfo && (
-                  <div className="p-3 bg-gray-800 rounded-md text-sm text-gray-300">
-                    Loobricates are invite-only today: an admin has to add you. If you use an AI agent, it can
-                    claim a Loobricate for you with the headless unlock flow documented in the README.
-                  </div>
-                )}
+              <div className="bg-gray-800 p-4 rounded-md">
+                <h3 className="text-lg font-medium mb-2">Joining a Loobricate</h3>
+                <p className="text-sm text-gray-300">
+                  Loobricates are invite-only today: a Loobricate admin has to add you. If you use an AI
+                  agent, it can claim a Loobricate for you with the headless unlock flow documented in the
+                  README.
+                </p>
               </div>
             </div>
           )}
@@ -458,16 +491,50 @@ export const Settings: React.FC<Props> = ({
     },
   ];
 
+  const visibleSections = isAnonymous
+    ? settingsSections.filter(section => section.id === 'account')
+    : settingsSections;
+  const currentSection = visibleSections.find(s => s.id === activeSection) || visibleSections[0];
+  const showTabs = visibleSections.length > 1;
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = visibleSections.length - 1;
+    let next = index;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    else return;
+    event.preventDefault();
+    const nextSection = visibleSections[next];
+    setActiveSection(nextSection.id);
+    document.getElementById(`settings-tab-${nextSection.id}`)?.focus();
+  };
+
   return (
     <>
-      <div className={`modal-overlay ${isOpen ? "visible" : "hidden"}`}>
-        <div className="modal-content">
+      <div
+        className={`modal-overlay ${isOpen ? "visible" : "hidden"}`}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div
+          ref={dialogRef}
+          className="modal-content"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+          tabIndex={-1}
+        >
           <div className="flex flex-col">
             <div className="flex justify-between items-center pb-4">
-              <h1 className="settings-title">Settings</h1>
+              <h1 id="settings-title" className="settings-title">Settings</h1>
               <button
+                type="button"
                 onClick={onClose}
-                className="text-3xl font-thin leading-8 hover:opacity-70 transition-opacity"
+                aria-label="Close settings"
+                className="settings-close text-3xl font-thin leading-8 hover:opacity-70 transition-opacity"
               >
                 ×
               </button>
@@ -475,37 +542,50 @@ export const Settings: React.FC<Props> = ({
 
             <div className="flex flex-col md:flex-row gap-6">
               {/* Settings Navigation */}
-              <div
-                className="settings-nav md:w-1/4 border-b md:border-b-0 md:border-r border-gray-700 pb-4 md:pb-0 md:pr-4"
-                role="tablist"
-                aria-label="Settings sections"
-              >
-                {settingsSections.map(section => (
-                  <button
-                    key={section.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSection === section.id}
-                    onClick={() => setActiveSection(section.id)}
-                    className={`settings-nav-item ${
-                      activeSection === section.id ? 'active' : ''
-                    }`}
-                  >
-                    <span className="mr-2">{section.icon}</span>
-                    <span>{section.title}</span>
-                  </button>
-                ))}
-              </div>
+              {showTabs && (
+                <div
+                  className="settings-nav md:w-1/4 border-b md:border-b-0 md:border-r border-gray-700 pb-4 md:pb-0 md:pr-4"
+                  role="tablist"
+                  aria-label="Settings sections"
+                  aria-orientation="vertical"
+                >
+                  {visibleSections.map((section, index) => (
+                    <button
+                      key={section.id}
+                      id={`settings-tab-${section.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeSection === section.id}
+                      aria-controls={`settings-panel-${section.id}`}
+                      tabIndex={activeSection === section.id ? 0 : -1}
+                      onClick={() => setActiveSection(section.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, index)}
+                      className={`settings-nav-item ${
+                        activeSection === section.id ? 'active' : ''
+                      }`}
+                    >
+                      <span className="mr-2">{section.icon}</span>
+                      <span>{section.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Settings Content */}
-              <div className="settings-content md:w-3/4 overflow-y-auto">
-                <div className="settings-section">
-                  {settingsSections.find(s => s.id === activeSection)?.content}
+              <div className={`settings-content overflow-y-auto ${showTabs ? 'md:w-3/4' : 'w-full'}`}>
+                <div
+                  className="settings-section"
+                  role="tabpanel"
+                  id={`settings-panel-${currentSection.id}`}
+                  aria-labelledby={showTabs ? `settings-tab-${currentSection.id}` : undefined}
+                  tabIndex={0}
+                >
+                  {currentSection.content}
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-gray-600">
+            <div className="sticky bottom-0 -mb-6 flex justify-end gap-2 mt-4 pt-4 pb-2 border-t border-gray-600 bg-[#1a1a1a]">
               <button type="button" className="base-button" onClick={handleSave}>
                 Done
               </button>
@@ -520,9 +600,10 @@ export const Settings: React.FC<Props> = ({
             isLoading={isGeneratingTelegramCode}
             error={telegramLinkError}
             onClose={() => setShowTelegramLink(false)}
+            onRegenerate={generateTelegramLinkCode}
           />
         )}
-        {showOmiLink && <OmiAccountLink onClose={() => setShowOmiLink(false)} />}
+        {FEATURES.omiIntegration && showOmiLink && <OmiAccountLink onClose={() => setShowOmiLink(false)} />}
       </div>
     </>
   );

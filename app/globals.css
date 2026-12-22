@@ -1204,6 +1204,12 @@ a, button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-
 }
 
 /* ============= Modal Styling for Cross-Platform Compatibility ============= */
+/* Portaled sub-modals (Telegram / Omi) must sit above the Settings overlay,
+   which several stylesheets give z-index 10000. */
+.fixed.inset-0.ui-modal-overlay {
+  z-index: 10001 !important;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -1323,4 +1329,12 @@ body {
   line-height: 1.6;
   word-wrap: break-word;
   font-family: var(--font-family-primary);
+}
+
+/* Desktop: the footer sits below .app-content (not over it), so the 64px mobile
+   bottom-nav clearance is dead space that leaves a band under full-height views. */
+@media (min-width: 768px) {
+  .app-content {
+    padding-bottom: 0;
+  }
 }

@@ -241,3 +241,60 @@ export async function GET(req: Request) {
     );
   }
 } 
+/**
+ * Save a single memory for a user. Used by the chat companion's "remember this"
+ * flow and the immersive recorder (which previously posted here with no handler).
+ */
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const userId: string = body.userId || body.sessionId || '';
+    const content: string = typeof body.content === 'string' ? body.content.trim() : '';
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing required field: userId' }, { status: 400 });
+    }
+    if (!content) {
+      return NextResponse.json({ error: 'Missing required field: content' }, { status: 400 });
+    }
+
+    const messages = await astraDb.collection('messages');
+
+    const existing = await messages.findOne({ userId, content, type: { $in: ['memory', 'daily_dump'] } });
+    if (existing) {
+      return NextResponse.json({ id: existing._id || existing.id, duplicate: true });
+    }
+
+    const now = body.createdAt ? new Date(body.createdAt) : new Date();
+    const doc = {
+      _id: crypto.randomUUID(),
+      userId,
+      sessionId: userId,
+      role: 'user',
+      content,
+      length: content.length,
+      createdAt: now,
+      timestamp: now.toISOString(),
+      type: body.type === 'omi_memory' || body.type === 'daily_dump' ? body.type : 'memory',
+      pseudonym: body.pseudonym,
+      analysis: body.analysis || { mood: null, topics: [], actionItems: [], sentiment: null },
+      metadata: {
+        ...(body.metadata && typeof body.metadata === 'object' ? body.metadata : {}),
+        source: 'loob',
+        version: '1.0',
+        hasEmbedding: !!body.$vector,
+      },
+      ...(body.$vector ? { $vector: body.$vector } : {}),
+    };
+
+    await messages.insertOne(doc);
+
+    return NextResponse.json({ success: true, id: doc._id, createdAt: doc.timestamp });
+  } catch (error: any) {
+    console.error('Error saving memory:', error);
+    return NextResponse.json(
+      { error: 'Failed to save memory', message: error?.message },
+      { status: 500 },
+    );
+  }
+}

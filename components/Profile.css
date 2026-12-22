@@ -1134,4 +1134,329 @@ body {
   .profile-avatar-companion {
     animation: none;
   }
+/* ============================================================
+   UX pass — Profile layout, hierarchy and control polish
+   ============================================================ */
+
+.profile-content-container {
+  max-width: 1080px;
+  padding: 0.75rem 1rem 6.5rem;
+}
+
+/* Header: calm glow, monogram anchor, clear hierarchy */
+.profile-header {
+  background: radial-gradient(120% 110% at 50% 0%, rgba(255, 147, 164, 0.1), transparent 62%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 1.15rem 1rem 1rem;
+}
+.profile-header-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin-bottom: 0.55rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #1b141a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  box-shadow: 0 8px 22px rgba(255, 147, 164, 0.2);
+}
+.profile-eyebrow {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 222, 227, 0.78);
+}
+.profile-pseudonym {
+  font-size: 1.55rem;
+  margin: 0.1rem 0 0.15rem;
+  line-height: 1.2;
+}
+.profile-subtitle {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.6);
+  max-width: 38ch;
+  margin: 0 auto;
+}
+.profile-guest-signin {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1.15rem;
+  font-size: 0.8rem;
+  box-shadow: 0 6px 18px rgba(255, 147, 164, 0.18);
+}
+
+/* Sections: one surface language, tighter headings */
+.profile-section {
+  background: rgba(255, 255, 255, 0.038);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 18px;
+  padding: 1rem;
+  margin-bottom: 0;
+  box-shadow: none;
+}
+.profile-section .section-title {
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.85rem;
+}
+.profile-section h3 {
+  font-size: 0.9rem;
+}
+
+/* Inner panels + chips */
+.profile-panel {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.8rem 0.9rem;
+}
+.profile-panel-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 205, 214, 0.75);
+  margin-bottom: 0.5rem;
+}
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem 0.28rem 0.34rem;
+  border-radius: 999px;
+  background: rgba(255, 147, 164, 0.12);
+  border: 1px solid rgba(255, 147, 164, 0.22);
+  font-size: 0.78rem;
+  color: #ffe9ed;
+}
+.profile-note {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+}
+.profile-note p {
+  margin: 0;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+/* Controls: one primary per card, quieter secondaries */
+.profile-section .buttons-container {
+  margin-top: 0;
+  gap: 0.55rem;
+}
+.profile-section .daily-dump-button {
+  width: 100%;
+  max-width: none;
+  min-height: 42px;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: #1b141a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #ff93a4);
+  box-shadow: 0 6px 16px rgba(255, 147, 164, 0.16);
+}
+.profile-section .daily-dump-button:hover:not(:disabled) {
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #ff93a4);
+  filter: brightness(1.06);
+}
+.profile-section .daily-dump-button:disabled {
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.4);
+  box-shadow: none;
+}
+.profile-section .daily-quest-button,
+.profile-section .companion-manager-button,
+.profile-section .omi-update-button {
+  width: 100%;
+  max-width: none;
+  min-height: 40px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.profile-section .daily-quest-button:hover:not(:disabled),
+.profile-section .companion-manager-button:hover:not(:disabled),
+.profile-section .omi-update-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.profile-section .daily-quest-button:disabled,
+.profile-section .companion-manager-button:disabled,
+.profile-section .omi-update-button:disabled {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.4);
+}
+.profile-section .buttons-container:empty {
+  display: none;
+}
+
+/* Loobricates: responsive tiles, designed add tile */
+.loobricates-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+.loobricate-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  min-height: 132px;
+  padding: 0.9rem 0.7rem;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.loobricate-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 147, 164, 0.3);
+  transform: translateY(-1px);
+}
+.add-card {
+  grid-column: 1 / -1;
+  min-height: 108px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  background: rgba(255, 147, 164, 0.05);
+  border: 1.5px dashed rgba(255, 147, 164, 0.38);
+}
+.add-card:hover {
+  background: rgba(255, 147, 164, 0.1);
+  border-color: rgba(255, 147, 164, 0.65);
+  transform: none;
+}
+.add-card .add-icon {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 147, 164, 0.16);
+  color: #ffd0d8;
+}
+.add-card > .font-medium {
+  font-size: 0.92rem;
+}
+.add-card > .text-xs {
+  margin-top: 0;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+@media (max-width: 767px) {
+  .profile-header {
+    padding: 0.9rem 1rem 0.8rem;
+  }
+  .profile-avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 1.15rem;
+  }
+  .profile-pseudonym {
+    font-size: 1.35rem;
+  }
+}
+
+/* UX pass round 2 — lift small-text contrast */
+.profile-eyebrow {
+  color: rgba(255, 230, 234, 0.9);
+}
+.profile-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+}
+.profile-panel-label {
+  color: rgba(255, 215, 222, 0.9);
+}
+.profile-note p {
+  color: rgba(255, 255, 255, 0.78);
+}
+.add-card > .text-xs {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+/* UX pass round 3 — one clear primary per screen */
+.profile-section .daily-dump-button,
+.profile-content-container .daily-dump-button {
+  background: rgba(255, 147, 164, 0.14);
+  background-image: none;
+  color: #ffd9df;
+  border: 1px solid rgba(255, 147, 164, 0.45);
+  box-shadow: none;
+}
+.profile-section .daily-dump-button:hover:not(:disabled),
+.profile-content-container .daily-dump-button:hover:not(:disabled) {
+  background: rgba(255, 147, 164, 0.22);
+  border-color: rgba(255, 147, 164, 0.65);
+}
+.add-card {
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+.add-card:hover {
+  border-color: rgba(255, 147, 164, 0.5);
+  background: rgba(255, 147, 164, 0.07);
+}
+.add-card .text-xs,
+.profile-panel .text-xs {
+  color: rgba(255, 255, 255, 0.72);
+}
+.profile-panel .text-sm {
+  color: #f2f2f2;
+}
+
+/* UX pass round 4 — swap which memory action leads; readable panel copy */
+.profile-section .daily-dump-button,
+.profile-content-container .daily-dump-button {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+.profile-section .daily-dump-button:hover:not(:disabled),
+.profile-content-container .daily-dump-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.profile-section .daily-quest-button,
+.profile-content-container .daily-quest-button {
+  background: rgba(255, 147, 164, 0.18);
+  background-image: none;
+  border: 1px solid rgba(255, 147, 164, 0.5);
+  color: #ffe1e6;
+  box-shadow: none;
+}
+.profile-panel p,
+.profile-panel span {
+  color: rgba(255, 255, 255, 0.72);
+}
+.profile-panel .profile-panel-label,
+.profile-panel strong {
+  color: rgba(255, 226, 231, 0.92);
+}
+.profile-panel .text-sm,
+.profile-panel h4 {
+  color: #f5f5f5;
+}
+.add-card {
+  min-height: 92px;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.profile-panel .profile-chip,
+.profile-panel .profile-chip span {
+  color: #ffffff;
 }

@@ -13,6 +13,7 @@ import generateDocContext from '../chat/generateDocContext';
 import { handleFileUpload, createResourceFromTelegram } from '../../../lib/telegram';
 import { astraDb } from '../../../lib/astradb';
 import { getDb } from '../../../lib/db';
+import { consumeTelegramLinkCode, linkTelegramAccount } from '../../../lib/telegramLink';
 
 // Build the companion-specific RAG context generator, mirroring app/api/chat/route.ts.
 // Falls back to the base generator when a companion has no specialised one.
@@ -100,12 +101,8 @@ async function sendAuthPrompt(ctx: any, telegramId: number) {
       reply_markup: {
         inline_keyboard: [
           [{ 
-            text: '🔗 Quick Link with Telegram',
+            text: '🔗 Link with Telegram Login',
             url: `${appUrl}/telegram-login?telegram_id=${telegramId}`
-          }],
-          [{ 
-            text: '🌐 Link on Web',
-            url: `${appUrl}/link-account?telegram_id=${telegramId}`
           }],
           [{ 
             text: '📱 Link with Code',
@@ -156,46 +153,94 @@ const uploadStates = new Map<number, {
 
 let webhookHandler: (req: Request) => Promise<NextResponse>;
 
-// Add helper function to verify link code
-async function verifyLinkCode(code: string): Promise<{ userId: string } | null> {
-  const collection = await getCollection('telegramLinkCodes');
-  const linkCode = await collection.findOne({
-    code,
-    used: false,
-    expiresAt: { $gt: new Date() }
-  });
+// Redeem a link code sent in Telegram and reply with the outcome.
+// Codes are issued by the web app in the shared `telegramLinkCodes` collection.
+async function replyWithLinkResult(ctx: Context, rawCode: string) {
+  if (!ctx.from) return;
 
-  if (!linkCode) {
-    return null;
-  }
-
-  // Mark code as used
-  await collection.updateOne(
-    { code },
-    { $set: { used: true, usedAt: new Date() } }
+  await ctx.reply(
+    "I received your code. Verifying...",
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '❌ Cancel', callback_data: 'cancel_link' }]
+        ]
+      }
+    }
   );
 
-  return { userId: linkCode.userId };
-}
+  const result = await consumeTelegramLinkCode(rawCode);
 
-// Add helper function to link telegram account
-async function linkTelegramAccount(userId: string, telegramId: number): Promise<boolean> {
-  try {
-    const collection = await getCollection('usersandloobricates');
-    await collection.updateOne(
-      { userId },
-      { 
-        $set: { 
-          telegramId: telegramId.toString(),
-          updatedAt: new Date()
+  if (result.status === 'ok') {
+    const success = await linkTelegramAccount(result.userId, ctx.from.id);
+
+    if (success) {
+      await ctx.reply(
+        "🎉 Success! Your Telegram account has been linked.\n\n" +
+        "You now have full access to all features including:\n" +
+        "• Your personal AI companion\n" +
+        "• Resource management\n" +
+        "• Cross-platform sync\n\n" +
+        "What would you like to do?",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '💭 Start Chatting', callback_data: 'chat' }]
+            ]
+          }
+        }
+      );
+
+      // Create authenticated session
+      const authenticatedUser: AuthenticatedUserSession = {
+        isAnonymous: false,
+        needsAuth: false,
+        userId: result.userId,
+        telegramId: ctx.from.id.toString(),
+        pseudonym: ctx.from.username || undefined,
+        activeCompanion: baseLoobCompanion
+      };
+
+      await showMainMenu(ctx, authenticatedUser);
+    } else {
+      await ctx.reply(
+        "❌ Sorry, there was an error linking your account. Please try again or contact support.",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
+            ]
+          }
+        }
+      );
+    }
+    return;
+  }
+
+  if (result.status === 'expired') {
+    await ctx.reply(
+      "❌ That code has expired. Send /link with a fresh code from the Loob web app (Settings → Connections → Link Telegram Account).",
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
+          ]
         }
       }
     );
-    return true;
-  } catch (error) {
-    console.error('Error linking telegram account:', error);
-    return false;
+    return;
   }
+
+  await ctx.reply(
+    "❌ Invalid or expired code. Please generate a new code in the Loob web app.",
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
+        ]
+      }
+    }
+  );
 }
 
 try {
@@ -289,12 +334,12 @@ try {
     try {
       await ctx.reply(
         "To link your account with a code:\n\n" +
-        "1. Go to loob.app and log in\n" +
-        "2. Visit Settings > Linked Accounts\n" +
-        "3. Click 'Link Telegram'\n" +
+        "1. Open the Loob web app and sign in\n" +
+        "2. Go to Settings → Connections\n" +
+        "3. Click 'Link Telegram Account'\n" +
         "4. Copy the code shown\n" +
-        "5. Send the code here\n\n" +
-        "The code will expire in 10 minutes.",
+        "5. Send it here as /link CODE (or just the code)\n\n" +
+        "The code expires 10 minutes after it is generated.",
         {
           reply_markup: {
             inline_keyboard: [
@@ -431,82 +476,31 @@ try {
     }
   });
 
+  // /link <CODE> — redeem a code issued in the web app (Settings → Connections)
+  bot.command('link', async (ctx) => {
+    try {
+      const code = ctx.message.text.split(/\s+/).slice(1).join('').trim();
+      if (!code) {
+        await ctx.reply(
+          "Send your link code together with the command, like this:\n\n/link ABC123\n\n" +
+          "You can get a code in the Loob web app under Settings → Connections → Link Telegram Account."
+        );
+        return;
+      }
+      await replyWithLinkResult(ctx, code);
+    } catch (error) {
+      console.error('Error handling /link command:', error);
+      await ctx.reply("Sorry, I encountered an error. Please try again later.");
+    }
+  });
+
   // Handle text messages for chat
   bot.on(message('text'), async (ctx) => {
     try {
-      // Check if this is a link code (6 uppercase characters)
-      if (/^[A-Z0-9]{6}$/.test(ctx.message.text)) {
-        await ctx.reply(
-          "I received your code. Verifying...",
-          {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '❌ Cancel', callback_data: 'cancel_link' }]
-              ]
-            }
-          }
-        );
-
-        const verification = await verifyLinkCode(ctx.message.text);
-        
-        if (verification) {
-          const success = await linkTelegramAccount(verification.userId, ctx.from.id);
-          
-          if (success) {
-            await ctx.reply(
-              "🎉 Success! Your Telegram account has been linked.\n\n" +
-              "You now have full access to all features including:\n" +
-              "• Your personal AI companion\n" +
-              "• Resource management\n" +
-              "• Cross-platform sync\n\n" +
-              "What would you like to do?",
-              {
-                reply_markup: {
-                  inline_keyboard: [
-                    [{ text: '💭 Start Chatting', callback_data: 'chat' }]
-                  ]
-                }
-              }
-            );
-            
-            // Create authenticated session
-            const authenticatedUser: AuthenticatedUserSession = {
-              isAnonymous: false,
-              needsAuth: false,
-              userId: verification.userId,
-              telegramId: ctx.from.id.toString(),
-              pseudonym: ctx.from.username || undefined,
-              activeCompanion: baseLoobCompanion
-            };
-            
-            await showMainMenu(ctx, authenticatedUser);
-            return;
-          } else {
-            await ctx.reply(
-              "❌ Sorry, there was an error linking your account. Please try again or contact support.",
-              {
-                reply_markup: {
-                  inline_keyboard: [
-                    [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
-                  ]
-                }
-              }
-            );
-            return;
-          }
-        } else {
-          await ctx.reply(
-            "❌ Invalid or expired code. Please generate a new code in the Loob web app.",
-            {
-              reply_markup: {
-                inline_keyboard: [
-                  [{ text: '🔄 Try Again', callback_data: 'link_with_code' }]
-                ]
-              }
-            }
-          );
-          return;
-        }
+      // A bare 6-character code works too (legacy instructions asked for this)
+      if (/^[A-Z0-9]{6}$/.test(ctx.message.text.trim())) {
+        await replyWithLinkResult(ctx, ctx.message.text.trim());
+        return;
       }
 
       const user = await getUserSession(ctx.from.id);

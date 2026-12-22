@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, notFound } from 'next/navigation';
+import { FEATURES } from '@/lib/featureFlags';
 
 export default function VerifyOmiPage() {
+  if (!FEATURES.omiIntegration) notFound();
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams?.get('token') ?? null;

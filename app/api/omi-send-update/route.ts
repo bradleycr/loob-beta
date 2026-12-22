@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { astraDb } from '@/lib/astradb';
+import { getOmiApiKey, omiUserUrl, omiAuthHeaders, readOmiErrorDetails } from '@/lib/omi';
 
 /**
  * Sends an update to the Omi app as a notification
@@ -38,8 +39,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Get Omi API key from environment
-    const omiApiKey = process.env.OMI_API_KEY;
+    const omiApiKey = getOmiApiKey();
     if (!omiApiKey) {
       console.error('Omi API key is not configured');
       return NextResponse.json({ 
@@ -73,29 +73,26 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    // The Omi app ID - this would need to be replaced with your actual app ID
-    const appId = process.env.OMI_APP_ID || "loob_app";
-    
-    // Send to Omi API
-    const response = await fetch(
-      `https://api.omi.me/v2/integrations/${appId}/user/conversations?uid=${user.omiUid}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${omiApiKey}`
-        },
-        body: JSON.stringify(payload)
-      }
-    );
+    const response = await fetch(omiUserUrl('conversations', user.omiUid), {
+      method: 'POST',
+      headers: omiAuthHeaders(omiApiKey),
+      body: JSON.stringify(payload),
+    });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      console.error('Failed to send update to Omi:', errorData);
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Failed to send update to Omi' 
-      }, { status: 500 });
+      const errorData = await readOmiErrorDetails(response);
+      console.error(`Failed to send update to Omi: ${response.status} ${response.statusText}`, errorData);
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            response.status === 403
+              ? 'Omi rejected the request (403). Make sure your Omi account has authorised Loob.'
+              : `Failed to send update to Omi: ${response.status} ${response.statusText}`,
+          details: errorData,
+        },
+        { status: 502 },
+      );
     }
 
     // Log the successful update

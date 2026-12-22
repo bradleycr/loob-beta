@@ -1,86 +1,57 @@
 import { NextResponse } from 'next/server';
-import { astraDb } from '@/lib/astradb';
-import { v4 as uuidv4 } from 'uuid';
+import { getSessionCookie } from '@/lib/auth';
+import { getCollection } from '@/lib/astradb';
+import { consumeTelegramLinkCode, createTelegramLinkCode } from '@/lib/telegramLink';
 
-// In-memory storage for active link codes
-// In a production environment, this should be moved to Redis or another persistent store
-type LinkCode = {
-  code: string;
-  userId: string;
-  createdAt: Date;
-  expiresAt: Date;
-};
-
-const activeLinkCodes = new Map<string, LinkCode>();
-
-// Clean up expired codes every minute
-setInterval(() => {
-  const now = new Date();
-  for (const [code, data] of activeLinkCodes.entries()) {
-    if (data.expiresAt < now) {
-      activeLinkCodes.delete(code);
-    }
-  }
-}, 60 * 1000);
-
+/**
+ * Issue a Telegram link code for the signed-in account.
+ *
+ * The signed-in session decides whose code this is; the body `userId` is only
+ * honoured in non-production (tests / local tooling) where there is no cookie.
+ */
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { userId } = body;
-    
+    const body = await request.json().catch(() => ({}));
+
+    let session: Awaited<ReturnType<typeof getSessionCookie>> = null;
+    try {
+      session = await getSessionCookie();
+    } catch {
+      session = null; // outside a request scope (tests)
+    }
+
+    let userId: string | undefined =
+      session && !session.isAnonymous && session.userId ? String(session.userId) : undefined;
+
+    if (!userId) {
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json(
+          { success: false, message: 'Sign in to link Telegram' },
+          { status: 401 }
+        );
+      }
+      userId = body?.userId ? String(body.userId) : undefined;
+    }
+
     if (!userId) {
       return NextResponse.json(
         { success: false, message: 'User ID is required' },
         { status: 400 }
       );
     }
-    
-    // Special case for testing
-    if (userId === 'test-user-id' && process.env.NODE_ENV === 'development') {
-      const code = 'TEST123';
-      const now = new Date();
-      const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
-      
-      // Store the code in memory
-      activeLinkCodes.set(code, {
-        code,
-        userId,
-        createdAt: now,
-        expiresAt,
-      });
-      
-      return NextResponse.json({
-        success: true,
-        code,
-        expiresAt: expiresAt.toISOString(),
-        userId,
-      });
-    }
-    
-    // Verify the user exists
-    const usersCollection = await astraDb.collection('usersandloobricates');
+
+    // Verify the user exists before issuing a code.
+    const usersCollection = await getCollection('usersandloobricates');
     const user = await usersCollection.findOne({ _id: userId });
-    
     if (!user) {
       return NextResponse.json(
         { success: false, message: 'User not found' },
         { status: 404 }
       );
     }
-    
-    // Generate a random 6-character alphanumeric code
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
-    
-    // Store the code in memory
-    activeLinkCodes.set(code, {
-      code,
-      userId,
-      createdAt: now,
-      expiresAt,
-    });
-    
+
+    const { code, expiresAt } = await createTelegramLinkCode(userId);
+
     return NextResponse.json({
       success: true,
       code,
@@ -96,41 +67,40 @@ export async function POST(request: Request) {
   }
 }
 
+/**
+ * Verify a code from the web side (used by tests and manual diagnostics).
+ * The bot redeems codes through `consumeTelegramLinkCode` directly.
+ */
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const code = url.searchParams.get('code');
-    
+
     if (!code) {
       return NextResponse.json(
         { success: false, message: 'Code is required' },
         { status: 400 }
       );
     }
-    
-    const linkData = activeLinkCodes.get(code);
-    
-    if (!linkData) {
+
+    const result = await consumeTelegramLinkCode(code);
+
+    if (result.status === 'invalid') {
       return NextResponse.json(
         { success: false, message: 'Invalid or expired code' },
         { status: 404 }
       );
     }
-    
-    if (linkData.expiresAt < new Date()) {
-      activeLinkCodes.delete(code);
+    if (result.status === 'expired') {
       return NextResponse.json(
         { success: false, message: 'Code has expired' },
         { status: 410 }
       );
     }
-    
-    // For security, we'll delete the code once it's verified
-    activeLinkCodes.delete(code);
-    
+
     return NextResponse.json({
       success: true,
-      userId: linkData.userId,
+      userId: result.userId,
       message: 'Telegram account successfully linked',
     });
   } catch (error) {
@@ -140,4 +110,4 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

@@ -33,6 +33,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import * as engine from '../lib/loobrary/engine';
+import * as loobricates from '../lib/loobrary/loobricates';
 import * as unlock from '../lib/loobrary/unlock';
 import { CREATURES } from '../lib/companions';
 import { LoobError, type BusinessInfo, type Proof } from '../lib/loobrary/types';
@@ -92,10 +93,104 @@ server.tool(
     name: z.string(),
     description: z.string().optional(),
     location: geo,
+    loobricateId: z.string().optional().describe('Link this community to an app-store Loobricate id'),
   },
   wrap(async (a) => ({
     community: engine.registerCommunity({ ...a, name: required(a.name, 'name') }),
   }))
+);
+
+server.tool(
+  'loob_list_loobricates',
+  'List Loobricates from the app store, each merged with its Loobrary community and communityId.',
+  {},
+  wrap(async () => loobricates.listLoobricates())
+);
+
+server.tool(
+  'loob_create_loobricate',
+  'Create a Loobricate (community) in the app store and its Loobrary community in one call. Pass ownerId (plus name) to also mint the creator agent and make them a member/admin; the returned loobricate._id works as loobricateId for join/add tools.',
+  {
+    name: z.string(),
+    description: z.string().optional(),
+    ownerId: z.string().optional().describe('App user id of the creator'),
+    ownerName: z.string().optional(),
+    creatorPseudonym: z.string().optional(),
+    agentId: z.string().optional().describe('Pass an existing agent id to attach as creator agent'),
+    agentName: z.string().optional(),
+    location: z
+      .union([
+        z.string(),
+        z.object({
+          label: z.string().optional(),
+          address: z.string().optional(),
+          lat: z.number().optional(),
+          lng: z.number().optional(),
+        }),
+      ])
+      .optional(),
+    latitude: z.number().optional(),
+    longitude: z.number().optional(),
+    addressLine1: z.string().optional(),
+    city: z.string().optional(),
+    adminUsername: z.string().optional(),
+    adminPassword: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    profilePhoto: z.string().optional(),
+    type: z.enum(['community', 'venue', 'gear', 'talent']).optional(),
+  },
+  wrap(async (a) => loobricates.createLoobricate({ ...a, name: required(a.name, 'name') }))
+);
+
+server.tool(
+  'loob_join_loobricate',
+  'Join a Loobricate by its app id (_id), graph community id (com_…), or community loobricateId. Idempotent. Provide agentId, or ownerId (plus name if that owner has no agent yet).',
+  {
+    loobricateId: z.string().describe('Loobricate id or Loobrary community id'),
+    agentId: z.string().optional(),
+    ownerId: z.string().optional(),
+    name: z.string().optional(),
+  },
+  wrap(async (a) =>
+    loobricates.joinLoobricate({
+      ...a,
+      loobricateId: required(a.loobricateId, 'loobricateId'),
+    })
+  )
+);
+
+server.tool(
+  'loob_add_to_loobricate',
+  'Join a Loobricate if needed and offer a resource (item, space, skill, service) into it. This is the one-call headless way to add something to a Loobricate so it appears in the app Loobrary tab.',
+  {
+    loobricateId: z.string().describe('Loobricate id or Loobrary community id'),
+    agentId: z.string().optional(),
+    ownerId: z.string().optional(),
+    name: z.string().optional(),
+    kind: z.enum(['item', 'space', 'skill', 'service']),
+    title: z.string(),
+    description: z.string().optional(),
+    category: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    location: geo,
+    availability: z.enum(['available', 'on_request', 'unavailable']).optional(),
+    lendingTerms: z
+      .object({
+        free: z.boolean().optional(),
+        deposit: z.number().optional(),
+        currency: z.string().optional(),
+        notes: z.string().optional(),
+      })
+      .optional(),
+  },
+  wrap(async (a) =>
+    loobricates.addResourceToLoobricate({
+      ...a,
+      loobricateId: required(a.loobricateId, 'loobricateId'),
+      kind: required(a.kind, 'kind'),
+      title: required(a.title, 'title'),
+    })
+  )
 );
 
 server.tool(

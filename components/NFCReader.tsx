@@ -3,6 +3,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import jsQR from "jsqr";
 import { GearProfile } from "./GearProfile"; // Import the GearProfile component with named import
+import "./NFCReader.css";
+
+// Small NFC glyph (three radiating arcs) shown inside the scan orb.
+const NfcGlyph: React.FC = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M5.5 8.5a8.5 8.5 0 0 1 0 7" />
+    <path d="M9 6a12 12 0 0 1 0 12" />
+    <path d="M12.5 3.5a15.5 15.5 0 0 1 0 17" />
+  </svg>
+);
 
 interface ScannedGear {
   id: string;
@@ -111,24 +121,6 @@ export const NFCReader: React.FC = () => {
       abortRef.current = null;
       stopQrCamera();
     };
-  }, []);
-
-  // Add effect for mobile viewport height
-  useEffect(() => {
-    // Set viewport height for mobile
-    const setViewportHeight = () => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-    };
-
-    // Initial call
-    setViewportHeight();
-
-    // Event listener for resize
-    window.addEventListener('resize', setViewportHeight);
-
-    // Cleanup
-    return () => window.removeEventListener('resize', setViewportHeight);
   }, []);
 
   const clearResults = () => {
@@ -242,6 +234,7 @@ export const NFCReader: React.FC = () => {
       reader.onreadingerror = () => {
         setIsScanning(false);
         setChipFound(false);
+        setStatusMessage(null);
         setErrorMessage('Could not read this NFC tag. Move your phone closer and try again.');
       };
 
@@ -249,6 +242,7 @@ export const NFCReader: React.FC = () => {
       setStatusMessage('Hold your phone near an NFC tag…');
     } catch (error: any) {
       setIsScanning(false);
+      setStatusMessage(null);
       console.error('Error starting NFC scan:', error);
       if (error?.name === 'NotAllowedError') {
         setErrorMessage('NFC permission was denied. Allow NFC access in your browser settings and try again.');
@@ -310,6 +304,7 @@ export const NFCReader: React.FC = () => {
       if (!video) {
         stopQrCamera();
         setIsScanning(false);
+        setStatusMessage(null);
         setErrorMessage('Could not start the camera preview. Try uploading a QR image instead.');
         return;
       }
@@ -360,6 +355,7 @@ export const NFCReader: React.FC = () => {
     } catch (error: any) {
       stopQrCamera();
       setIsScanning(false);
+      setStatusMessage(null);
       console.error('Error starting QR scan:', error);
       if (error?.name === 'NotAllowedError') {
         setErrorMessage(
@@ -428,144 +424,141 @@ export const NFCReader: React.FC = () => {
   };
 
   return (
-    <div
-      className="nfc-reader-container flex flex-col items-center justify-center min-h-screen px-4 py-6 w-full max-w-screen-md mx-auto"
-      style={{ minHeight: 'calc(var(--vh, 1vh) * 100)' }}
-    >
-      <div className="text-center mb-1">
-        <h1 className="text-2xl font-semibold">Scan</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Use an NFC tag or a QR code — both open the same Loob item or community.
-        </p>
-      </div>
+    <div className="nfc-reader-container scan-screen">
+      <div className="scan-inner">
+        <header className="scan-head">
+          <h1 className="scan-title">Scan</h1>
+          <p className="scan-subtitle">
+            Use an NFC tag or a QR code — both open the same Loob item or community.
+          </p>
+        </header>
 
-      <div
-        className="inline-flex items-center gap-1 p-1 rounded-full border border-current/10 bg-black/5 mb-3"
-        role="tablist"
-        aria-label="Scan type"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'nfc'}
-          data-testid="scan-mode-nfc"
-          onClick={() => switchMode('nfc')}
-          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 ${
-            mode === 'nfc' ? 'bg-black/80 text-white' : 'text-gray-500 hover:text-gray-300'
-          }`}
-        >
-          NFC
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'qr'}
-          data-testid="scan-mode-qr"
-          onClick={() => switchMode('qr')}
-          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-primary/50 ${
-            mode === 'qr' ? 'bg-black/80 text-white' : 'text-gray-500 hover:text-gray-300'
-          }`}
-        >
-          QR code
-        </button>
-      </div>
+        <div className="scan-tabs" role="tablist" aria-label="Scan type">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'nfc'}
+            data-testid="scan-mode-nfc"
+            onClick={() => switchMode('nfc')}
+            className={`scan-tab${mode === 'nfc' ? ' is-active' : ''}`}
+          >
+            NFC
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'qr'}
+            data-testid="scan-mode-qr"
+            onClick={() => switchMode('qr')}
+            className={`scan-tab${mode === 'qr' ? ' is-active' : ''}`}
+          >
+            QR code
+          </button>
+        </div>
 
-      {mode === 'nfc' && (
-        <>
-          {/* Scanning Animation */}
-          <div className="relative flex items-center justify-center w-40 h-40 my-4">
-            {/* Enhanced Pulsing Animation - Multiple rings for layered effect */}
+        {mode === 'nfc' && (
+          <div className="scan-stage">
             {isScanning && (
               <>
-                <div className="absolute w-full h-full rounded-full border-2 border-primary animate-ping opacity-20" style={{ animationDuration: '1.5s' }}></div>
-                <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-primary animate-ping opacity-30" style={{ animationDuration: '2s' }}></div>
-                <div className="absolute w-[80%] h-[80%] rounded-full border-2 border-primary animate-ping opacity-40" style={{ animationDuration: '2.5s' }}></div>
+                <span className="scan-ring scan-ring--1" aria-hidden="true" />
+                <span className="scan-ring scan-ring--2" aria-hidden="true" />
+                <span className="scan-ring scan-ring--3" aria-hidden="true" />
               </>
             )}
-            {/* Main Button with App Theme Gradient */}
-            <div className="relative z-10 w-28 h-28 rounded-full bg-gradient-to-r from-primary to-secondary flex items-center justify-center shadow-lg">
-              <button
-                onClick={handleScanClick}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-full font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary/50 disabled:opacity-50 disabled:cursor-not-allowed bg-black/80 text-white hover:bg-black/90 text-sm"
-                disabled={isScanning}
-                aria-label={isScanning ? "Scanning in progress" : "Scan NFC"}
-              >
-                {isScanning ? "Scanning..." : "Scan NFC"}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {mode === 'qr' && (
-        <div className="w-full max-w-sm my-4 flex flex-col items-center gap-3">
-          <div className="relative w-full aspect-square max-h-[46vh] sm:max-h-[340px] rounded-3xl overflow-hidden border border-white/10 bg-black/80 flex items-center justify-center">
-            <video
-              ref={videoRef}
-              className={`w-full h-full object-cover ${isScanning ? '' : 'hidden'}`}
-              playsInline
-              muted
-              autoPlay
-            />
-            {isScanning ? (
-              <>
-                <div className="pointer-events-none absolute inset-0 bg-black/10" aria-hidden="true" />
-                <div className="pointer-events-none absolute inset-6 rounded-2xl border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]" aria-hidden="true" />
-                <div className="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-2/3 -translate-x-1/2 -translate-y-1/2 animate-pulse bg-primary/80" aria-hidden="true" />
-              </>
-            ) : (
-              <div className="text-center px-6 text-gray-300">
-                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 text-primary text-2xl font-semibold">
-                  QR
-                </div>
-                <p className="text-sm">Open the camera and hold a Loob QR code inside the frame.</p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              onClick={handleQrScanClick}
-              data-testid="qr-camera-button"
-              aria-label={isScanning ? 'Stop QR scanning' : 'Scan QR code'}
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-full font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary/50 bg-black/80 text-white hover:bg-black/90 text-sm"
+              onClick={handleScanClick}
+              className="scan-orb"
+              disabled={isScanning}
+              aria-label={isScanning ? 'Scanning in progress' : 'Scan NFC'}
+              data-testid="nfc-scan-button"
             >
-              {isScanning ? 'Stop scanning' : 'Scan QR code'}
+              {isScanning ? (
+                <>
+                  <span className="scan-orb-spinner" aria-hidden="true" />
+                  <span>Scanning…</span>
+                </>
+              ) : (
+                <>
+                  <NfcGlyph />
+                  <span>Scan NFC</span>
+                </>
+              )}
             </button>
-            <label className="inline-flex items-center justify-center px-5 py-2.5 rounded-full font-medium transition-all cursor-pointer border border-current/20 text-sm hover:bg-black/5 focus-within:ring-2 focus-within:ring-primary/50">
-              Upload QR image
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleQrFile}
-                data-testid="qr-file-input"
-                aria-label="Upload a QR code image"
-                className="sr-only"
-              />
-            </label>
           </div>
-        </div>
-      )}
-
-      {/* Status Message */}
-      <div className="mt-4 text-center w-full max-w-xs px-2 space-y-2">
-        {mode === 'nfc' && isScanning && <p className="text-primary font-medium">Searching for NFC chip...</p>}
-        {!isScanning && !chipFound && statusMessage === null && errorMessage === null && (
-          <p className="text-gray-500">
-            {mode === 'nfc' ? 'Click the button to start scanning.' : 'Start the camera or upload a QR image.'}
-          </p>
         )}
-        {statusMessage && <p className="text-gray-400 text-sm break-words">{statusMessage}</p>}
-        {errorMessage && <p className="text-red-500 text-sm break-words">{errorMessage}</p>}
-      </div>
 
-      {/* Item Profile Modal */}
-      {showItemProfile && itemData && (
-        <div className="w-full max-w-md">
-          <GearProfile gear={itemData} onClose={handleCloseItemProfile} />
+        {mode === 'qr' && (
+          <div className="scan-qr">
+            <div className="scan-qr-frame">
+              <video
+                ref={videoRef}
+                className=""
+                style={{ display: isScanning ? 'block' : 'none' }}
+                playsInline
+                muted
+                autoPlay
+              />
+              {isScanning ? (
+                <>
+                  <div className="scan-qr-veil" aria-hidden="true" />
+                  <div className="scan-qr-reticle" aria-hidden="true" />
+                  <div className="scan-qr-beam" aria-hidden="true" />
+                </>
+              ) : (
+                <div className="scan-qr-placeholder">
+                  <div className="scan-qr-badge" aria-hidden="true">QR</div>
+                  <p>Open the camera and hold a Loob QR code inside the frame.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="scan-actions">
+              <button
+                type="button"
+                onClick={handleQrScanClick}
+                data-testid="qr-camera-button"
+                aria-label={isScanning ? 'Stop QR scanning' : 'Scan QR code'}
+                className="scan-btn scan-btn--primary"
+              >
+                {isScanning ? 'Stop scanning' : 'Scan QR code'}
+              </button>
+              <label className="scan-btn scan-btn--ghost">
+                Upload QR image
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleQrFile}
+                  data-testid="qr-file-input"
+                  aria-label="Upload a QR code image"
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* Status Message */}
+        <div className="scan-status" role="status" aria-live="polite">
+          {mode === 'nfc' && isScanning && <p className="is-active">Searching for NFC chip…</p>}
+          {!isScanning && !chipFound && statusMessage === null && errorMessage === null && (
+            <p>
+              {mode === 'nfc'
+                ? 'Tap the button and hold your phone near a Loob tag.'
+                : 'Start the camera or upload a QR image.'}
+            </p>
+          )}
+          {statusMessage && <p className="is-payload">{statusMessage}</p>}
+          {errorMessage && <p className="is-error">{errorMessage}</p>}
         </div>
-      )}
+
+        {/* Item Profile Modal */}
+        {showItemProfile && itemData && (
+          <div className="scan-result">
+            <GearProfile gear={itemData} onClose={handleCloseItemProfile} />
+          </div>
+        )}
+      </div>
     </div>
   );
 };

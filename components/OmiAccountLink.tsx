@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useGlobalState } from './GlobalStateContext';
 
 interface OmiAccountLinkProps {
@@ -19,7 +20,32 @@ interface OmiAccountLinkProps {
 export const OmiAccountLink = ({ onClose, onSuccess }: OmiAccountLinkProps) => {
   const { user } = useGlobalState();
   const [copied, setCopied] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const username = user?.pseudonym || '';
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    dialogRef.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+  }, [mounted, onClose]);
 
   const copyUsername = async () => {
     if (!username) return;
@@ -32,14 +58,23 @@ export const OmiAccountLink = ({ onClose, onSuccess }: OmiAccountLinkProps) => {
     }
   };
 
-  return (
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 ui-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-label="Link Omi Account"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="bg-gray-900 rounded-xl max-w-md w-full border border-gray-800">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="bg-gray-900 rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-gray-800 outline-none"
+      >
         <div className="flex items-center justify-between p-4 border-b border-gray-800">
           <h2 className="text-lg font-semibold text-white">Link Omi Account</h2>
           <button
@@ -98,7 +133,8 @@ export const OmiAccountLink = ({ onClose, onSuccess }: OmiAccountLinkProps) => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

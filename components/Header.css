@@ -148,7 +148,7 @@
   flex-grow: 1;
   max-width: 400px;
   flex: 0 1 400px;
-  padding: 0.4rem;
+  padding: 0.25rem;
   background-color: var(--background-soft, #1e1e1e);
   border-radius: 9999px;
   overflow: hidden;
@@ -158,9 +158,9 @@
 /* Sliding Pill with Dynamic Gradient */
 .slider-pill {
   position: absolute;
-  top: 0.4rem;
-  height: calc(100% - 0.8rem);
-  width: calc(50% - 0.4rem);
+  top: 0.25rem;
+  height: calc(100% - 0.5rem);
+  width: calc(50% - 0.25rem);
   border-radius: 9999px;
   z-index: 0;
   transition: all 0.3s ease;
@@ -182,7 +182,7 @@
 }
 
 .slider-pill.active-chat {
-  left: 0.4rem;
+  left: 0.25rem;
 }
 
 .slider-pill.active-discover {
@@ -440,19 +440,26 @@
 
 /* Fix for bottom navigation on specific iOS devices */
 @supports (padding: max(0px)) {
-  .header-container,
+  /* Only the mobile bottom bar needs safe-area padding; desktop headers keep
+     the symmetric 0 / 0 padding set above. */
   nav.fixed-bottom {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 20px)) !important;
   }
-  
-  .profile-container,
-  .add-entry-container,
-  .loobricate-profile-container,
-  .main-container,
-  .modal,
-  .app-content,
-  .content-container {
-    padding-bottom: max(4rem, calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px))) !important;
+  @media screen and (max-width: 767px) {
+    .header-container {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 20px)) !important;
+    }
+  }
+  @media screen and (max-width: 767px) {
+    .profile-container,
+    .add-entry-container,
+    .loobricate-profile-container,
+    .main-container,
+    .modal,
+    .app-content,
+    .content-container {
+      padding-bottom: max(4rem, calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px))) !important;
+    }
   }
 }
 

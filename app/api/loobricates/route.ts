@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../lib/db/index';
+import { createLoobricate } from '../../../lib/loobrary/loobricates';
+import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
 
 // Initialize AstraDB
 const astraDb = getDb();
@@ -48,29 +50,46 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     
-    // Validate required fields
-    if (!body.name || !body.description) {
+    // Validate required fields. Description is optional for headless parity.
+    if (!body.name || !String(body.name).trim()) {
       return NextResponse.json(
-        { error: 'Name and description are required' },
+        { error: 'Name is required' },
         { status: 400 }
       );
     }
 
     // Ensure isLoobricate is always true
-    const loobricateData = {
-      ...body,
-      dataType: 'loobricate',
-      isLoobricate: true,
-      createdAt: new Date().toISOString()
-    };
+    // Create the app Loobricate and its Loobrary community in one step so a
+    // new Loobricate is immediately visible in the Loobrary tab.
+    const created = await runWithBlobGraph(() =>
+      createLoobricate({
+        name: body.name,
+        description: body.description || '',
+        ownerId: body.ownerId || body.createdBy,
+        creatorPseudonym: body.creatorPseudonym,
+        ownerName: body.ownerName || body.creatorPseudonym,
+        location: body.location,
+        latitude: body.latitude,
+        longitude: body.longitude,
+        addressLine1: body.addressLine1,
+        city: body.city,
+        adminUsername: body.adminUsername,
+        adminPassword: body.adminPassword,
+        tags: body.tags,
+        profilePhoto: body.profilePhoto,
+        type: body.type,
+      })
+    );
 
-    const collection = await astraDb.collection('usersandloobricates');
-    const result = await collection.insertOne(loobricateData);
-    
-    return NextResponse.json({
-      ...loobricateData,
-      _id: result.insertedId
-    });
+    return NextResponse.json(
+      {
+        ...created.loobricate,
+        communityId: created.community.id,
+        community: created.community,
+        ...(created.agent ? { agent: created.agent } : {}),
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Error creating loobricate:', error);
     return NextResponse.json(

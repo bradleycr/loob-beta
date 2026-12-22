@@ -68,26 +68,6 @@ interface MemoryData {
   createdAt: string;
 }
 
-// Add this CSS to your styles
-const typingIndicatorStyles = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '4px',
-  padding: '8px 12px',
-  borderRadius: '20px',
-  backgroundColor: '#f0f0f0',
-  width: 'fit-content',
-  margin: '8px 0',
-};
-
-const dotStyles = {
-  width: '8px',
-  height: '8px',
-  borderRadius: '50%',
-  backgroundColor: '#666',
-  animation: 'typing 1s infinite ease-in-out',
-};
-
 const messageBubbleStyles = {
   maxWidth: '80%',
   padding: '8px 12px',
@@ -116,16 +96,6 @@ const assistantMessageStyles = {
   borderBottomLeftRadius: '4px',
   border: '1px solid rgba(255, 255, 255, 0.1)',
 };
-
-const TypingIndicator = () => (
-  <div className="flex items-center space-x-2 p-4 bg-gray-100/5 backdrop-blur-sm rounded-lg mx-4 mb-2">
-    <div className="flex space-x-2">
-      <div className="w-2.5 h-2.5 bg-pink-300/70 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-      <div className="w-2.5 h-2.5 bg-pink-300/70 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-      <div className="w-2.5 h-2.5 bg-pink-300/70 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-    </div>
-  </div>
-);
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
   // Check if this is a returning user with localStorage
@@ -1596,13 +1566,13 @@ ${insights.join('\n')}
     );
   };
 
-  // Update the typing indicator
+  // Appears while the companion is composing a reply
   const renderTypingIndicator = () => {
     return (
-      <div style={typingIndicatorStyles}>
-        <div style={{ ...dotStyles, animationDelay: '0s' }} />
-        <div style={{ ...dotStyles, animationDelay: '0.2s' }} />
-        <div style={{ ...dotStyles, animationDelay: '0.4s' }} />
+      <div className="chat-typing" role="status" aria-live="polite" aria-label="Loob is typing">
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
       </div>
     );
   };
@@ -1654,7 +1624,7 @@ ${insights.join('\n')}
         <div className="flex items-center justify-between px-3 py-2 relative z-10 bg-[#1e1e1e]/80 backdrop-blur-md">
           <button
             onClick={() => setShowCompanionManager(true)}
-            className="flex items-center rounded-lg bg-[#2a2b36] hover:bg-[#32333e] transition-all duration-300 group relative p-2 sm:p-3"
+            className="chat-companion-btn group relative"
           >
             <div className="flex items-center gap-2">
               {(!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? (
@@ -1682,8 +1652,8 @@ ${insights.join('\n')}
                 </span>
               </div>
             </div>
-            <span className="ml-2 text-pink-300/70 text-xs group-hover:text-pink-300 transition-colors duration-300">
-              {resolvedCompanion && !resolvedCompanion.isBaseCompanion && <span className="hidden sm:inline">Change</span>} →
+            <span className="chat-companion-change">
+              Change <span aria-hidden>→</span>
             </span>
           </button>
         </div>
@@ -1697,7 +1667,7 @@ ${insights.join('\n')}
           tabIndex={-1} 
           data-testid="chat-messages-container"
         >
-          <div className="w-full flex flex-col px-1 pt-1"> {/* Added slight padding for better spacing */}
+          <div className={`chat-thread ${messages.length === 0 && !isLoading ? 'is-empty' : ''}`}>
             {showIntroMessage && resolvedCompanion && (
               <div ref={latestMessageRef}>
                 <Bubble
@@ -1722,31 +1692,31 @@ ${insights.join('\n')}
               </div>
             )}
             {isLoading && renderTypingIndicator()}
+            {!messages.length && !isLoading && (
+              <div className="chat-starters">
+                <span className="chat-starters-label">Try asking</span>
+                <PromptSuggestionsRow
+                  onPromptClick={handlePrompt}
+                  hasMessages={messages.length > 0}
+                />
+              </div>
+            )}
           </div>
         </div>
 
         {/* Bottom Controls Section - Removed visual separation */}
         <div className="mobile-controls-wrapper">
-          {/* Prompt Suggestions - Positioned above the input */}
-          <div className="prompt-suggestions-container">
-            <PromptSuggestionsRow 
-              onPromptClick={handlePrompt} 
-              hasMessages={messages.length > 0}
-            />
-          </div>
 
           {/* Input and Send Button - Unified native app-like control bar */}
           <div className="chatbot-input-container sticky bottom-0 left-0 right-0 z-20 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
-            <form className="flex w-full items-center gap-2 max-w-screen-lg mx-auto" onSubmit={handleSend}>
+            <form className="chat-composer" onSubmit={handleSend}>
               {/* Input Field */}
               <input
                 onChange={handleInputChange}
                 value={input}
                 disabled={inputDisabled}
-                className={`chatbot-input flex-1 text-sm md:text-base outline-none rounded-2xl p-3 
-                  ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''} 
-                  bg-[#2a2b36] text-white placeholder-gray-400
-                  border border-gray-700 focus:border-pink-300/50 transition-colors
+                className={`chatbot-input flex-1 text-sm md:text-base outline-none rounded-2xl p-3
+                  ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''}
                   no-zoom-fix`}
                 placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
                 autoComplete="off"
@@ -1758,7 +1728,7 @@ ${insights.join('\n')}
               <button 
                 type="submit" 
                 disabled={!input.trim() || inputDisabled}
-                className="send-button px-4 py-2 rounded-2xl font-medium transition-all duration-200 disabled:opacity-70 min-w-[80px] flex-shrink-0"
+                className="send-button font-medium transition-all duration-200 disabled:opacity-70 flex-shrink-0"
               >
                 {isLoading ? 'Sending...' : 'Send'}
               </button>

@@ -22,6 +22,7 @@ import {
   revokeUnlock,
 } from './unlock';
 import { LoobError, type LoanAction, type ResourceKind } from './types';
+import * as loobricates from './loobricates';
 
 export interface RouteRequest {
   method: string;
@@ -62,10 +63,17 @@ const ENDPOINTS = [
   'POST /api/loobrary/negotiations/:id/confirm { agentId } -> both confirmations accept the loan',
   'POST /api/loobrary/negotiations/:id/decline { agentId, note? }',
   'POST /api/loobrary/vouch                    { fromAgentId, toAgentId, loanId }',
+  'GET  /api/loobrary/loobricates              -> app Loobricates merged with their Loobrary community',
+  'POST /api/loobrary/loobricates              { name, description?, ownerId?, ownerName?, location?, tags?, adminUsername?, adminPassword? } -> creates the app Loobricate + Loobrary community',
+  'GET  /api/loobrary/loobricates/:id          -> one Loobricate (app id or community id)',
+  'POST /api/loobrary/loobricates/:id/join     { agentId?, ownerId?, name? } -> join the Loobricate (idempotent)',
+  'POST /api/loobrary/loobricates/:id/resources { agentId?, ownerId?, name?, kind, title, description?, tags?, category?, location?, availability?, lendingTerms? } -> join if needed + offer a resource',
   'GET  /api/loobrary/communities',
-  'POST /api/loobrary/communities              { name, description?, location? }',
+  'POST /api/loobrary/communities              { name, description?, location?, loobricateId? }',
   'POST /api/loobrary/communities/sync         (imports Loobricates from the app store)',
   'GET  /api/loobrary/communities/:id/graph    -> nodes + edges for visualisation',
+  'POST /api/loobrary/communities/:id/join     { agentId?, ownerId?, name? } -> alias of /loobricates/:id/join',
+  'POST /api/loobrary/communities/:id/resources { agentId?, ownerId?, name?, kind, title, ... } -> alias of /loobricates/:id/resources',
   'POST /api/loobrary/unlocks                  { kind: daemon|loobricate, targetId, label?, note?, maxRedemptions?, singleUse?, expiresAt? } -> code + URL + QR SVG (mint; x-loob-admin-key when LOOB_UNLOCK_ADMIN_KEY is set)',
   'GET  /api/loobrary/unlocks?kind=&targetId=&status=&agentId=',
   'GET  /api/loobrary/unlocks/:code            -> preview: what the QR/NFC tag unlocks + how to redeem',
@@ -327,6 +335,26 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
     }
 
     // --- communities --------------------------------------------------------
+    if (seg[0] === 'loobricates') {
+      if (seg.length === 1 && method === 'GET') {
+        return ok(await loobricates.listLoobricates());
+      }
+      if (seg.length === 1 && method === 'POST') {
+        return ok(await loobricates.createLoobricate(requireBody(req.body)), 201);
+      }
+      if (seg.length === 2 && method === 'GET') {
+        return ok(await loobricates.getLoobricate(seg[1]));
+      }
+      if (seg.length === 3 && seg[2] === 'join' && method === 'POST') {
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        return ok(await loobricates.joinLoobricate({ ...body, loobricateId: seg[1] }));
+      }
+      if (seg.length === 3 && seg[2] === 'resources' && method === 'POST') {
+        const body = requireBody(req.body);
+        return ok(await loobricates.addResourceToLoobricate({ ...body, loobricateId: seg[1] }), 201);
+      }
+    }
+
     if (seg[0] === 'communities') {
       if (seg.length === 1 && method === 'GET') return ok({ communities: engine.listCommunities() });
       if (seg.length === 1 && method === 'POST') {
@@ -337,6 +365,14 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
       }
       if (seg.length === 3 && seg[2] === 'graph' && method === 'GET') {
         return ok(engine.getCommunityGraph(seg[1]));
+      }
+      if (seg.length === 3 && seg[2] === 'join' && method === 'POST') {
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        return ok(await loobricates.joinLoobricate({ ...body, loobricateId: seg[1] }));
+      }
+      if (seg.length === 3 && seg[2] === 'resources' && method === 'POST') {
+        const body = requireBody(req.body);
+        return ok(await loobricates.addResourceToLoobricate({ ...body, loobricateId: seg[1] }), 201);
       }
       if (seg.length === 2 && method === 'GET') {
         return ok({ community: engine.getCommunity(seg[1]) });

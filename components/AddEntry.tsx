@@ -139,7 +139,7 @@ const AddressInput = ({ errorMessage, location, latitude, longitude, onSelect }:
 
 export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLoobricateId }) => {
   // Pull initial values from global state
-  const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates } = useGlobalState();
+  const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates, setConnectedLoobricates } = useGlobalState();
 
   // Add debug logging for auth state
   useEffect(() => {
@@ -303,11 +303,11 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             </button>
 
             {/* Title */}
-            <h3 id="add-entry-auth-title" className="text-xl sm:text-2xl font-bold text-white text-center mb-1.5 pr-6">
-              Sign in or create an account
+            <h3 id="add-entry-auth-title" className="add-entry-auth-title">
+              Sign in to add an entry
             </h3>
-            <p className="text-gray-300 text-sm text-center mb-4">
-              Sign in or create an account to add entries — email + password, or a one-tap email link.
+            <p className="add-entry-auth-sub">
+              Use your password, or get a one-tap link by email. New here? The same form creates your account.
             </p>
 
             {/* Real auth right where the form is — no redirect to the login screen */}
@@ -317,9 +317,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
               onSuccess={() => { /* state change re-renders and lifts this overlay */ }}
             />
 
-            <p className="text-gray-400 text-xs text-center mt-5">
+            <p className="add-entry-auth-footer">
               Just browsing?{' '}
-              <button type="button" className="underline text-pink-300 hover:text-pink-200" onClick={dismissAddGate}>
+              <button type="button" className="add-entry-auth-backlink" onClick={dismissAddGate}>
                 Back to Loob
               </button>
             </p>
@@ -995,6 +995,42 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           setPublicLoobricates((prev) =>
             prev.some((l) => l.id === loobricate._id) ? prev : [...prev, { id: loobricate._id, name: loobricate.name }]
           );
+          // Mirror the creator's new community into global state immediately so the
+          // Add form's Loobricate picker and the Loobrary tab can see it without a reload.
+          setConnectedLoobricates([
+            ...(connectedLoobricates || [])
+              .filter((l: any) => (typeof l === 'string' ? l : l?.id) !== loobricate._id)
+              .map((l: any) =>
+                typeof l === 'string'
+                  ? ({
+                      id: l,
+                      name: l,
+                      description: '',
+                      address: '',
+                      adminUsername: '',
+                      tags: [],
+                      type: 'community',
+                      members: [],
+                      admins: [],
+                      dataType: 'loobricate',
+                    } as any)
+                  : l
+              ),
+            {
+              id: String(loobricate._id),
+              name: loobricate.name || 'Unnamed Loobricate',
+              description: loobricate.description || '',
+              address: loobricate.address || '',
+              adminUsername: loobricate.adminUsername || '',
+              tags: loobricate.tags || [],
+              type: (loobricate.type as any) || 'community',
+              members: loobricate.members || (userId ? [userId] : []),
+              admins: loobricate.admins || (userId ? [userId] : []),
+              role: 'admin' as const,
+              isLoobricate: true,
+              dataType: 'loobricate',
+            },
+          ] as any);
         }
         setSuccessMessage('Loobricate created successfully!');
       } 
