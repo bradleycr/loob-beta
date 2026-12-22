@@ -314,7 +314,7 @@ export function getResource(id: string): Resource & { owner: Agent; ownerTrust: 
 export function updateResource(
   resourceId: string,
   actorAgentId: string,
-  patch: Partial<Pick<Resource, 'title' | 'description' | 'tags' | 'availability' | 'lendingTerms' | 'location' | 'category'>>
+  patch: Partial<Pick<Resource, 'title' | 'description' | 'tags' | 'availability' | 'lendingTerms' | 'location' | 'category' | 'photos'>>
 ): Resource {
   const n = getNode<Resource>(resourceId);
   if (!n || n.kind !== 'resource') throw new LoobError(404, 'resource_not_found', `No resource ${resourceId}`);
@@ -332,6 +332,19 @@ export function updateResource(
       addEdge(resourceId, tagId, 'HAS_TAG');
     }
   }
+  return node.data;
+}
+
+/** Internal/system write used when generating missing cover art for a resource. */
+export function setResourcePhotos(resourceId: string, photos: string[]): Resource {
+  const n = getNode<Resource>(resourceId);
+  if (!n || n.kind !== 'resource') {
+    throw new LoobError(404, 'resource_not_found', `No resource ${resourceId}`);
+  }
+  const node = updateNodeData<Resource>(resourceId, {
+    photos: photos.slice(0, 5),
+    updatedAt: nowIso(),
+  });
   return node.data;
 }
 

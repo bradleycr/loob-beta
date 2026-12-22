@@ -1180,6 +1180,12 @@
   font-weight: 500;
 }
 
+.field-optional {
+  font-size: 0.75rem;
+  color: #a6a6b8;
+  font-weight: 500;
+}
+
 .error-summary {
   background-color: rgba(255, 107, 139, 0.1);
   border: 1px solid #ff6b8b;

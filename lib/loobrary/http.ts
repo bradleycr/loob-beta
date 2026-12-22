@@ -23,6 +23,11 @@ import {
 } from './unlock';
 import { LoobError, type LoanAction, type ResourceKind } from './types';
 import * as loobricates from './loobricates';
+import {
+  ensureListedResourcePhotos,
+  ensureResourcePhotos,
+  prepareResourcePhotos,
+} from './resourceMedia';
 
 export interface RouteRequest {
   method: string;
@@ -143,8 +148,8 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
     // --- resources ----------------------------------------------------------
     if (seg[0] === 'resources') {
       if (seg.length === 1 && method === 'GET') {
-        return ok({
-          resources: engine.listResources({
+        const resources = await ensureListedResourcePhotos(
+          engine.listResources({
             kind: (query.get('kind') as ResourceKind) || undefined,
             tag: query.get('tag') || undefined,
             communityId: query.get('communityId') || undefined,
@@ -154,18 +159,39 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
             available: qBool(query.get('available')),
             limit: qInt(query.get('limit')),
             offset: qInt(query.get('offset')),
-          }),
-        });
+          })
+        );
+        return ok({ resources });
       }
       if (seg.length === 1 && method === 'POST') {
-        return ok({ resource: engine.offerResource(requireBody(req.body)) }, 201);
+        const body = requireBody(req.body);
+        if (body.photos !== undefined && !Array.isArray(body.photos)) {
+          throw new LoobError(400, 'invalid_photos', 'photos must be an array of image URLs');
+        }
+        if (Array.isArray(body.photos) && body.photos.length > 5) {
+          throw new LoobError(400, 'too_many_photos', 'Maximum 5 images allowed');
+        }
+        body.photos = await prepareResourcePhotos(body.photos, {
+          title: String(body.title || 'Loobrary resource'),
+          kind: body.kind as ResourceKind,
+          tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
+          seed: `${body.communityId || ''}:${body.title || ''}`,
+        });
+        return ok({ resource: engine.offerResource(body) }, 201);
       }
       if (seg.length === 2 && method === 'GET') {
-        return ok({ resource: engine.getResource(seg[1]) });
+        const resource = await ensureResourcePhotos(engine.getResource(seg[1]));
+        return ok({ resource });
       }
       if (seg.length === 2 && (method === 'PATCH' || method === 'POST')) {
         const { actorAgentId, ...patch } = requireBody(req.body);
         if (!actorAgentId) throw new LoobError(400, 'invalid_body', 'actorAgentId is required');
+        if (patch.photos !== undefined && !Array.isArray(patch.photos)) {
+          throw new LoobError(400, 'invalid_photos', 'photos must be an array of image URLs');
+        }
+        if (Array.isArray(patch.photos) && patch.photos.length > 5) {
+          throw new LoobError(400, 'too_many_photos', 'Maximum 5 images allowed');
+        }
         return ok({ resource: engine.updateResource(seg[1], actorAgentId, patch) });
       }
     }

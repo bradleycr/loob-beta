@@ -15,6 +15,7 @@ import {
   FaUsers,
 } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
+import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
 import './LoobraryView.css';
 
@@ -220,6 +221,7 @@ interface LoobricateLite {
   address?: string;
   members?: string[];
   admins?: string[];
+  profilePhoto?: string;
   communityId?: string;
   community?: { id: string; name: string } | null;
 }
@@ -285,6 +287,54 @@ export const LoobraryView: React.FC = () => {
   const [formAvailability, setFormAvailability] = useState<'available' | 'on_request'>('available');
   const [formLocation, setFormLocation] = useState('');
   const [formCommunityId, setFormCommunityId] = useState('');
+  const [formPhotos, setFormPhotos] = useState<string[]>([]);
+  const [formPhotoBusy, setFormPhotoBusy] = useState(false);
+  const canUploadPhotos = Boolean(userId) && !userId.startsWith('anon-');
+
+  const handleSharePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    if (!canUploadPhotos) {
+      setError('Sign in to upload photos — we generate a cover for guests.');
+      return;
+    }
+    const slots = 5 - formPhotos.length;
+    if (slots <= 0) {
+      setError('You can add up to 5 photos.');
+      return;
+    }
+    const valid = files
+      .slice(0, slots)
+      .filter((f) => {
+        if (!f.type.startsWith('image/')) {
+          setError('Please upload only image files.');
+          return false;
+        }
+        if (f.size > 5 * 1024 * 1024) {
+          setError('Each image must be under 5MB.');
+          return false;
+        }
+        return true;
+      });
+    if (!valid.length) return;
+    setFormPhotoBusy(true);
+    setError(null);
+    try {
+      const uploaded = await Promise.all(
+        valid.map((file) => uploadImage(file, 'entry-photos', 'loobrary-items', userId))
+      );
+      setFormPhotos((prev) => [...prev, ...uploaded.map((u) => u.url)].slice(0, 5));
+    } catch (err: any) {
+      setError(err?.message || 'Could not upload that photo.');
+    } finally {
+      setFormPhotoBusy(false);
+    }
+  };
+
+  const removeSharePhoto = (url: string) => {
+    setFormPhotos((prev) => prev.filter((p) => p !== url));
+  };
 
   // Inline "new Loobricate" form on the Loobricates tab.
   const [showNewLoobricate, setShowNewLoobricate] = useState(false);
@@ -560,9 +610,11 @@ export const LoobraryView: React.FC = () => {
             free: formFree,
             notes: formNotes.trim() || undefined,
           },
+          photos: formPhotos,
         }),
       });
       setShowShare(false);
+      setFormPhotos([]);
       setFormTitle('');
       setFormDesc('');
       setFormTags('');
@@ -1214,8 +1266,12 @@ export const LoobraryView: React.FC = () => {
                   return (
                     <article key={l.id} className="loobrary-community-card">
                       <div className="loobrary-community-head">
-                        <span className="loobrary-community-icon" aria-hidden>
-                          <FaUsers />
+                        <span className={`loobrary-community-icon ${l.profilePhoto ? 'has-photo' : ''}`} aria-hidden>
+                          {l.profilePhoto ? (
+                            <img src={l.profilePhoto} alt="" loading="lazy" />
+                          ) : (
+                            <FaUsers />
+                          )}
                         </span>
                         <div>
                           <h3 className="loobrary-community-name">
@@ -1382,6 +1438,51 @@ export const LoobraryView: React.FC = () => {
                 placeholder="What is it, what condition is it in, anything a borrower should know."
               />
             </label>
+            <div className="loobrary-field loobrary-photo-field">
+              <span>Photos <em>up to 5 · optional</em></span>
+              {formPhotos.length > 0 ? (
+                <div className="loobrary-photo-grid">
+                  {formPhotos.map((url, index) => (
+                    <div className="loobrary-photo-thumb" key={url}>
+                      <img src={url} alt={`Photo ${index + 1}`} />
+                      <button
+                        type="button"
+                        aria-label={`Remove photo ${index + 1}`}
+                        onClick={() => removeSharePhoto(url)}
+                      >
+                        <FaTimes aria-hidden />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {canUploadPhotos ? (
+                <label className="loobrary-upload-btn">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={formPhotoBusy || formPhotos.length >= 5}
+                    onChange={handleSharePhotoUpload}
+                    style={{ display: 'none' }}
+                  />
+                  {formPhotoBusy
+                    ? 'Uploading…'
+                    : formPhotos.length >= 5
+                      ? '5 photos — limit reached'
+                      : formPhotos.length
+                        ? 'Add another photo'
+                        : 'Upload photos'}
+                </label>
+              ) : (
+                <p className="loobrary-upload-note">Sign in to upload pictures.</p>
+              )}
+              <p className="loobrary-upload-note">
+                {formPhotos.length
+                  ? `${formPhotos.length} of 5 photos attached.`
+                  : 'No photos? We generate a Loob card cover automatically.'}
+              </p>
+            </div>
             <div className="loobrary-field-row">
               <label className="loobrary-field">
                 <span>Tags (comma separated)</span>

@@ -38,12 +38,12 @@ export const supabaseAdmin = process.env.SUPABASE_SERVICE_ROLE_KEY
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 // Supported image types
-const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 // Helper function to validate image file
 function validateImageFile(file: File) {
   if (!SUPPORTED_IMAGE_TYPES.includes(file.type)) {
-    throw new Error('Unsupported file type. Please upload JPEG, PNG, or WebP images.');
+    throw new Error('Unsupported file type. Please upload JPEG, PNG, WebP or GIF images.');
   }
   
   if (file.size > MAX_FILE_SIZE) {
@@ -51,13 +51,35 @@ function validateImageFile(file: File) {
   }
 }
 
-// Helper function to compress image if needed
+// Keep uploads under serverless request-body limits while preserving quality.
 async function compressImageIfNeeded(file: File): Promise<File> {
-  if (file.size <= MAX_FILE_SIZE) return file;
-  
-  // Implement image compression logic here if needed
-  // For now, just return the original file
-  return file;
+  const SOFT_LIMIT = 3.5 * 1024 * 1024;
+  if (file.size <= SOFT_LIMIT || typeof document === 'undefined') return file;
+  try {
+    if (file.type === 'image/gif') return file;
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1800;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.fillStyle = '#1a141c';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.84)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const base = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
 }
 
 // Retry function with exponential backoff
@@ -86,12 +108,12 @@ export async function uploadImage(file: File, bucket: string, path: string, user
     // Validate file
     validateImageFile(file);
     
-    // Photos used to go to a hosted Supabase bucket that no longer resolves; uploads now go to
-    // the app's own /api/upload endpoint (local disk under data/uploads, served by /api/uploads).
+    // Uploads go through /api/upload: IPFS (Pinata) when configured, then Vercel Blob,
+    // then local disk for development. The response carries the canonical URL and CID.
     const processedFile = await compressImageIfNeeded(file);
 
     const body = new FormData();
-    body.append('file', processedFile, file.name);
+    body.append('file', processedFile, processedFile.name || file.name);
     body.append('bucket', bucket);
     body.append('path', path);
     body.append('userId', userId || '');
@@ -106,6 +128,8 @@ export async function uploadImage(file: File, bucket: string, path: string, user
     return {
       url: result.url as string,
       path: result.path as string,
+      cid: result.cid as string | undefined,
+      provider: result.provider as string | undefined,
       size: processedFile.size,
       type: processedFile.type,
       userId: userId,

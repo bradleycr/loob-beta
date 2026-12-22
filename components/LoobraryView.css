@@ -821,6 +821,89 @@
   }
 }
 
+/* Photo uploader in the Share modal */
+.loobrary-photo-field {
+  gap: 0.45rem;
+}
+
+.loobrary-photo-field > span em {
+  font-style: normal;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.42);
+  margin-left: 0.3rem;
+}
+
+.loobrary-photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.loobrary-photo-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.loobrary-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.loobrary-photo-thumb button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 9, 18, 0.75);
+  color: #fff;
+  font-size: 0.6rem;
+  cursor: pointer;
+}
+
+.loobrary-upload-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.38rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 147, 164, 0.45);
+  background: rgba(255, 147, 164, 0.12);
+  color: #ffe3e8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.loobrary-upload-btn:hover {
+  background: rgba(255, 147, 164, 0.2);
+  border-color: rgba(255, 147, 164, 0.7);
+}
+
+.loobrary-upload-note {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+}
+
 .loobrary-checkbox {
   display: flex;
   align-items: center;
@@ -1176,6 +1259,13 @@
   justify-content: center;
   background: rgba(255, 255, 255, 0.08);
   flex: 0 0 auto;
+  overflow: hidden;
+}
+.loobrary-community-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .loobrary-community-name {
   margin: 0;

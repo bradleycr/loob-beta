@@ -78,8 +78,8 @@ export const EditEntryModal: React.FC<EditEntryModalProps> = ({
       }
       
       // Check maximum photos limit
-      if (formData.photos.length + newPhotos.length > 4) {
-        throw new Error('Maximum 4 photos allowed');
+      if (formData.photos.length + newPhotos.length > 5) {
+        throw new Error('Maximum 5 photos allowed');
       }
 
       // Upload each photo
@@ -266,7 +266,7 @@ export const EditEntryModal: React.FC<EditEntryModalProps> = ({
             {uploadError && (
               <div className="error-message">{uploadError}</div>
             )}
-            <p className="helper-text">Maximum 4 photos allowed. Click on a photo to remove it.</p>
+            <p className="helper-text">Maximum 5 photos allowed. Click on a photo to remove it.</p>
           </div>
           <div className="modal-actions">
             <button 

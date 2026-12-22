@@ -8,6 +8,8 @@
 
 import * as engine from './engine';
 import { LoobError, type Agent, type Community, type Resource, type ResourceKind } from './types';
+import { ensureLoobricateProfileFields, isPersistableImageUrl } from '../generatedImages';
+import { prepareResourcePhotos } from './resourceMedia';
 
 const COLLECTION = 'usersandloobricates';
 
@@ -39,6 +41,7 @@ export interface CreateLoobricateInput {
   adminPassword?: string;
   tags?: string[];
   profilePhoto?: string;
+  profilePhotoPath?: string;
   type?: 'community' | 'venue' | 'gear' | 'talent';
 }
 
@@ -178,6 +181,55 @@ async function findRowById(id: string): Promise<AnyRecord | null> {
   return row || null;
 }
 
+/**
+ * Every Loobricate must have a profile image. Uploaded images pass through;
+ * legacy or blank rows get a deterministic generated Loob avatar, persisted in
+ * the app store so readers, search and MCP all see the same URL.
+ */
+export async function ensureLoobricateRowImage(
+  coll: any,
+  row: AnyRecord
+): Promise<AnyRecord> {
+  if (!row || typeof row !== 'object') return row;
+  if (isPersistableImageUrl(row.profilePhoto)) return row;
+  try {
+    const image = await ensureLoobricateProfileFields(row.profilePhoto, row.profilePhotoPath, {
+      name: String(row.name || 'Loobricate'),
+      type: String(row.type || 'community'),
+      seed: String(row._id ?? row.id ?? row.name ?? ''),
+    });
+    if (!image.generated) {
+      return { ...row, profilePhoto: image.profilePhoto, profilePhotoPath: image.profilePhotoPath };
+    }
+    const next = {
+      ...row,
+      profilePhoto: image.profilePhoto,
+      profilePhotoPath: image.profilePhotoPath,
+      updatedAt: new Date().toISOString(),
+    };
+    if (row._id) {
+      try {
+        await coll.updateOne(
+          { _id: row._id, dataType: 'loobricate' },
+          {
+            $set: {
+              profilePhoto: image.profilePhoto,
+              profilePhotoPath: image.profilePhotoPath,
+              updatedAt: next.updatedAt,
+            },
+          }
+        );
+      } catch (err) {
+        console.warn('[loobrary] could not persist generated Loobricate avatar:', err);
+      }
+    }
+    return next;
+  } catch (error) {
+    console.warn('[loobrary] could not generate Loobricate avatar:', error instanceof Error ? error.message : error);
+    return row;
+  }
+}
+
 async function resolveLoobricate(loobricateId: string): Promise<{
   row: AnyRecord | null;
   community: Community;
@@ -245,11 +297,17 @@ export async function createLoobricate(
   const ownerId = input.ownerId?.trim() || undefined;
   const creatorPseudonym =
     input.creatorPseudonym?.trim() || input.ownerName?.trim() || ownerId || undefined;
+  const loobricateType = input.type || 'community';
+  const profile = await ensureLoobricateProfileFields(
+    input.profilePhoto,
+    input.profilePhotoPath,
+    { name, type: loobricateType, seed: `${ownerId || ''}:${name}:${loobricateType}` }
+  );
 
   const doc: AnyRecord = {
     name,
     description,
-    type: input.type || 'community',
+    type: loobricateType,
     location: loc.label || loc.address || '',
     latitude: loc.lat ?? null,
     longitude: loc.lng ?? null,
@@ -258,8 +316,8 @@ export async function createLoobricate(
     adminUsername: input.adminUsername?.trim() || undefined,
     adminPassword: input.adminPassword || undefined,
     tags: input.tags || [],
-    profilePhoto: input.profilePhoto || '',
-    profilePhotoPath: '',
+    profilePhoto: profile.profilePhoto,
+    profilePhotoPath: profile.profilePhotoPath,
     createdBy: ownerId,
     creatorPseudonym,
     members: ownerId ? [ownerId] : [],
@@ -353,7 +411,10 @@ export async function listLoobricates(): Promise<{
 }> {
   const coll = await getCollection();
   const cursor = await coll.find({ dataType: 'loobricate' });
-  const rows: AnyRecord[] = await cursor.toArray();
+  const rawRows: AnyRecord[] = await cursor.toArray();
+  const rows: AnyRecord[] = await Promise.all(
+    rawRows.map((row) => ensureLoobricateRowImage(coll, row))
+  );
   const communities = [...engine.listCommunities()];
   const byLoobricate = new Map<string, Community>();
   for (const c of communities) {
@@ -382,7 +443,9 @@ export async function getLoobricate(loobricateId: string): Promise<{
   if (!row) {
     throw new LoobError(404, 'loobricate_not_found', `No Loobricate "${loobricateId}" in the app store`);
   }
-  return { loobricate: appView(row), community };
+  const coll = await getCollection();
+  const withImage = await ensureLoobricateRowImage(coll, row);
+  return { loobricate: appView(withImage), community };
 }
 
 /**
@@ -466,6 +529,10 @@ export async function joinLoobricate(input: JoinLoobricateInput): Promise<{
       /* keep the pre-update row */
     }
   }
+  if (fresh) {
+    const coll = await getCollection();
+    fresh = await ensureLoobricateRowImage(coll, fresh);
+  }
   const loobricate = fresh ? { ...appView(fresh), communityId: community.id, community } : null;
   return {
     loobricate,
@@ -494,6 +561,12 @@ export async function addResourceToLoobricate(input: AddResourceInput): Promise<
     ownerId: input.ownerId,
     name: input.name,
   });
+  const photos = await prepareResourcePhotos(input.photos, {
+    title: input.title,
+    kind: input.kind,
+    tags: input.tags,
+    seed: `${joined.loobricate?._id || input.loobricateId}:${input.title}`,
+  });
   const resource = engine.offerResource({
     agentId: joined.agent.id,
     communityId: joined.community.id,
@@ -505,7 +578,7 @@ export async function addResourceToLoobricate(input: AddResourceInput): Promise<
     location: input.location,
     availability: input.availability,
     lendingTerms: input.lendingTerms,
-    photos: input.photos,
+    photos,
   });
   return { ...joined, resource };
 }

@@ -3,6 +3,7 @@ import * as astraDb from '../../../lib/astradb';
 import * as loobrary from '../../../lib/loobrary/engine';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
 import type { ResourceKind } from '../../../lib/loobrary/types';
+import { resolveResourcePhotos } from '../../../lib/generatedImages';
 
 function toResourceKind(offeringType: unknown): ResourceKind {
   const t = typeof offeringType === 'string' ? offeringType.toLowerCase() : '';
@@ -85,6 +86,28 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    if (data.photos !== undefined && !Array.isArray(data.photos)) {
+      return NextResponse.json(
+        { error: 'photos must be an array of image URLs' },
+        { status: 400 }
+      );
+    }
+    if (Array.isArray(data.photos) && data.photos.length > 5) {
+      return NextResponse.json(
+        { error: 'Maximum 5 images allowed' },
+        { status: 400 }
+      );
+    }
+
+    // Every Loobrary item carries 1–5 images. Uploaded URLs win; if none were
+    // uploaded (or only invalid/blob URLs arrived), generate a Loob cover.
+    data.photos = await resolveResourcePhotos(data.photos, {
+      title: String(data.title || 'Loobrary resource'),
+      kind: toResourceKind(data.offeringType),
+      tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+      seed: String(data.loobricateId || '') + ':' + String(data.title || ''),
+    });
     
     // Get the entries collection
     const entriesCollection = await astraDb.getCollection('entries');

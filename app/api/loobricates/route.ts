@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../lib/db/index';
-import { createLoobricate } from '../../../lib/loobrary/loobricates';
+import { createLoobricate, ensureLoobricateRowImage } from '../../../lib/loobrary/loobricates';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
 
 // Initialize AstraDB
@@ -15,8 +15,12 @@ export async function GET() {
       dataType: 'loobricate'
     }).toArray();
 
-    // Transform the data for the response
-    const transformedLoobricates = loobricates.map(l => ({
+    // Transform the data for the response; every Loobricate gets a profile image
+    // (uploaded if present, otherwise generated and persisted once).
+    const withImages = await Promise.all(
+      loobricates.map((l) => ensureLoobricateRowImage(collection, l))
+    );
+    const transformedLoobricates = withImages.map(l => ({
       id: l._id,
       name: l.name || 'Unnamed Loobricate',
       description: l.description || '',
@@ -77,6 +81,7 @@ export async function POST(request: NextRequest) {
         adminPassword: body.adminPassword,
         tags: body.tags,
         profilePhoto: body.profilePhoto,
+        profilePhotoPath: body.profilePhotoPath,
         type: body.type,
       })
     );
