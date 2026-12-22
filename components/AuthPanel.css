@@ -306,13 +306,17 @@
 }
 
 .authPanel .authPanelInput::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.52);
 }
 
-.authPanel .authPanelInput:focus {
-  border-color: #f9a8d4;
-  background: rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2);
+.authPanel .authPanelInput:focus,
+.authPanel .authPanelInput:focus-visible {
+  border: 1px solid #f9a8d4 !important;
+  border-radius: 12px !important;
+  background-image: none !important;
+  background-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2) !important;
+  outline: none !important;
 }
 
 .authPanel .authPanelPasswordRow .authPanelInput {
@@ -353,11 +357,11 @@
    ============================================================ */
 
 .authPanel .authPanelInput {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.24);
   height: 46px;
 }
 .authPanel .authPanelInput:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 .authPanelLabel {
   font-size: 0.72rem;
@@ -392,8 +396,9 @@
   background: rgba(255, 147, 164, 0.1);
 }
 .authPanelHint {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 0.75rem;
+  line-height: 1.4;
 }
 .authPanelTab.isActive {
   box-shadow: 0 4px 14px -4px rgba(255, 147, 164, 0.35);
@@ -406,10 +411,55 @@
   box-shadow: inset 0 0 0 1px rgba(255, 147, 164, 0.5);
 }
 .authPanel .authPanelShowBtn {
-  height: 32px;
+  height: 36px;
+  min-height: 0;
+  min-width: 3.2rem;
+  padding: 0 0.5rem;
   border-radius: 999px;
-  right: 0.4rem;
+  right: 0.3rem;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+}
+.authPanel .authPanelShowBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.authPanel .authPanelShowBtn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
 }
 .authPanelDivider {
   color: rgba(255, 255, 255, 0.68);
+}
+
+/* Compact, comfortable text action — page button rules force min-height: 44px otherwise. */
+.authPanel .authPanelTextBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: auto;
+  align-self: center;
+  margin: -0.25rem 0 -0.1rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.8);
+}
+.authPanel .authPanelTextBtn:hover:not(:disabled) {
+  color: #f9a8d4;
+  background: rgba(249, 168, 212, 0.08);
+}
+.authPanel .authPanelInput[aria-invalid="true"] {
+  border-color: rgba(255, 120, 120, 0.7);
+}
+.authPanel .authPanelInput[aria-invalid="true"]:focus,
+.authPanel .authPanelInput[aria-invalid="true"]:focus-visible {
+  border-color: #ff8f8f !important;
+  box-shadow: 0 0 0 2px rgba(255, 120, 120, 0.2) !important;
+}
+.authPanel button:focus-visible,
+.authPanel a:focus-visible {
+  outline: 2px solid rgba(249, 168, 212, 0.9);
+  outline-offset: 2px;
 }

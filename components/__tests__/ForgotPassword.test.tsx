@@ -25,17 +25,18 @@ describe('ForgotPassword Component', () => {
   it('renders the component correctly', () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    expect(screen.getByText("Forgot your password? Enter your email and we'll send you a reset link.")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Enter your email')).toBeInTheDocument();
-    expect(screen.getByText('Send Reset Instructions')).toBeInTheDocument();
-    expect(screen.getByText('Cancel')).toBeInTheDocument();
+    expect(screen.getByText('Reset your password')).toBeInTheDocument();
+    expect(screen.getByText("Enter your email and we'll send you a reset link.")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Send reset link')).toBeInTheDocument();
+    expect(screen.getByText('Back to log in')).toBeInTheDocument();
   });
 
   it('validates email input', async () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const submitButton = screen.getByText('Send Reset Instructions');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    const submitButton = screen.getByText('Send reset link');
     
     // Empty email (submit the form directly to bypass jsdom's native
     // constraint validation on the required email input)
@@ -54,8 +55,8 @@ describe('ForgotPassword Component', () => {
   it('submits the form with valid email', async () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const submitButton = screen.getByText('Send Reset Instructions');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    const submitButton = screen.getByText('Send reset link');
     
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.click(submitButton);
@@ -72,7 +73,7 @@ describe('ForgotPassword Component', () => {
     // Success state should be shown
     await waitFor(() => {
       expect(screen.getByText('If an account exists with that email, we\'ve sent password reset instructions.')).toBeInTheDocument();
-      expect(screen.getByText('Return to Login')).toBeInTheDocument();
+      expect(screen.getByText('Back to log in')).toBeInTheDocument();
     });
   });
 
@@ -88,8 +89,8 @@ describe('ForgotPassword Component', () => {
     
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const submitButton = screen.getByText('Send Reset Instructions');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    const submitButton = screen.getByText('Send reset link');
     
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.click(submitButton);
@@ -100,19 +101,19 @@ describe('ForgotPassword Component', () => {
     });
   });
 
-  it('calls onBack when Cancel is clicked', () => {
+  it('calls onBack when Back to log in is clicked', () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByText('Back to log in'));
     
     expect(mockOnBack).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onBack when Return to Login is clicked after success', async () => {
+  it('calls onBack when Back to log in is clicked after success', async () => {
     render(<ForgotPassword onBack={mockOnBack} />);
     
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const submitButton = screen.getByText('Send Reset Instructions');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    const submitButton = screen.getByText('Send reset link');
     
     fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
     fireEvent.click(submitButton);
@@ -122,7 +123,7 @@ describe('ForgotPassword Component', () => {
       expect(screen.getByText('If an account exists with that email, we\'ve sent password reset instructions.')).toBeInTheDocument();
     });
     
-    fireEvent.click(screen.getByText('Return to Login'));
+    fireEvent.click(screen.getByText('Back to log in'));
     
     expect(mockOnBack).toHaveBeenCalledTimes(1);
   });

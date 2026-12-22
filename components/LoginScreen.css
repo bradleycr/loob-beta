@@ -370,7 +370,379 @@
 }
 
 .loginAltActions .createAccountText {
-  margin-top: 0.5rem !important;
+  margin: 0.5rem 0 0 !important;
+  font-size: 0.85rem;
+  opacity: 0.9;
+  letter-spacing: 0.3px;
+  text-align: center;
+  cursor: default;
+}
+
+.loginScreen .loginInlineLink {
+  position: relative;
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #f9a8d4;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+
+.loginScreen .loginInlineLink:hover:not(:disabled) {
+  color: #ffd1dc;
+}
+
+.loginScreen .loginInlineLink:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.loginScreen .loginInlineLink::after {
+  content: '';
+  position: absolute;
+  inset: -11px -4px;
+}
+
+.loginScreen .loginInlineLink:focus-visible {
+  outline: 2px solid rgba(249, 168, 212, 0.9);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Login branding header */
+.loginHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.logoTitleContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.loginScreen .loginLogo {
+  display: block;
+  transform: translateY(2px);
+}
+
+/* Higher specificity than SplashScreen.css's .splashTitle (which loads later). */
+.loginScreen .loginTitle {
+  margin: 0;
+  font-size: 2.7rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding-left: 0.1rem;
+  transform: translateY(1px);
+  color: #ff9a9e;
+}
+
+.loginTagline {
+  margin: 0;
+  font-size: 0.95rem;
+  opacity: 0.85;
+  text-align: center;
+  letter-spacing: 0.7px;
+  font-weight: 400;
+  transform: translateY(-3px);
+}
+
+/* Sign-up reuses the login shell so it scrolls and matches the header. */
+.signUpScreenWrap .loginHeader {
+  margin-bottom: 0.55rem;
+}
+
+.signUpScreenWrap .loginLogo,
+.signUpScreenWrap .loginTitle.signUpTitle {
+  transform: none;
+}
+
+.signUpScreenWrap .loginLogo {
+  width: 54px;
+  height: 54px;
+}
+
+.signUpScreenWrap .loginTitle.signUpTitle {
+  font-size: 2.05rem;
+}
+
+.signUpAuthWrap {
+  width: 100%;
+}
+
+.signUpScreenWrap .signupScreen.modernSignUp {
+  padding: 0;
+}
+
+.signUpScreenWrap .modernSignUpContainer {
+  max-width: 360px;
+  padding: 0;
+}
+
+.signUpScreenWrap .modernSignUp .formHeader {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 44px;
+  height: 44px;
+  margin: 0 0 0.15rem;
+  width: 100%;
+}
+
+.signUpScreenWrap .modernSignUp .backButton {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.signUpScreenWrap .modernSignUp .backButton:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.signUpScreenWrap .modernSignUp .backButton:focus-visible {
+  outline: 2px solid rgba(249, 168, 212, 0.9);
+  outline-offset: 2px;
+}
+
+.signUpScreenWrap .modernSignUpSubtitle {
+  margin-bottom: 0.9rem;
+}
+
+/* Forgot-password step, styled to sit inside the same shell as the login panel. */
+.loginScreen .forgotPasswordContainer {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 0.25rem 0 0;
+  gap: 0.6rem;
+}
+
+.loginScreen .forgotPasswordTitle {
+  margin: 0 0 0.25rem;
+  font-size: 1.55rem;
+  line-height: 1.25;
+}
+
+.loginScreen .forgotPasswordContainer .formDescription {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.loginScreen .forgotPasswordForm {
+  gap: 0.85rem;
+}
+
+.loginScreen .forgotPasswordContainer .inputWrapper {
+  margin: 0;
+}
+
+.loginScreen .forgotPasswordContainer .emailInput {
+  height: 46px;
+  padding: 0 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+
+.loginScreen .forgotPasswordContainer .emailInput:focus,
+.loginScreen .forgotPasswordContainer .emailInput:focus-visible {
+  border: 1px solid #f9a8d4 !important;
+  border-radius: 12px !important;
+  background-image: none !important;
+  background-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2) !important;
+  outline: none !important;
+}
+
+.loginScreen .forgotPasswordContainer .forgotButtonGroup {
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.loginScreen .forgotPasswordContainer .sendResetButton,
+.loginScreen .forgotPasswordContainer .cancelButton,
+.loginScreen .forgotPasswordContainer .forgotBackButton {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 1rem;
+}
+
+.loginScreen .forgotPasswordContainer .sendResetButton,
+.loginScreen .forgotPasswordContainer .forgotBackButton {
+  height: 46px;
+}
+
+.loginScreen .forgotPasswordContainer .cancelButton {
+  height: 44px;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.loginScreen .forgotPasswordContainer .successContainer {
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+}
+
+.loginScreen .forgotPasswordContainer .successMessage {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.loginScreen .forgotPasswordContainer .successSubtext {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+}
+
+.loginScreen .forgotPasswordContainer .forgotBackButton {
+  margin-top: 0.25rem;
+}
+
+.loginScreen .forgotPasswordContainer .errorMessage {
+  color: #ffb4b4;
+  background: rgba(255, 77, 77, 0.12);
+  border: 1px solid rgba(255, 77, 77, 0.35);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+/* Short laptop / landscape-phone windows: tighten vertical rhythm so the whole panel fits. */
+@media (max-height: 760px) {
+  .loginScreen.splashScreen {
+    padding-top: 0.7rem;
+    padding-bottom: 0.9rem;
+  }
+
+  .loginScreen .loginHeader {
+    margin-bottom: 0.7rem;
+  }
+
+  .loginScreen .logoTitleContainer {
+    margin-bottom: 0;
+  }
+
+  .loginScreen .loginLogo {
+    width: 52px;
+    height: 52px;
+  }
+
+  .loginScreen .loginTitle {
+    font-size: 2.15rem;
+  }
+
+  .loginScreen .loginTagline {
+    font-size: 0.83rem;
+    transform: none;
+  }
+
+  .loginScreen .authPanelForm {
+    gap: 0.65rem;
+  }
+
+  .loginScreen .authPanel .authPanelInput {
+    height: 44px;
+  }
+
+  .loginScreen .authPanelPrimaryBtn {
+    height: 44px;
+  }
+
+  .loginScreen .authPanelDivider {
+    margin: 0;
+  }
+
+  .loginScreen .authPanelHint {
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .loginAltActions {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+    gap: 0.35rem;
+  }
+
+  .loginScreen .loginAltActions .actionButton,
+  .loginScreen .loginAltActions .actionButton.secondary {
+    padding: 0.55rem 1rem;
+  }
+
+  .loginScreen .forgotPasswordContainer {
+    padding-top: 0;
+    gap: 0.45rem;
+  }
+
+  .loginScreen .forgotPasswordTitle {
+    font-size: 1.35rem;
+  }
+
+  .signUpScreenWrap .loginHeader {
+    margin-bottom: 0.35rem;
+  }
+
+  .signUpScreenWrap .loginLogo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .signUpScreenWrap .loginTitle.signUpTitle {
+    font-size: 1.8rem;
+  }
+
+  .signUpScreenWrap .modernSignUp .formHeader {
+    min-height: 44px;
+    height: 44px;
+    margin-bottom: 0;
+  }
+
+  .signUpScreenWrap .modernSignUp .backButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .signUpScreenWrap .modernSignUpTitle {
+    font-size: 1.25rem;
+  }
+
+  .signUpScreenWrap .modernSignUpSubtitle {
+    margin-bottom: 0.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loginScreen .gridBackground,
+  .loginScreen .authPanelPrimaryBtn,
+  .loginScreen .loginTitle,
+  .loginScreen .actionButton {
+    animation: none;
+  }
 }
 
 /* Developer Tools Corner - Top right */

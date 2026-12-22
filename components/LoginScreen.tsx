@@ -85,14 +85,6 @@ export const LoginScreen: React.FC<{
     );
   }
 
-  const headerContainerStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: '1.25rem',
-  };
-
   const busy = isProcessingLogin || isProcessing;
 
   return (
@@ -104,48 +96,19 @@ export const LoginScreen: React.FC<{
       <div className="gridBackground" />
 
       <div className="splashScreenContent">
-        <div style={headerContainerStyle}>
-          <div className="logoTitleContainer" style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.35rem',
-            marginBottom: '0.5rem'
-          }}>
+        <div className="loginHeader">
+          <div className="logoTitleContainer">
             <Image
               src="/LoobLogo.png"
               alt="Loob Logo"
               width={72}
               height={72}
               priority={true}
-              style={{ display: 'block', transform: 'translateY(2px)' }}
+              className="loginLogo"
             />
-            <h1 className="splashTitle" style={{
-              margin: 0,
-              fontSize: '2.7rem',
-              lineHeight: 1,
-              fontWeight: 600,
-              letterSpacing: '0.5px',
-              paddingLeft: '0.1rem',
-              transform: 'translateY(1px)',
-              background: 'linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff)',
-              backgroundSize: '400% 400%',
-              animation: 'gradient-shift 15s ease infinite',
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              color: '#ff9a9e' // Fallback color
-            }}>Loob</h1>
+            <h1 className="splashTitle loginTitle">Loob</h1>
           </div>
-          <p className="tagline" style={{
-            margin: 0,
-            fontSize: '0.95rem',
-            opacity: 0.85,
-            textAlign: 'center',
-            letterSpacing: '0.7px',
-            fontWeight: 400,
-            transform: 'translateY(-3px)'
-          }}>
+          <p className="tagline loginTagline">
             resource-sharing companions for real communities
           </p>
         </div>
@@ -173,17 +136,16 @@ export const LoginScreen: React.FC<{
                 {busy ? "Launching..." : "Continue as guest"}
               </button>
 
-              <p className="createAccountText" style={{
-                margin: 0,
-                fontSize: '0.85rem',
-                opacity: 0.9,
-                letterSpacing: '0.3px',
-                textAlign: 'center'
-              }}>
+              <p className="createAccountText">
                 New to Loob?{' '}
-                <span className="linkText" onClick={handleSignUp}>
+                <button
+                  type="button"
+                  className="loginInlineLink"
+                  onClick={handleSignUp}
+                  disabled={busy}
+                >
                   Create an account
-                </span>
+                </button>
               </p>
             </div>
           </div>
