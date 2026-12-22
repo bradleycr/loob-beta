@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from "react";
 import type { ViewType } from './HomePage';
 import { getCompanionById, isStarterCompanion, normalizeCompanionIds } from '@/lib/companions';
+import { AvatarConfig, DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
 
 export interface Companion {
   id: string;
@@ -63,6 +64,8 @@ export interface User {
   activeLoobricate: Loobricate | null;
   hasChosenCompanion: boolean;
   discoveredCompanions: string[];
+  /** Street-level explorer look shown on the 3D map (see lib/avatar). */
+  avatar: AvatarConfig;
   omiUid?: string;
   /** Display fields used by profile components */
   photoURL?: string;
@@ -91,6 +94,8 @@ export interface GlobalState extends User {
   setActiveCompanion: (companion: Companion | null) => Promise<void>;
   /** Unlock a companion found on the Map into the circle (does not switch active). Resolves false if you have no companion yet or persistence fails. */
   unlockCompanion: (companion: Companion) => Promise<boolean>;
+  /** Save the explorer's look: localStorage for guests, PATCH /api/account for signed-in accounts. */
+  setAvatar: (avatar: AvatarConfig) => Promise<void>;
   view: ViewType;
   setView: (view: ViewType) => void;
   setEditingEntry: (entry: Entry | null) => void;
@@ -269,6 +274,7 @@ export const GlobalStateProvider: React.FC<{
     activeLoobricate: initialState?.activeLoobricate ?? null,
     hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
     discoveredCompanions: normalizeCompanionIds(initialState?.discoveredCompanions),
+    avatar: normalizeAvatar(initialState?.avatar),
     omiUid: initialState?.omiUid ?? undefined,
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
@@ -314,6 +320,7 @@ export const GlobalStateProvider: React.FC<{
               activeCompanion: storedActive,
               discoveredCompanions: storedDiscovered,
               hasChosenCompanion: !!parsedState.hasChosenCompanion || !!storedActive,
+              avatar: normalizeAvatar(parsedState.avatar ?? prev.avatar),
               isAnonymous: false
             }));
           }
@@ -331,7 +338,12 @@ export const GlobalStateProvider: React.FC<{
               activeCompanion?: unknown;
               discoveredCompanions?: unknown;
               hasChosenCompanion?: unknown;
+              avatar?: unknown;
             };
+            // The avatar can be saved without a companion, so restore it independently.
+            if (parsed.avatar !== undefined) {
+              restored = { ...restored, avatar: normalizeAvatar(parsed.avatar) };
+            }
             const activeRaw = parsed.activeCompanion;
             const activeId =
               typeof activeRaw === 'string'
@@ -353,6 +365,7 @@ export const GlobalStateProvider: React.FC<{
             if (activeId && !ids.includes(activeId)) ids.push(activeId);
             if (activeId || ids.length) {
               restored = {
+                ...restored,
                 isAnonymous: true,
                 activeCompanion: activeId,
                 discoveredCompanions: ids,
@@ -397,6 +410,7 @@ export const GlobalStateProvider: React.FC<{
               prev.connectedLoobricates && prev.connectedLoobricates.length
                 ? prev.connectedLoobricates
                 : (user.connectedLoobricates || []),
+            avatar: user.avatar ? normalizeAvatar(user.avatar) : prev.avatar,
           };
         });
       })
@@ -493,6 +507,7 @@ export const GlobalStateProvider: React.FC<{
         discoveredCompanions: nextDiscovered.length ? nextDiscovered : normalizeCompanionIds(prev.discoveredCompanions),
         activeCompanion: nextActive ?? resolveCompanionId(prev.activeCompanion) ?? null,
         hasChosenCompanion: (resolved.hasChosenCompanion ?? prev.hasChosenCompanion ?? false) || !!nextActive,
+        avatar: resolved.avatar !== undefined ? normalizeAvatar(resolved.avatar) : prev.avatar,
         isProcessing: resolved.isProcessing ?? prev.isProcessing ?? false,
         transcription: resolved.transcription ?? prev.transcription ?? null
       };
@@ -528,6 +543,7 @@ export const GlobalStateProvider: React.FC<{
       activeLoobricate: null,
       hasChosenCompanion: false,
       discoveredCompanions: [],
+      avatar: { ...DEFAULT_AVATAR },
       omiUid: undefined,
     });
     
@@ -572,16 +588,37 @@ export const GlobalStateProvider: React.FC<{
   const isAnonymousSession = () =>
     userState.isAnonymous || !userState.userId || userState.userId.startsWith(ANONYMOUS_PREFIX);
 
+  const readAnonymousState = (): Record<string, unknown> => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem('anonymousUserState');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+
   const saveAnonymousCompanionState = (active: Companion | null, ids: string[], chosen: boolean) => {
     if (typeof window === 'undefined') return;
     try {
       if (!active) {
-        localStorage.removeItem('anonymousUserState');
+        // A saved avatar outlives the companion — only drop the record if there is nothing left to keep.
+        const existing = readAnonymousState();
+        if (existing.avatar !== undefined) {
+          localStorage.setItem(
+            'anonymousUserState',
+            JSON.stringify({ ...existing, activeCompanion: null, discoveredCompanions: ids, hasChosenCompanion: chosen })
+          );
+        } else {
+          localStorage.removeItem('anonymousUserState');
+        }
         return;
       }
       localStorage.setItem(
         'anonymousUserState',
         JSON.stringify({
+          ...readAnonymousState(),
           activeCompanion: active,
           discoveredCompanions: ids,
           hasChosenCompanion: chosen,
@@ -590,6 +627,55 @@ export const GlobalStateProvider: React.FC<{
     } catch (err) {
       console.warn('Could not persist anonymous companion state:', err);
     }
+  };
+
+  /**
+   * Save the explorer's avatar. Guests keep it in localStorage (merged into the anonymous
+   * record so it survives alongside the companion); signed-in accounts PATCH /api/account,
+   * which also refreshes the session cookie. Rolls back the optimistic update on failure.
+   */
+  const setAvatar = async (next: AvatarConfig): Promise<void> => {
+    const normalized = normalizeAvatar(next);
+    const previous = userState.avatar ?? { ...DEFAULT_AVATAR };
+    setUserStateData(prev => ({ ...prev, avatar: normalized }));
+
+    if (isAnonymousSession()) {
+      try {
+        localStorage.setItem(
+          'anonymousUserState',
+          JSON.stringify({ ...readAnonymousState(), avatar: normalized })
+        );
+      } catch (err) {
+        console.warn('Could not persist anonymous avatar:', err);
+      }
+      return;
+    }
+
+    const maxRetries = 2;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+        }
+        const response = await fetch('/api/account', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ avatar: normalized }),
+        });
+        if (response.ok) {
+          return;
+        }
+        const errorText = await response.text().catch(() => '');
+        lastError = new Error(errorText || `Avatar update failed (${response.status})`);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    console.error('Failed to update avatar:', lastError);
+    setUserStateData(prev => ({ ...prev, avatar: previous }));
+    throw lastError instanceof Error ? lastError : new Error('Could not save avatar.');
   };
 
   // Shared persistence for the bond and circle: optimistic local state, then the server
@@ -762,6 +848,7 @@ export const GlobalStateProvider: React.FC<{
     setConnectedLoobricates,
     setActiveCompanion,
     unlockCompanion,
+    setAvatar,
     view: currentView,
     setView: handleViewChange,
     setEditingEntry,

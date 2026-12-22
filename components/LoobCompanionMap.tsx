@@ -14,6 +14,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./LoobCompanionMap.css";
 import { useGlobalState } from "./GlobalStateContext";
 import type { Companion } from "./GlobalStateContext";
+import AvatarFigure from "./AvatarFigure";
+import { normalizeAvatar, avatarFigureMarkup } from "@/lib/avatar";
 import {
   CREATURES,
   baseLoobCompanion,
@@ -135,8 +137,12 @@ const FACING_BEAM_SVG = `
   </svg>`;
 
 export default function LoobCompanionMap() {
-  const { activeCompanion, setActiveCompanion, discoveredCompanions, unlockCompanion } =
+  const { activeCompanion, setActiveCompanion, discoveredCompanions, unlockCompanion, user } =
     useGlobalState();
+
+  // The explorer's look (edited in Profile → Your avatar). Normalised so a
+  // missing/legacy record still renders the default figure.
+  const avatar = useMemo(() => normalizeAvatar(user?.avatar), [user?.avatar]);
 
   // Resolve active companion: id string -> CompanionData. Before the starter
   // ritual the visitor only has the base Loob guide (which stays beside the
@@ -178,13 +184,18 @@ export default function LoobCompanionMap() {
   const facingRef = useRef<string | null>(null);
   const beamMarkerRef = useRef<Marker | null>(null);
 
+  // Street-level camera: pitched down toward the horizon with a slight
+  // bearing so extruded buildings read as a city around your feet.
   // On short viewports (e.g. a half-height browser window) the HUD covers a
   // large share of the map, so start wider and flatter to keep the roaming
   // companions inside the visible band.
   const camera = useMemo(() => {
     const isShort = typeof window !== "undefined" && window.innerHeight < 560;
-    return isShort ? { zoom: 13.6, pitch: 20 } : { zoom: 15.2, pitch: 38 };
+    return isShort
+      ? { zoom: 15.4, pitch: 46, bearing: -16 }
+      : { zoom: 16.2, pitch: 58, bearing: -20 };
   }, []);
+  const [tilted, setTilted] = useState(true);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -228,7 +239,7 @@ export default function LoobCompanionMap() {
     const fallBackToHome = () => {
       setLoc({ ...FALLBACK_HOME, isReal: false });
       const m = mapRef.current;
-      if (m) m.flyTo({ center: [FALLBACK_HOME.lng, FALLBACK_HOME.lat], zoom: camera.zoom, pitch: camera.pitch, speed: 1.1 });
+      if (m) m.flyTo({ center: [FALLBACK_HOME.lng, FALLBACK_HOME.lat], zoom: camera.zoom, pitch: tilted ? camera.pitch : 0, bearing: tilted ? camera.bearing : 0, speed: 1.1 });
     };
 
     const applyPosition = (pos: GeolocationPosition, fly: boolean) => {
@@ -254,7 +265,7 @@ export default function LoobCompanionMap() {
       }
       if (fly) {
         const m = mapRef.current;
-        if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: camera.pitch, speed: 1.1 });
+        if (m) m.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: camera.zoom, pitch: tilted ? camera.pitch : 0, bearing: tilted ? camera.bearing : 0, speed: 1.1 });
       }
     };
 
@@ -307,7 +318,7 @@ export default function LoobCompanionMap() {
         // watchPosition is optional; tapping Locate still works.
       }
     }
-  }, [camera, applyHeading]);
+  }, [camera, applyHeading, tilted]);
 
   // Ask once for the real position on mount.
   useEffect(() => {
@@ -403,9 +414,10 @@ export default function LoobCompanionMap() {
       center: [loc.lng, loc.lat],
       zoom: camera.zoom,
       pitch: camera.pitch,
-      bearing: 0,
+      bearing: camera.bearing,
       attributionControl: false,
-      maxPitch: 60,
+      maxPitch: 72,
+      antialias: true,
     });
     mapRef.current = map;
     map.on("error", (event) => {
@@ -415,6 +427,75 @@ export default function LoobCompanionMap() {
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
     map.on("load", () => {
+      // ----- Street-level 3D -----
+      // The dark vector style draws `building` as a flat fill. Swap it for
+      // extruded volumes driven by OpenMapTiles' render_height so the city
+      // rises off the map at pitch — same keyless tiles, no extra source.
+      const style = map.getStyle();
+      const firstSymbolId = style?.layers?.find((l) => l.type === "symbol")?.id;
+      if (map.getLayer("building")) {
+        map.setLayoutProperty("building", "visibility", "none");
+      }
+      if (map.getSource("openmaptiles") && !map.getLayer("loobmap-buildings-3d")) {
+        const heightExpr = ["coalesce", ["get", "render_height"], ["get", "height"], 8] as unknown as number;
+        const baseExpr = ["coalesce", ["get", "render_min_height"], 0] as unknown as number;
+        map.addLayer(
+          {
+            id: "loobmap-buildings-3d",
+            type: "fill-extrusion",
+            source: "openmaptiles",
+            "source-layer": "building",
+            minzoom: 13,
+            paint: {
+              // Violet-night palette: low blocks sit dark, towers catch Loob coral glow.
+              "fill-extrusion-color": [
+                "interpolate",
+                ["linear"],
+                ["coalesce", ["get", "render_height"], ["get", "height"], 8],
+                0, "#1a1c33",
+                12, "#232647",
+                35, "#2e2c5c",
+                80, "#3f3478",
+                200, "#5a3d8f",
+              ],
+              "fill-extrusion-height": [
+                "interpolate", ["linear"], ["zoom"],
+                13, 0,
+                14.4, heightExpr,
+              ],
+              "fill-extrusion-base": [
+                "interpolate", ["linear"], ["zoom"],
+                13, 0,
+                14.4, baseExpr,
+              ],
+              "fill-extrusion-opacity": 0.93,
+              "fill-extrusion-vertical-gradient": true,
+            },
+          } as maplibregl.AddLayerObject,
+          firstSymbolId
+        );
+      }
+      // Warm dusk sky behind the skyline.
+      if (!map.getLayer("loobmap-sky")) {
+        try {
+          map.addLayer({
+            id: "loobmap-sky",
+            type: "sky",
+            paint: {
+              "sky-color": "#12142b",
+              "sky-horizon-blend": 0.6,
+              "horizon-color": "#43285c",
+              "horizon-fog-blend": 0.55,
+              "sky-atmosphere-color": "#ff9aa4",
+              "sky-atmosphere-halo-color": "#ffc857",
+              "sky-atmosphere-sun": [0, 0],
+              "sky-atmosphere-sun-intensity": 0,
+            },
+          } as unknown as maplibregl.AddLayerObject);
+        } catch {
+          // Older renderers without sky layers still get the extruded city.
+        }
+      }
       // Soft "walk zone" ring around the user (~400 m).
       map.addSource("walk-zone", { type: "geojson", data: ringAround(loc.lat, loc.lng, 400) });
       map.addLayer({
@@ -475,17 +556,27 @@ export default function LoobCompanionMap() {
       beamMarkerRef.current.setLngLat([loc.lng, loc.lat]);
     }
 
+    // The explorer: a little standing figure at the user's coordinates,
+    // feet on the street, so the 3D city reads at human scale.
+    const avatarKey = JSON.stringify(avatar);
     if (!userMarkerRef.current) {
       const el = document.createElement("div");
-      el.className = "loobmap-me";
+      el.className = "loobmap-avatar";
       el.innerHTML =
-        '<span class="loobmap-me__halo"></span><span class="loobmap-me__halo loobmap-me__halo--late"></span>' +
-        '<span class="loobmap-me__badge"><img src="/LoobLogo.png" alt="" draggable="false" /></span>';
-      userMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
+        '<span class="loobmap-avatar__shadow" aria-hidden="true"></span>' +
+        '<span class="loobmap-avatar__figure" aria-hidden="true"></span>' +
+        '<span class="loobmap-avatar__tag">You</span>';
+      userMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, 4] })
         .setLngLat([loc.lng, loc.lat])
         .addTo(m);
     } else {
       userMarkerRef.current.setLngLat([loc.lng, loc.lat]);
+    }
+    const markerEl = userMarkerRef.current.getElement();
+    if (markerEl.dataset.avatarKey !== avatarKey) {
+      markerEl.dataset.avatarKey = avatarKey;
+      const fig = markerEl.querySelector(".loobmap-avatar__figure");
+      if (fig) fig.innerHTML = avatarFigureMarkup(avatar);
     }
     applyHeading();
 
@@ -495,7 +586,7 @@ export default function LoobCompanionMap() {
       companionMarkerRef.current = new maplibregl.Marker({
         element: el,
         anchor: "bottom",
-        offset: [62, -2], // tucked right beside the user pin
+        offset: [52, -2], // standing right beside the explorer
       })
         .setLngLat([loc.lng, loc.lat])
         .addTo(m);
@@ -527,7 +618,7 @@ export default function LoobCompanionMap() {
         .setHTML(html)
         .addTo(m);
     };
-  }, [loc, mapReady, myCompanion, applyHeading]);
+  }, [loc, mapReady, myCompanion, applyHeading, avatar]);
 
   // Spawns: anchored at discoveryLocation when near it, otherwise roaming
   // around the anchor at least a short walk away.
@@ -711,7 +802,13 @@ export default function LoobCompanionMap() {
   }, [spawns, myCompanion.id]);
 
   const flyTo = (lat: number, lng: number) => {
-    mapRef.current?.flyTo({ center: [lng, lat], zoom: camera.zoom + 0.5, pitch: camera.pitch, speed: 1.1 });
+    mapRef.current?.flyTo({
+      center: [lng, lat],
+      zoom: camera.zoom + 0.5,
+      pitch: tilted ? camera.pitch : 0,
+      bearing: tilted ? camera.bearing : 0,
+      speed: 1.1,
+    });
   };
 
   const handleNearbyAction = async (s: Spawn) => {
@@ -740,13 +837,31 @@ export default function LoobCompanionMap() {
     locate();
   };
 
+  // Swap between the street-level 3D tilt and a flat top-down map.
+  const handleTiltToggle = () => {
+    const next = !tilted;
+    setTilted(next);
+    const m = mapRef.current;
+    if (m) {
+      m.easeTo({
+        pitch: next ? camera.pitch : 0,
+        bearing: next ? camera.bearing : 0,
+        zoom: next ? camera.zoom : camera.zoom + 0.7,
+        duration: 700,
+      });
+    }
+  };
+
   return (
     <div className="loobmap-root">
       <div ref={containerRef} className="loobmap-canvas" />
 
       {/* Top HUD: where you are + who walks with you */}
       <div className="loobmap-hud loobmap-hud--top">
-        <div className="loobmap-chip">
+        <div className="loobmap-chip loobmap-chip--you">
+          <span className="loobmap-chip__you" aria-hidden="true">
+            <AvatarFigure avatar={avatar} size={26} />
+          </span>
           <span className={`loobmap-chip__pulse ${loc.isReal ? "is-live" : ""}`} />
           <span className="loobmap-chip__text">
             <strong>{loc.isReal ? "You are here" : FALLBACK_HOME.label}</strong>
@@ -774,7 +889,16 @@ export default function LoobCompanionMap() {
         </div>
       </div>
 
-      {/* Locate button */}
+      {/* Locate button + 3D/2D tilt toggle */}
+      <button
+        type="button"
+        className={`loobmap-tilt ${tilted ? "is-3d" : ""}`}
+        onClick={handleTiltToggle}
+        aria-pressed={tilted}
+        title={tilted ? "Flat map" : "Street-level 3D"}
+      >
+        {tilted ? "3D" : "2D"}
+      </button>
       <button type="button" className="loobmap-locate" onClick={handleLocateClick} disabled={locating}>
         {locating ? "Locating…" : "Locate me"}
       </button>

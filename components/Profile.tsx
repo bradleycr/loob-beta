@@ -18,11 +18,14 @@ import { LoadingState } from './LoadingState';
 import { ViewType } from './HomePage';
 import { SendOmiUpdate } from './SendOmiUpdate';
 import CompanionManager from './CompanionManager';
+import AvatarCustomizer from './AvatarCustomizer';
+import AvatarFigure from './AvatarFigure';
 import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
+import { DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 // Line icons for Profile section headers — match the picker's muted-line vocabulary.
-type ProfileIconName = 'compass' | 'spark' | 'user' | 'mic' | 'refresh' | 'users' | 'star';
+type ProfileIconName = 'compass' | 'spark' | 'user' | 'mic' | 'refresh' | 'users' | 'star' | 'avatar';
 
 const ProfileIcon: FC<{ name: ProfileIconName }> = ({ name }) => {
   const paths: Record<ProfileIconName, React.ReactNode> = {
@@ -32,7 +35,8 @@ const ProfileIcon: FC<{ name: ProfileIconName }> = ({ name }) => {
     mic: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></>),
     refresh: (<><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></>),
     users: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.4 2.9-5.5 6.5-5.5s6.5 2.1 6.5 5.5" /><circle cx="17.5" cy="9.5" r="2.5" /><path d="M16 14.6c2.8.2 5.5 1.9 5.5 5.4" /></>),
-    star: (<><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z" /></>)
+    star: (<><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3z" /></>),
+    avatar: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="9.5" r="3" /><path d="M6.8 18.2c1-2 2.9-3 5.2-3s4.2 1 5.2 3" /></>)
   };
   return (
     <span className="profile-section-icon" aria-hidden="true">
@@ -215,6 +219,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
   // Add state for CompanionManager modal
   const [showCompanionManager, setShowCompanionManager] = useState(false);
+  // Avatar customizer (street-level explorer look)
+  const [showAvatarCustomizer, setShowAvatarCustomizer] = useState(false);
+  const userAvatar = useMemo(() => normalizeAvatar(user.avatar), [user.avatar]);
 
   // Add ref for virtualization
   const parentRef = React.useRef<HTMLDivElement>(null);
@@ -241,7 +248,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
   // Add state to track if any modal is open
   const isAnyModalOpen = showDailyDumpModal || showDailyQuestModal || isEditModalOpen || 
-                         showLoobricateModal || showOmiUpdateModal || showCompanionManager;
+                         showLoobricateModal || showOmiUpdateModal || showCompanionManager || showAvatarCustomizer;
   
   // Add effect to prevent body scrolling when modal is open
   useEffect(() => {
@@ -498,7 +505,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 activeCompanion: data.user.activeCompanion || user.activeCompanion,
                 activeLoobricate: data.user.activeLoobricate || null,
                 hasChosenCompanion: data.user.hasChosenCompanion ?? user.hasChosenCompanion,
-                discoveredCompanions: data.user.discoveredCompanions || user.discoveredCompanions || []
+                discoveredCompanions: data.user.discoveredCompanions || user.discoveredCompanions || [],
+                avatar: user.avatar ?? { ...DEFAULT_AVATAR }
               });
             }
           }
@@ -575,7 +583,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       activeCompanion: null,
       activeLoobricate: null,
       hasChosenCompanion: false,
-      discoveredCompanions: []
+      discoveredCompanions: [],
+      avatar: { ...DEFAULT_AVATAR }
     };
     setUser(emptyUser);
     window.location.reload();
@@ -832,6 +841,35 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
       {/* Mobile-first content container with improved overflow handling */}
       <div className="profile-content-container">
+        <section className="profile-section profile-avatar-section mb-3" data-testid="profile-avatar-section">
+          <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
+            <ProfileIcon name="avatar" /> Your avatar
+          </h2>
+          <div className="profile-avatar-card">
+            <div className="profile-avatar-stage">
+              <span className="profile-avatar-glow" aria-hidden="true" />
+              <AvatarFigure avatar={userAvatar} size={78} className="profile-avatar-figure" label="Your avatar" />
+              {walkingCompanion && (
+                <img src={walkingCompanion.icon} alt="" className="profile-avatar-companion" />
+              )}
+            </div>
+            <div className="profile-avatar-copy">
+              <p className="profile-avatar-desc">
+                Your explorer stands right where you are on the 3D street map
+                {walkingCompanion
+                  ? `, with ${walkingCompanion.name} walking beside them.`
+                  : " — and your companion walks beside them once you pick one."}
+              </p>
+              <button
+                type="button"
+                className="profile-avatar-edit"
+                onClick={() => setShowAvatarCustomizer(true)}
+              >
+                Customize avatar
+              </button>
+            </div>
+          </div>
+        </section>
         <section className="profile-section mb-3">
           <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
             <ProfileIcon name="compass" /> Your circle
@@ -1226,6 +1264,19 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               onSelect={handleCompanionSelect}
             />
           </div>
+        )}
+
+        {showAvatarCustomizer && (
+          <AvatarCustomizer
+            isOpen={showAvatarCustomizer}
+            avatar={userAvatar}
+            companion={walkingCompanion ? { name: walkingCompanion.name, icon: walkingCompanion.icon } : null}
+            onClose={() => setShowAvatarCustomizer(false)}
+            onSave={async (next) => {
+              await globalState.setAvatar(next);
+              setShowAvatarCustomizer(false);
+            }}
+          />
         )}
       </div>
     </div>

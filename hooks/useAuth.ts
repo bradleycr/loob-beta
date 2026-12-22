@@ -82,6 +82,7 @@ export type AuthUser = {
   activeCompanion: any | null;
   discoveredCompanions: any[];
   connectedLoobricates: any[];
+  avatar?: any;
 };
 
 /**
