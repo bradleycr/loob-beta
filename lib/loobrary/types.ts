@@ -175,6 +175,12 @@ export interface Negotiation {
   lenderAgentId: string;
   borrowerName: string;
   lenderName: string;
+  /** Companion that voiced each side, resolved from the agent or owner account. */
+  borrowerCompanionId?: string;
+  lenderCompanionId?: string;
+  /** How many Memory Bank notes grounded each side in the generated transcript. */
+  borrowerMemoryCount?: number;
+  lenderMemoryCount?: number;
   status: NegotiationStatus;
   terms: NegotiationTerms;
   messages: NegotiationMessage[];

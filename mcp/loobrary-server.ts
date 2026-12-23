@@ -550,6 +550,84 @@ server.tool(
 
 // --- MCP prompts ------------------------------------------------------------
 
+server.tool(
+  'loob_remember',
+  'Save context from an external agent into a Loob user\'s Memory Bank (the notes their companion knows about them). Pass userId (or email), plus memories[{content, createdAt?, tags?}] or one content string. Writes normal Memory Bank entries and dedupes.',
+  {
+    userId: z.string().optional().describe('Loob user UUID; defaults to LOOB_USER_ID'),
+    email: z.string().optional().describe('Resolve the Loob user by email when userId is unknown'),
+    content: z.string().optional(),
+    memories: z
+      .array(
+        z.object({
+          content: z.string(),
+          createdAt: z.string().optional(),
+          tags: z.array(z.string()).optional(),
+        })
+      )
+      .optional(),
+    source: z.string().optional().describe('Where this context came from, e.g. claude-code or a script name'),
+    apiUrl: z.string().optional().describe('Loob app base URL; defaults to LOOB_API_URL'),
+  },
+  wrap(async (a: any) => {
+    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob-beta.vercel.app').replace(/\/+$/, '');
+    const userId = a.userId || process.env.LOOB_USER_ID || '';
+    if (!userId && !a.email) {
+      throw new LoobError(400, 'missing_arg', 'userId, email or LOOB_USER_ID is required');
+    }
+    const memories = Array.isArray(a.memories) && a.memories.length
+      ? a.memories
+      : typeof a.content === 'string' && a.content.trim()
+        ? [{ content: a.content }]
+        : [];
+    if (!memories.length) throw new LoobError(400, 'missing_arg', 'content or memories is required');
+    const res = await fetch(`${api}/api/memories/ingest`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(process.env.LOOB_INGEST_KEY ? { 'x-loob-ingest-key': process.env.LOOB_INGEST_KEY } : {}),
+      },
+      body: JSON.stringify({
+        userId: userId || undefined,
+        email: a.email || undefined,
+        source: a.source || 'mcp',
+        memories,
+      }),
+    });
+    const payload: any = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new LoobError(res.status, 'ingest_failed', payload?.error || `Loob memory ingest failed (${res.status})`);
+    }
+    return payload;
+  })
+);
+
+server.tool(
+  'loob_recall_memory',
+  'Search a Loob user\'s Memory Bank for notes relevant to a topic, so an external agent can ask what the Loob companion already knows.',
+  {
+    userId: z.string().optional().describe('Loob user UUID; defaults to LOOB_USER_ID'),
+    query: z.string(),
+    limit: z.number().optional(),
+    apiUrl: z.string().optional(),
+  },
+  wrap(async (a: any) => {
+    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob-beta.vercel.app').replace(/\/+$/, '');
+    const userId = a.userId || process.env.LOOB_USER_ID || '';
+    if (!userId) throw new LoobError(400, 'missing_arg', 'userId or LOOB_USER_ID is required');
+    const res = await fetch(`${api}/api/memories/query`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId, query: a.query, limit: a.limit }),
+    });
+    const payload: any = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new LoobError(res.status, 'recall_failed', payload?.error || `Loob memory query failed (${res.status})`);
+    }
+    return payload;
+  })
+);
+
 server.prompt(
   'companion_check_in',
   'Ask a companion to check its human in about sharing, borrowing or a pending loan.',

@@ -1075,6 +1075,14 @@
   border-color: rgba(255, 154, 166, 0.28);
 }
 
+.loobrary-chat-grounding {
+  margin: 0;
+  padding: 0 0.15rem;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.35;
+}
+
 .loobrary-chat-terms {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

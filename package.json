@@ -50,7 +50,8 @@
     "setup:eth-denver": "ts-node scripts/setup-eth-denver.ts",
     "test:eth-denver": "ts-node scripts/test-eth-denver.ts",
     "test:eth-denver-2025": "ts-node scripts/test-eth-denver-2025.ts",
-    "loobrary:mcp": "ts-node --project mcp/tsconfig.json mcp/loobrary-server.ts"
+    "loobrary:mcp": "ts-node --project mcp/tsconfig.json mcp/loobrary-server.ts",
+    "loob:remember": "node scripts/loob-remember.mjs"
   },
   "dependencies": {
     "@astrajs/collections": "^0.0.2",

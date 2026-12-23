@@ -117,6 +117,10 @@ interface NegotiationLite {
   lenderAgentId: string;
   borrowerName: string;
   lenderName: string;
+  borrowerCompanionId?: string;
+  lenderCompanionId?: string;
+  borrowerMemoryCount?: number;
+  lenderMemoryCount?: number;
   status: NegotiationStatus;
   terms: NegotiationTermsLite;
   messages: NegotiationMessageLite[];
@@ -144,6 +148,11 @@ function formatAgentStamp(iso?: string): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${day} ${month}, ${hh}:${mm}`;
+}
+
+function noteCountLabel(count?: number): string {
+  const n = count || 0;
+  return `${n} note${n === 1 ? '' : 's'}`;
 }
 
 function fallbackAction(index: number, total: number): NegotiationMessageLite['action'] {
@@ -1661,7 +1670,13 @@ export const LoobraryView: React.FC = () => {
                     const senderName =
                       m.senderRole === 'borrower' ? chatOpen.borrowerName : chatOpen.lenderName;
                     const senderAgent = agents[m.senderAgentId];
-                    const persona = getCompanionById(senderAgent?.companionId);
+                    const persona =
+                      getCompanionById(senderAgent?.companionId) ||
+                      getCompanionById(
+                        m.senderRole === 'borrower'
+                          ? chatOpen.borrowerCompanionId
+                          : chatOpen.lenderCompanionId
+                      );
                     const speaker = persona
                       ? `${mine ? 'Your' : `${senderName}'s`} ${persona.name}`
                       : mine
@@ -1683,6 +1698,14 @@ export const LoobraryView: React.FC = () => {
                     );
                   })}
                 </div>
+
+                {chatOpen.borrowerMemoryCount || chatOpen.lenderMemoryCount ? (
+                  <p className="loobrary-chat-grounding">
+                    Grounded in companion memory — {chatOpen.borrowerName}:{' '}
+                    {noteCountLabel(chatOpen.borrowerMemoryCount)} · {chatOpen.lenderName}:{' '}
+                    {noteCountLabel(chatOpen.lenderMemoryCount)}
+                  </p>
+                ) : null}
 
                 <div className="loobrary-chat-terms">
                   <div>
