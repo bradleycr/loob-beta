@@ -820,22 +820,47 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       {/* User Profile Header - Simplified header for better mobile display */}
       <section className="profile-header">
         <div className="profile-header-content">
-          <div className="profile-avatar" aria-hidden="true">
-            {(user.pseudonym || 'Anonymous').slice(0, 1).toUpperCase()}
+          <div className="profile-identity">
+            <div className="profile-identity-avatar">
+              <span className="profile-avatar-glow" aria-hidden="true" />
+              <AvatarFigure
+                avatar={userAvatar}
+                size={86}
+                className="profile-avatar-figure"
+                label="Your avatar"
+              />
+              {walkingCompanion && (
+                <img
+                  src={walkingCompanion.icon}
+                  alt=""
+                  className="profile-identity-companion"
+                />
+              )}
+            </div>
+            <div className="profile-identity-copy">
+              {user.isAnonymous && <span className="profile-eyebrow">Guest explorer</span>}
+              <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
+              <p className="profile-subtitle">
+                {user.isAnonymous
+                  ? 'Your circle stays on this device until you sign in.'
+                  : `Loobricating since ${getUserJoinDate()}`}
+              </p>
+              <div className="profile-identity-actions">
+                <button
+                  type="button"
+                  className="profile-avatar-edit"
+                  onClick={() => setShowAvatarCustomizer(true)}
+                >
+                  <ProfileIcon name="avatar" /> Customize avatar
+                </button>
+                {user.isAnonymous && (
+                  <a href="/?signin=1" className="profile-guest-signin">
+                    Sign in to keep your circle
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
-          {user.isAnonymous && <span className="profile-eyebrow">Guest explorer</span>}
-          <h1 className="profile-pseudonym">{user.pseudonym || 'Anonymous'}</h1>
-          <p className="profile-subtitle">
-            {user.isAnonymous 
-              ? 'Your circle stays on this device until you sign in.' 
-              : `Loobricating since ${getUserJoinDate()}`
-            }
-          </p>
-          {user.isAnonymous && (
-            <a href="/?signin=1" className="profile-guest-signin">
-              Sign in to keep your circle
-            </a>
-          )}
           {errorMessage && (
             <div className="network-error-message text-xs text-center my-1 px-2 py-1 bg-red-900/30 rounded-md mx-auto max-w-xs">
               <span className="text-red-300">{errorMessage}</span>
@@ -846,35 +871,6 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
 
       {/* Mobile-first content container with improved overflow handling */}
       <div className="profile-content-container">
-        <section className="profile-section profile-avatar-section mb-3" data-testid="profile-avatar-section">
-          <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
-            <ProfileIcon name="avatar" /> Your avatar
-          </h2>
-          <div className="profile-avatar-card">
-            <div className="profile-avatar-stage">
-              <span className="profile-avatar-glow" aria-hidden="true" />
-              <AvatarFigure avatar={userAvatar} size={78} className="profile-avatar-figure" label="Your avatar" />
-              {walkingCompanion && (
-                <img src={walkingCompanion.icon} alt="" className="profile-avatar-companion" />
-              )}
-            </div>
-            <div className="profile-avatar-copy">
-              <p className="profile-avatar-desc">
-                Your explorer stands right where you are on the 3D street map
-                {walkingCompanion
-                  ? `, with ${walkingCompanion.name} walking beside them.`
-                  : " — and your companion walks beside them once you pick one."}
-              </p>
-              <button
-                type="button"
-                className="profile-avatar-edit"
-                onClick={() => setShowAvatarCustomizer(true)}
-              >
-                Customize avatar
-              </button>
-            </div>
-          </div>
-        </section>
         <section className="profile-section profile-circle-section mb-3">
           <h2 className="section-title flex items-center gap-2 text-lg md:text-xl mb-3">
             <ProfileIcon name="compass" /> Your circle
