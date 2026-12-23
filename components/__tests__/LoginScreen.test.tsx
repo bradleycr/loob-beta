@@ -94,7 +94,7 @@ describe('LoginScreen', () => {
 
     expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument();
     expect(screen.getByText(/Email me a sign-in link/i)).toBeInTheDocument();
-    expect(screen.getByText('Continue as guest')).toBeInTheDocument();
+    expect(screen.queryByText('Continue as guest')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
     expect(screen.queryByText('Log In')).not.toBeInTheDocument();
     expect(screen.queryByText(/Forgot password/i)).not.toBeInTheDocument();
@@ -115,22 +115,15 @@ describe('LoginScreen', () => {
     expect(emailInput).toHaveValue('testuser@example.com');
   });
 
-  it('continues as guest without any password', async () => {
+  it('offers no guest entry point by default', async () => {
     const mockOnComplete = jest.fn();
-    const user = userEvent.setup();
 
     await act(async () => {
       renderWithProviders(<LoginScreen onComplete={mockOnComplete} />);
     });
 
-    await user.click(screen.getByText('Continue as guest'));
-
-    await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith({
-        pseudonym: 'Anonymous Explorer',
-        isAnonymous: true,
-      });
-      expect(mockOnComplete).toHaveBeenCalled();
-    });
+    expect(screen.queryByRole('button', { name: /continue as guest/i })).not.toBeInTheDocument();
+    expect(mockLogin).not.toHaveBeenCalled();
+    expect(mockOnComplete).not.toHaveBeenCalled();
   });
 });

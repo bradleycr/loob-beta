@@ -5,6 +5,7 @@ import { ModalProvider } from "./ModalContext";
 import { useAuth } from "../hooks/useAuth";
 import { LoginScreen } from "./LoginScreen";
 import { AppSplash } from "./AppSplash";
+import { FEATURES } from "@/lib/featureFlags";
 import Script from 'next/script';
 
 // PWA Service Worker Registration
@@ -18,12 +19,9 @@ const registerServiceWorker = () => {
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
   const [showSplash, setShowSplash] = useState(true);
-  const [showLogin, setShowLogin] = useState(false);
   const [appReady, setAppReady] = useState(false);
-  // `/?signin=1` (or /?signin) forces the real sign-in screen even while the
-  // visitor is browsing anonymously. The app auto-starts an anonymous session,
-  // which used to make the LoginScreen unreachable and left "Sign In" buttons
-  // looping back into anonymous mode.
+  // `/?signin=1` (or /?signin) jumps straight to the sign-in screen, skipping
+  // the splash animation. Signed-in visitors are sent to the app instead.
   const [forceLogin, setForceLogin] = useState(false);
   const { isAuthenticated, isAnonymous, authReady } = useAuth();
   const initialAuthChecked = useRef(false);
@@ -61,32 +59,18 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('resize', setViewportHeight);
   }, []);
 
-  // Handle authentication and splash screen logic
-  useEffect(() => {
-    if (!authReady) return;
-    
-    // Anonymous browsing is the stable demo path; real login remains optional.
-    if (isAuthenticated || isAnonymous) {
-      setShowLogin(false);
-    } else {
-      // Need to show login after splash
-      setShowLogin(true);
-    }
-  }, [authReady, isAuthenticated, isAnonymous]);
-
   // Handle splash screen completion
   const handleSplashComplete = () => {
     setShowSplash(false);
     
     // If authenticated, show the app, otherwise LoginScreen is already set to show
-    if (authReady && (isAuthenticated || isAnonymous)) {
+    if (authReady && (isAuthenticated || (FEATURES.guestAccess && isAnonymous))) {
       setAppReady(true);
     }
   };
 
   // Handle successful login
   const handleLoginComplete = () => {
-    setShowLogin(false);
     setForceLogin(false);
     setShowSplash(false);
     setAppReady(true);
@@ -117,12 +101,13 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   // 2. After splash, show login if needed (or when explicitly requested). Once the real
   // sign-in screen is up it stays mounted until LoginScreen calls onComplete. New accounts
   // arrive by opening the emailed link, which reloads with a session and lands in the app.
-  if ((showLogin && !isAuthenticated && !isAnonymous) || (forceLogin && !appReady)) {
+  const allowGuest = FEATURES.guestAccess && isAnonymous;
+  if ((!isAuthenticated && !allowGuest) || (forceLogin && !appReady && !isAuthenticated)) {
     return <LoginScreen onComplete={handleLoginComplete} />;
   }
   
   // 3. Finally, show the main app
-  if (appReady || isAuthenticated || isAnonymous) {
+  if (appReady || isAuthenticated || allowGuest) {
     return (
       <ModalProvider>
         {children}
