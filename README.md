@@ -265,8 +265,8 @@ Built with 💜 for underground communities worldwide
 </p>
 
 ## 🛡️ License
-Loob will be potentially licensed under the **GNU Affero General Public License (AGPL-3.0)**. Any modifications or forks **must also be open-source** and released under the same license.  NOTE: License TBA!
-Read the full license [here](LICENSE). 
+Loob is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. Any modifications or forks must also be open-source and released under the same license.
+Read the full license [here](LICENSE).
 
 ## Omi Pod Integration
 
