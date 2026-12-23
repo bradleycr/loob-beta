@@ -7,27 +7,60 @@ import { v4 as uuidv4 } from "uuid";
 export async function POST(req: Request) {
   try {
     const { content, timestamp, userId, pseudonym } = await req.json();
+    const trimmedContent = typeof content === 'string' ? content.trim() : '';
+    if (!userId || !trimmedContent) {
+      return NextResponse.json(
+        { error: 'User ID and content are required' },
+        { status: 400 }
+      );
+    }
+
     const messagesCollection = await astraDb.collection("messages");
 
-    // Generate embedding for the dump content
-    console.log("Generating embedding for daily dump...");
-    const embeddingResponse = await openai.embeddings.create({
-      model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
-      input: content,
+    // Check for duplicate content first so a retried save stays idempotent.
+    const existingMessage = await messagesCollection.findOne({
+      userId,
+      content: trimmedContent,
+      type: "daily_dump"
     });
 
+    if (existingMessage) {
+      console.log("Duplicate daily dump detected. Skipping save.");
+      return NextResponse.json({
+        success: true,
+        duplicate: true,
+        messageId: existingMessage._id,
+      });
+    }
+
+    // Generate an embedding when the configured model is available. Search and
+    // the memory bank work from text, so a provider hiccup must not lose the write.
+    let embedding: number[] | null = null;
+    console.log("Generating embedding for daily dump...");
+    try {
+      const embeddingResponse = await openai.embeddings.create({
+        model: process.env.LOOB_EMBEDDING_MODEL || "BAAI/bge-m3",
+        input: trimmedContent,
+      });
+      embedding = embeddingResponse.data[0]?.embedding ?? null;
+    } catch (embeddingError) {
+      console.warn('Embedding unavailable; saving memory without a vector:', embeddingError);
+    }
+
+    const parsedDate = timestamp ? new Date(timestamp) : new Date();
+    const createdAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+
     // Prepare the message document
-    const messageData = {
+    const messageData: Record<string, any> = {
       _id: uuidv4(),
       userId,  // Store userId explicitly
       sessionId: userId, // Keep sessionId for backward compatibility
       role: "user",
-      content,
-      length: content.length,
-      createdAt: new Date(timestamp),
+      content: trimmedContent,
+      length: trimmedContent.length,
+      createdAt,
       type: "daily_dump", // Explicitly mark as daily dump
       pseudonym,
-      $vector: embeddingResponse.data[0].embedding,
       analysis: {
         mood: null,
         topics: [],
@@ -35,26 +68,12 @@ export async function POST(req: Request) {
         sentiment: null
       },
       metadata: {
-        source: "daily_dump",
+        source: "loob",
         version: "1.0",
-        hasEmbedding: true
+        hasEmbedding: Boolean(embedding)
       }
     };
-
-    // Check for duplicate content
-    const existingMessage = await messagesCollection.findOne({ 
-      userId,
-      content,
-      type: "daily_dump"
-    });
-
-    if (existingMessage) {
-      console.log("Duplicate daily dump detected. Skipping save.");
-      return NextResponse.json({ 
-        error: 'Duplicate content detected',
-        status: 409 
-      });
-    }
+    if (embedding) messageData.$vector = embedding;
 
     // Save to database
     await messagesCollection.insertOne(messageData);

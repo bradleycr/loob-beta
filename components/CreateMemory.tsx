@@ -11,6 +11,8 @@ interface CreateMemoryProps {
   onClose: () => void;
   onDumpComplete?: () => void;
   isOpen: boolean;
+  /** Label for the success-screen button (e.g. "Back to memories" when opened from the archive). */
+  successReturnLabel?: string;
 }
 
 const QUICK_STARTS = [
@@ -19,7 +21,7 @@ const QUICK_STARTS = [
   { key: 'ask', label: 'An ask', starter: 'I’m looking for ' },
 ];
 
-export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpComplete, isOpen }) => {
+export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpComplete, isOpen, successReturnLabel = 'Back to my profile' }) => {
   const {
     userId,
     pseudonym,
@@ -108,37 +110,23 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
     setError(null);
 
     try {
-      // First save the memory
+      const timestamp = new Date().toISOString();
+      // Saves a daily_dump memory (source: loob). The route stores it even if the
+      // optional embedding provider is unavailable, and search/graph read the text.
       const dumpResponse = await fetch("/api/daily-dumps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: dumpText,
+          content: dumpText.trim(),
           userId,
           pseudonym,
-          timestamp: new Date().toISOString()
+          timestamp
         }),
       });
 
-      if (!dumpResponse.ok) throw new Error(`Server responded with ${dumpResponse.status}`);
-
-      // Then send to companions for processing
-      const companionResponse = await fetch("/api/companions/process-thought", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: dumpText,
-          userId,
-          pseudonym,
-          timestamp: new Date().toISOString(),
-          source: 'loob',
-          type: 'memory'
-        }),
-      });
-
-      if (!companionResponse.ok) {
-        console.warn('Companion processing warning:', await companionResponse.text());
-        // Don't throw error here - we still want to count the dump as successful
+      if (!dumpResponse.ok) {
+        const payload = await dumpResponse.json().catch(() => null);
+        throw new Error(payload?.error || `Server responded with ${dumpResponse.status}`);
       }
 
       setSaveSuccess(true);
@@ -268,7 +256,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
               className="um-btn um-btn--primary"
               onClick={finishSuccess}
             >
-              Back to my profile
+              {successReturnLabel}
             </button>
           </div>
         ) : (

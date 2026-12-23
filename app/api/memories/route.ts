@@ -241,6 +241,34 @@ export async function GET(req: Request) {
     );
   }
 } 
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    const userId = searchParams.get('userId');
+
+    if (!id || !userId) {
+      return NextResponse.json({ error: 'Memory id and userId are required' }, { status: 400 });
+    }
+
+    const messages = await astraDb.collection('messages');
+    // Scope the delete to the owner so one user can never remove another's memory.
+    const result = await messages.deleteOne({ _id: id, userId });
+    if (!result?.deletedCount) {
+      return NextResponse.json({ error: 'Memory not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, id });
+  } catch (error: any) {
+    console.error('Error deleting memory:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete memory', message: error?.message },
+      { status: 500 },
+    );
+  }
+}
+
 /**
  * Save a single memory for a user. Used by the chat companion's "remember this"
  * flow and the immersive recorder (which previously posted here with no handler).

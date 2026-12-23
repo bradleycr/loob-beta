@@ -16,16 +16,16 @@ export function useKnowledgeGraph(userId: string = '') {
   const [error, setError] = useState<KnowledgeGraphError>(null);
 
   const getMemoryConnections = useCallback(
-    async (memoryId: string) => {
+    async (memoryId?: string) => {
       const uid = userId;
-      if (!uid || !memoryId) {
+      if (!uid) {
         return { nodes: [], links: [] };
       }
       try {
         setError(null);
-        const res = await fetch(
-          `/api/memories/connections?memoryId=${encodeURIComponent(memoryId)}&userId=${encodeURIComponent(uid)}`,
-        );
+        const params = new URLSearchParams({ userId: uid });
+        if (memoryId) params.set('memoryId', memoryId);
+        const res = await fetch(`/api/memories/connections?${params.toString()}`);
         if (!res.ok) {
           throw new Error(await parseErrorMessage(res, 'Failed to load memory connections'));
         }
