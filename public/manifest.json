@@ -1,7 +1,7 @@
 {
   "name": "Loob",
   "short_name": "Loob",
-  "description": "Loob - Connecting communities through advanced digital solutions",
+  "description": "Loob — reducing friction",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0F0F0F",

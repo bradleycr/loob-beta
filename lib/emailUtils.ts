@@ -209,7 +209,7 @@ export const magicLinkEmailTemplate = (
       </div>
 
       <div style="text-align: center; padding-top: 1.5rem;">
-        <p style="color: #f9a8d4; font-size: 14px;">Loob - resource-sharing companions for real communities</p>
+        <p style="color: #f9a8d4; font-size: 14px;">Loob — reducing friction</p>
       </div>
     </div>
   </body>

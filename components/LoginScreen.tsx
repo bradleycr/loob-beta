@@ -89,7 +89,7 @@ export const LoginScreen: React.FC<{
             <h1 className="splashTitle loginTitle">Loob</h1>
           </div>
           <p className="tagline loginTagline">
-            resource-sharing companions for real communities
+            reducing friction
           </p>
         </div>
 

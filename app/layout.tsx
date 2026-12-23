@@ -24,7 +24,7 @@ const comfortaa = Comfortaa({
 // Server component for metadata (keep this without 'use client')
 export const metadata: Metadata = {
   title: 'Loob',
-  description: 'A platform for connecting and transforming experiences',
+  description: 'Loob — reducing friction',
 };
 
 // PWA meta tags
@@ -34,7 +34,7 @@ const pwaMetaTags = (
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Loob" />
-    <meta name="description" content="Loob - Connecting communities through advanced digital solutions" />
+    <meta name="description" content="Loob — reducing friction" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="msapplication-TileColor" content="#FF4D4D" />
