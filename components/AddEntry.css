@@ -37,6 +37,118 @@
   border-radius: 12px;
 }
 
+/* Resource-type choices are real buttons with visible labels, so Venue/Talent/Gear
+   are no longer three unlabeled 48px icons. */
+.entry-type-icons .entry-type-option {
+  appearance: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  min-width: 82px;
+  color: #c9c9d4;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.entry-type-icons .entry-type-option:hover,
+.entry-type-icons .entry-type-option:focus-visible {
+  background: rgba(255, 148, 148, 0.08);
+  border-color: rgba(255, 148, 148, 0.28);
+  color: #ffe2e2;
+  outline: none;
+}
+
+.entry-type-icons .entry-type-option.active {
+  background: rgba(255, 148, 148, 0.13);
+  border-color: rgba(255, 148, 148, 0.55);
+  color: #ffd0d0;
+}
+
+.entry-type-icons .entry-type-option.active .icon {
+  background: rgba(255, 148, 148, 0.12);
+  border-radius: 12px;
+}
+
+.entry-type-card {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.entry-type-card:hover,
+.entry-type-card:focus-visible {
+  border-color: rgba(255, 148, 148, 0.35);
+  outline: none;
+}
+
+.entry-type-card.selected {
+  border-color: rgba(255, 148, 148, 0.65);
+  box-shadow: 0 0 0 1px rgba(255, 148, 148, 0.2);
+}
+
+.loobricate-empty-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  background: rgba(255, 148, 148, 0.08);
+  border: 1px solid rgba(255, 148, 148, 0.26);
+}
+
+.loobricate-empty-hint strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #ffd7d7;
+}
+
+.loobricate-empty-hint p {
+  margin: 0;
+  color: #c8c8d2;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 34rem;
+}
+
+.loobricate-empty-action {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 1.2rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #20131c;
+  background: linear-gradient(135deg, #ffb48f, #ff7e79);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.loobricate-empty-action:hover {
+  filter: brightness(1.06);
+}
+
+.loobricate-admin-note {
+  margin: 0.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255, 148, 148, 0.22);
+  background: rgba(255, 148, 148, 0.07);
+  color: #d8d8e2;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .icon:hover {
   transform: translateY(-5px);
   background: rgba(255, 148, 148, 0.1);
@@ -1008,7 +1120,13 @@
   }
 
   .entry-type-icons {
-    gap: 1rem;
+    gap: 0.65rem;
+  }
+
+  .entry-type-icons .entry-type-option {
+    min-width: 78px;
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
   }
 
   .entry-type-icons .icon {

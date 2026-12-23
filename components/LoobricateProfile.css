@@ -34,13 +34,21 @@
   box-shadow: none !important;
 }
 
+/* Profile.css also defines a padded, centered .profile-header used elsewhere.
+   Inside a Loobricate profile the cover must run edge to edge. */
+.loobricate-profile .profile-header {
+  padding: 0 !important;
+  border-bottom: 0 !important;
+  text-align: left;
+}
+
 .profile-header-section {
   position: relative;
   width: 100%;
   background-color: #16161e;
   border-radius: 0 0 1rem 1rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  margin-bottom: 5rem;
+  margin-bottom: 3.25rem;
 }
 
 .cover-photo-section {
@@ -70,7 +78,45 @@
   justify-content: center;
   background: linear-gradient(135deg, #2b2c3d 0%, #191a29 100%);
   font-size: 3rem;
-  color: #6c7293;
+  color: #8a91b5;
+  border-radius: 0 0 1rem 1rem;
+}
+
+.cover-photo-fallback {
+  position: relative;
+  overflow: hidden;
+}
+
+.cover-photo-section .cover-fallback-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.18);
+  transform: scale(1.15);
+  opacity: 0.9;
+}
+
+.cover-photo-section:hover .cover-fallback-img {
+  transform: scale(1.15);
+}
+
+.cover-fallback-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(500px 180px at 75% 20%, rgba(255, 148, 148, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(15, 15, 22, 0.2), rgba(15, 15, 22, 0.58));
+}
+
+.cover-fallback-mark {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(3rem, 8vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.28);
 }
 
 .profile-photo-wrapper {
@@ -1214,8 +1260,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--background-primary);
-  padding: 2rem;
+  background: var(--background-primary, #121212);
+  padding: 0;
   overflow: auto;
   z-index: 1001;
 }
@@ -1253,14 +1299,18 @@
 .profile-header-section {
   position: relative;
   width: 100%;
-  overflow: hidden;
+  /* The avatar deliberately overlaps the cover by half its height. Clipping here
+     cut it in half; .cover-photo-section clips the cover image itself instead. */
+  overflow: visible;
 }
 
 .cover-photo-section {
   width: 100%;
   height: 12rem;
   position: relative;
-  overflow: hidden;
+  /* The avatar escapes the cover's bottom edge; the image itself is 100%×100%
+     with object-fit: cover, so it needs no clipping wrapper. */
+  overflow: visible;
 }
 
 .cover-photo-section img {
@@ -1274,6 +1324,7 @@
   bottom: 0;
   left: 1rem;
   transform: translateY(50%);
+  z-index: 3;
 }
 
 .profile-photo {
@@ -1354,6 +1405,107 @@
   height: 100%;
   overflow-y: auto;
   padding-bottom: 80px; /* Space for footer */
+}
+
+/* Inside the modal the profile should size to its content and start at the top,
+   instead of forcing a full viewport min-height that centers above the screen. */
+.loobricate-profile-modal-backdrop .loobricate-profile-content {
+  min-height: 0;
+  max-width: 100%;
+}
+
+/* The backdrop is a flex container; without min-width:0 the modal refused to
+   shrink below its content width and hung off both edges of a 390px phone. */
+.loobricate-profile-modal-backdrop > .loobricate-profile {
+  width: 100%;
+  max-width: 64rem;
+  min-width: 0;
+}
+
+.loobricate-profile-modal-backdrop .loobricate-profile-container {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.loobricate-profile-modal-backdrop .loobricate-profile-container {
+  border-radius: 0.75rem;
+}
+
+.loobricate-profile-modal-backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.loobricate-manage-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
+  margin: 0 0 0.75rem 1rem;
+  padding: 0.55rem 1.05rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.loobricate-manage-button:hover {
+  background: rgba(255, 148, 148, 0.16);
+  border-color: rgba(255, 148, 148, 0.45);
+}
+
+/* The modal's close control belongs to the dialog header, not the page body.
+   A global .close-button rule elsewhere was placing it halfway down the modal. */
+.loobricate-profile-modal-backdrop .loobricate-profile-content > .close-button {
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  margin: 0;
+  transform: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  cursor: pointer;
+}
+
+.loobricate-profile-modal-backdrop .loobricate-profile-content > .close-button:hover {
+  background: rgba(255, 148, 148, 0.2);
+}
+
+.info-grid .info-item {
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.info-grid .info-label {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.info-grid .info-value {
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Tighten the gap under the overlapping avatar so the name sits in the modal's
+   first screen instead of being pushed below the fold. */
+.loobricate-profile .main-content {
+  padding-top: 2.6rem;
 }
 
 /* Categorized listings styles */

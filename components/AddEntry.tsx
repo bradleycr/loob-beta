@@ -24,8 +24,6 @@ interface FormData {
   description: string;
   location?: string; // Make optional
   name: string;
-  adminUsername: string;
-  adminPassword: string;
   tags: TagKeyword[];
   loobricateId: string;
   latitude?: number | null; // Make optional
@@ -203,8 +201,11 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     }
   };
 
-  // Default form type is set to "Location"
-  const [selectedType, setSelectedType] = useState<string>('Location');
+  // Start with no type picked: the entry cards below choose it. Defaulting to
+  // "Location" while offeringType was empty left the add page with a heading and
+  // a submit button over a blank form.
+  const [selectedType, setSelectedType] = useState<string>('');
+  const [lastSuccessType, setLastSuccessType] = useState<string>('');
 
   // Initialize the form data state with default values
   const [formData, setFormData] = useState<FormData>({
@@ -217,8 +218,6 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     description: '',
     location: '',
     name: '',
-    adminUsername: '',
-    adminPassword: '',
     tags: [],
     loobricateId: initialLoobricateId || '',
     latitude: null,
@@ -505,6 +504,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
   // Update the handleTypeSelection function
   const handleTypeSelection = (type: string) => {
     setSelectedType(type);
+    setError('');
+    setFieldErrors({});
+    setSuccessMessage('');
     // Update offeringType to use 'venue' instead of 'location'
     setFormData((prev) => ({ 
       ...prev, 
@@ -529,6 +531,22 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
 
   // Update the renderFormFields function
   const renderFormFields = () => {
+    if (selectedType !== 'Loobricate' && loobricateChoices.length === 0) {
+      return (
+        <div className="loobricate-empty-hint" role="status">
+          <div>
+            <strong>No Loobricate to add this to yet</strong>
+            <p>
+              Every item, space, skill and service lives inside a Loobricate community. Create
+              yours and you&apos;ll manage it automatically as its admin.
+            </p>
+          </div>
+          <button type="button" className="loobricate-empty-action" onClick={() => handleTypeSelection('Loobricate')}>
+            Create a Loobricate
+          </button>
+        </div>
+      );
+    }
     switch (formData.offeringType.toLowerCase()) {
       case 'venue':
       case 'gear':
@@ -762,39 +780,10 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             
             <AddressInput errorMessage={fieldErrors.location} location={formData.location} latitude={formData.latitude} longitude={formData.longitude} onSelect={handleAddressSelect} />
             
-            <div className="field-label">
-              <label htmlFor="adminUsername" className="block text-sm font-medium text-gray-200">
-                Admin Username
-              </label>
-              <span className="field-required">Required</span>
-            </div>
-            <input
-              type="text"
-              name="adminUsername"
-              id="adminUsername"
-              placeholder="Admin Username"
-              value={formData.adminUsername || ''}
-              onChange={handleInputChange}
-              className={`form-input ${fieldErrors.adminUsername ? 'error' : ''}`}
-            />
-            {renderFieldError('adminUsername')}
-            
-            <div className="field-label">
-              <label htmlFor="adminPassword" className="block text-sm font-medium text-gray-200">
-                Admin Password
-              </label>
-              <span className="field-required">Required (min 8 characters)</span>
-            </div>
-            <input
-              type="password"
-              name="adminPassword"
-              id="adminPassword"
-              placeholder="Admin Password"
-              value={formData.adminPassword || ''}
-              onChange={handleInputChange}
-              className={`form-input ${fieldErrors.adminPassword ? 'error' : ''}`}
-            />
-            {renderFieldError('adminPassword')}
+            <p className="loobricate-admin-note">
+              You&apos;ll be the admin of this Loobricate. No extra password to remember — manage it
+              whenever you&apos;re signed in to Loob.
+            </p>
           </>
         );
       default:
@@ -816,16 +805,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
         errors.push('Loobricate name is required');
         newFieldErrors.name = 'Loobricate name is required';
       }
-      if (!formData.adminUsername?.trim()) {
-        errors.push('Admin username is required');
-        newFieldErrors.adminUsername = 'Admin username is required';
-      }
-      if (!formData.adminPassword?.trim()) {
-        errors.push('Admin password is required');
-        newFieldErrors.adminPassword = 'Admin password is required';
-      } else if (formData.adminPassword?.length < 8) {
-        errors.push('Password must be at least 8 characters long');
-        newFieldErrors.adminPassword = 'Password must be at least 8 characters long';
+      if (!formData.location || (!formData.latitude && !formData.longitude)) {
+        errors.push('Please select a valid address from the suggestions');
+        newFieldErrors.location = 'Please select a valid address from the suggestions';
       }
     } else {
       if (!formData.loobricateId) {
@@ -968,8 +950,6 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           location: formData.location,
           latitude: formData.latitude,
           longitude: formData.longitude,
-          adminUsername: formData.adminUsername,
-          adminPassword: formData.adminPassword,
           profilePhoto: formData.profilePhotoUrl,
           profilePhotoPath: formData.profilePhotoPath,
           createdBy: userId,
@@ -1034,6 +1014,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           ] as any);
         }
         setSuccessMessage('Loobricate created successfully!');
+        setLastSuccessType('Loobricate');
       } 
       // Handle resource entry creation
       else {
@@ -1066,10 +1047,12 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
         }
 
         setSuccessMessage('Entry added successfully!');
+        setLastSuccessType(selectedType);
       }
 
-      // Reset form after successful submission
+      // Reset form after successful submission and return to the type picker.
       resetForm();
+      setSelectedType('');
     } catch (error) {
       console.error('Error submitting form:', error);
       setError(error instanceof Error ? error.message : 'Failed to submit form');
@@ -1090,8 +1073,6 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       description: '',
       location: '',
       name: '',
-      adminUsername: '',
-      adminPassword: '',
       tags: [],
       loobricateId: '',
       latitude: null,
@@ -1172,13 +1153,22 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       {isDisabled && renderAuthOverlay()}
       <div className={`transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
         <div className="entry-type-sections">
-          <div className="loobricate-section">
+          <div
+            className={`loobricate-section entry-type-card ${selectedType === 'Loobricate' ? 'selected' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-pressed={selectedType === 'Loobricate'}
+            onClick={() => handleTypeSelection('Loobricate')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleTypeSelection('Loobricate');
+              }
+            }}
+          >
             <h2 className="section-title">Create a Loobricate</h2>
             <div className="entry-type-icons">
-              <FaUsers
-                className={`icon loobricate-icon ${selectedType === 'Loobricate' ? 'active' : ''}`}
-                onClick={() => handleTypeSelection('Loobricate')}
-              />
+              <FaUsers className="icon loobricate-icon" aria-hidden />
             </div>
             <p className="loobricate-description">
               Create a dedicated space for your community to share and collaborate
@@ -1190,19 +1180,34 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             <p className="section-description">
               Add resources to an existing Loobricate community
             </p>
-            <div className="entry-type-icons">
-              <FaMapMarkerAlt
-                className={`icon ${selectedType === 'Location' ? 'active' : ''}`}
+            <div className="entry-type-icons" role="group" aria-label="Resource type">
+              <button
+                type="button"
+                className={`entry-type-option ${selectedType === 'Location' ? 'active' : ''}`}
+                aria-pressed={selectedType === 'Location'}
                 onClick={() => handleTypeSelection('Location')}
-              />
-              <FaUser
-                className={`icon ${selectedType === 'Talent' ? 'active' : ''}`}
+              >
+                <FaMapMarkerAlt className="icon" aria-hidden />
+                <span>Venue</span>
+              </button>
+              <button
+                type="button"
+                className={`entry-type-option ${selectedType === 'Talent' ? 'active' : ''}`}
+                aria-pressed={selectedType === 'Talent'}
                 onClick={() => handleTypeSelection('Talent')}
-              />
-              <FaTools
-                className={`icon ${selectedType === 'Gear' ? 'active' : ''}`}
+              >
+                <FaUser className="icon" aria-hidden />
+                <span>Talent</span>
+              </button>
+              <button
+                type="button"
+                className={`entry-type-option ${selectedType === 'Gear' ? 'active' : ''}`}
+                aria-pressed={selectedType === 'Gear'}
                 onClick={() => handleTypeSelection('Gear')}
-              />
+              >
+                <FaTools className="icon" aria-hidden />
+                <span>Gear</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1211,16 +1216,18 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           <>
             <h2 className="subtitle">
               {selectedType === 'Loobricate' 
-                ? 'Spawn Loobricate' 
+                ? 'Create Loobricate'
                 : selectedType === 'Location' 
                   ? 'Add Venue'
                   : `Add ${selectedType}`}
             </h2>
             <div className="form-container">
               {renderFormFields()}
-              <button className="btn-fleshy w-full" onClick={handleSubmit} disabled={isSubmitting}>
-                {isSubmitting ? 'Submitting...' : 'Submit'}
-              </button>
+              {!(selectedType !== 'Loobricate' && loobricateChoices.length === 0) && (
+                <button className="btn-fleshy w-full" onClick={handleSubmit} disabled={isSubmitting}>
+                  {isSubmitting ? 'Submitting...' : 'Submit'}
+                </button>
+              )}
             </div>
           </>
         )}
@@ -1229,8 +1236,8 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           <div className="message success-container">
             <p className="success-message">{successMessage}</p>
             <p className="success-help">
-              {selectedType === 'Loobricate'
-                ? 'Your Loobricate is ready! You can now start adding entries to your community.'
+              {lastSuccessType === 'Loobricate'
+                ? 'Your Loobricate is ready! You use the Add tab to add entries to it, and Manage on its profile to edit it.'
                 : 'Your entry has been added successfully! Add more or explore the Loobrary.'}
             </p>
           </div>

@@ -135,6 +135,45 @@ describe('AddEntry Component', () => {
     expect(container.querySelector('.loobrary-section')).toBeInTheDocument();
   });
 
+  test('opens on the type picker instead of a blank venue form', () => {
+    const { container } = renderComponent();
+
+    expect(container.querySelector('.subtitle')).toBeNull();
+    expect(container.querySelector('.form-container')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+
+    expect(screen.getByRole('button', { name: 'Venue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Talent' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gear' })).toBeInTheDocument();
+  });
+
+  test('shows a create-a-loobricate hint when the user has no communities', () => {
+    const mocked = useGlobalState as jest.Mock;
+    const original = mocked.getMockImplementation();
+    mocked.mockImplementation(() => ({
+      userId: 'test-user-id',
+      pseudonym: 'TestUser',
+      email: 'test@example.com',
+      phone: '123456789',
+      isAnonymous: false,
+      connectedLoobricates: [],
+      setUserStateData: jest.fn(),
+      isInitialized: true,
+      isLoading: false,
+    }));
+
+    try {
+      renderComponent();
+      fireEvent.click(screen.getByRole('button', { name: 'Venue' }));
+
+      expect(screen.getByText('No Loobricate to add this to yet')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Create a Loobricate' })).toBeInTheDocument();
+    } finally {
+      if (original) mocked.mockImplementation(original);
+    }
+  });
+
   test('allows selecting venue entry type', async () => {
     const { container } = renderComponent();
     

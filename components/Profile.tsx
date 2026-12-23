@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, FC, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import './Profile.css';
 import { LoobricateProfile } from './LoobricateProfile';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
@@ -591,8 +592,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     window.location.reload();
   };
 
-  // Open the community profile. Viewing needs no admin login — the profile
-  // component handles admin authentication itself when the user opens admin tools.
+  // Open the community profile. Admin rights follow the signed-in Loob account
+  // (admins[] / connected role), so there is no separate admin login step.
   const handleLoobricateClick = (loobricate: Loobricate) => {
     setSelectedLoobricate(loobricate);
     setShowLoobricateModal(true);
@@ -1232,9 +1233,12 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           </div>
         )}
 
-        {showLoobricateModal && selectedLoobricate && (
+        {showLoobricateModal && selectedLoobricate && typeof document !== 'undefined' && createPortal(
           <div 
-            className="pointer-events-auto fixed inset-0 bg-black/70 flex items-center justify-center p-4 overflow-y-auto"
+            className="loobricate-profile-modal-backdrop fixed inset-0 z-[10000] bg-black/70 flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${selectedLoobricate.name} profile`}
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 handleModalClose();
@@ -1244,10 +1248,15 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             <LoobricateProfile
               loobricate={selectedLoobricate}
               onClose={handleModalClose}
-              isAdmin={selectedLoobricate.admins?.includes(user.userId || '')}
+              isAdmin={
+                selectedLoobricate.role === 'admin' ||
+                Boolean(user.userId && selectedLoobricate.admins?.includes(user.userId)) ||
+                Boolean(user.pseudonym && selectedLoobricate.admins?.includes(user.pseudonym))
+              }
               onUpdate={handleLoobricateUpdate}
             />
-          </div>
+          </div>,
+          document.body
         )}
 
         {FEATURES.omiIntegration && showOmiUpdateModal && (

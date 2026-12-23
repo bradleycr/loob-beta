@@ -27,7 +27,9 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   onUpdate,
   onViewProfile
 }) => {
-  const { userId, isAnonymous } = useGlobalState();
+  const { userId, pseudonym, isAnonymous } = useGlobalState();
+  const labelForUser = (value: string) =>
+    value === userId && pseudonym ? pseudonym : value;
   const [loobricate, setLoobricate] = useState<LoobricateData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
@@ -37,8 +39,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     description: '',
     addressLine1: '',
     city: '',
-    adminUsername: '',
-    adminPassword: '',
     tags: [] as string[],
     type: 'community'
   });
@@ -129,7 +129,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
       }));
       
       setNewUser('');
-      setHasChanges(true);
     } catch (error) {
       console.error('Error adding user:', error);
       setUserError('Failed to add user to loobricate');
@@ -156,8 +155,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         description: loobricate.description || '',
         addressLine1: loobricate.addressLine1 || '',
         city: loobricate.city || '',
-        adminUsername: loobricate.adminUsername || '',
-        adminPassword: '',
         tags: loobricate.tags || [],
         type: loobricate.type || 'community'
       });
@@ -198,6 +195,11 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   if (isLoading) return <div className="loading">Loading...</div>;
   if (error) return <div className="error">{error}</div>;
   if (!loobricate) return <div className="error">No loobricate data found</div>;
+
+  const adminLabels = new Set(users.admins.map(labelForUser));
+  const otherMembers = users.members.filter(
+    (member) => !adminLabels.has(labelForUser(member))
+  );
 
   // Handle input changes
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -364,8 +366,12 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     setIsSaving(true);
     try {
       const updatedData = {
-        ...loobricate,
-        ...formData,
+        name: formData.name,
+        description: formData.description,
+        addressLine1: formData.addressLine1,
+        city: formData.city,
+        tags: formData.tags,
+        type: formData.type,
         profilePhoto,
         coverPhoto
       };
@@ -412,9 +418,6 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         </div>
       ) : (
         <div className="admin-panel-content">
-          <button className="close-button" onClick={onClose}>
-            <FaTimes />
-          </button>
           <div className="admin-panel">
             <div className="panel-header">
               <h2>Admin Panel - {formData.name}</h2>
@@ -552,66 +555,61 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
                     className="form-input"
                   />
                 </div>
-
-                <div className="form-group">
-                  <label>Admin Username</label>
-                  <input
-                    type="text"
-                    name="adminUsername"
-                    value={formData.adminUsername}
-                    onChange={handleInputChange}
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Admin Password (leave blank to keep current)</label>
-                  <input
-                    type="password"
-                    name="adminPassword"
-                    value={formData.adminPassword}
-                    onChange={handleInputChange}
-                    className="form-input"
-                    placeholder="••••••••"
-                  />
-                </div>
               </section>
 
               <section className="users-section">
                 <h3>User Management</h3>
+                <p className="users-hint">
+                  People manage this Loobricate through their own Loob account. No separate admin
+                  password is needed.
+                </p>
                 
                 <div className="user-lists">
                   <div className="admins-list">
                     <h4>Administrators</h4>
                     <ul>
-                      {users.admins.map(admin => (
-                        <li key={admin}>
-                          {admin}
-                          <button 
-                            onClick={() => handleRemoveUser(admin, 'admin')}
-                            className="remove-user"
-                          >
-                            <FaUserMinus />
-                          </button>
-                        </li>
-                      ))}
+                      {users.admins.map(admin => {
+                        const label = labelForUser(admin);
+                        const isSelf = admin === userId || admin === pseudonym;
+                        return (
+                          <li key={admin}>
+                            {label}
+                            {!isSelf && (
+                              <button
+                                onClick={() => handleRemoveUser(admin, 'admin')}
+                                className="remove-user"
+                                aria-label={`Remove ${label} as admin`}
+                              >
+                                <FaUserMinus />
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
 
                   <div className="members-list">
                     <h4>Members</h4>
                     <ul>
-                      {users.members.map(member => (
-                        <li key={member}>
-                          {member}
-                          <button 
-                            onClick={() => handleRemoveUser(member, 'member')}
-                            className="remove-user"
-                          >
-                            <FaUserMinus />
-                          </button>
-                        </li>
-                      ))}
+                      {otherMembers.length === 0 && (
+                        <li className="user-empty">No other members yet</li>
+                      )}
+                      {otherMembers.map(member => {
+                        const label = labelForUser(member);
+                        return (
+                          <li key={member}>
+                            {label}
+                            <button
+                              onClick={() => handleRemoveUser(member, 'member')}
+                              className="remove-user"
+                              aria-label={`Remove ${label}`}
+                            >
+                              <FaUserMinus />
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 </div>
