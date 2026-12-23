@@ -1,29 +1,4 @@
 {
-  "components/AudioRecorder.test.tsx": [
-    "TS2322 Type 'typeof MockAudioContext' is not assignable to type '{ new (contextOptions?: AudioContextOptions | undefined): AudioContext; prototype: AudioContext; }'.",
-    "TS2322 Type '{ children: ReactNode; value: { isRecording: boolean; setIsRecording: Dispatch<SetStateAction<boolean>>; activeCompanion: null; }; }' is not assignable to type 'IntrinsicAttributes & { children: ReactNode; initialState?: Partial<GlobalState> | undefined; }'.",
-    "TS2741 Property 'isTypeSupported' is missing in type 'typeof MediaRecorder' but required in type '{ new (stream: MediaStream, options?: MediaRecorderOptions | undefined): MediaRecorder; prototype: MediaRecorder; isTypeSupported(type: string): boolean; }'.",
-    "TS2741 Property 'isTypeSupported' is missing in type 'typeof MockMediaRecorder' but required in type '{ new (stream: MediaStream, options?: MediaRecorderOptions | undefined): MediaRecorder; prototype: MediaRecorder; isTypeSupported(type: string): boolean; }'.",
-    "TS2790 The operand of a 'delete' operator must be optional."
-  ],
-  "components/ImmersiveAudioRecorder.test.tsx": [
-    "TS2322 Type 'Mock<{ createAnalyser: Mock<{ fftSize: number; frequencyBinCount: number; connect: Mock<any, any, any>; disconnect: Mock<any, any, any>; getByteFrequencyData: Mock<any, any, any>; }, [], any>; createMediaStreamSource: Mock<...>; close: Mock<...>; }, [], any>' is not assignable to type '{ new (contextOptions?: AudioContextOptions | undefined): AudioContext; prototype: AudioContext; }'.",
-    "TS2322 Type 'Mock<{ getImageData: Mock<any, any, any>; putImageData: Mock<any, any, any>; drawImage: Mock<any, any, any>; fillRect: Mock<any, any, any>; clearRect: Mock<any, any, any>; fill: Mock<...>; beginPath: Mock<...>; closePath: Mock<...>; arc: Mock<...>; }, [], any>' is not assignable to type '{ (contextId: \"2d\", options?: CanvasRenderingContext2DSettings | undefined): CanvasRenderingContext2D | null; (contextId: \"bitmaprenderer\", options?: ImageBitmapRenderingContextSettings | undefined): ImageBitmapRenderingContext | null; (contextId: \"webgl\", options?: WebGLContextAttributes | undefined): WebGLRenderin...'.",
-    "TS2322 Type 'Mock<{ getTracks: Mock<{ stop: Mock<any, any, any>; enabled: true; }[], [], any>; }, [], any>' is not assignable to type '{ new (): MediaStream; new (stream: MediaStream): MediaStream; new (tracks: MediaStreamTrack[]): MediaStream; prototype: MediaStream; }'.",
-    "TS2741 Property 'isTypeSupported' is missing in type 'Mock<{ start: Mock<any, any, any>; stop: Mock<any, any, any>; ondataavailable: Mock<any, any, any>; state: string; mimeType: string; }, [], any>' but required in type '{ new (stream: MediaStream, options?: MediaRecorderOptions | undefined): MediaRecorder; prototype: MediaRecorder; isTypeSupported(type: string): boolean; }'."
-  ],
-  "components/Profile.test.tsx": [
-    "TS2307 Cannot find module '../contexts/AuthContext' or its corresponding type declarations.",
-    "TS2307 Cannot find module '@/hooks/useGetEntriesByUserIdQuery' or its corresponding type declarations.",
-    "TS2307 Cannot find module '@/hooks/useGetMemoriesByUserIdQuery' or its corresponding type declarations.",
-    "TS2307 Cannot find module '@/hooks/useGetUserByIdQuery' or its corresponding type declarations."
-  ],
-  "components/PromptSuggestions/PromptSuggestionButton.test.tsx": [
-    "TS2739 Type '{}' is missing the following properties from type '{ text: any; onClick: any; }': text, onClick"
-  ],
-  "components/PromptSuggestions/PromptSuggestionsRow.test.tsx": [
-    "TS2741 Property 'onPromptClick' is missing in type '{}' but required in type 'PromptSuggestionsRowProps'."
-  ],
   "components/__tests__/AddEntry.test.tsx": [
     "TS2345 Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'."
   ],
@@ -92,8 +67,6 @@
     "TS2322 Type '{ dataType: \"loobricate\"; isLoobricate: true; role: \"member\"; id: string; name: string; description: string; addressLine1: string; city: string; adminUsername: string; tags: string[]; type: \"venue\"; ... 8 more ...; coverPhotoPath: null; }' is not assignable to type 'string | Loobricate'.",
     "TS2322 Type '{ dataType: \"loobricate\"; isLoobricate: true; role: \"member\"; id: string; name: string; description: string; addressLine1: string; city: string; adminUsername: string; tags: string[]; type: \"venue\"; ... 8 more ...; coverPhotoPath: null; }' is not assignable to type 'string | Loobricate'.",
     "TS2322 Type '{ dataType: \"loobricate\"; isLoobricate: true; role: \"member\"; id: string; name: string; description: string; addressLine1: string; city: string; adminUsername: string; tags: string[]; type: \"venue\"; ... 8 more ...; coverPhotoPath: null; }' is not assignable to type 'string | Loobricate'.",
-    "TS2322 Type '{ dataType: \"loobricate\"; isLoobricate: true; role: \"member\"; id: string; name: string; description: string; addressLine1: string; city: string; adminUsername: string; tags: string[]; type: \"venue\"; ... 8 more ...; coverPhotoPath: null; }' is not assignable to type 'string | Loobricate'.",
-    "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate",
     "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate",
     "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate",
     "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate",
@@ -133,12 +106,6 @@
     "TS2300 Duplicate identifier 'renderWithProviders'.",
     "TS2300 Duplicate identifier 'renderWithProviders'.",
     "TS2739 Type '{}' is missing the following properties from type 'ResourceUploadTooltipProps': isVisible, onClose, audioButtonRef"
-  ],
-  "components/__tests__/SignUp.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
   ],
   "components/__tests__/StickDashboard.test.tsx": [
     "TS2300 Duplicate identifier 'renderWithProviders'.",
