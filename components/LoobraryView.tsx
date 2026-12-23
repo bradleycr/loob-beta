@@ -16,6 +16,7 @@ import {
   FaUsers,
 } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
+import { getCompanionById } from '../lib/companions';
 import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
 import './LoobraryView.css';
@@ -52,6 +53,7 @@ interface AgentLite {
   ownerId: string;
   name: string;
   description?: string;
+  companionId?: string;
   communityId?: string;
 }
 
@@ -101,6 +103,7 @@ interface NegotiationMessageLite {
   at: string;
   senderRole: NegotiationParty;
   senderAgentId: string;
+  action?: 'propose' | 'counter' | 'accept' | 'decline' | 'confirm';
   text: string;
 }
 
@@ -132,6 +135,23 @@ const CHAT_STATUS_LABEL: Record<NegotiationStatus, string> = {
   declined: 'Declined',
   cancelled: 'Cancelled',
 };
+
+function formatAgentStamp(iso?: string): string {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const day = date.getDate();
+  const month = date.toLocaleString('en-GB', { month: 'short' });
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${day} ${month}, ${hh}:${mm}`;
+}
+
+function fallbackAction(index: number, total: number): NegotiationMessageLite['action'] {
+  if (index === 0) return 'propose';
+  if (index === total - 1) return 'confirm';
+  if (index === total - 2) return 'accept';
+  return 'counter';
+}
 
 interface TrustLite {
   xp: number;
@@ -1636,17 +1656,27 @@ export const LoobraryView: React.FC = () => {
                 </div>
 
                 <div className="loobrary-chat-log" role="log" aria-label="Conversation between Loob agents">
-                  {chatOpen.messages.map((m) => {
+                  {chatOpen.messages.map((m, index) => {
                     const mine = m.senderAgentId === myAgent?.id;
                     const senderName =
                       m.senderRole === 'borrower' ? chatOpen.borrowerName : chatOpen.lenderName;
+                    const senderAgent = agents[m.senderAgentId];
+                    const persona = getCompanionById(senderAgent?.companionId);
+                    const speaker = persona
+                      ? `${mine ? 'Your' : `${senderName}'s`} ${persona.name}`
+                      : mine
+                        ? 'Your Loob agent'
+                        : `${senderName}'s Loob agent`;
+                    const action = m.action || fallbackAction(index, chatOpen.messages.length);
+                    const stamp = formatAgentStamp(m.at);
                     return (
                       <div
                         key={m.id}
                         className={`loobrary-chat-row ${mine ? 'mine' : 'theirs'}`}
                       >
                         <span className="loobrary-chat-sender">
-                          {mine ? 'Your Loob agent' : `${senderName}'s Loob agent`}
+                          {speaker} · {action}
+                          {stamp ? ` · ${stamp}` : ''}
                         </span>
                         <div className="loobrary-chat-bubble">{m.text}</div>
                       </div>

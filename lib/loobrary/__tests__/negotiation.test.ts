@@ -95,6 +95,12 @@ describe('agent-to-agent negotiation flow', () => {
       'borrower',
       'lender',
     ]);
+    expect(neg.messages.map((m: any) => m.action)).toEqual([
+      'propose',
+      'counter',
+      'accept',
+      'confirm',
+    ]);
     expect(neg.messages[0].senderAgentId).toBe(borrower.id);
     expect(neg.messages[1].senderAgentId).toBe(lender.id);
     for (const m of neg.messages) {
@@ -270,6 +276,44 @@ describe('agent-to-agent negotiation flow', () => {
     const missingNeg = await req('GET', '/api/loobrary/negotiations/neg_nope');
     expect(missingNeg.status).toBe(404);
     expect(missingNeg.body.code).toBe('negotiation_not_found');
+  });
+
+  it('voices each Loob agent through its owner’s companion persona', async () => {
+    const lender = (
+      await req('POST', '/api/loobrary/agents', {
+        ownerId: 'owner-persona-lender',
+        name: 'Lena',
+        companionId: 'logis',
+      })
+    ).body.agent;
+    const borrower = (
+      await req('POST', '/api/loobrary/agents', {
+        ownerId: 'owner-persona-borrower',
+        name: 'Bram',
+        companionId: 'harmoni',
+      })
+    ).body.agent;
+    const resource = (
+      await req('POST', '/api/loobrary/resources', {
+        agentId: lender.id,
+        kind: 'item',
+        title: 'PA Speaker',
+        description: 'Powered speaker for a community event',
+        tags: ['sound'],
+      })
+    ).body.resource;
+
+    const res = await req('POST', '/api/loobrary/negotiations', {
+      resourceId: resource.id,
+      borrowerAgentId: borrower.id,
+    });
+    expect(res.status).toBe(201);
+    const texts = res.body.negotiation.messages.map((m: any) => m.text);
+    expect(res.body.negotiation.messages[0].text).toContain('Harmoni');
+    expect(res.body.negotiation.messages[0].text).toContain('Bram');
+    expect(res.body.negotiation.messages[1].text).toContain('Logis');
+    expect(res.body.negotiation.messages[1].text).toContain('Lena');
+    expect(texts[0]).toContain('PA Speaker');
   });
 });
 
