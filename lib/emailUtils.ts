@@ -41,17 +41,25 @@ async function sendViaResend({
   to,
   subject,
   html,
+  text,
   from,
 }: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   from: string;
 }) {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) throw new Error('Resend is not configured: set RESEND_API_KEY.');
 
-  const payload = JSON.stringify({ from, to: [to], subject, html });
+  const payload = JSON.stringify({
+    from,
+    to: [to],
+    subject,
+    html,
+    ...(text ? { text } : {}),
+  });
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const controller = new AbortController();
@@ -100,15 +108,69 @@ async function sendViaResend({
 
 const wrapBase64 = (value: string) => value.replace(/(.{76})/g, '$1\r\n');
 
-const sendViaGmail = async ({
+const encodeBase64 = (value: string) =>
+  wrapBase64(Buffer.from(value, 'utf8').toString('base64'));
+
+function buildMime({
   to,
   subject,
   html,
+  text,
   from,
 }: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
+  from: string;
+}) {
+  const headers = [
+    `From: Loob <${from}>`,
+    `To: <${to}>`,
+    `Subject: =?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`,
+    'MIME-Version: 1.0',
+  ];
+
+  if (!text) {
+    return [
+      ...headers,
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      encodeBase64(html),
+    ].join('\r\n');
+  }
+
+  const boundary = `loob-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return [
+    ...headers,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBase64(text),
+    `--${boundary}`,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBase64(html),
+    `--${boundary}--`,
+  ].join('\r\n');
+}
+
+const sendViaGmail = async ({
+  to,
+  subject,
+  html,
+  text,
+  from,
+}: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
   from: string;
 }) => {
   const config = getGmailConfig();
@@ -133,16 +195,7 @@ const sendViaGmail = async ({
     throw new Error('Gmail token refresh returned no access token.');
   }
 
-  const mime = [
-    `From: Loob <${from}>`,
-    `To: <${to}>`,
-    `Subject: =?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/html; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrapBase64(Buffer.from(html, 'utf8').toString('base64')),
-  ].join('\r\n');
+  const mime = buildMime({ to, subject, html, text, from });
 
   const sendResponse = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
@@ -161,79 +214,180 @@ const sendViaGmail = async ({
 };
 
 // Standard email templates
+export const MAGIC_LINK_EMAIL_SUBJECT = 'Your sign-in link for Loob';
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const EMAIL_FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const EMAIL_MONO_STACK =
+  "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
+
+// Email copy is intentionally emoji-free. Strip emojis from an account's display
+// name too, so a recipient never sees one in the greeting.
+const cleanEmailName = (username: string) => {
+  const cleaned = (username || '')
+    .replace(
+      /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3]/gu,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || 'there';
+};
+
 export const magicLinkEmailTemplate = (
   username: string,
   signInUrl: string
 ) => {
-  const logoUrl = `${new URL(signInUrl).origin}/LoobLogo.png`;
-  return `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign in to Loob</title>
-  </head>
-  <body style="margin: 0; padding: 0; font-family: 'Comfortaa', 'Nunito', 'Quicksand', sans-serif;">
-    <div style="max-width: 600px; margin: 0 auto; color: #FFFFFF; background-color: #0F0F0F; padding: 20px; border-radius: 15px;">
-      <div style="text-align: center; margin-bottom: 1rem;">
-        <img src="${logoUrl}" alt="Loob Logo" style="width: 100px; height: auto;" />
-      </div>
-      <div style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff); padding: 2rem; border-radius: 10px 10px 0 0; text-align: center;">
-        <h1 style="color: #1a1a1a; margin: 0; font-size: 2rem; font-weight: 900;">Your Sign-in Link</h1>
-      </div>
+  const { origin } = new URL(signInUrl);
+  const safeUsername = escapeHtml(cleanEmailName(username));
+  const safeSignInUrl = escapeHtml(signInUrl);
+  const safeOrigin = escapeHtml(origin);
+  const safeLogoUrl = escapeHtml(`${origin}/LoobLogo.png`);
 
-      <div style="background-color: #1A1A1A; padding: 2rem; border-radius: 0 0 10px 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.3); color: #FFFFFF;">
-        <p style="margin-bottom: 1.5rem; line-height: 1.6; color: #FFFFFF;">Hey ${username},</p>
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
+  <title>Sign in to Loob</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .email-outer { padding: 20px 12px !important; }
+      .email-card { border-radius: 20px !important; }
+      .email-pad { padding-left: 24px !important; padding-right: 24px !important; }
+      .email-title { font-size: 32px !important; line-height: 38px !important; }
+      .email-button { display: block !important; text-align: center !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;width:100%;background-color:#F3EEEB;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;word-spacing:normal;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;font-family:${EMAIL_FONT_STACK};color:#F3EEEB;">Your sign-in link for Loob. It works once and expires in 15 minutes.</div>
 
-        <p style="margin-bottom: 1.5rem; line-height: 1.6; color: #FFFFFF;">Tap the button below to sign in to Loob. No password needed.</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F3EEEB" style="width:100%;background-color:#F3EEEB;border-collapse:collapse;">
+    <tr>
+      <td align="center" class="email-outer" style="padding:40px 16px;font-family:${EMAIL_FONT_STACK};">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="email-card" bgcolor="#111111" style="width:100%;max-width:600px;background-color:#111111;border:1px solid #262626;border-radius:24px;border-collapse:separate;overflow:hidden;">
 
-        <div style="text-align: center; margin: 2rem 0;">
-          <a href="${signInUrl}" style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff); color: #1a1a1a; text-decoration: none; padding: 14px 32px; border-radius: 50px; font-weight: bold; display: inline-block; font-size: 16px; text-align: center; box-shadow: 0 4px 8px rgba(0,0,0,0.2);">Sign in to Loob</a>
-        </div>
+          <tr>
+            <td height="6" bgcolor="#FF93A4" style="height:6px;line-height:6px;font-size:6px;background-color:#FF93A4;">&nbsp;</td>
+          </tr>
 
-        <p style="margin-bottom: 0.5rem; line-height: 1.6; color: #FFFFFF;">Or copy and paste this link:</p>
+          <tr>
+            <td class="email-pad" style="padding:34px 40px 0 40px;font-family:${EMAIL_FONT_STACK};">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="52" valign="middle" style="width:52px;">
+                    <img src="${safeLogoUrl}" width="52" height="52" alt="Loob" style="display:block;width:52px;height:52px;border:0;border-radius:14px;background-color:#FFFFFF;">
+                  </td>
+                  <td valign="middle" style="padding-left:14px;font-family:${EMAIL_FONT_STACK};">
+                    <span style="display:block;font-size:25px;line-height:27px;font-weight:800;letter-spacing:-0.4px;color:#FFFFFF;">Loob</span>
+                    <span style="display:block;margin-top:4px;font-size:10px;line-height:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#A1A1AA;">Reducing friction</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
 
-        <p style="background-color: #2A2A2A; padding: 15px; border-radius: 8px; word-break: break-all; font-size: 14px; margin-bottom: 1.5rem; color: #f9a8d4;">${signInUrl}</p>
+          <tr>
+            <td class="email-pad" style="padding:36px 40px 0 40px;font-family:${EMAIL_FONT_STACK};">
+              <p style="margin:0 0 12px;mso-line-height-rule:exactly;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#FFB3BF;">Sign-in link</p>
+              <h1 class="email-title" style="margin:0 0 16px;mso-line-height-rule:exactly;font-family:${EMAIL_FONT_STACK};font-size:36px;line-height:42px;font-weight:800;letter-spacing:-0.8px;color:#FFFFFF;">Come on in.</h1>
+              <p style="margin:0;mso-line-height-rule:exactly;font-size:17px;line-height:27px;color:#D4D4D8;">Hi ${safeUsername}, use the button below to sign in to Loob. No password needed. If you're new here, the same link creates your account.</p>
+            </td>
+          </tr>
 
-        <p style="margin-bottom: 1.5rem; line-height: 1.6; color: #FFFFFF;">This link works once and expires in 15 minutes.</p>
+          <tr>
+            <td class="email-pad" style="padding:28px 40px 0 40px;font-family:${EMAIL_FONT_STACK};">
+              <a href="${safeSignInUrl}" class="email-button" style="display:inline-block;mso-padding-alt:15px 28px;padding:15px 28px;background-color:#FF93A4;border-radius:999px;font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:20px;font-weight:800;color:#141414;text-decoration:none;text-align:center;">Sign in to Loob</a>
+              <p style="margin:14px 0 0;mso-line-height-rule:exactly;font-size:13px;line-height:20px;color:#A1A1AA;">This link works once and expires in 15 minutes.</p>
+            </td>
+          </tr>
 
-        <div style="background-color: #2A2A2A; padding: 15px; border-radius: 8px; margin-bottom: 1.5rem;">
-          <p style="margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 14px; line-height: 1.6;">
-            <strong>Note:</strong> If you didn't ask for this link, just ignore this email — nothing changes.
-          </p>
-        </div>
+          <tr>
+            <td class="email-pad" style="padding:26px 40px 0 40px;font-family:${EMAIL_FONT_STACK};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#191919" style="width:100%;background-color:#191919;border:1px solid #2A2A2A;border-radius:12px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:16px 18px;font-family:${EMAIL_FONT_STACK};">
+                    <p style="margin:0 0 6px;mso-line-height-rule:exactly;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#A1A1AA;">Button not working?</p>
+                    <p style="margin:0 0 8px;mso-line-height-rule:exactly;font-size:13px;line-height:20px;color:#D4D4D8;">Copy and paste this link into your browser:</p>
+                    <p style="margin:0;mso-line-height-rule:exactly;font-family:${EMAIL_MONO_STACK};font-size:12px;line-height:19px;color:#FFC2CC;word-break:break-all;overflow-wrap:anywhere;">${safeSignInUrl}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
 
-        <p style="line-height: 1.6; color: #FFFFFF;">See you inside,</p>
-        <p style="line-height: 1.6; margin-bottom: 0; color: #FFFFFF;">The Loob Team ✨</p>
-      </div>
+          <tr>
+            <td class="email-pad" style="padding:28px 40px 36px 40px;font-family:${EMAIL_FONT_STACK};">
+              <div style="border-top:1px solid #252525;padding-top:24px;">
+                <p style="margin:0;mso-line-height-rule:exactly;font-size:14px;line-height:23px;color:#A1A1AA;">Didn't request this email? You can safely ignore it. Nothing on your account will change.</p>
+              </div>
+            </td>
+          </tr>
 
-      <div style="text-align: center; padding-top: 1.5rem;">
-        <p style="color: #f9a8d4; font-size: 14px;">Loob — reducing friction</p>
-      </div>
-    </div>
-  </body>
-  </html>
-`;
+        </table>
+
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+          <tr>
+            <td align="center" style="padding:22px 16px 0 16px;font-family:${EMAIL_FONT_STACK};">
+              <p style="margin:0;mso-line-height-rule:exactly;font-size:12px;line-height:18px;font-weight:700;color:#6B625D;">Loob. Reducing friction.</p>
+              <p style="margin:4px 0 0;mso-line-height-rule:exactly;font-size:11px;line-height:17px;color:#5F5651;">You received this email because a sign-in link was requested for this address.</p>
+              <p style="margin:10px 0 0;mso-line-height-rule:exactly;font-size:11px;line-height:17px;"><a href="${safeOrigin}" style="color:#6B625D;text-decoration:underline;">Open Loob</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 };
+
+export const magicLinkEmailText = (username: string, signInUrl: string) =>
+  [
+    `Hi ${cleanEmailName(username)},`,
+    '',
+    "Use this link to sign in to Loob. No password needed. If you're new here, the same link creates your account.",
+    '',
+    signInUrl,
+    '',
+    'This link works once and expires in 15 minutes.',
+    '',
+    "Didn't request this email? You can safely ignore it. Nothing on your account will change.",
+    '',
+    'Loob. Reducing friction.',
+  ].join('\n');
 
 // Email sending function
 export const sendEmail = async ({
   to,
   subject,
   html,
+  text,
   from = process.env.EMAIL_FROM || 'Loob <no-reply@loob.space>'
 }: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   from?: string;
 }) => {
   const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
   const gmail = getGmailConfig();
   if (gmail) {
     try {
-      return await sendViaGmail({ to, subject, html, from: gmail.from });
+      return await sendViaGmail({ to, subject, html, text, from: gmail.from });
     } catch (error) {
       console.error('Gmail sending failed, falling back to Resend:', error);
       if (!hasResend) throw error;
@@ -244,7 +398,7 @@ export const sendEmail = async ({
     throw new Error('Email is not configured: set LOOB_GMAIL_* or RESEND_API_KEY in the environment.');
   }
   try {
-    return await sendViaResend({ to, subject, html, from });
+    return await sendViaResend({ to, subject, html, text, from });
   } catch (error) {
     console.error('Email sending error:', error);
     throw error;
