@@ -6,12 +6,15 @@
 // humans: the result is a proposal that both people confirm (in the chat or via
 // the email nudge). Only then does the graph loan move from requested to
 // accepted. This mirrors the intent/negotiation/opportunity pattern from Index
-// Network, with the transcript visible to both owners.
+// Network, with the transcript visible to both owners. Each agent speaks in the
+// voice of its owner's current Loob companion (Logis, Harmoni, Scout, …) and
+// uses Index-style interaction verbs (propose / counter / accept / confirm).
 
 import crypto from 'node:crypto';
 import { addEdge, appendEvent, listNodes, putNode, updateNodeData } from './db';
 import { getAgent, getLoan, getResource, requestLoan, transitionLoan } from './engine';
 import { getChatModel, getOpenAIClient } from '../openai-client';
+import { baseLoobCompanion, getCompanionById, type CompanionData } from '../companions';
 import {
   LoobError,
   type Agent,
@@ -19,6 +22,7 @@ import {
   type LoanStatus,
   type Negotiation,
   type NegotiationMessage,
+  type NegotiationMessageAction,
   type NegotiationParty,
   type NegotiationTerms,
   type Resource,
@@ -26,7 +30,38 @@ import {
 
 export interface NegotiationDraft {
   terms: NegotiationTerms;
-  messages: { from: NegotiationParty; text: string }[];
+  messages: {
+    from: NegotiationParty;
+    action: NegotiationMessageAction;
+    text: string;
+  }[];
+}
+
+const MESSAGE_ACTIONS: NegotiationMessageAction[] = [
+  'propose',
+  'counter',
+  'accept',
+  'decline',
+  'confirm',
+];
+
+/** The companion persona that speaks for an agent, with a safe base fallback. */
+export function companionForAgent(agent: Agent): CompanionData {
+  return getCompanionById(agent.companionId) || baseLoobCompanion;
+}
+
+/** Pull the compact Voice line out of a companion's chat prompt. */
+function companionVoice(companion: CompanionData): string {
+  const match = companion.systemPrompt.match(/Voice:\s*([^\n]+)/i);
+  if (match) return match[1].trim();
+  return companion.description;
+}
+
+function defaultActionFor(index: number, total: number): NegotiationMessageAction {
+  if (index === 0) return 'propose';
+  if (index === total - 1) return 'confirm';
+  if (index === total - 2) return 'accept';
+  return 'counter';
 }
 
 const OPEN_LOAN_STATUSES: LoanStatus[] = ['requested', 'accepted', 'active', 'returned_pending'];
@@ -98,25 +133,37 @@ export function defaultNegotiationDraft(
   const location = resource.location?.label ? ` at ${resource.location.label}` : '';
   const title = resource.title;
   const description = resource.description ? ` (${resource.description})` : '';
+  const borrowerCompanion = companionForAgent(borrower);
+  const lenderCompanion = companionForAgent(lender);
+  const borrowerVoice = `${borrowerCompanion.name}, ${borrower.name}'s Loob agent`;
+  const lenderVoice = `${lenderCompanion.name}, ${lender.name}'s Loob agent`;
 
-  const messages: { from: NegotiationParty; text: string }[] = [
+  const messages: {
+    from: NegotiationParty;
+    action: NegotiationMessageAction;
+    text: string;
+  }[] = [
     {
       from: 'borrower',
-      text: `Hi! This is ${borrower.name}'s Loob agent. ${borrower.name} would like to borrow “${title}” from ${lender.name}${description}. Is it available, and what pickup time and terms work for you?`,
+      action: 'propose',
+      text: `Hi — ${borrowerVoice} here. ${borrower.name} would like to borrow “${title}” from ${lender.name}${description}. Is it available, and what pickup time and terms work for you?`,
     },
     {
       from: 'lender',
-      text: `Hi — ${lender.name}'s Loob agent here. “${title}” is available. Terms: ${cost}. Pickup works ${pickup}${location}; return ${returnBy}. Does that suit ${borrower.name}?`,
+      action: 'counter',
+      text: `Hi — ${lenderVoice} here. “${title}” is available. Terms: ${cost}. Pickup works ${pickup}${location}; return ${returnBy}. Does that suit ${borrower.name}?`,
     },
     {
       from: 'borrower',
-      text: `That works for us. ${borrower.name} can pick up ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
+      action: 'accept',
+      text: `${borrowerVoice} here: that works for us. ${borrower.name} can pick up ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
         exchange ? ` Exchange: ${exchange}.` : ''
       }`,
     },
     {
       from: 'lender',
-      text: `Agreed. I am sending this proposed deal to ${lender.name} for a final nod, and ${borrower.name}'s side will confirm too. Once both humans confirm, the loan is locked in and you'll get the handover details.`,
+      action: 'confirm',
+      text: `${lenderVoice} here: agreed. I am sending this proposed deal to ${lender.name} for a final nod, and ${borrower.name}'s side will confirm too. Once both humans confirm, the loan is locked in and you'll get the handover details.`,
     },
   ];
 
@@ -142,7 +189,11 @@ function parseJsonLoose(text: string): any {
   return null;
 }
 
-function normalizeDraft(parsed: any, fallback: NegotiationDraft): NegotiationDraft {
+function normalizeDraft(
+  parsed: any,
+  fallback: NegotiationDraft,
+  personas?: Record<NegotiationParty, { companion: CompanionData; human: Agent }>
+): NegotiationDraft {
   if (!parsed || typeof parsed !== 'object') return fallback;
 
   const t = parsed.terms && typeof parsed.terms === 'object' ? parsed.terms : {};
@@ -155,11 +206,20 @@ function normalizeDraft(parsed: any, fallback: NegotiationDraft): NegotiationDra
   };
 
   const rawMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
-  const messages: { from: NegotiationParty; text: string }[] = [];
+  const messages: NegotiationDraft['messages'] = [];
   for (const m of rawMessages) {
     const from = m?.from === 'lender' ? 'lender' : m?.from === 'borrower' ? 'borrower' : null;
-    const text = cleanText(m?.text, 600);
-    if (from && text) messages.push({ from, text });
+    let text = cleanText(m?.text, 600);
+    if (from && text) {
+      const identity = personas?.[from];
+      if (identity && !text.toLowerCase().includes(identity.companion.name.toLowerCase())) {
+        text = `${identity.companion.name} here — ${identity.human.name}'s Loob agent: ${text}`;
+      }
+      const action = MESSAGE_ACTIONS.includes(m?.action)
+        ? (m.action as NegotiationMessageAction)
+        : defaultActionFor(messages.length, Math.max(rawMessages.length, 4));
+      messages.push({ from, action, text });
+    }
   }
 
   // Require a clean alternating transcript that starts with the borrower and
@@ -190,6 +250,16 @@ export async function generateNegotiationDraft(
   try {
     const client = getOpenAIClient();
     const t = resource.lendingTerms || {};
+    const borrowerCompanion = companionForAgent(borrower);
+    const lenderCompanion = companionForAgent(lender);
+    const persona = (companion: CompanionData, human: Agent) =>
+      [
+        `${human.name}'s Loob agent speaks as ${companion.name}, ${companion.role}.`,
+        companion.description,
+        `Traits: ${companion.traits.join(', ')}.`,
+        `Voice: ${companionVoice(companion)}`,
+        `It represents ${human.name}'s interests and speaks on ${human.name}'s behalf (never as a generic assistant).`,
+      ].join(' ');
     const termBits = [
       t.free ? 'free to borrow' : null,
       t.deposit ? `deposit ${t.currency || '€'}${t.deposit}` : null,
@@ -200,28 +270,31 @@ export async function generateNegotiationDraft(
 
     const prompt = [
       `Today is ${now.toISOString().slice(0, 10)} (Europe/Berlin).`,
-      `Simulate a short negotiation between two personal AI agents ("Loob agents") for a community lending library.`,
-      `Borrower's human: ${borrower.name}. Borrower's agent represents ${borrower.name}.`,
-      `Lender's human: ${lender.name}. Lender's agent represents ${lender.name}.`,
+      `Simulate a short agent-to-agent conversation (like an Index Network interaction log) between two personal AI agents ("Loob agents") for a community lending library.`,
+      `Each turn is a first-person message from one agent on its human's behalf. Make it read like a real reply from that companion — warm, specific and in character — not a telegraphic action list. The action verb is metadata outside the message, so do NOT start the message text with words like "Propose:", "Counter:" or "Accept:".`,
+      `In the first sentence of every message, identify the speaking companion and whose agent it is, e.g. "Logis here, speaking for Lena:" or "I'm Harmoni, Bram's Loob agent —".`,
+      `Borrower side: ${persona(borrowerCompanion, borrower)}`,
+      `Lender side: ${persona(lenderCompanion, lender)}`,
       `Resource: "${resource.title}" (${resource.kind}). Description: ${resource.description || '—'}.`,
       `Lender's terms: ${termBits || 'no preset terms; agree something fair (free, swap or a hand in return)'}.`,
       `Location: ${resource.location?.label || 'agree between yourselves'}.`,
       `The agents should settle: a concrete pickup slot in the next 1–3 days (day + time window), a return deadline (in about a week), the cost/rental/exchange, and one practical condition.`,
+      `Keep each companion's personality recognizable in word choice and emphasis (Logis plans, Harmoni warms the tone, Scout compares, Civis weighs fairness, Nexus connects, Ash focuses on people, Loob coordinates), without turning the exchange into small talk or roleplay.`,
       `Do not bind the humans: the last message from the lender's agent must say the proposed deal goes to both humans for confirmation.`,
-      `Be brief: each message 1–2 short sentences (max 30 words). Each terms field max 18 words. Warm, practical, plain text, no markdown, no emoji.`,
-      `Return ONLY raw JSON with this exact shape: {"terms":{"pickup":"...","returnBy":"...","cost":"...","exchange":"...","notes":"..."},"messages":[{"from":"borrower","text":"..."},{"from":"lender","text":"..."},{"from":"borrower","text":"..."},{"from":"lender","text":"..."}]}`,
+      `Be brief: each message 1–2 natural sentences (max 40 words). Each terms field max 18 words. Plain text, no markdown, no emoji.`,
+      `Return ONLY raw JSON with this exact shape: {"terms":{"pickup":"...","returnBy":"...","cost":"...","exchange":"...","notes":"..."},"messages":[{"from":"borrower","action":"propose","text":"..."},{"from":"lender","action":"counter","text":"..."},{"from":"borrower","action":"accept","text":"..."},{"from":"lender","action":"confirm","text":"..."}]}`,
     ].join('\n');
 
     const completion = await client.chat.completions.create(
       {
         model: getChatModel(),
-        temperature: 0.5,
-        max_tokens: 1600,
+        temperature: 0.65,
+        max_tokens: 4096,
         messages: [
           {
             role: 'system',
             content:
-              'You write concise, realistic agent-to-agent negotiation transcripts for a community resource-sharing app. Output raw JSON only.',
+              'You write concise, in-character agent-to-agent negotiation transcripts for a community resource-sharing app. Output raw JSON only, with no analysis or markdown.',
           },
           { role: 'user', content: prompt },
         ],
@@ -230,7 +303,10 @@ export async function generateNegotiationDraft(
     );
 
     const raw = completion.choices?.[0]?.message?.content || '';
-    return normalizeDraft(parseJsonLoose(raw), fallback);
+    return normalizeDraft(parseJsonLoose(raw), fallback, {
+      borrower: { companion: borrowerCompanion, human: borrower },
+      lender: { companion: lenderCompanion, human: lender },
+    });
   } catch (err: any) {
     console.warn(
       '[loobrary] negotiation LLM unavailable, using local negotiator:',
@@ -296,6 +372,7 @@ export async function startNegotiation(
     at: new Date(now.getTime() + i * 1000).toISOString(),
     senderRole: m.from,
     senderAgentId: m.from === 'borrower' ? borrower.id : lender.id,
+    action: m.action,
     text: m.text,
   }));
 

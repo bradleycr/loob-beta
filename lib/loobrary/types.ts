@@ -148,12 +148,21 @@ export interface NegotiationTerms {
   notes?: string;
 }
 
+export type NegotiationMessageAction =
+  | 'propose'
+  | 'counter'
+  | 'accept'
+  | 'decline'
+  | 'confirm';
+
 export interface NegotiationMessage {
   id: string;
   at: string;
   senderRole: NegotiationParty;
   senderAgentId: string;
   text: string;
+  /** Index-style interaction verb for the transcript header (optional for older rows). */
+  action?: NegotiationMessageAction;
 }
 
 export interface Negotiation {
