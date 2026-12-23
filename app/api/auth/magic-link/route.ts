@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash, randomBytes } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { getRequestOrigin } from '@/lib/auth';
-import { sendEmail, magicLinkEmailTemplate } from '@/lib/emailUtils';
+import {
+  sendEmail,
+  magicLinkEmailTemplate,
+  magicLinkEmailText,
+  MAGIC_LINK_EMAIL_SUBJECT,
+} from '@/lib/emailUtils';
 
 /**
  * POST /api/auth/magic-link  { email }
@@ -114,10 +119,12 @@ export async function POST(request: NextRequest) {
 
     let delivery: 'email' | 'failed' = 'email';
     try {
+      const username = user.displayPseudonym || user.pseudonym || 'friend';
       await sendEmail({
         to: email,
-        subject: 'Your Loob sign-in link ✨',
-        html: magicLinkEmailTemplate(user.displayPseudonym || user.pseudonym || 'friend', signInUrl),
+        subject: MAGIC_LINK_EMAIL_SUBJECT,
+        html: magicLinkEmailTemplate(username, signInUrl),
+        text: magicLinkEmailText(username, signInUrl),
       });
     } catch (err) {
       console.error('[magic-link] email delivery failed:', err);
