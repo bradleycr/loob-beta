@@ -388,14 +388,14 @@ export default function LoobCompanionMap() {
   const beamMarkerRef = useRef<Marker | null>(null);
 
   // Street-level camera: pitched down toward the horizon with a slight
-  // bearing so extruded buildings read as a city around your feet. Start
-  // close (street level), and slightly wider/flatter only on short viewports
-  // where the HUD covers a larger share of the map.
+  // bearing so extruded buildings read as a city around your feet. Start very
+  // close so facades and the street fill the frame, and only step back
+  // slightly on short viewports where the HUD covers a larger share of the map.
   const camera = useMemo(() => {
     const isShort = typeof window !== "undefined" && window.innerHeight < 560;
     return isShort
-      ? { zoom: 16.4, pitch: 46, bearing: -16 }
-      : { zoom: 17.1, pitch: 58, bearing: -20 };
+      ? { zoom: 17.5, pitch: 46, bearing: -16 }
+      : { zoom: 17.5, pitch: 58, bearing: -20 };
   }, []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
