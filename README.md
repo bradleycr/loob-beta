@@ -416,3 +416,68 @@ Tools include `loob_unlock_preview`, `loob_unlock_redeem`, `loob_unlock_mint`,
 Full contract, payload formats, QR/NFC notes and operator minting/revoking:
 [`docs/headless-unlock.md`](docs/headless-unlock.md). Graph API and ledger:
 [`docs/loobrary-graph.md`](docs/loobrary-graph.md).
+
+## Bring memory in from outside Loob
+
+Your Loob companion (Logis, Harmoni, …) knows you through your **Memory Bank**. You can
+fill that bank from outside the app — from Claude Code, Codex, a Hermes job, a cron
+script, or any other agent — through one HTTP endpoint, a small CLI, or the MCP server.
+Agent-to-agent conversations then ground each side in that companion's private notes, so
+a negotiation transcript reads like it comes from someone who actually knows its human.
+
+### HTTP: `POST /api/memories/ingest`
+
+Send one note (`content`) or a batch (`memories`). Identify the person by Loob `userId`
+(shown in the app / available from the session) or by the account `email`. Up to 100
+notes per call; duplicates are skipped.
+
+```bash
+curl -s -X POST https://loob-beta.vercel.app/api/memories/ingest \
+  -H 'content-type: application/json' \
+  -d '{
+    "userId": "<loob-user-uuid>",
+    "source": "claude-code",
+    "memories": [
+      { "content": "Prefers to lend tools on Sunday afternoons; has a car." },
+      { "content": "Working on the Berlin AI Node event in January.", "tags": ["foresight"] }
+    ]
+  }'
+```
+
+Response: `{ "success": true, "userId", "saved", "duplicates", "ids", "duplicateIds" }`.
+Saved entries are normal Memory Bank docs (`type: "memory"`, `metadata.source: "loob"`,
+`metadata.origin: "external"`), so they appear in the in-app Memory Bank and are editable
+there like any other note.
+
+If `LOOB_MEMORY_INGEST_KEY` is set on the deployment, every ingest call must send the
+same value as `x-loob-ingest-key` (the CLI and MCP tools pass `LOOB_INGEST_KEY` through
+automatically). Leave it unset only on local/dev instances you keep private.
+
+### CLI script
+
+```bash
+# one or more notes as arguments
+LOOB_USER_ID=<uuid> LOOB_API_URL=https://loob-beta.vercel.app \
+  node scripts/loob-remember.mjs "Prefers to lend tools on Sunday afternoons"
+
+# batch from a JSON file (array or { "memories": [...] }) or plain text (one per line)
+node scripts/loob-remember.mjs --user-id <uuid> --source codex --file context.json
+
+# pipe from another tool
+echo "Pat is organizing the January salon" | \
+  LOOB_USER_ID=<uuid> node scripts/loob-remember.mjs --stdin --tag foresight
+```
+
+The script is dependency-free (Node 18+) and is also wired as `npm run loob:remember`.
+
+### MCP tools
+
+With the MCP server connected (see above), set `LOOB_USER_ID` and optionally
+`LOOB_API_URL` in its `env`, then use:
+
+- `loob_remember` — save `content` or `memories[{ content, createdAt?, tags? }]` into
+  that person's Memory Bank (`source` defaults to `mcp`).
+- `loob_recall_memory` — search the person's Memory Bank by `query` (returns the same
+  ranked notes the in-app chat uses).
+
+`loob_remember` with an `email` resolves the user without needing the UUID.

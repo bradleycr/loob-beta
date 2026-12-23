@@ -16,6 +16,12 @@ import { getAgent, getLoan, getResource, requestLoan, transitionLoan } from './e
 import { getChatModel, getOpenAIClient } from '../openai-client';
 import { baseLoobCompanion, getCompanionById, type CompanionData } from '../companions';
 import {
+  formatOwnerContextForPrompt,
+  loadAgentOwnerContext,
+  memoryQueryForResource,
+  type AgentOwnerContext,
+} from './companionMemory';
+import {
   LoobError,
   type Agent,
   type Loan,
@@ -28,6 +34,13 @@ import {
   type Resource,
 } from './types';
 
+export interface NegotiationDraftContext {
+  borrowerCompanionId: string;
+  lenderCompanionId: string;
+  borrowerMemoryCount: number;
+  lenderMemoryCount: number;
+}
+
 export interface NegotiationDraft {
   terms: NegotiationTerms;
   messages: {
@@ -35,6 +48,7 @@ export interface NegotiationDraft {
     action: NegotiationMessageAction;
     text: string;
   }[];
+  context?: NegotiationDraftContext;
 }
 
 const MESSAGE_ACTIONS: NegotiationMessageAction[] = [
@@ -102,7 +116,8 @@ export function defaultNegotiationDraft(
   resource: Resource,
   borrower: Agent,
   lender: Agent,
-  now = new Date()
+  now = new Date(),
+  companions?: { borrower?: CompanionData; lender?: CompanionData }
 ): NegotiationDraft {
   const pickupDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const returnDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -133,8 +148,8 @@ export function defaultNegotiationDraft(
   const location = resource.location?.label ? ` at ${resource.location.label}` : '';
   const title = resource.title;
   const description = resource.description ? ` (${resource.description})` : '';
-  const borrowerCompanion = companionForAgent(borrower);
-  const lenderCompanion = companionForAgent(lender);
+  const borrowerCompanion = companions?.borrower || companionForAgent(borrower);
+  const lenderCompanion = companions?.lender || companionForAgent(lender);
   const borrowerVoice = `${borrowerCompanion.name}, ${borrower.name}'s Loob agent`;
   const lenderVoice = `${lenderCompanion.name}, ${lender.name}'s Loob agent`;
 
@@ -239,19 +254,59 @@ export async function generateNegotiationDraft(
   lender: Agent,
   now = new Date()
 ): Promise<NegotiationDraft> {
-  const fallback = defaultNegotiationDraft(resource, borrower, lender, now);
+  const baseCompanions = {
+    borrower: companionForAgent(borrower),
+    lender: companionForAgent(lender),
+  };
+  const baseFallback = defaultNegotiationDraft(resource, borrower, lender, now, baseCompanions);
 
   const hasLlm =
     Boolean((process.env.LLM_BASE_URL || process.env.OPENAI_BASE_URL) && (process.env.LLM_API_KEY || process.env.OPENAI_API_KEY)) &&
     process.env.NODE_ENV !== 'test' &&
     process.env.LOOBRARY_DISABLE_LLM !== '1';
-  if (!hasLlm) return fallback;
+  if (!hasLlm) return baseFallback;
+
+  // The prompt is grounded in each human's chosen companion and the private
+  // notes in their Memory Bank. A missing DB or empty bank must not sink the chat.
+  const memoryQuery = memoryQueryForResource(resource);
+  let borrowerContext: AgentOwnerContext = {
+    companion: baseCompanions.borrower,
+    companionId: baseCompanions.borrower.id,
+    memories: [],
+  };
+  let lenderContext: AgentOwnerContext = {
+    companion: baseCompanions.lender,
+    companionId: baseCompanions.lender.id,
+    memories: [],
+  };
+  try {
+    [borrowerContext, lenderContext] = await Promise.all([
+      loadAgentOwnerContext(borrower, memoryQuery),
+      loadAgentOwnerContext(lender, memoryQuery),
+    ]);
+  } catch (err: any) {
+    console.warn(
+      '[loobrary] companion memory unavailable, continuing without it:',
+      err?.message || err
+    );
+  }
+
+  const borrowerCompanion = borrowerContext.companion;
+  const lenderCompanion = lenderContext.companion;
+  const fallback = defaultNegotiationDraft(resource, borrower, lender, now, {
+    borrower: borrowerCompanion,
+    lender: lenderCompanion,
+  });
+  const draftContext: NegotiationDraftContext = {
+    borrowerCompanionId: borrowerCompanion.id,
+    lenderCompanionId: lenderCompanion.id,
+    borrowerMemoryCount: borrowerContext.memories.length,
+    lenderMemoryCount: lenderContext.memories.length,
+  };
 
   try {
     const client = getOpenAIClient();
     const t = resource.lendingTerms || {};
-    const borrowerCompanion = companionForAgent(borrower);
-    const lenderCompanion = companionForAgent(lender);
     const persona = (companion: CompanionData, human: Agent) =>
       [
         `${human.name}'s Loob agent speaks as ${companion.name}, ${companion.role}.`,
@@ -268,6 +323,10 @@ export async function generateNegotiationDraft(
       .filter(Boolean)
       .join('; ');
 
+    const borrowerKnowledge = formatOwnerContextForPrompt(borrower, borrowerContext);
+    const lenderKnowledge = formatOwnerContextForPrompt(lender, lenderContext);
+    const hasMemories = borrowerContext.memories.length + lenderContext.memories.length > 0;
+
     const prompt = [
       `Today is ${now.toISOString().slice(0, 10)} (Europe/Berlin).`,
       `Simulate a short agent-to-agent conversation (like an Index Network interaction log) between two personal AI agents ("Loob agents") for a community lending library.`,
@@ -275,6 +334,11 @@ export async function generateNegotiationDraft(
       `In the first sentence of every message, identify the speaking companion and whose agent it is, e.g. "Logis here, speaking for Lena:" or "I'm Harmoni, Bram's Loob agent —".`,
       `Borrower side: ${persona(borrowerCompanion, borrower)}`,
       `Lender side: ${persona(lenderCompanion, lender)}`,
+      `What ${borrower.name}'s companion ${borrowerCompanion.name} knows about ${borrower.name} (private Memory Bank notes and profile — use only what is relevant, never quote them as notes, never mention "memory" or "Memory Bank", never invent beyond them):\n${borrowerKnowledge}`,
+      `What ${lender.name}'s companion ${lenderCompanion.name} knows about ${lender.name} (private Memory Bank notes and profile — same rules):\n${lenderKnowledge}`,
+      hasMemories
+        ? `Let the transcript show that each side is speaking from its companion's knowledge of its human. Ground at least one relevant detail per side in those notes when they bear on this deal (for example a preference, constraint, habit, skill or context the companion knows); if none of the notes are relevant, stay practical and do not force them. This is what makes the log read like Index Network's profile interactions rather than a generic negotiation.`
+        : `No Memory Bank notes are available for this deal; rely on the profiles and the resource details, and do not invent personal facts.`,
       `Resource: "${resource.title}" (${resource.kind}). Description: ${resource.description || '—'}.`,
       `Lender's terms: ${termBits || 'no preset terms; agree something fair (free, swap or a hand in return)'}.`,
       `Location: ${resource.location?.label || 'agree between yourselves'}.`,
@@ -294,7 +358,7 @@ export async function generateNegotiationDraft(
           {
             role: 'system',
             content:
-              'You write concise, in-character agent-to-agent negotiation transcripts for a community resource-sharing app. Output raw JSON only, with no analysis or markdown.',
+              'You write concise, in-character agent-to-agent negotiation transcripts for a community resource-sharing app. Each speaker knows its own human through private notes; use them naturally and discreetly. Output raw JSON only, with no analysis or markdown.',
           },
           { role: 'user', content: prompt },
         ],
@@ -303,16 +367,19 @@ export async function generateNegotiationDraft(
     );
 
     const raw = completion.choices?.[0]?.message?.content || '';
-    return normalizeDraft(parseJsonLoose(raw), fallback, {
-      borrower: { companion: borrowerCompanion, human: borrower },
-      lender: { companion: lenderCompanion, human: lender },
-    });
+    return {
+      ...normalizeDraft(parseJsonLoose(raw), fallback, {
+        borrower: { companion: borrowerCompanion, human: borrower },
+        lender: { companion: lenderCompanion, human: lender },
+      }),
+      context: draftContext,
+    };
   } catch (err: any) {
     console.warn(
       '[loobrary] negotiation LLM unavailable, using local negotiator:',
       err?.message || err
     );
-    return fallback;
+    return { ...fallback, context: draftContext };
   }
 }
 
@@ -386,6 +453,10 @@ export async function startNegotiation(
     lenderAgentId: lender.id,
     borrowerName: borrower.name,
     lenderName: lender.name,
+    borrowerCompanionId: draft.context?.borrowerCompanionId || borrower.companionId,
+    lenderCompanionId: draft.context?.lenderCompanionId || lender.companionId,
+    borrowerMemoryCount: draft.context?.borrowerMemoryCount ?? 0,
+    lenderMemoryCount: draft.context?.lenderMemoryCount ?? 0,
     status: 'awaiting_confirmation',
     terms: draft.terms,
     messages,
