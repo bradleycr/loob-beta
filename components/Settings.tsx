@@ -6,7 +6,7 @@ import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
 import { FEATURES } from '@/lib/featureFlags';
-import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt, FaEnvelope } from 'react-icons/fa';
 
 // Only keep the essential dynamic imports
 const OmiAccountLink = dynamic(() => import('./OmiAccountLink').then(mod => ({ default: mod.OmiAccountLink })), {
@@ -284,22 +284,35 @@ export const Settings: React.FC<Props> = ({
     {
       id: 'account',
       title: 'Account',
-      icon: <FaUser className="text-lg" />,
+      icon: <FaUser />,
       content: (
-        <div className="space-y-4">
+        <div className="settings-stack">
           {isAnonymous ? (
-            <div className="bg-gray-800 p-4 rounded-md">
-              <h3 className="text-lg font-medium mb-2">Browsing as a guest</h3>
-              <p className="text-gray-300 mb-3">
-                Sign in to keep your circle, memories and settings across devices.
-              </p>
-              <button className="base-button" onClick={handleSignIn}>Sign in</button>
+            <div className="settings-card settings-card--notice">
+              <div className="settings-card-head">
+                <span className="settings-card-icon"><FaUser /></span>
+                <div className="settings-card-copy-wrap">
+                  <h3 className="settings-card-title">Browsing as a guest</h3>
+                  <p className="settings-card-hint">
+                    Sign in to keep your circle, memories and settings across devices.
+                  </p>
+                </div>
+              </div>
+              <button type="button" className="settings-btn settings-btn--primary" onClick={handleSignIn}>
+                Sign in
+              </button>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-3">Display name</h3>
-                <div className="flex flex-col sm:flex-row gap-2">
+            <>
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon"><FaUser /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Display name</h3>
+                    <p className="settings-card-hint">How companions greet you around Loob.</p>
+                  </div>
+                </div>
+                <div className="settings-name-row">
                   <input
                     type="text"
                     aria-label="Display name"
@@ -307,29 +320,43 @@ export const Settings: React.FC<Props> = ({
                     maxLength={32}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="What should we call you?"
-                    className="flex-1 px-3 py-2 rounded-md bg-gray-700 text-white"
+                    className="settings-input"
                   />
                   <button
-                    className="base-button"
+                    type="button"
+                    className="settings-btn settings-btn--primary"
                     onClick={handleUpdateDisplayName}
                     disabled={nameSaving}
                   >
                     {nameSaving ? 'Saving…' : 'Update name'}
                   </button>
                 </div>
-                {nameMessage && <p className="mt-2 text-sm text-green-400">{nameMessage}</p>}
-                {nameError && <p className="mt-2 text-sm text-red-400">{nameError}</p>}
+                {nameMessage && <p className="settings-message settings-message--ok">{nameMessage}</p>}
+                {nameError && <p className="settings-message settings-message--error">{nameError}</p>}
               </div>
 
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-2">Email</h3>
-                <p className="text-gray-300">{email || 'No email on this account'}</p>
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon"><FaEnvelope /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Email</h3>
+                    <p className="settings-card-hint">Used for your passwordless sign-in link.</p>
+                  </div>
+                </div>
+                <p className="settings-card-value">{email || 'No email on this account'}</p>
               </div>
 
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-2">Session</h3>
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon settings-card-icon--rose"><FaSignOutAlt /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Session</h3>
+                    <p className="settings-card-hint">Sign out on this device when you are done.</p>
+                  </div>
+                </div>
                 <button
-                  className="base-button w-full flex items-center justify-center gap-2"
+                  type="button"
+                  className="settings-btn settings-btn--ghost settings-btn--signout settings-btn--full"
                   onClick={handleSignOut}
                   disabled={signingOut}
                 >
@@ -337,7 +364,7 @@ export const Settings: React.FC<Props> = ({
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </button>
               </div>
-            </div>
+            </>
           )}
         </div>
       )
@@ -345,146 +372,158 @@ export const Settings: React.FC<Props> = ({
     {
       id: 'connections',
       title: 'Connections',
-      icon: <FaCog className="text-lg" />,
+      icon: <FaCog />,
       content: (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-4">
-            {!isAnonymous && (
-              <>
-                {/* Telegram Integration Section */}
-                <div className="bg-gray-800 p-4 rounded-md">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-medium">Telegram Integration</h3>
-                    <FaTelegram className="text-2xl text-blue-400" />
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <button 
-                      className="base-button w-full flex items-center justify-center gap-2"
-                      onClick={() => {
-                        setShowTelegramLink(true);
-                        generateTelegramLinkCode();
-                      }}
-                    >
-                      <FaTelegram />
-                      Link Telegram Account
-                    </button>
+        <div className="settings-stack">
+          {!isAnonymous && (
+            <>
+              {/* Telegram Integration Section */}
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon"><FaTelegram /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Telegram Integration</h3>
+                    <p className="settings-card-hint">Bring your Loob nudges into Telegram.</p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="settings-btn settings-btn--ghost settings-btn--full"
+                  onClick={() => {
+                    setShowTelegramLink(true);
+                    generateTelegramLinkCode();
+                  }}
+                >
+                  <FaTelegram />
+                  <span>Link Telegram Account</span>
+                </button>
+              </div>
 
-{FEATURES.omiIntegration && (
-                <div className="bg-gray-800 p-4 rounded-md">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-medium">Omi Integration</h3>
-                    <svg className="text-2xl text-purple-400 w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-                    </svg>
+              {FEATURES.omiIntegration && (
+                <div className="settings-card">
+                  <div className="settings-card-head">
+                    <span className="settings-card-icon"><FaBroadcastTower /></span>
+                    <div className="settings-card-copy-wrap">
+                      <h3 className="settings-card-title">Omi Integration</h3>
+                      <p className="settings-card-hint">
+                        Connect your Omi device to sync memories and transcriptions with your Memory Bank.
+                      </p>
+                    </div>
                   </div>
-                  
-                  <div className="space-y-4">
-                    <p className="text-gray-300 mb-3">
-                      Connect your Omi device to sync memories and transcriptions with your Memory Bank.
-                    </p>
-                    <button 
-                      className="base-button w-full flex items-center justify-center gap-2"
-                      onClick={() => setShowOmiLink(true)}
-                    >
-                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-                      </svg>
-                      Link Omi Account
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="settings-btn settings-btn--ghost settings-btn--full"
+                    onClick={() => setShowOmiLink(true)}
+                  >
+                    Link Omi Account
+                  </button>
                 </div>
-                )}
-              </>
-            )}
+              )}
+            </>
+          )}
 
-            {pinnedModel === undefined ? null : pinnedModel ? (
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-1">Chat model</h3>
-                <div className="text-white font-mono" data-testid="pinned-llm-model">{pinnedModel}</div>
-                <div className="mt-3 text-sm text-gray-400">
-                  This deployment runs chat on a fixed model, so model choice is set for you.
+          {pinnedModel === undefined ? null : pinnedModel ? (
+            <div className="settings-card">
+              <div className="settings-card-head">
+                <span className="settings-card-icon"><FaStar /></span>
+                <div className="settings-card-copy-wrap">
+                  <h3 className="settings-card-title">Chat model</h3>
+                  <p className="settings-card-hint">Fixed for this deployment.</p>
                 </div>
               </div>
-            ) : (
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-3">LLM Configuration</h3>
-                <Dropdown
-                  fieldId="llm"
-                  label="LLM Model"
-                  options={llmOptions}
-                  value={selectedLlm}
-                  onSelect={setSelectedLlm}
-                />
-                <div className="mt-3 text-sm text-gray-400">
-                  Select the LLM model to use for chat interactions. Saved when you close Settings.
-                </div>
-              </div>
-            )}
-          </div>
+              <div className="settings-model" data-testid="pinned-llm-model">{pinnedModel}</div>
+              <p className="settings-card-copy">
+                This deployment runs chat on a fixed model, so model choice is set for you.
+              </p>
+            </div>
+          ) : (
+            <div className="settings-card">
+              <h3 className="settings-card-title">LLM Configuration</h3>
+              <Dropdown
+                fieldId="llm"
+                label="LLM Model"
+                options={llmOptions}
+                value={selectedLlm}
+                onSelect={setSelectedLlm}
+              />
+              <p className="settings-card-copy">
+                Select the LLM model to use for chat interactions. Saved when you close Settings.
+              </p>
+            </div>
+          )}
         </div>
       )
     },
     {
       id: 'loobricates',
       title: 'Loobricates',
-      icon: <FaBuilding className="text-lg" />,
+      icon: <FaBuilding />,
       content: (
-        <div className="space-y-4">
+        <div className="settings-stack">
           {isAnonymous ? (
-            <div className="bg-gray-800 p-4 rounded-md">
-              <h3 className="text-lg font-medium mb-2">Loobricate Access</h3>
-              <p className="text-gray-300 mb-3">
-                Sign in to access and contribute to private Loobricates.
-              </p>
-              <button className="base-button" onClick={handleSignIn}>Sign In</button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-lg font-medium mb-2">Your Loobricates</h3>
-                <div className="bg-gray-800 p-4 rounded-md">
-                  {connectedLoobricates.length > 0 ? (
-                    <ul className="space-y-2">
-                      {connectedLoobricates.map((loobricate, index) => (
-                        <li 
-                          key={typeof loobricate === 'object' && loobricate !== null 
-                            ? loobricate.id 
-                            : generateStableId('loobricate', index)}
-                          className="flex justify-between items-center p-2 bg-gray-700 rounded-md"
-                        >
-                          <div>
-                            <span className="font-medium">
-                              {typeof loobricate === 'object' && loobricate !== null 
-                                ? loobricate.name 
-                                : 'Unknown Loobricate'}
-                            </span>
-                            <span className="text-sm text-gray-400 ml-2">
-                              {typeof loobricate === 'object' && loobricate !== null && loobricate.role === 'admin' 
-                                ? '(Admin)' 
-                                : '(Member)'}
-                            </span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-gray-400">You haven't joined any Loobricates yet.</p>
-                  )}
+            <div className="settings-card settings-card--notice">
+              <div className="settings-card-head">
+                <span className="settings-card-icon"><FaBuilding /></span>
+                <div className="settings-card-copy-wrap">
+                  <h3 className="settings-card-title">Loobricate Access</h3>
+                  <p className="settings-card-hint">
+                    Sign in to access and contribute to private Loobricates.
+                  </p>
                 </div>
               </div>
-              
-              <div className="bg-gray-800 p-4 rounded-md">
-                <h3 className="text-lg font-medium mb-2">Joining a Loobricate</h3>
-                <p className="text-sm text-gray-300">
+              <button type="button" className="settings-btn settings-btn--primary" onClick={handleSignIn}>
+                Sign In
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon"><FaBuilding /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Your Loobricates</h3>
+                    <p className="settings-card-hint">The circles you help shape.</p>
+                  </div>
+                </div>
+                {connectedLoobricates.length > 0 ? (
+                  <ul className="settings-list">
+                    {connectedLoobricates.map((loobricate, index) => {
+                      const isObject = typeof loobricate === 'object' && loobricate !== null;
+                      const isAdmin = isObject && loobricate.role === 'admin';
+                      return (
+                        <li
+                          key={isObject ? loobricate.id : generateStableId('loobricate', index)}
+                          className="settings-list-item"
+                        >
+                          <span className="settings-list-name">
+                            {isObject ? loobricate.name : 'Unknown Loobricate'}
+                          </span>
+                          <span className={`settings-role ${isAdmin ? '' : 'settings-role--member'}`}>
+                            {isAdmin ? 'Admin' : 'Member'}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="settings-empty">You haven&apos;t joined any Loobricates yet.</p>
+                )}
+              </div>
+
+              <div className="settings-card">
+                <div className="settings-card-head">
+                  <span className="settings-card-icon settings-card-icon--rose"><FaStar /></span>
+                  <div className="settings-card-copy-wrap">
+                    <h3 className="settings-card-title">Joining a Loobricate</h3>
+                  </div>
+                </div>
+                <p className="settings-card-copy">
                   Loobricates are invite-only today: a Loobricate admin has to add you. If you use an AI
                   agent, it can claim a Loobricate for you with the headless unlock flow documented in the
                   README.
                 </p>
               </div>
-            </div>
+            </>
           )}
         </div>
       )
@@ -514,79 +553,81 @@ export const Settings: React.FC<Props> = ({
   return (
     <>
       <div
-        className={`modal-overlay ${isOpen ? "visible" : "hidden"}`}
+        className={`settings-overlay ${isOpen ? "visible" : "hidden"}`}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
         <div
           ref={dialogRef}
-          className="modal-content"
+          className="settings-dialog"
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-title"
           tabIndex={-1}
         >
-          <div className="flex flex-col">
-            <div className="flex justify-between items-center pb-4">
-              <h1 id="settings-title" className="settings-title">Settings</h1>
+          <div className="settings-shell">
+            <div className="settings-head">
+              <div className="settings-head-copy">
+                <p className="settings-eyebrow"><FaStar /> Your Loob space</p>
+                <h1 id="settings-title" className="settings-title">Settings</h1>
+                <p className="settings-subtitle">Name, sign-in and the companions you carry.</p>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close settings"
-                className="settings-close text-3xl font-thin leading-8 hover:opacity-70 transition-opacity"
+                className="settings-close"
               >
                 ×
               </button>
             </div>
 
-            <div className="flex flex-col md:flex-row gap-6">
-              {/* Settings Navigation */}
-              {showTabs && (
-                <div
-                  className="settings-nav md:w-1/4 border-b md:border-b-0 md:border-r border-gray-700 pb-4 md:pb-0 md:pr-4"
-                  role="tablist"
-                  aria-label="Settings sections"
-                  aria-orientation="vertical"
-                >
-                  {visibleSections.map((section, index) => (
-                    <button
-                      key={section.id}
-                      id={`settings-tab-${section.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeSection === section.id}
-                      aria-controls={`settings-panel-${section.id}`}
-                      tabIndex={activeSection === section.id ? 0 : -1}
-                      onClick={() => setActiveSection(section.id)}
-                      onKeyDown={(e) => handleTabKeyDown(e, index)}
-                      className={`settings-nav-item ${
-                        activeSection === section.id ? 'active' : ''
-                      }`}
-                    >
-                      <span className="mr-2">{section.icon}</span>
-                      <span>{section.title}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            {/* Settings Navigation */}
+            {showTabs && (
+              <div
+                className="settings-tabs"
+                role="tablist"
+                aria-label="Settings sections"
+                aria-orientation="horizontal"
+              >
+                {visibleSections.map((section, index) => (
+                  <button
+                    key={section.id}
+                    id={`settings-tab-${section.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeSection === section.id}
+                    aria-controls={`settings-panel-${section.id}`}
+                    tabIndex={activeSection === section.id ? 0 : -1}
+                    onClick={() => setActiveSection(section.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, index)}
+                    className={`settings-tab ${
+                      activeSection === section.id ? 'is-active' : ''
+                    }`}
+                  >
+                    {section.icon}
+                    <span>{section.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
-              {/* Settings Content */}
-              <div className={`settings-content overflow-y-auto ${showTabs ? 'md:w-3/4' : 'w-full'}`}>
-                <div
-                  className="settings-section"
-                  role="tabpanel"
-                  id={`settings-panel-${currentSection.id}`}
-                  aria-labelledby={showTabs ? `settings-tab-${currentSection.id}` : undefined}
-                  tabIndex={0}
-                >
-                  {currentSection.content}
-                </div>
+            {/* Settings Content */}
+            <div className="settings-body">
+              <div
+                className="settings-section"
+                role="tabpanel"
+                id={`settings-panel-${currentSection.id}`}
+                aria-labelledby={showTabs ? `settings-tab-${currentSection.id}` : undefined}
+                tabIndex={0}
+              >
+                {currentSection.content}
               </div>
             </div>
 
-            <div className="sticky bottom-0 -mb-6 flex justify-end gap-2 mt-4 pt-4 pb-2 border-t border-gray-600 bg-[#1a1a1a]">
-              <button type="button" className="base-button" onClick={handleSave}>
+            <div className="settings-footer">
+              <button type="button" className="settings-btn settings-btn--primary" onClick={handleSave}>
                 Done
               </button>
             </div>
