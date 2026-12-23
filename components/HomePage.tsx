@@ -27,7 +27,7 @@ const CompanionMap = dynamic(() => import('./LoobCompanionMap'), {
 export type ViewType = "Chat" | "Map" | "Profile" | "NFCReader" | "AddEntry" | "LoobricateProfile" | "EditEntry" | "MemoryBank" | "Loobrary";
 
 export const HomePage = () => {
-  const { activeCompanion, hasChosenCompanion, setActiveCompanion } = useGlobalState();
+  const { activeCompanion, hasChosenCompanion, setActiveCompanion, userId, pseudonym } = useGlobalState();
   const [view, setView] = useState<ViewType>("Chat");
   const [configureOpen, setConfigureOpen] = useState(false);
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
@@ -181,6 +181,13 @@ export const HomePage = () => {
             <LoobricateProfile 
               loobricate={activeLoobricate}
               onClose={() => setView("Profile")}
+              isAdmin={Boolean(
+                activeLoobricate &&
+                (activeLoobricate.role === 'admin' ||
+                  (userId && activeLoobricate.admins?.includes(userId)) ||
+                  (pseudonym && activeLoobricate.admins?.includes(pseudonym)))
+              )}
+              onUpdate={(updated) => setActiveLoobricate((prev: any) => ({ ...prev, ...updated }))}
               onAddNew={() => {
                 setAddEntryLoobricateId(activeLoobricate?.id || activeLoobricate?._id || "");
                 setView("AddEntry");

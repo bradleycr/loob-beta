@@ -1116,13 +1116,15 @@ export default function LoobCompanionMap() {
           </span>
           <span className={`loobmap-chip__pulse ${loc ? "is-live" : ""}`} />
           <span className="loobmap-chip__text">
-            <strong>{loc ? "You are here" : "Location off"}</strong>
+            <strong>{locating ? "Finding you…" : loc ? "You are here" : "Location off"}</strong>
             <small>
               {loc
                 ? facing
                   ? `Live GPS · facing ${facing}`
                   : "Live GPS"
-                : locNote ?? "Turn on location to explore"}
+                : locating
+                  ? "Checking your location…"
+                  : locNote ?? "Turn on location to explore"}
             </small>
           </span>
         </div>
@@ -1141,10 +1143,13 @@ export default function LoobCompanionMap() {
         </div>
       </div>
 
-      {/* Locate button */}
-      <button type="button" className="loobmap-locate" onClick={handleLocateClick} disabled={locating}>
-        {locating ? "Locating…" : "Locate me"}
-      </button>
+      {/* Locate button: only once there is a fix. Before that the bottom card's
+          "Use my location" is the single call to action. */}
+      {loc && (
+        <button type="button" className="loobmap-locate" onClick={handleLocateClick} disabled={locating}>
+          {locating ? "Locating…" : "Locate me"}
+        </button>
+      )}
 
       {/* Bottom sheet: nearby companions (only once we know where you are) */}
       {loc ? (

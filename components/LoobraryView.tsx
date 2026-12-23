@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FaBoxOpen,
   FaDoorOpen,
@@ -18,6 +19,17 @@ import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
 import './LoobraryView.css';
+
+/**
+ * The app shell's <main> applies a transform for page transitions, which turns it
+ * into the containing block for position:fixed descendants. A modal rendered
+ * inside <main> is therefore clipped to the content area and slides under the
+ * fixed bottom nav. Portaling to <body> restores true full-viewport modals.
+ */
+function ModalPortal({ children }: { children: React.ReactNode }) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(children, document.body);
+}
 
 // ---------------------------------------------------------------------------
 // API types (kept local so the client bundle never pulls in the server engine)
@@ -1369,6 +1381,7 @@ export const LoobraryView: React.FC = () => {
 
       {/* Share modal */}
       {showShare ? (
+        <ModalPortal>
         <div className="loobrary-modal-overlay" role="dialog" aria-modal="true" aria-label="Share a resource">
           <div className="loobrary-modal">
             <div className="loobrary-modal-head">
@@ -1543,10 +1556,12 @@ export const LoobraryView: React.FC = () => {
             </div>
           </div>
         </div>
+        </ModalPortal>
       ) : null}
 
       {/* Loob agent chat — started automatically by "Ask to borrow" */}
       {pendingAsk || chatOpen ? (
+        <ModalPortal>
         <div
           className="loobrary-modal-overlay"
           role="dialog"
@@ -1704,6 +1719,7 @@ export const LoobraryView: React.FC = () => {
             )}
           </div>
         </div>
+        </ModalPortal>
       ) : null}
     </div>
   );

@@ -6,7 +6,7 @@ import { VibeEntity } from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
 import type { Loobricate } from './GlobalStateContext';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
-import { FaLock, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
+import { FaCog, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import { VenueProfile as OfferingProfile } from './VenueProfile';
@@ -19,32 +19,27 @@ const ProfileHeader = ({
   currentLoobricate, 
   isAdmin, 
   onPhotoUpload, 
-  isUploading,
-  onLoginClick 
+  isUploading
 }: { 
   currentLoobricate: LoobricateData;
   isAdmin: boolean;
   onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'cover') => void;
   isUploading: boolean;
-  onLoginClick: () => void;
 }) => {
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
+  const monogram = (currentLoobricate.name || 'Loob')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
 
   const handleProfilePhotoClick = () => profileInputRef.current?.click();
   const handleCoverPhotoClick = () => coverInputRef.current?.click();
 
   return (
     <div className="profile-header">
-      {!isAdmin && (
-        <button 
-          className="admin-login-button"
-          onClick={onLoginClick}
-          data-testid="admin-login-button"
-        >
-          <FaLock /> Admin Login
-        </button>
-      )}
       <div className="cover-photo-section">
         {currentLoobricate.coverPhoto ? (
           <img 
@@ -53,8 +48,17 @@ const ProfileHeader = ({
             className="cover-photo"
           />
         ) : (
-          <div className="cover-photo-placeholder">
-            <FaImage />
+          <div className="cover-photo-placeholder cover-photo-fallback" aria-hidden="true">
+            {currentLoobricate.profilePhoto ? (
+              <img
+                src={currentLoobricate.profilePhoto}
+                alt=""
+                className="cover-fallback-img"
+              />
+            ) : (
+              <span className="cover-fallback-mark">{monogram}</span>
+            )}
+            <span className="cover-fallback-shade" />
           </div>
         )}
         {isAdmin && (
@@ -192,62 +196,6 @@ interface LoobricateProfileProps {
   onAddNew?: () => void; // Opens the real add-entry flow scoped to this community
 }
 
-const LoginModal = ({ 
-  onClose, 
-  onSubmit, 
-  error, 
-  isLoggingIn 
-}: { 
-  onClose: () => void;
-  onSubmit: (username: string, password: string) => Promise<void>;
-  error: string;
-  isLoggingIn: boolean;
-}) => (
-  <div className="modal-overlay" onClick={onClose}>
-    <div className="login-modal" onClick={e => e.stopPropagation()}>
-      <button className="close-button" onClick={onClose}>×</button>
-      <h2>Admin Login</h2>
-      <form onSubmit={async (e) => {
-        e.preventDefault();
-        const formData = new FormData(e.currentTarget);
-        await onSubmit(
-          formData.get('username') as string,
-          formData.get('password') as string
-        );
-      }}>
-        <div className="form-group">
-          <label htmlFor="username">Username</label>
-          <input
-            type="text"
-            id="username"
-            name="username"
-            required
-            autoComplete="username"
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="password">Password</label>
-          <input
-            type="password"
-            id="password"
-            name="password"
-            required
-            autoComplete="current-password"
-          />
-        </div>
-        {error && <div className="error-message">{error}</div>}
-        <button 
-          type="submit" 
-          className="submit-button" 
-          disabled={isLoggingIn}
-        >
-          {isLoggingIn ? 'Logging in...' : 'Login'}
-        </button>
-      </form>
-    </div>
-  </div>
-);
-
 export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   loobricate,
   onClose,
@@ -258,237 +206,41 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
 }) => {
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(loobricate as LoobricateData);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [isAdmin1, setIsAdmin1] = useState(isAdmin);
-  const [loginError, setLoginError] = useState('');
   const [showVibeComparison, setShowVibeComparison] = useState(false);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
   const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
   const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
   const profileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   
-  // Get userId from global context at the component level
-  const { userId } = useGlobalState();
-
-  // Handle modal display
-  const handleOpenModal = (modalName: string) => {
-    setActiveModal(modalName);
-  };
-
-  const handleCloseModal = () => {
+  // Admin rights follow the signed-in Loob account: there is no separate admin
+  // username/password. A creator is an admin via admins[], and the server also
+  // sends role:'admin' on their connected Loobricates.
+  const { userId, pseudonym, isAnonymous, connectedLoobricates } = useGlobalState();
+  const loobricateId = currentLoobricate.id || (currentLoobricate as any)._id || '';
+  const connected = (connectedLoobricates || []).find(
+    (item): item is Loobricate =>
+      typeof item !== 'string' && item.id === loobricateId
+  );
+  const adminKeys = [userId, pseudonym].filter(Boolean) as string[];
+  const canManage = !isAnonymous && Boolean(
+    isAdmin ||
+    connected?.role === 'admin' ||
+    adminKeys.some((key) => (currentLoobricate.admins || []).includes(key))
+  );
+  const handleUpdate = (updatedLoobricate: LoobricateData) => {
+    // The admin panel already persisted the change to the proper plural API
+    // route. Keep the profile in sync with the saved record — do not PUT again.
+    const normalized: LoobricateData = {
+      ...currentLoobricate,
+      ...updatedLoobricate,
+      id: updatedLoobricate.id || currentLoobricate.id,
+      updatedAt: updatedLoobricate.updatedAt || new Date().toISOString(),
+    };
+    setCurrentLoobricate(normalized);
+    if (onUpdate) onUpdate(normalized);
     setActiveModal(null);
-    setLoginError('');
-  };
-
-  const handleLogin = async (username: string, password: string) => {
-    setLoginError('');
-    setIsLoggingIn(true);
-
-    try {
-      const response = await fetch('/api/auth/loobricate-auth', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username,
-          password
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        // Convert the loobricate data to the correct format
-        const loobricateData: LoobricateData = {
-          id: data._id,
-          name: data.name,
-          description: data.description || '',
-          addressLine1: data.addressLine1 || '',
-          city: data.city || '',
-          adminUsername: data.adminUsername || '',
-          tags: data.tags || [],
-          admins: data.admins || [],
-          members: data.members || [],
-          createdAt: data.createdAt,
-          updatedAt: new Date().toISOString(),
-          type: data.type || 'community',
-          status: 'active',
-          profilePhoto: data.profilePhoto,
-          profilePhotoPath: data.profilePhotoPath,
-          coverPhoto: data.coverPhoto,
-          coverPhotoPath: data.coverPhotoPath
-        };
-
-        setCurrentLoobricate(loobricateData);
-        setActiveModal('admin');
-      } else {
-        setLoginError(data.error || 'Invalid credentials');
-      }
-    } catch (error) {
-      console.error('Login error:', error);
-      setLoginError('Failed to login. Please try again.');
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
-  const handleUpdate = async (updatedLoobricate: LoobricateData) => {
-    if (isUpdating) return { success: false, message: 'Update already in progress' };
-    setIsUpdating(true);
-    
-    try {
-      const loobricateId = currentLoobricate.id;
-      const formData = new FormData();
-      
-      // Add basic fields to formData
-      if (updatedLoobricate.name) {
-        formData.append('name', updatedLoobricate.name);
-      }
-      
-      if (updatedLoobricate.description) {
-        formData.append('description', updatedLoobricate.description);
-      }
-      
-      // Handle profile photo and cover photo uploads
-      // In LoobricateAdminPanel, these files would be passed as File objects
-      // but in the LoobricateData type, they're stored as strings
-      
-      // userId is now available from the component level
-      
-      // Check if cover photo is a File object (from a file input)
-      if (updatedLoobricate.coverPhoto && 
-          typeof updatedLoobricate.coverPhoto === 'object' && 
-          'name' in updatedLoobricate.coverPhoto && 
-          'type' in updatedLoobricate.coverPhoto) {
-        
-        try {
-          // Type assertion to help TypeScript understand this is a File
-          const coverPhotoFile = updatedLoobricate.coverPhoto as unknown as File;
-          
-          const uploadResult = await uploadImage(
-            coverPhotoFile,
-            'entry-photos',
-            'covers',
-            userId
-          );
-          
-          // The uploadImage function returns an object with url and path
-          if (uploadResult && uploadResult.url) {
-            formData.append('coverPhoto', uploadResult.url);
-            if (uploadResult.path) {
-              formData.append('coverPhotoPath', uploadResult.path);
-            }
-          }
-        } catch (error) {
-          console.error('Error uploading cover photo:', error);
-          // Continue without the cover photo
-        }
-      } else if (typeof updatedLoobricate.coverPhoto === 'string') {
-        // If it's already a string URL, just use it directly
-        formData.append('coverPhoto', updatedLoobricate.coverPhoto);
-      }
-      
-      // Check if profile photo is a File object (from a file input)
-      if (updatedLoobricate.profilePhoto && 
-          typeof updatedLoobricate.profilePhoto === 'object' && 
-          'name' in updatedLoobricate.profilePhoto && 
-          'type' in updatedLoobricate.profilePhoto) {
-        
-        try {
-          // Type assertion to help TypeScript understand this is a File
-          const profilePhotoFile = updatedLoobricate.profilePhoto as unknown as File;
-          
-          const uploadResult = await uploadImage(
-            profilePhotoFile,
-            'entry-photos',
-            'profiles',
-            userId
-          );
-          
-          // The uploadImage function returns an object with url and path
-          if (uploadResult && uploadResult.url) {
-            formData.append('profilePhoto', uploadResult.url);
-            if (uploadResult.path) {
-              formData.append('profilePhotoPath', uploadResult.path);
-            }
-          }
-        } catch (error) {
-          console.error('Error uploading profile photo:', error);
-          // Continue without the profile photo
-        }
-      } else if (typeof updatedLoobricate.profilePhoto === 'string') {
-        // If it's already a string URL, just use it directly
-        formData.append('profilePhoto', updatedLoobricate.profilePhoto);
-      }
-      
-      // Update the loobricate with the new data
-      const updateResponse = await fetch(`/api/loobricate/${loobricateId}`, {
-        method: 'PUT',
-        body: formData,
-      });
-      
-      if (!updateResponse.ok) {
-        const errorData = await updateResponse.json();
-        throw new Error(errorData.message || 'Failed to update loobricate');
-      }
-      
-      // Get the updated data
-      const updatedResponseData = await updateResponse.json();
-      
-      // Normalize the updated data to match LoobricateData structure
-      const normalizedData: LoobricateData = {
-        id: updatedResponseData.id || currentLoobricate.id,
-        name: updatedResponseData.name || currentLoobricate.name,
-        description: updatedResponseData.description || currentLoobricate.description,
-        addressLine1: updatedResponseData.addressLine1 || currentLoobricate.addressLine1 || '',
-        city: updatedResponseData.city || currentLoobricate.city || '',
-        adminUsername: updatedResponseData.adminUsername || currentLoobricate.adminUsername || '',
-        tags: updatedResponseData.tags || currentLoobricate.tags || [],
-        admins: updatedResponseData.admins || currentLoobricate.admins || [],
-        members: updatedResponseData.members || currentLoobricate.members || [],
-        createdAt: updatedResponseData.createdAt || currentLoobricate.createdAt,
-        updatedAt: updatedResponseData.updatedAt || new Date().toISOString(),
-        type: updatedResponseData.type || currentLoobricate.type || 'community',
-        status: updatedResponseData.status || currentLoobricate.status || 'active',
-        profilePhoto: updatedResponseData.profilePhoto || currentLoobricate.profilePhoto,
-        profilePhotoPath: updatedResponseData.profilePhotoPath || currentLoobricate.profilePhotoPath,
-        coverPhoto: updatedResponseData.coverPhoto || currentLoobricate.coverPhoto,
-        coverPhotoPath: updatedResponseData.coverPhotoPath || currentLoobricate.coverPhotoPath
-      };
-      
-      // Update the state with normalized data
-      setCurrentLoobricate(normalizedData);
-      
-      if (onUpdate) {
-        onUpdate(normalizedData);
-      }
-      
-      setActiveModal(null);
-      
-      return {
-        success: true,
-        message: 'Loobricate updated successfully',
-      };
-    } catch (error) {
-      console.error('Error updating loobricate:', error);
-      setLoginError(error instanceof Error ? error.message : 'Failed to update changes. Please try again.');
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Unknown error occurred',
-      };
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const handleAdminPanelClose = () => {
-    if (isUpdating) return;
-    setShowAdminPanel(false);
   };
 
   const handlePhotoUpload = async (
@@ -611,13 +363,6 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
           onClose={() => setActiveModal(null)}
           onUpdate={handleUpdate}
         />
-      ) : activeModal === 'login' ? (
-        <LoginModal
-          onClose={() => setActiveModal(null)}
-          onSubmit={handleLogin}
-          error={loginError}
-          isLoggingIn={isLoggingIn}
-        />
       ) : (
         <div className={`loobricate-profile-content ${isMainView ? 'main-view' : ''}`}>
           {!isMainView && (
@@ -630,13 +375,13 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
             </button>
           )}
 
-          {!isAdmin && (
-            <button 
-              className="admin-login-button"
-              onClick={() => setActiveModal('login')}
-              data-testid="admin-login-button"
+          {canManage && (
+            <button
+              className="loobricate-manage-button"
+              onClick={() => setActiveModal('admin')}
+              data-testid="manage-loobricate-button"
             >
-              <FaLock /> Admin Login
+              <FaCog /> Manage Loobricate
             </button>
           )}
 
@@ -644,10 +389,9 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
             <div className="profile-header-section">
               <ProfileHeader 
                 currentLoobricate={currentLoobricate}
-                isAdmin={isAdmin}
+                isAdmin={canManage}
                 onPhotoUpload={handlePhotoUpload}
                 isUploading={isUploading}
-                onLoginClick={() => setActiveModal('login')}
               />
             </div>
 
