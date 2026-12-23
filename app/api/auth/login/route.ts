@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookie, UserSession } from '@/lib/auth';
+import { FEATURES } from '@/lib/featureFlags';
 
 // Utility function for handling errors
 const handleError = (message: string, status: number, code: string = '') => {
@@ -24,6 +25,14 @@ export async function POST(request: NextRequest) {
         'Loob accounts sign in with an email link. Tap “Email me a sign-in link”.',
         410,
         'magic_link_required'
+      );
+    }
+
+    if (!FEATURES.guestAccess) {
+      return handleError(
+        'Guest browsing is off. Sign in with an email link to continue.',
+        403,
+        'guest_disabled'
       );
     }
 

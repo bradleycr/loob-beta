@@ -4,6 +4,7 @@ import type { Companion } from '../components/GlobalStateContext';
 import { useRouter } from 'next/navigation';
 import { UserSession } from '@/lib/auth';
 import { normalizeCompanionIds } from '@/lib/companions';
+import { FEATURES } from '@/lib/featureFlags';
 
 const companionIdOf = (value: unknown): string | null => {
   if (typeof value === 'string') return value;
@@ -148,12 +149,18 @@ export const useAuth = () => {
           const response = await fetch('/api/auth/session');
           if (response.ok) {
             const data = await response.json();
-            if (data.user) {
+            const sessionUser = data.user;
+            const isUsableSession = Boolean(
+              sessionUser?.userId &&
+              !String(sessionUser.userId).startsWith('anon-') &&
+              (FEATURES.guestAccess || !sessionUser.isAnonymous)
+            );
+            if (isUsableSession) {
               if (isDev) {
                 console.log(`[useAuth ${instanceId.current}] Setting user state from session:`, {
-                  userId: data.user.userId,
-                  isAnonymous: data.user.isAnonymous,
-                  hasActiveCompanion: !!data.user.activeCompanion
+                  userId: sessionUser.userId,
+                  isAnonymous: sessionUser.isAnonymous,
+                  hasActiveCompanion: !!sessionUser.activeCompanion
                 });
               }
               
@@ -161,7 +168,7 @@ export const useAuth = () => {
               const newSessionId = generateSessionId();
               
               // Update global state
-              setUserState(data.user);
+              setUserState(sessionUser);
               setSessionId(newSessionId);
             }
           }
@@ -203,13 +210,19 @@ export const useAuth = () => {
       const response = await fetch('/api/auth/session');
       if (response.ok) {
         const data = await response.json();
-        if (data.user) {
+        const sessionUser = data.user;
+        const isUsableSession = Boolean(
+          sessionUser?.userId &&
+          !String(sessionUser.userId).startsWith('anon-') &&
+          (FEATURES.guestAccess || !sessionUser.isAnonymous)
+        );
+        if (isUsableSession) {
           if (isDev) {
             console.log(`[useAuth ${instanceId.current}] Setting user state from session during refresh`);
           }
           
           // Update global state
-          setUserState(data.user);
+          setUserState(sessionUser);
           
           // Update session ID
           const newSessionId = generateSessionId();
@@ -251,6 +264,13 @@ export const useAuth = () => {
       }
 
       // Anonymous guest sessions only; account entry is handled by /api/auth/magic-link.
+      if (isAnonymous && !FEATURES.guestAccess) {
+        const errorMsg = 'Guest browsing is off. Sign in with an email link to continue.';
+        setError(errorMsg);
+        setIsLoading(false);
+        return { success: false, error: errorMsg, code: 'guest_disabled' };
+      }
+
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -398,10 +418,16 @@ export const useAuth = () => {
     await setActiveCompanion(companion);
   }, [setActiveCompanion]);
 
+  const hasAccount = Boolean(
+    userState?.userId &&
+    !String(userState.userId).startsWith('anon-') &&
+    !userState.isAnonymous
+  );
+
   return {
     user: userState,
-    isAuthenticated: !!userState && !userState.isAnonymous,
-    isAnonymous: !!userState && userState.isAnonymous,
+    isAuthenticated: hasAccount,
+    isAnonymous: FEATURES.guestAccess && !!userState?.isAnonymous,
     isLoading,
     error,
     authReady,

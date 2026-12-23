@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildUserSession,
+  clearSessionCookie,
   getLibraryCollection,
   getSessionCookie,
   SESSION_COOKIE_NAME,
@@ -19,6 +20,15 @@ export async function GET(request: NextRequest) {
     const signing = sessionSigningStatus();
 
     if (!session) {
+      // Drop a stale guest cookie when guest access is off, so an old anonymous
+      // session can't linger in the browser after accounts-only ships.
+      const raw = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+      if (raw) {
+        const parsed = readSessionToken(raw);
+        if (parsed?.session?.isAnonymous) {
+          await clearSessionCookie();
+        }
+      }
       return NextResponse.json(
         { user: null, signing },
         { status: 200 }

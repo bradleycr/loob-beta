@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import type { ViewType } from './HomePage';
 import { getCompanionById, isStarterCompanion, normalizeCompanionIds } from '@/lib/companions';
 import { AvatarConfig, DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
+import { FEATURES } from '@/lib/featureFlags';
 
 export interface Companion {
   id: string;
@@ -327,9 +328,9 @@ export const GlobalStateProvider: React.FC<{
         } catch (e) {
           console.error('[GlobalStateContext] Failed to parse stored state:', e);
         }
-      } else {
+      } else if (FEATURES.guestAccess) {
         // If not logged in, restore the anonymous demo companion (if any) and
-        // mark the session anonymous.
+        // mark the session anonymous. Guest state is ignored when guest access is off.
         let restored: Partial<User> = { isAnonymous: true };
         try {
           const raw = localStorage.getItem('anonymousUserState');
@@ -395,7 +396,13 @@ export const GlobalStateProvider: React.FC<{
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const user = data?.user;
-        if (cancelled || !user || !user.userId) return;
+        if (
+          cancelled ||
+          !user ||
+          !user.userId ||
+          (user.isAnonymous && !FEATURES.guestAccess) ||
+          String(user.userId).startsWith('anon-')
+        ) return;
         setUserStateData(prev => {
           const nextActive = resolveCompanionId(user.activeCompanion);
           const nextDiscovered = normalizeCompanionIds(user.discoveredCompanions);

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from './db/index';
 import { createSessionToken, readSessionToken } from './sessionToken';
 import { AvatarConfig, normalizeAvatar } from './avatar';
+import { FEATURES } from './featureFlags';
 
 const astraDb = getDb();
 
@@ -87,6 +88,9 @@ export async function getSessionCookie(): Promise<UserSession | null> {
   if (!parsed) {
     return null;
   }
+  if (parsed.session.isAnonymous && !FEATURES.guestAccess) {
+    return null;
+  }
   return parsed.session;
 }
 
@@ -110,7 +114,9 @@ export async function verifySession(request: NextRequest): Promise<UserSession |
     const sessionData = parsed.session;
 
     if (sessionData.isAnonymous) {
-      return sessionData;
+      // Guest sessions are disabled by default; an old anonymous cookie must not
+      // keep granting access once the production app is account-only.
+      return FEATURES.guestAccess ? sessionData : null;
     }
     
     // Verify user exists in database

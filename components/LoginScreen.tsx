@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import AuthPanel from './AuthPanel';
+import { FEATURES } from '@/lib/featureFlags';
 import "./LoginScreen.css";
 import "./SplashScreen.css";
 import Image from 'next/image';
@@ -100,15 +101,17 @@ export const LoginScreen: React.FC<{
           )}
           <AuthPanel />
 
-          <div className="loginAltActions">
-            <button
-              className="actionButton secondary"
-              onClick={() => handleStayAnonymous()}
-              disabled={busy}
-            >
-              {busy ? "Launching..." : "Continue as guest"}
-            </button>
-          </div>
+          {FEATURES.guestAccess && (
+            <div className="loginAltActions">
+              <button
+                className="actionButton secondary"
+                onClick={() => handleStayAnonymous()}
+                disabled={busy}
+              >
+                {busy ? "Launching..." : "Continue as guest"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
