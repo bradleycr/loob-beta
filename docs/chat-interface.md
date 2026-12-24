@@ -9,13 +9,16 @@ icons, Markdown stack, and Headless UI disclosure primitives.
 ## Structure
 
 - **Original chat skin** — the shell, welcome message, reply bubbles and
-  composer use the app's original warm dark palette: `#1a1b27` unified surface,
-  translucent white gradient bubbles with a soft 1px border, peach user bubbles,
-  pastel pill starter prompts, and a gradient **Send** button. No blueprint grid,
-  mono micro-labels, pixel frames or offset shadows in the chat itself; the
-  boxed 800–900px desktop panel and full-bleed mobile sheet are restored. These
-  rules live at the end of `ChatModal.css` under *Companion chat — original chat
-  skin* and only restyle the `.chat-redesign` markup.
+  composer use the app's warm dark palette: `#120b0d` page ink, a `#1a1013`
+  translucent unified surface with a soft pink/orange liquid wash, translucent
+  warm assistant bubbles, peach/orange user bubbles, pastel pill starter
+  prompts, and a peach-to-rose gradient **Send** button. No blue or purple
+  anywhere; no blueprint grid, mono micro-labels, pixel frames or offset shadows
+  in the chat itself. The boxed 800–900px desktop panel and full-bleed mobile
+  sheet are restored. These rules live at the end of `ChatModal.css` under
+  *Companion chat — original chat skin* and only restyle the `.chat-redesign`
+  markup. Large chat surfaces keep their warm gradient static; only compact
+  controls animate (see [Visual language](visual-language.md)).
 - **Shell and identity** — `ChatModal` renders a `.chat-shell` with a compact
   companion identity trigger (opens `CompanionManager`) and a **New chat**
   action. The active companion's `accent` is still passed into the shell as

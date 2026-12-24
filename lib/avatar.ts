@@ -7,7 +7,7 @@
  * server (PATCH /api/account), so anything persisted is always render-safe.
  *
  * The explorer is drawn in-house as inline SVG in the same illustration
- * language as the companion creatures: dark-ink outlines (`#161b2e`), cel
+ * language as the companion creatures: dark-ink outlines (`#2e2116`), cel
  * shading, soft highlights and the app's coral / peach / navy palette. Keeping
  * the art local means every look is deterministic, works offline and matches
  * the standing map marker, the profile card and the customizer preview.
@@ -43,27 +43,27 @@ export const AVATAR_HAIR_COLORS: AvatarOption[] = [
   { id: "gold", label: "Gold", color: "#e6bd62" },
   { id: "silver", label: "Silver", color: "#cfd3e0" },
   { id: "coral", label: "Coral", color: "#ff8fa8" },
-  { id: "violet", label: "Violet", color: "#9a7bff" },
-  { id: "teal", label: "Teal", color: "#3fc7c1" },
+  { id: "violet", label: "Violet", color: "#ff7b9c" },
+  { id: "teal", label: "Teal", color: "#4cc786" },
 ];
 
 export const AVATAR_TOP_COLORS: AvatarOption[] = [
   { id: "coral", label: "Coral", color: "#ff8a94" },
   { id: "sun", label: "Sun", color: "#ffc857" },
-  { id: "teal", label: "Teal", color: "#2fc7ad" },
-  { id: "sky", label: "Sky", color: "#4fa8ff" },
-  { id: "violet", label: "Violet", color: "#a77bff" },
+  { id: "teal", label: "Teal", color: "#4cc780" },
+  { id: "sky", label: "Sky", color: "#ff944f" },
+  { id: "violet", label: "Violet", color: "#ff7b98" },
   { id: "moss", label: "Moss", color: "#7ac56b" },
   { id: "cream", label: "Cream", color: "#f4ead8" },
-  { id: "midnight", label: "Midnight", color: "#343a55" },
+  { id: "midnight", label: "Midnight", color: "#554334" },
 ];
 
 export const AVATAR_BOTTOM_COLORS: AvatarOption[] = [
-  { id: "midnight", label: "Midnight", color: "#2b2f45" },
-  { id: "denim", label: "Denim", color: "#47507a" },
+  { id: "midnight", label: "Midnight", color: "#45372b" },
+  { id: "denim", label: "Denim", color: "#7a5f47" },
   { id: "khaki", label: "Khaki", color: "#8a7a5c" },
-  { id: "slate", label: "Slate", color: "#5c6478" },
-  { id: "plum", label: "Plum", color: "#5b3a63" },
+  { id: "slate", label: "Slate", color: "#78685c" },
+  { id: "plum", label: "Plum", color: "#633a3d" },
 ];
 
 export const AVATAR_ACCESSORIES: { id: string; label: string }[] = [
@@ -156,7 +156,7 @@ function escapeAttr(text: string): string {
 
 // Shared illustration tokens — the same ink colour and line weight the Loob
 // companion creatures use, so explorer and companion read as one world.
-const INK = "#161b2e";
+const INK = "#2e2116";
 const SW = 2.8; // main silhouette outline
 const SW_DETAIL = 2.1; // inner seams, folds and face details
 
@@ -246,7 +246,7 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
   const extra: string[] = [];
 
   // ---- Back layer -------------------------------------------------------
-  back.push(`<ellipse cx="60" cy="160" rx="32" ry="5.4" fill="#05060d" opacity="0.42"/>`);
+  back.push(`<ellipse cx="60" cy="160" rx="32" ry="5.4" fill="#0d0905" opacity="0.42"/>`);
 
   // Backpack volume peeks around the shoulders; straps and buckles sit on the
   // chest in the accessory layer below.
@@ -254,7 +254,7 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
     back.push(
       // Pack body sits behind the shoulders, with a matched lobe on each side
       // and a carry loop peeking above the neck.
-      `<path d="M28 74 C28 63 34 55 42 55 L78 55 C86 55 92 63 92 74 L94 102 C94 108 90 112 84 112 L36 112 C30 112 26 108 26 102 Z" fill="#5d6fa8" ${S}/>`,
+      `<path d="M28 74 C28 63 34 55 42 55 L78 55 C86 55 92 63 92 74 L94 102 C94 108 90 112 84 112 L36 112 C30 112 26 108 26 102 Z" fill="#a87f5d" ${S}/>`,
       `<path d="M32 65 C37 62 43 61 49 61 M88 65 C83 62 77 61 71 61" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2.4" stroke-linecap="round"/>`,
       `<path d="M14.5 88 C12.5 92 12.5 98 14.5 102 M105.5 88 C107.5 92 107.5 98 105.5 102" fill="none" stroke="${INK}" stroke-opacity="0.5" stroke-width="2.2" stroke-linecap="round"/>`,
       `<path d="M16 83 C19 80 23 79 28 79 M104 83 C101 80 97 79 92 79" fill="none" stroke="${INK}" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>`
@@ -272,12 +272,12 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
     `<path d="M46 124 L45 144 M69 124 L69 144" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>`,
     // shoes (toes splay slightly outward), with cream soles
     `<g>`,
-    `<path d="M40 148 C43 145 49 145 54 148 L57 151 C60 153 60 157 57 159 C53 161 44 161 40 159 C36 157 36 153 38 151 Z" fill="#2e3757" ${S}/>`,
+    `<path d="M40 148 C43 145 49 145 54 148 L57 151 C60 153 60 157 57 159 C53 161 44 161 40 159 C36 157 36 153 38 151 Z" fill="#57412e" ${S}/>`,
     `<path d="M42 149.5 C45 147.5 50 147.5 53 149" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2" stroke-linecap="round"/>`,
     `<path d="M38.5 156 C44 158.6 52 158.6 57.5 156" fill="none" stroke="#f4ead8" stroke-opacity="0.85" stroke-width="2.2" stroke-linecap="round"/>`,
     `</g>`,
     `<g transform="translate(120 0) scale(-1 1)">`,
-    `<path d="M40 148 C43 145 49 145 54 148 L57 151 C60 153 60 157 57 159 C53 161 44 161 40 159 C36 157 36 153 38 151 Z" fill="#2e3757" ${S}/>`,
+    `<path d="M40 148 C43 145 49 145 54 148 L57 151 C60 153 60 157 57 159 C53 161 44 161 40 159 C36 157 36 153 38 151 Z" fill="#57412e" ${S}/>`,
     `<path d="M42 149.5 C45 147.5 50 147.5 53 149" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2" stroke-linecap="round"/>`,
     `<path d="M38.5 156 C44 158.6 52 158.6 57.5 156" fill="none" stroke="#f4ead8" stroke-opacity="0.85" stroke-width="2.2" stroke-linecap="round"/>`,
     `</g>`
@@ -334,8 +334,8 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
     `<ellipse cx="71" cy="41" rx="3.9" ry="5" fill="${INK}"/>`,
     `<circle cx="47.7" cy="39.2" r="1.6" fill="#ffffff"/>`,
     `<circle cx="69.7" cy="39.2" r="1.6" fill="#ffffff"/>`,
-    `<circle cx="50.5" cy="43.2" r="0.9" fill="#9fc6ff" opacity="0.85"/>`,
-    `<circle cx="72.5" cy="43.2" r="0.9" fill="#9fc6ff" opacity="0.85"/>`,
+    `<circle cx="50.5" cy="43.2" r="0.9" fill="#ffc79f" opacity="0.85"/>`,
+    `<circle cx="72.5" cy="43.2" r="0.9" fill="#ffc79f" opacity="0.85"/>`,
     // nose + open smile
     `<path d="M60 46.5 Q61.2 48 59.6 49" fill="none" stroke="${INK}" stroke-opacity="0.35" stroke-width="1.9" stroke-linecap="round"/>`,
     `<path d="M52 53 Q60 60 68 53" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>`,
@@ -370,8 +370,8 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
       extra.push(
         `<path d="M29.5 43 C29 15 42 5 60 5 C78 5 91 15 90.5 43" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/>`,
         `<path d="M29.5 43 C29 15 42 5 60 5 C78 5 91 15 90.5 43" fill="none" stroke="#ff8a94" stroke-width="3" stroke-linecap="round"/>`,
-        `<rect x="20" y="37" width="15" height="24" rx="7.5" fill="#2b3050" ${S}/>`,
-        `<rect x="85" y="37" width="15" height="24" rx="7.5" fill="#2b3050" ${S}/>`,
+        `<rect x="20" y="37" width="15" height="24" rx="7.5" fill="#503d2b" ${S}/>`,
+        `<rect x="85" y="37" width="15" height="24" rx="7.5" fill="#503d2b" ${S}/>`,
         `<rect x="24.5" y="42" width="4.4" height="14" rx="2.2" fill="#ff8a94"/>`,
         `<rect x="91.1" y="42" width="4.4" height="14" rx="2.2" fill="#ff8a94"/>`
       );
@@ -389,7 +389,7 @@ export function avatarFigureMarkup(avatar: AvatarConfig | null | undefined, labe
       break;
     case "backpack":
       extra.push(
-        `<g fill="#4a5580" stroke="${INK}" stroke-width="${SW_DETAIL}" stroke-linejoin="round">`,
+        `<g fill="#80634a" stroke="${INK}" stroke-width="${SW_DETAIL}" stroke-linejoin="round">`,
         `<path d="M43 73 C42 85 42 97 44 108 L52 107 C51 96 51 84 52 73 Z"/>`,
         `<path d="M77 73 C78 85 78 97 76 108 L68 107 C69 96 69 84 68 73 Z"/>`,
         `<path d="M45 86 L75 86 L75 91 L45 91 Z" stroke-width="2.2"/>`,

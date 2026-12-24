@@ -20,18 +20,18 @@
 
 /* Card types styling */
 .memory-card {
-  background-image: linear-gradient(to right, rgba(230, 179, 204, 0.05), rgba(255, 204, 179, 0.05));
-  border-color: rgba(230, 179, 204, 0.15);
+  background-image: linear-gradient(to right, rgba(230, 193, 179, 0.05), rgba(255, 204, 179, 0.05));
+  border-color: rgba(230, 193, 179, 0.15);
 }
 
 .resource-card {
-  background-image: linear-gradient(to right, rgba(179, 204, 230, 0.05), rgba(179, 230, 204, 0.05));
-  border-color: rgba(179, 204, 230, 0.15);
+  background-image: linear-gradient(to right, rgba(230, 199, 179, 0.05), rgba(179, 230, 204, 0.05));
+  border-color: rgba(230, 199, 179, 0.15);
 }
 
 .event-card {
-  background-image: linear-gradient(to right, rgba(204, 179, 230, 0.05), rgba(230, 179, 230, 0.05));
-  border-color: rgba(204, 179, 230, 0.15);
+  background-image: linear-gradient(to right, rgba(230, 179, 188, 0.05), rgba(230, 179, 179, 0.05));
+  border-color: rgba(230, 179, 188, 0.15);
 }
 
 .update-card {
@@ -133,12 +133,12 @@
 }
 
 .card-action-button.primary {
-  background-color: rgba(230, 179, 204, 0.2);
-  color: rgba(230, 179, 204, 1);
+  background-color: rgba(230, 193, 179, 0.2);
+  color: rgba(230, 193, 179, 1);
 }
 
 .card-action-button.primary:hover {
-  background-color: rgba(230, 179, 204, 0.3);
+  background-color: rgba(230, 193, 179, 0.3);
 }
 
 .card-action-button.secondary {
@@ -201,8 +201,8 @@
   padding: 3px 8px;
   border-radius: 50px;
   font-size: 0.75rem;
-  background-color: rgba(230, 179, 204, 0.1);
-  color: rgba(230, 179, 204, 0.9);
+  background-color: rgba(230, 193, 179, 0.1);
+  color: rgba(230, 193, 179, 0.9);
   white-space: nowrap;
 }
 
@@ -388,7 +388,7 @@
 
 /* Camp Card Specific Styles */
 .camp-card {
-  background: rgba(25, 25, 35, 0.85);
+  background: rgba(35, 30, 25, 0.85);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 148, 148, 0.2);
   border-radius: 12px;

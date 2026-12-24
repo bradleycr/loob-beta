@@ -38,8 +38,8 @@ const omiVerificationEmailTemplate = (
         .email-content { color: #FFFFFF !important; }
         .note-box { background-color: #2A2A2A !important; }
         .note-text { color: rgba(255, 255, 255, 0.7) !important; }
-        .url-box { background-color: #2A2A2A !important; color: #f9a8d4 !important; }
-        .footer-text { color: #f9a8d4 !important; }
+        .url-box { background-color: #2A2A2A !important; color: #f9bca8 !important; }
+        .footer-text { color: #f9bca8 !important; }
       }
     </style>
   </head>
@@ -48,7 +48,7 @@ const omiVerificationEmailTemplate = (
       <div style="text-align: center; margin-bottom: 1rem;">
         <img src="https://loob.space/LoobLogo.png" alt="Loob Logo" style="width: 100px; height: auto;" />
       </div>
-      <div style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff); padding: 2rem; border-radius: 10px 10px 0 0; text-align: center;">
+      <div style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1); padding: 2rem; border-radius: 10px 10px 0 0; text-align: center;">
         <h1 style="color: #1a1a1a; margin: 0; font-size: 2rem; font-weight: 900;">Verify Omi Account Link</h1>
       </div>
       
@@ -58,12 +58,12 @@ const omiVerificationEmailTemplate = (
         <p class="email-content" style="margin-bottom: 1.5rem; line-height: 1.6; color: #FFFFFF;">We received a request to link your Omi account to your Loob account. To complete this process, please click the button below:</p>
         
         <div style="text-align: center; margin: 2rem 0;">
-          <a href="${verificationUrl}" style="background: linear-gradient(to right, #f9a8d4, #fd7e14); color: white; padding: 12px 24px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; text-align: center;">Verify Account Link</a>
+          <a href="${verificationUrl}" style="background: linear-gradient(to right, #f9bca8, #fd7e14); color: white; padding: 12px 24px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; text-align: center;">Verify Account Link</a>
         </div>
         
         <p class="email-content" style="margin-bottom: 1rem; line-height: 1.6; color: #FFFFFF;">Or copy and paste this URL into your browser:</p>
         
-        <div class="url-box" style="background-color: #2A2A2A; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem; word-break: break-all; font-family: monospace; font-size: 0.8rem; color: #f9a8d4;">
+        <div class="url-box" style="background-color: #2A2A2A; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem; word-break: break-all; font-family: monospace; font-size: 0.8rem; color: #f9bca8;">
           ${verificationUrl}
         </div>
         
@@ -73,7 +73,7 @@ const omiVerificationEmailTemplate = (
       </div>
       
       <div style="text-align: center; padding-top: 2rem;">
-        <p class="footer-text" style="margin: 0 0 0.5rem 0; font-size: 0.8rem; color: #f9a8d4;">© ${new Date().getFullYear()} Loob</p>
+        <p class="footer-text" style="margin: 0 0 0.5rem 0; font-size: 0.8rem; color: #f9bca8;">© ${new Date().getFullYear()} Loob</p>
       </div>
     </div>
   </body>

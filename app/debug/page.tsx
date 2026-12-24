@@ -83,7 +83,7 @@ export default function DebugPage() {
         borderRadius: '5px',
         marginBottom: '20px' 
       }}>
-        <h2 style={{ color: '#5555ff', marginBottom: '10px' }}>localStorage Values</h2>
+        <h2 style={{ color: '#ffac55', marginBottom: '10px' }}>localStorage Values</h2>
         <div>isLoggedIn: {isLoggedIn === null ? 'Not checked' : isLoggedIn ? 'true' : 'false'}</div>
         <div style={{ marginBottom: '10px' }}>userState: {localStorage ? 'Present' : 'Not found'}</div>
         {localStorage && (

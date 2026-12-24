@@ -41,7 +41,7 @@
 
 .archive-button {
   padding: 0.5rem 1rem;
-  background: linear-gradient(to right, #ffb4b4, #b4d4ff);
+  background: linear-gradient(to right, #ffb4b4, #ffd3b4);
   color: #1a1a1a;
   border: none;
   border-radius: 0.5rem;
@@ -50,7 +50,7 @@
 }
 
 .archive-button:hover {
-  background: linear-gradient(to right, #ffc1d1, #a5e0ff);
+  background: linear-gradient(to right, #ffc1d1, #ffc5a5);
   transform: translateY(-1px);
 }
 
@@ -92,9 +92,9 @@
 }
 
 .processing-message {
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
+  background: rgba(246, 141, 64, 0.1);
+  border: 1px solid rgba(246, 141, 64, 0.2);
+  color: #fa9e60;
   padding: 1rem;
   border-radius: 0.5rem;
   text-align: center;
@@ -183,8 +183,8 @@
 
 .form-group textarea:focus {
   outline: none;
-  border-color: rgba(59, 130, 246, 0.5);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+  border-color: rgba(246, 141, 64, 0.5);
+  box-shadow: 0 0 0 2px rgba(246, 141, 64, 0.25);
 }
 
 .form-group textarea:disabled {

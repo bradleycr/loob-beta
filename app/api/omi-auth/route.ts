@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
               font-size: 1.75rem;
               font-weight: 700;
               margin-bottom: 0.5rem;
-              background: linear-gradient(to right, #f9a8d4, #fd7e14);
+              background: linear-gradient(to right, #f9bca8, #fd7e14);
               -webkit-background-clip: text;
               background-clip: text;
               color: transparent;
@@ -117,13 +117,13 @@ export async function GET(request: NextRequest) {
               margin: 2rem auto;
               border: 3px solid rgba(255,255,255,0.2);
               border-radius: 50%;
-              border-top: 3px solid #f9a8d4;
+              border-top: 3px solid #f9bca8;
               width: 30px;
               height: 30px;
               animation: spin 1s linear infinite;
             }
             .link {
-              color: #f9a8d4;
+              color: #f9bca8;
               text-decoration: none;
               transition: color 0.2s;
             }

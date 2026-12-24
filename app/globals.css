@@ -13,21 +13,28 @@
 
 /* ============= Root Variables ============= */
 :root {
-  /* Colors */
-  --background-primary: #0F0F0F;
-  --background-secondary: #1A1A1A;
-  --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.7);
+  /* Colors — Loob's warm ink, ember and peach palette. No cool blues or purples. */
+  --background-primary: #120b0d;
+  --background-secondary: #1c1114;
+  --background-soft: #27171b;
+  --background-elevated: #322026;
+  --background-hover: rgba(255, 170, 135, 0.12);
+  --background-active: rgba(255, 170, 135, 0.2);
+  --text-primary: #fff8f2;
+  --text-secondary: rgba(255, 238, 228, 0.72);
+  --text-tertiary: rgba(255, 222, 208, 0.48);
   
   /* Brand Colors */
-  --primary-color: #FF93A4;
-  --primary-color-dark: #E57C8C;
-  --accent-color: #4DFFFF;
-  --error-color: #FF93A4;
+  --primary-color: #ff8f9f;
+  --primary-color-dark: #e87688;
+  --secondary-color: #ff9d6e;
+  --accent-color: #8ce8b4;
+  --error-color: #ff8f9f;
   
   /* RGB Values for opacity operations */
-  --primary-rgb: 255, 147, 164;
-  --accent-rgb: 77, 255, 255;
+  --primary-rgb: 255, 143, 159;
+  --secondary-rgb: 255, 157, 110;
+  --accent-rgb: 140, 232, 180;
   
   /* Spacing */
   --spacing-xs: 0.25rem;
@@ -76,19 +83,21 @@
   --z-header: 700;
   --z-footer: 600;
   
-  /* Gradients */
-  --gradient-primary: linear-gradient(to right, #E8B4B8, #F5E6E8);
-  --gradient-user: linear-gradient(to right, #FFE4E1, #D8B4BE);
-  --gradient-title: linear-gradient(to right, #D4A5A5, #C7989F);
-  --gradient-button-1: linear-gradient(to right, #E8B4B8, #FFE4E1);
-  --gradient-button-2: linear-gradient(to right, #F5E6E8, #D8B4BE);
-  --gradient-button-3: linear-gradient(to right, #D8B4BE, #D4A5A5);
-  --gradient-button-4: linear-gradient(to right, #FFE4E1, #E8B4B8);
+  /* Gradients — live liquid pink / orange, no blue or purple stops */
+  --gradient-primary: linear-gradient(-45deg, #ff7a59, #ff5f8f, #ffb07a, #ffd2bd);
+  --gradient-user: linear-gradient(135deg, #ffb38a, #ff8f9f);
+  --gradient-title: linear-gradient(100deg, #ffd6bd, #ff8f9f 48%, #ff9d6e);
+  --gradient-button-1: linear-gradient(120deg, #ff8a5b, #ff6f91);
+  --gradient-button-2: linear-gradient(120deg, #ff6f91, #ffb07a);
+  --gradient-button-3: linear-gradient(120deg, #ffb07a, #ff7a59);
+  --gradient-button-4: linear-gradient(120deg, #ff8f9f, #ffb07a);
+  --liquid-gradient: linear-gradient(115deg, #ff7a59, #ff5f8f 34%, #ffb07a 68%, #ffd2bd);
+  --liquid-gradient-soft: linear-gradient(115deg, rgba(255, 122, 89, 0.18), rgba(255, 95, 143, 0.12) 34%, rgba(255, 176, 122, 0.18) 68%, rgba(255, 210, 189, 0.08));
   
   /* Shadows */
-  --shadow-primary: 0px 6px 16px 0px rgba(232, 180, 184, 0.15), 
-                   0px 4px 14px 0px rgba(232, 180, 184, 0.1), 
-                   0px 8px 10px 0px rgba(232, 180, 184, 0.05);
+  --shadow-primary: 0px 6px 16px 0px rgba(255, 122, 89, 0.18), 
+                   0px 4px 14px 0px rgba(255, 95, 143, 0.12), 
+                   0px 8px 10px 0px rgba(255, 176, 122, 0.08);
   
   /* Typography */
   --font-family-primary: var(--font-loob, 'Comfortaa'), 'Nunito', 'Varela Round', sans-serif;
@@ -1005,10 +1014,10 @@ button {
 /* Dark Mode Optimizations */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background-primary: #0F0F0F;
-    --background-secondary: #1A1A1A;
-    --text-primary: #FFFFFF;
-    --text-secondary: rgba(255, 255, 255, 0.7);
+    --background-primary: #120b0d;
+    --background-secondary: #1c1114;
+    --text-primary: #fff8f2;
+    --text-secondary: rgba(255, 238, 228, 0.72);
   }
 }
 
@@ -1336,5 +1345,66 @@ body {
 @media (min-width: 768px) {
   .app-content {
     padding-bottom: 0;
+  }
+}
+
+/* ============= Loob liquid palette =============
+   Warm ink, ember, rose and peach. These gradients are the only animated
+   accent system; no blue or purple stops live anywhere in the app. */
+
+body {
+  background-color: var(--background-primary);
+  background-image:
+    radial-gradient(60% 50% at 8% 0%, rgba(255, 122, 89, 0.16), transparent 62%),
+    radial-gradient(55% 50% at 96% 8%, rgba(255, 95, 143, 0.12), transparent 64%),
+    radial-gradient(70% 60% at 55% 110%, rgba(255, 176, 122, 0.12), transparent 66%),
+    linear-gradient(115deg, rgba(255, 122, 89, 0.06), rgba(255, 95, 143, 0.04) 35%, rgba(255, 176, 122, 0.06) 70%, rgba(255, 210, 189, 0.03));
+  background-size: 140% 140%, 150% 150%, 150% 150%, 320% 320%;
+  background-attachment: scroll;
+}
+
+@keyframes loob-liquid-flow {
+  0% { background-position: 0% 35%, 100% 20%, 50% 100%, 0% 50%; }
+  50% { background-position: 70% 65%, 30% 50%, 20% 70%, 100% 50%; }
+  100% { background-position: 0% 35%, 100% 20%, 50% 100%, 0% 50%; }
+}
+
+@keyframes loob-liquid-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes loob-aurora-drift {
+  0% { background-position: 0% 30%, 100% 70%, 50% 100%; transform: translate3d(0, 0, 0) scale(1); }
+  50% { background-position: 55% 65%, 45% 25%, 70% 40%; transform: translate3d(1.2%, -1%, 0) scale(1.045); }
+  100% { background-position: 0% 30%, 100% 70%, 50% 100%; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.liquid-flow {
+  background-size: 320% 320% !important;
+}
+
+.liquid-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 226, 205, 0.16) 42%, rgba(255, 168, 126, 0.1) 55%, transparent 75%);
+  background-size: 260% 260%;
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .liquid-flow,
+  .liquid-sheen::after {
+    animation: none !important;
   }
 }

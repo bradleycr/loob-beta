@@ -11,7 +11,7 @@
 .audioButton {
   padding: 10px 20px;
   font-size: 16px;
-  background-color: #a2577f;
+  background-color: #a26a57;
   color: white;
   border: none;
   border-radius: 5px;
@@ -24,7 +24,7 @@
 }
 
 .audioButton:active {
-  background-color: #674265;
+  background-color: #674342;
 }
 
 .container {

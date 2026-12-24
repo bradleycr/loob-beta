@@ -73,7 +73,7 @@ describe('avatar model', () => {
     const html = avatarFigureMarkup(DEFAULT_AVATAR);
     // One standalone SVG (no nested third-party head) using the companion ink.
     expect(html.match(/<svg/g)).toHaveLength(1);
-    expect(html).toContain('#161b2e');
+    expect(html).toContain('#2e2116');
     expect(html).not.toContain('viewBox="96 8 88 184"');
   });
 

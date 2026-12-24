@@ -17,7 +17,7 @@
 /* Custom scrollbar */
 .overflow-y-auto {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 148, 148, 0.5) rgba(42, 43, 54, 0.5);
+  scrollbar-color: rgba(255, 148, 148, 0.5) rgba(54, 48, 42, 0.5);
 }
 
 .overflow-y-auto::-webkit-scrollbar {
@@ -25,7 +25,7 @@
 }
 
 .overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(42, 43, 54, 0.5);
+  background: rgba(54, 48, 42, 0.5);
 }
 
 .overflow-y-auto::-webkit-scrollbar-thumb {
@@ -62,7 +62,7 @@ section {
 }
 
 section:hover {
-  background: rgba(42, 43, 54, 0.8);
+  background: rgba(54, 48, 42, 0.8);
 }
 
 /* Icon animations */

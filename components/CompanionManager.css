@@ -10,7 +10,7 @@
   justify-content: center;
   padding: clamp(8px, 2vh, 18px);
   overflow: hidden;
-  background: rgba(5, 6, 13, 0.84);
+  background: rgba(13, 9, 5, 0.84);
   backdrop-filter: blur(9px);
   -webkit-backdrop-filter: blur(9px);
   font-family: inherit;
@@ -35,8 +35,8 @@
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background:
-    radial-gradient(110% 90% at 10% 0%, rgba(48, 40, 84, 0.55) 0%, transparent 55%),
-    #11131f;
+    radial-gradient(110% 90% at 10% 0%, rgba(84, 40, 52, 0.55) 0%, transparent 55%),
+    #1f1811;
   box-shadow:
     0 34px 90px rgba(0, 0, 0, 0.62),
     0 0 0 1px rgba(255, 255, 255, 0.025) inset;
@@ -73,7 +73,7 @@
 .companion-manager-welcome {
   margin: 3px 0 0;
   font-size: 12px;
-  color: #a8a3c8;
+  color: #c8b7a3;
 }
 
 .companion-manager-close {
@@ -120,7 +120,7 @@
   margin: 0 0 12px;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #b6b1d4;
+  color: #d4c4b1;
 }
 
 .companion-manager-section-head {
@@ -144,7 +144,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #8e89ad;
+  color: #ad9d89;
 }
 
 .companion-manager-grid {
@@ -205,7 +205,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(6, 7, 16, 0.52);
+  background: rgba(16, 11, 6, 0.52);
   overflow: hidden;
 }
 
@@ -233,7 +233,7 @@
   margin-top: 2px;
   font-size: 10px;
   line-height: 1.2;
-  color: #9994bb;
+  color: #bba994;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -263,7 +263,7 @@
   margin: 8px 0 8px;
   font-size: 11.5px;
   line-height: 1.42;
-  color: #c2bddf;
+  color: #dfd0bd;
 }
 
 .companion-manager-traits {
@@ -277,7 +277,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.055);
-  color: #d8d3f0;
+  color: #f0d3db;
   font-size: 9.5px;
   line-height: 1.45;
 }
@@ -343,7 +343,7 @@
 .companion-manager-locked-name {
   font-size: 12px;
   font-weight: 600;
-  color: #dedaf0;
+  color: #f0dae0;
   line-height: 1.2;
 }
 
@@ -351,7 +351,7 @@
   margin-top: 2px;
   font-size: 10px;
   line-height: 1.3;
-  color: #8f8aad;
+  color: #ad9d8a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -369,7 +369,7 @@
   margin: 10px 0 0;
   font-size: 10.5px;
   line-height: 1.45;
-  color: #8f8aad;
+  color: #ad9d8a;
 }
 
 .companion-manager-error {
@@ -390,7 +390,7 @@
   gap: 8px;
   padding: 11px 18px calc(11px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(9, 10, 22, 0.55);
+  background: rgba(22, 15, 9, 0.55);
 }
 
 .companion-manager-btn {
@@ -398,7 +398,7 @@
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
-  color: #e8e4fb;
+  color: #fbe4ea;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -413,7 +413,7 @@
 .companion-manager-btn--primary {
   border-color: transparent;
   background: linear-gradient(135deg, #ffd5cf 0%, #ff9494 100%);
-  color: #25121a;
+  color: #251812;
   font-weight: 700;
 }
 

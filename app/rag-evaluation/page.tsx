@@ -84,12 +84,12 @@ export default function RAGEvaluation() {
       </p>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 bg-[#1a1b26] p-6 rounded-lg">
+        <div className="lg:col-span-1 bg-[#26201a] p-6 rounded-lg">
           <form onSubmit={handleSubmit}>
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">Test Query</label>
               <textarea
-                className="w-full p-3 bg-[#2a2b36] rounded-lg text-white"
+                className="w-full p-3 bg-[#36302a] rounded-lg text-white"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 rows={3}
@@ -102,7 +102,7 @@ export default function RAGEvaluation() {
               <label className="block text-sm font-medium mb-1">Collection</label>
               <input
                 type="text"
-                className="w-full p-3 bg-[#2a2b36] rounded-lg text-white"
+                className="w-full p-3 bg-[#36302a] rounded-lg text-white"
                 value={collection}
                 onChange={(e) => setCollection(e.target.value)}
                 placeholder="Collection name"
@@ -112,7 +112,7 @@ export default function RAGEvaluation() {
             <div className="mb-4">
               <label className="block text-sm font-medium mb-1">Filter (JSON)</label>
               <textarea
-                className="w-full p-3 bg-[#2a2b36] rounded-lg text-white"
+                className="w-full p-3 bg-[#36302a] rounded-lg text-white"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 rows={2}
@@ -124,7 +124,7 @@ export default function RAGEvaluation() {
               <label className="block text-sm font-medium mb-1">Result Limit</label>
               <input
                 type="number"
-                className="w-full p-3 bg-[#2a2b36] rounded-lg text-white"
+                className="w-full p-3 bg-[#36302a] rounded-lg text-white"
                 value={limit}
                 onChange={(e) => setLimit(parseInt(e.target.value) || 10)}
                 min={1}
@@ -151,37 +151,37 @@ export default function RAGEvaluation() {
           )}
           
           {isLoading && (
-            <div className="bg-[#1a1b26] p-6 rounded-lg">
+            <div className="bg-[#26201a] p-6 rounded-lg">
               <p className="text-center text-gray-400">Evaluating query...</p>
             </div>
           )}
           
           {!isLoading && evaluationResult && (
             <div className="space-y-6">
-              <div className="bg-[#1a1b26] p-6 rounded-lg">
+              <div className="bg-[#26201a] p-6 rounded-lg">
                 <h2 className="text-xl font-bold mb-4">Evaluation Metrics</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Vector Results</h3>
                     <p className="text-2xl font-bold">{evaluationResult.metrics.totalVectorResults}</p>
                   </div>
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Keyword Results</h3>
                     <p className="text-2xl font-bold">{evaluationResult.metrics.totalKeywordResults}</p>
                   </div>
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Overlap</h3>
                     <p className="text-2xl font-bold">{evaluationResult.metrics.overlappingResults}</p>
                   </div>
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Search Time</h3>
                     <p className="text-2xl font-bold">{evaluationResult.metrics.vectorSearchTime}ms</p>
                   </div>
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Mean Similarity</h3>
                     <p className="text-2xl font-bold">{evaluationResult.metrics.meanSimilarity}</p>
                   </div>
-                  <div className="bg-[#2a2b36] p-4 rounded-lg">
+                  <div className="bg-[#36302a] p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-gray-400">Top Results Match Query</h3>
                     <p className="text-2xl font-bold">
                       {evaluationResult.metrics.topResultsMatchQueryTerms ? '✅' : '❌'}
@@ -190,11 +190,11 @@ export default function RAGEvaluation() {
                 </div>
               </div>
               
-              <div className="bg-[#1a1b26] p-6 rounded-lg">
+              <div className="bg-[#26201a] p-6 rounded-lg">
                 <h2 className="text-xl font-bold mb-4">Retrieved Documents</h2>
                 <div className="space-y-4">
                   {evaluationResult.results.map((result, index) => (
-                    <div key={index} className="bg-[#2a2b36] p-4 rounded-lg">
+                    <div key={index} className="bg-[#36302a] p-4 rounded-lg">
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="font-bold text-lg">{result.name}</h3>
                         <div className="flex space-x-2 text-sm">

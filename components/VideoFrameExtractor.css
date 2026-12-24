@@ -14,7 +14,7 @@
 .upload-button {
   display: inline-block;
   padding: 12px 24px;
-  background-color: #007bff;
+  background-color: #ff8d42;
   color: white;
   border-radius: 6px;
   cursor: pointer;
@@ -22,7 +22,7 @@
 }
 
 .upload-button:hover {
-  background-color: #0056b3;
+  background-color: #b3632f;
 }
 
 .progress-bar {
