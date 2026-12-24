@@ -7,8 +7,8 @@
   padding: 2rem 1rem;
   background:
     radial-gradient(1200px 600px at 15% -10%, rgba(255, 147, 164, 0.18), transparent 60%),
-    radial-gradient(900px 500px at 110% 110%, rgba(97, 255, 174, 0.12), transparent 55%),
-    var(--background-color, #15120f);
+    radial-gradient(900px 500px at 110% 110%, rgba(116, 255, 191, 0.12), transparent 55%),
+    var(--background-color, #0f1115);
   color: var(--text-color, #f5f7fb);
 }
 
@@ -20,7 +20,7 @@
   gap: 1rem;
   padding: 2rem;
   border-radius: 1.25rem;
-  background: rgba(30, 24, 20, 0.92);
+  background: rgba(20, 23, 30, 0.92);
   border: 1px solid rgba(255, 147, 164, 0.28);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
@@ -110,8 +110,8 @@
   font-weight: 700;
   font-size: 1rem;
   cursor: pointer;
-  color: #1d1916;
-  background: linear-gradient(135deg, var(--primary-color, #ff93a4), var(--accent-color, #61ffae));
+  color: #16181d;
+  background: linear-gradient(135deg, var(--primary-color, #ff93a4), var(--accent-color, #74ffbf));
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 
@@ -131,14 +131,14 @@
   gap: 0.5rem;
   padding: 0.9rem 1rem;
   border-radius: 0.9rem;
-  background: rgba(97, 255, 174, 0.08);
-  border: 1px solid rgba(97, 255, 174, 0.3);
+  background: rgba(116, 255, 191, 0.08);
+  border: 1px solid rgba(116, 255, 191, 0.3);
   font-size: 0.95rem;
 }
 
 .unlock-link {
   align-self: flex-start;
-  color: var(--accent-color, #61ffae);
+  color: var(--accent-color, #74ffbf);
   font-weight: 600;
   text-decoration: none;
 }
@@ -170,7 +170,7 @@
 
 .unlock-headless summary {
   cursor: pointer;
-  color: var(--accent-color, #61ffae);
+  color: var(--accent-color, #74ffbf);
 }
 
 .unlock-headless p {

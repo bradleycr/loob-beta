@@ -8,7 +8,7 @@ SIDEBAR STYLING
   width: 100%;
   max-width: 400px;
   height: 100vh;
-  background: rgba(38, 32, 26, 0.95);
+  background: rgba(26, 27, 38, 0.95);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   z-index: 1000;
@@ -297,7 +297,7 @@ TOGGLE SIDEBAR BUTTON
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(38, 32, 26, 0.95);
+  background: rgba(26, 27, 38, 0.95);
   border: none;
   color: white;
   font-size: 20px;
@@ -477,11 +477,11 @@ LOOBRICATE SPECIFIC STYLING
 
 /* Highlight active icons when Loobricate is selected */
 .search-icon.active {
-  color: #61ffa9; /* Example highlight color */
+  color: #38ff9e; /* Example highlight color */
 }
 
 .search-icon.active .icon {
-  filter: drop-shadow(0 0 5px #61ffa9);
+  filter: drop-shadow(0 0 5px #38ff9e);
 }
 
 /* Optional: Smooth transitions for active state */
@@ -584,7 +584,7 @@ EXPLORE BY DROPDOWN STYLING
   left: 0;
   right: 0;
   z-index: 1001;
-  background: rgba(38, 32, 26, 0.95);
+  background: rgba(26, 27, 38, 0.95);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   padding: 1rem;
@@ -621,7 +621,7 @@ EXPLORE BY DROPDOWN STYLING
   width: 100%;
   height: 48px;
   padding: 0 20px;
-  background: rgba(38, 32, 26, 0.95);
+  background: rgba(26, 27, 38, 0.95);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -635,7 +635,7 @@ EXPLORE BY DROPDOWN STYLING
 .search-input:focus {
   outline: none;
   border-color: rgba(254, 215, 170, 0.3);
-  background: rgba(38, 32, 26, 0.98);
+  background: rgba(26, 27, 38, 0.98);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
@@ -648,7 +648,7 @@ EXPLORE BY DROPDOWN STYLING
   bottom: 0;
   left: 0;
   width: 100%;
-  background: rgba(38, 32, 26, 0.98);
+  background: rgba(26, 27, 38, 0.98);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: 20px 20px 0 0;

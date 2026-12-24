@@ -121,7 +121,7 @@ export const AuthDebugTools: React.FC = () => {
         <button 
           onClick={() => logout()}
           style={{ 
-            background: '#ffac55',
+            background: '#ffbc6e',
             border: 'none',
             padding: '8px',
             borderRadius: '4px',
@@ -149,7 +149,7 @@ export const AuthDebugTools: React.FC = () => {
         <button 
           onClick={logCurrentAuthState}
           style={{ 
-            background: '#aa3433',
+            background: '#aa4d61',
             border: 'none',
             padding: '8px',
             borderRadius: '4px',

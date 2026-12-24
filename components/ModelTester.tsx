@@ -277,7 +277,7 @@ export default function ModelTester() {
 
     // Draw confidence history
     ctx.beginPath();
-    ctx.strokeStyle = 'rgba(75, 192, 132, 0.8)';
+    ctx.strokeStyle = 'rgba(101, 192, 150, 0.8)';
     ctx.lineWidth = 1;
     
     confidenceHistory.current.forEach((conf, i) => {

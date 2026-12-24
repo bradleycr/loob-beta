@@ -38,7 +38,7 @@ type GraphLink = {
 
 const NODE_COLORS = {
   loob: '#ffb38a',
-  omi: '#ff9cb4',
+  omi: '#ffb2cd',
   selected: '#ffc857',
 };
 
@@ -253,7 +253,7 @@ export function MemoryGraph({
       ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = (isSelected ? 1.6 : 1) * k;
-      ctx.strokeStyle = isSelected ? '#fff3d1' : 'rgba(28, 10, 14, 0.65)';
+      ctx.strokeStyle = isSelected ? '#fff3d1' : 'rgba(15, 10, 28, 0.65)';
       ctx.stroke();
 
       if (withLabel) {
@@ -266,7 +266,7 @@ export function MemoryGraph({
         const padX = 6 * k;
         const boxH = 17 * k;
         const boxY = node.y + radius + 6 * k;
-        ctx.fillStyle = isSelected ? 'rgba(30, 20, 10, 0.9)' : 'rgba(30, 12, 16, 0.8)';
+        ctx.fillStyle = isSelected ? 'rgba(30, 20, 10, 0.9)' : 'rgba(16, 12, 30, 0.8)';
         ctx.beginPath();
         ctx.roundRect
           ? ctx.roundRect(node.x - textWidth / 2 - padX, boxY - 3 * k, textWidth + padX * 2, boxH, 8.5 * k)

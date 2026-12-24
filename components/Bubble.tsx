@@ -78,11 +78,11 @@ const InteractiveChoice: React.FC<{
       case 'primary':
         return 'bg-[#ff9494]/20 hover:bg-[#ff9494]/30 text-[#ff9494]';
       case 'secondary':
-        return 'bg-[#36302a] hover:bg-[#3e3832] text-gray-300';
+        return 'bg-[#2a2b36] hover:bg-[#32333e] text-gray-300';
       case 'subtle':
-        return 'bg-transparent hover:bg-[#36302a] text-gray-400';
+        return 'bg-transparent hover:bg-[#2a2b36] text-gray-400';
       default:
-        return 'bg-[#36302a] hover:bg-[#3e3832] text-gray-300';
+        return 'bg-[#2a2b36] hover:bg-[#32333e] text-gray-300';
     }
   };
 

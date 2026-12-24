@@ -11,8 +11,8 @@
 /* Dark theme support */
 @media (prefers-color-scheme: dark) {
   .thinking-content-wrapper {
-    background-color: rgba(59, 42, 30, 0.5);
-    border-color: rgba(105, 85, 71, 0.5);
+    background-color: rgba(30, 41, 59, 0.5);
+    border-color: rgba(71, 85, 105, 0.5);
   }
 }
 
@@ -22,7 +22,7 @@
   cursor: pointer;
   display: flex;
   align-items: center;
-  color: #695547;
+  color: #475569;
   font-size: 0.9rem;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -46,7 +46,7 @@
   font-weight: bold;
   font-size: 1.2rem;
   line-height: 1;
-  color: #8b7464;
+  color: #64748b;
 }
 
 .trigger-text {
@@ -56,7 +56,7 @@
 /* Content area styling */
 .thinking-details {
   padding: 1rem;
-  color: #554133;
+  color: #334155;
   line-height: 1.6;
   overflow-x: auto;
 }
@@ -111,8 +111,8 @@
 
 /* Agent-specific styling */
 .talk-bubble.agent .thinking-content-wrapper {
-  background-color: rgba(59, 42, 30, 0.4);
-  border-color: rgba(105, 85, 71, 0.4);
+  background-color: rgba(30, 41, 59, 0.4);
+  border-color: rgba(71, 85, 105, 0.4);
 }
 
 .talk-bubble.agent .thinking-trigger {
@@ -185,11 +185,11 @@
 }
 
 .collapsible-thinking-trigger:focus-visible {
-  box-shadow: 0 0 0 2px rgba(246, 141, 64, 0.5);
+  box-shadow: 0 0 0 2px rgba(246, 160, 87, 0.5);
 }
 
 .collapsible-thinking-trigger.streaming {
-  background: rgba(246, 141, 64, 0.2);
+  background: rgba(246, 160, 87, 0.2);
 }
 
 .thinking-icon {
@@ -424,7 +424,7 @@
   display: block;
   width: 3px;
   height: 100%;
-  background-color: #f69b64;
+  background-color: #f6ae7a;
   position: absolute;
   left: 0;
   top: 0;

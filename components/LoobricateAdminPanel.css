@@ -249,9 +249,9 @@
 .save-button:disabled {
   opacity: 0.8;
   cursor: not-allowed;
-  background: #3c352f;
+  background: #2f303c;
   color: #b9bac9;
-  border: 1px solid #574e45;
+  border: 1px solid #454657;
 }
 
 .add-user-container {

@@ -14,7 +14,7 @@
   
   /* Modal Content */
   .modal-content {
-    background: #48382d;
+    background: #2d3748;
     color: white;
     padding: 2rem;
     border-radius: 8px;
@@ -53,7 +53,7 @@
   
   .venue-description {
     font-size: 0.9rem;
-    color: #c0ada0;
+    color: #a0aec0;
     margin-bottom: 1rem;
   }
   
@@ -62,7 +62,7 @@
     padding: 0.5rem;
     margin-bottom: 1rem;
     border-radius: 4px;
-    background: #68574a;
+    background: #4a5568;
     border: none;
     color: white;
   }
@@ -82,7 +82,7 @@
   }
   
   .button-secondary {
-    background: #ce7136;
+    background: #ce8249;
     color: white;
   }
   
@@ -91,7 +91,7 @@
   }
   
   .button-secondary:hover {
-    background: #b0612e;
+    background: #c96d42;
   }
   
   .button-close {

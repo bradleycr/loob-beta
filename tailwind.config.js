@@ -1,19 +1,11 @@
-// Warm-only palette: cool Tailwind families resolve to Loob's ember, rose and stone ramps.
-const colors = require('tailwindcss/colors');
-
-const warmStone = colors.stone;
-const warmEmber = colors.orange;
-const warmRose = colors.rose;
-const warmGreen = colors.emerald;
-
 // Define default design tokens directly in the config
 const defaultDesignTokens = {
   colors: {
-    primary: '#ff8f9f',
-    secondary: '#ff9d6e',
-    accent: '#ffb07a',
-    background: '#120b0d',
-    text: '#fff8f2',
+    primary: '#a2577f',
+    secondary: '#985d6f',
+    accent: '#674265',
+    background: '#ffffff',
+    text: '#333333',
   },
   spacing: {},
   typography: {
@@ -35,23 +27,7 @@ module.exports = {
   ],
   theme: {
     extend: {
-      colors: {
-        ...defaultDesignTokens.colors,
-        // No cool families anywhere in the app.
-        gray: warmStone,
-        slate: warmStone,
-        zinc: warmStone,
-        neutral: warmStone,
-        stone: warmStone,
-        blue: warmEmber,
-        sky: warmEmber,
-        cyan: warmEmber,
-        indigo: warmRose,
-        purple: warmRose,
-        violet: warmRose,
-        fuchsia: warmRose,
-        teal: warmGreen,
-      },
+      colors: defaultDesignTokens.colors,
       spacing: defaultDesignTokens.spacing,
       fontFamily: defaultDesignTokens.typography.fontFamily,
       fontSize: defaultDesignTokens.typography.fontSize,
