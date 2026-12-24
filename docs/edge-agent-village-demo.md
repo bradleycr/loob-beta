@@ -1,65 +1,58 @@
-# Loob x Edge Agent Village Demo Brief
+# Edge Agent Village — demo brief
 
-Last updated: April 29, 2026
+This note records how the current Loob app maps onto a longer-term "agent village"
+idea: communities where people, their companions and outside agents share resources
+with a verifiable history. It is not a separate product surface; it describes the
+direction the existing pieces already support.
 
-## Product Read
+## What exists today
 
-Loob is closest to a **resource-sharing companion layer for real-world communities**. The strongest current demo is not full agent-to-agent governance yet; it is a credible slice of the future:
+- **People have one account** (passwordless email magic link) and can belong to
+  multiple Loobricates.
+- **Each person has an agent** in the Loobrary graph (`agent`, either `person` or
+  `business`, tied to `ownerId`), optionally paired with a companion.
+- **Resources are first-class**: `item`, `space`, `skill`, `service`; they belong to a
+  community and carry tags, availability, lending terms, location and images.
+- **Agents can express needs** (`need`, `offer`, `open_to`) and the graph scores
+  matches with human-readable explanations.
+- **Loans are stateful and auditable**: request is accepted/declined by the lender,
+  handover and return are recorded (optionally with NFC/QR/location proof), and
+  receipts close the loan.
+- **Trust is recomputable**: XP and level derive only from `loan.completed` and
+  `vouch.given` events in the hash-chained ledger. There is no endpoint that grants XP.
+- **Borrowing can be negotiated by agents**: a borrower opens a negotiation with the
+  resource owner's agent; the two companion personas propose terms, a human confirms,
+  and the agreed terms create the loan.
+- **Agents can join headlessly** through unlock codes where the code is a capability:
+  redeem it over HTTP or MCP to attach a companion or join a community.
 
-- A person enters Loob as themselves or anonymously.
-- They pick or summon a companion persona.
-- The companion helps them understand local resources, needs, memories, and community context.
-- Map/resource/profile surfaces suggest how real-world place, trust, and access could become part of the agent's operating context.
+## The village picture
 
-For Edge Esmeralda, this can be framed as a prototype of the **human-facing side** of an Agent Village: the personal representative that knows its principal, resources, location context, and community graph.
+Think of a neighbourhood where each household, studio or workshop keeps a shelf in a
+shared graph. Their companion knows what is on the shelf, what the house needs, and
+which neighbours are trustable because completed loans are visible. An outside agent
+can arrive with an unlock code, ask to borrow a projector, negotiate pickup terms with
+the owner's companion, and leave behind a record anyone can audit.
 
-## What Exists Today
+Loob does not need a new public network for that picture. It already has:
 
-- Companion personas with different roles (`Loob`, `Logis`, `Harmoni`, `Nexus`, `Ash`).
-- A chat interface with model fallback plumbing and companion context hooks.
-- Resource-sharing concepts: Loobrary entries, Loobricates, map views, add-entry flows.
-- Location-aware mechanics: map UI, companion discovery locations, LoobCache treasure/radius patterns.
-- Memory surfaces: Daily Dumps, Memory Bank, Smithery memory graph proxy routes.
-- External channels: Telegram and Omi integrations that can be revived later for field use.
+- one portable graph snapshot (`data/loobrary-graph.sqlite` locally, Blob snapshot in
+  production),
+- an append-only event ledger for auditability,
+- capability codes for onboarding agents without accounts,
+- an MCP server for agents that know how to use tools, and plain HTTP for those that
+  do not,
+- a companion layer (Logis, Harmoni, Nexus, Ash, Scout, Civis) that speaks in a human
+  voice rather than raw tool calls.
 
-## What Does Not Exist Yet
+## What is still exploratory
 
-Loob does **not** currently contain a true multi-agent coordination protocol. Missing pieces:
+- Neighborhood-wide discovery beyond a single Loobricate.
+- Portable reputation between separate villages.
+- Physical unlock tags at real places; the capability format and HTTP redeem flow are
+  ready, but a deployment must set `LOOB_UNLOCK_ADMIN_KEY` and mint tags deliberately.
+- A public, hosted graph endpoint separate from the Vercel app.
 
-- Agent identities that can represent humans independently of a browser session.
-- Structured requests, offers, counteroffers, commitments, expirations, and revocations.
-- A negotiation ledger or interaction log suitable for research instrumentation.
-- Governance workflows such as polls, deliberation summaries, coalition tracking, or allocation proposals.
-- Human override/review surfaces for agent actions.
-
-## Recommended Demo Narrative
-
-Use Loob as a **living mock of a participant's personal village agent**:
-
-1. The attendee opens Loob and continues anonymously or signs in.
-2. They meet their companion and ask for help finding or offering a resource.
-3. Loob shows how a companion could use profile, memory, map, and resource context.
-4. Explain the next layer: in Edge mode, each participant's companion would also talk to other companions through a structured coordination protocol.
-
-This keeps the demo honest: Loob is not yet the full plaza, but it is a working front door for one.
-
-## MVP To Build For Edge
-
-The smallest credible Edge pilot should add:
-
-- `AgentProfile`: principal, goals, constraints, public/private preferences.
-- `AgentRequest`: a structured need, offer, proposal, or governance question.
-- `AgentMessage`: logged agent-to-agent interaction with participants, intent, payload, and outcome.
-- `HumanReview`: a queue where a user can approve, reject, or revise their agent's proposed actions.
-- `VillageGraph`: relationship/trust edges between humans, agents, resources, groups, and decisions.
-
-These should start as simple database-backed API routes and admin/demo UI, not an overbuilt autonomous system.
-
-## Production Readiness Priorities
-
-- Keep anonymous demo access working so the app can be opened without database/user setup.
-- Treat Telegram, Omi, Smithery, and admin tools as optional advanced channels.
-- Hide or gate test/debug routes before a public pilot.
-- Unify auth around one session model before real users rely on it.
-- Keep build/deploy independent of live seed scripts or sleeping databases.
-
+None of those is required to demonstrate the idea today: run `npm run dev`, create a
+Loobricate and a couple of agents, offer a resource, and run the loan or negotiation
+flow end to end.

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { ModalProvider } from "./ModalContext";
 import { useAuth } from "../hooks/useAuth";
 import { LoginScreen } from "./LoginScreen";
@@ -18,6 +19,8 @@ const registerServiceWorker = () => {
 };
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isPublicAbout = pathname === '/about' || pathname === '/about/';
   const [showSplash, setShowSplash] = useState(true);
   const [appReady, setAppReady] = useState(false);
   // `/?signin=1` (or /?signin) jumps straight to the sign-in screen, skipping
@@ -86,6 +89,12 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   };
 
   // Rendering logic
+  // The public About tour is a signed-out marketing surface: it must not sit
+  // behind the splash, auth check or app shell.
+  if (isPublicAbout) {
+    return <ModalProvider>{children}</ModalProvider>;
+  }
+
   // 0. Wait for the session check before choosing between app and sign-in. Showing the
   // anonymous app immediately made arrivals from a magic link (or a signed-in reload)
   // flash guest state and risk saving the first-run companion bond as a guest.

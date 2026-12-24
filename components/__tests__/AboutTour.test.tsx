@@ -1,0 +1,47 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import AboutTour from '../AboutTour';
+
+describe('AboutTour', () => {
+  it('opens on the hero and starts the click-through tour', async () => {
+    const user = userEvent.setup();
+    render(<AboutTour />);
+
+    expect(screen.getByRole('heading', { name: /less friction between you and your people/i })).toBeInTheDocument();
+    const signInLinks = screen.getAllByRole('link', { name: /sign in with email/i });
+    expect(signInLinks.length).toBeGreaterThan(0);
+    expect(signInLinks[0]).toHaveAttribute('href', '/?signin=1');
+
+    await user.click(screen.getByRole('button', { name: /take the 60-second tour/i }));
+
+    expect(screen.getByText(/step 1 of 7/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /a companion for the way you move/i })).toBeInTheDocument();
+  });
+
+  it('lets visitors switch starter companions and click through to the final step', async () => {
+    const user = userEvent.setup();
+    render(<AboutTour />);
+
+    await user.click(screen.getByRole('button', { name: /take the 60-second tour/i }));
+
+    const harmoniCard = screen.getByRole('button', { name: /harmoni/i });
+    expect(harmoniCard).toHaveAttribute('aria-pressed', 'false');
+    await user.click(harmoniCard);
+    expect(harmoniCard).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/starry moth-spirit/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /5\s*borrowing/i }));
+    expect(screen.getByText(/step 5 of 7/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /your agents do the back-and-forth/i })).toBeInTheDocument();
+    expect(screen.getByText(/both humans confirm before a loan is accepted/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /7\s*join/i }));
+    expect(screen.getByText(/step 7 of 7/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /what happens when you join/i })).toBeInTheDocument();
+
+    const joinLink = screen.getByRole('link', { name: /join loob/i });
+    expect(joinLink).toHaveAttribute('href', '/?signin=1');
+    expect(screen.getByRole('link', { name: /continue to loob/i })).toHaveAttribute('href', '/?signin=1');
+  });
+});

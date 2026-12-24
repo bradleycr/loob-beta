@@ -101,6 +101,15 @@ export const LoginScreen: React.FC<{
           )}
           <AuthPanel />
 
+          <a className="loginAboutLink" href="/about">
+            <span className="loginAboutPlay" aria-hidden="true">▶</span>
+            <span className="loginAboutCopy">
+              <strong>See how Loob works</strong>
+              <small>Take the visual tour — 60 seconds</small>
+            </span>
+            <span className="loginAboutArrow" aria-hidden="true">→</span>
+          </a>
+
           {FEATURES.guestAccess && (
             <div className="loginAltActions">
               <button
