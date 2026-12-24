@@ -122,7 +122,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-[#26201a] rounded-lg w-full max-w-2xl overflow-hidden shadow-lg border border-gray-800"
+            className="bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden shadow-lg border border-gray-800"
           >
             <div className="p-6">
               <h2 className="text-2xl font-semibold text-white mb-4">
@@ -136,7 +136,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     name="loobricateId"
                     value={formData.loobricateId || ''}
                     onChange={handleInputChange}
-                    className="w-full bg-[#36302a] text-white rounded-lg p-3 border border-gray-600"
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                   >
                     <option value="">Select a Loob</option>
                     {processedLoobricates
@@ -162,7 +162,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     name="offeringType"
                     value={formData.offeringType}
                     onChange={handleInputChange}
-                    className="w-full bg-[#36302a] text-white rounded-lg p-3 border border-gray-600"
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                   >
                     <option value="venue">Venue</option>
                     <option value="gear">Gear</option>
@@ -177,7 +177,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     name="title"
                     value={formData.title}
                     onChange={handleInputChange}
-                    className="w-full bg-[#36302a] text-white rounded-lg p-3 border border-gray-600"
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                     placeholder="Enter resource title"
                   />
                 </div>
@@ -188,7 +188,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     name="description"
                     value={formData.description}
                     onChange={handleInputChange}
-                    className="w-full bg-[#36302a] text-white rounded-lg p-3 border border-gray-600 min-h-[100px]"
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600 min-h-[100px]"
                     placeholder="Enter resource description"
                   />
                 </div>
@@ -199,7 +199,7 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     type="text"
                     value={formData.tags.join(', ')}
                     onChange={handleTagChange}
-                    className="w-full bg-[#36302a] text-white rounded-lg p-3 border border-gray-600"
+                    className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                     placeholder="Enter tags, separated by commas"
                   />
                 </div>

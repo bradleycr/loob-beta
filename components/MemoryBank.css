@@ -12,8 +12,8 @@
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background:
     radial-gradient(110% 90% at 50% 0%, rgba(255, 138, 148, 0.14) 0%, transparent 55%),
-    radial-gradient(90% 85% at 88% 100%, rgba(255, 92, 134, 0.18) 0%, transparent 60%),
-    rgba(13, 4, 6, 0.78);
+    radial-gradient(90% 85% at 88% 100%, rgba(255, 128, 174, 0.18) 0%, transparent 60%),
+    rgba(5, 3, 13, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
   backdrop-filter: blur(16px) saturate(1.1);
   animation: mbOverlayIn 0.24s ease-out both;
@@ -31,8 +31,8 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   background:
     radial-gradient(120% 90% at 72% 0%, rgba(255, 138, 148, 0.14) 0%, transparent 52%),
-    radial-gradient(95% 80% at 8% 100%, rgba(255, 186, 103, 0.16) 0%, transparent 60%),
-    linear-gradient(165deg, #3a1820 0%, #261116 52%, #1d0d11 100%);
+    radial-gradient(95% 80% at 8% 100%, rgba(255, 199, 126, 0.16) 0%, transparent 60%),
+    linear-gradient(165deg, #21183a 0%, #171126 52%, #100d1d 100%);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -387,7 +387,7 @@
 }
 
 .mb-btn--primary {
-  color: #281416;
+  color: #231428;
   background: linear-gradient(135deg, #ffd6a5 0%, #ff9c9e 52%, #ff8a94 100%);
   box-shadow: 0 10px 24px rgba(255, 138, 148, 0.26);
 }
@@ -580,7 +580,7 @@
 }
 
 .mb-card--omi::before {
-  background: linear-gradient(180deg, #ffb4c7, #ffc278);
+  background: linear-gradient(180deg, #ffcad9, #ffcd8c);
 }
 
 .mb-card:hover {
@@ -625,9 +625,9 @@
 }
 
 .mb-badge--omi {
-  color: #ffd2dd;
-  background: rgba(255, 132, 163, 0.13);
-  border: 1px solid rgba(255, 132, 163, 0.26);
+  color: #ded2ff;
+  background: rgba(255, 159, 193, 0.13);
+  border: 1px solid rgba(255, 159, 193, 0.26);
 }
 
 .mb-time {
@@ -913,8 +913,8 @@
   border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background:
-    radial-gradient(90% 80% at 50% 0%, rgba(255, 90, 131, 0.14) 0%, transparent 60%),
-    rgba(22, 8, 12, 0.45);
+    radial-gradient(90% 80% at 50% 0%, rgba(255, 126, 172, 0.14) 0%, transparent 60%),
+    rgba(11, 8, 22, 0.45);
 }
 
 .mb-graph-wrap {

@@ -11,9 +11,9 @@ export default function CompanionInfoModal({ isOpen, onClose }: CompanionInfoMod
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-start justify-center z-50 pt-[72px]">
-      <div className="bg-[#26201a] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] overflow-hidden flex flex-col mx-2 md:mx-4">
+      <div className="bg-[#1a1b26] rounded-lg w-full max-w-4xl max-h-[calc(100vh-88px)] overflow-hidden flex flex-col mx-2 md:mx-4">
         {/* Header */}
-        <div className="p-4 md:p-6 border-b border-[#36302a]">
+        <div className="p-4 md:p-6 border-b border-[#2a2b36]">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-xl md:text-2xl font-semibold text-white">Understanding Your Companion</h2>
             <button
@@ -56,7 +56,7 @@ export default function CompanionInfoModal({ isOpen, onClose }: CompanionInfoMod
                 <li>Positive user feedback</li>
                 <li>Regular usage and engagement</li>
               </ul>
-              <div className="mt-4 p-3 bg-[#36302a] rounded-lg">
+              <div className="mt-4 p-3 bg-[#2a2b36] rounded-lg">
                 <p className="text-sm text-gray-300">
                   Higher levels unlock enhanced capabilities, deeper understanding, and more nuanced interactions.
                 </p>
@@ -76,7 +76,7 @@ export default function CompanionInfoModal({ isOpen, onClose }: CompanionInfoMod
                   Your interactions help shape and refine your Companion's understanding and responses. Regular engagement in specific domains enhances their expertise in those areas.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 bg-[#36302a] rounded-lg">
+                  <div className="p-3 bg-[#2a2b36] rounded-lg">
                     <h5 className="text-white font-medium mb-2">Active Training</h5>
                     <ul className="text-sm text-gray-400 space-y-1.5">
                       <li>• Direct feedback and corrections</li>
@@ -84,7 +84,7 @@ export default function CompanionInfoModal({ isOpen, onClose }: CompanionInfoMod
                       <li>• Knowledge sharing sessions</li>
                     </ul>
                   </div>
-                  <div className="p-3 bg-[#36302a] rounded-lg">
+                  <div className="p-3 bg-[#2a2b36] rounded-lg">
                     <h5 className="text-white font-medium mb-2">Passive Learning</h5>
                     <ul className="text-sm text-gray-400 space-y-1.5">
                       <li>• Conversation patterns</li>
@@ -112,10 +112,10 @@ export default function CompanionInfoModal({ isOpen, onClose }: CompanionInfoMod
         </div>
 
         {/* Footer */}
-        <div className="border-t border-[#36302a] p-4 md:p-6">
+        <div className="border-t border-[#2a2b36] p-4 md:p-6">
           <button
             onClick={onClose}
-            className="w-full p-3 bg-[#36302a] hover:bg-[#3e3832] rounded-lg text-gray-300 transition-colors"
+            className="w-full p-3 bg-[#2a2b36] hover:bg-[#32333e] rounded-lg text-gray-300 transition-colors"
           >
             Got it
           </button>

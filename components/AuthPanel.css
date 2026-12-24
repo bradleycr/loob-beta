@@ -40,7 +40,7 @@
 
 .authPanelTab.isActive {
   color: #1a1a1a;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
 }
 
 .authPanelTab:disabled {
@@ -96,9 +96,9 @@
 }
 
 .authPanelInput:focus {
-  border-color: #f9bca8;
+  border-color: #f9a8d4;
   background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 2px rgba(249, 188, 168, 0.2);
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2);
 }
 
 .authPanelInput:disabled {
@@ -172,7 +172,7 @@
 .authPanelDevLink {
   display: inline-block;
   margin-top: 0.45rem;
-  color: #f9bca8;
+  color: #f9a8d4;
   font-weight: 700;
   text-decoration: underline;
   word-break: break-all;
@@ -184,7 +184,7 @@
   margin-top: 0.25rem;
   border: none;
   border-radius: 9999px;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
   background-size: 400% 400%;
   animation: authPanelGradientShift 15s ease infinite;
   color: #1a1a1a;
@@ -232,7 +232,7 @@
 }
 
 .authPanelTextBtn:hover:not(:disabled) {
-  color: #f9bca8;
+  color: #f9a8d4;
 }
 
 .authPanelDivider {
@@ -270,7 +270,7 @@
 
 .authPanelMagicBtn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(249, 188, 168, 0.6);
+  border-color: rgba(249, 168, 212, 0.6);
 }
 
 .authPanelMagicBtn:disabled {
@@ -311,11 +311,11 @@
 
 .authPanel .authPanelInput:focus,
 .authPanel .authPanelInput:focus-visible {
-  border: 1px solid #f9bca8 !important;
+  border: 1px solid #f9a8d4 !important;
   border-radius: 12px !important;
   background-image: none !important;
   background-color: rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 0 0 2px rgba(249, 188, 168, 0.2) !important;
+  box-shadow: 0 0 0 2px rgba(249, 168, 212, 0.2) !important;
   outline: none !important;
 }
 
@@ -325,7 +325,7 @@
 
 .authPanel .authPanelInput:-webkit-autofill {
   -webkit-text-fill-color: #ffffff;
-  -webkit-box-shadow: 0 0 0 1000px #2b2124 inset;
+  -webkit-box-shadow: 0 0 0 1000px #23212b inset;
   caret-color: #ffffff;
 }
 
@@ -447,8 +447,8 @@
   color: rgba(255, 255, 255, 0.8);
 }
 .authPanel .authPanelTextBtn:hover:not(:disabled) {
-  color: #f9bca8;
-  background: rgba(249, 188, 168, 0.08);
+  color: #f9a8d4;
+  background: rgba(249, 168, 212, 0.08);
 }
 .authPanel .authPanelInput[aria-invalid="true"] {
   border-color: rgba(255, 120, 120, 0.7);
@@ -460,6 +460,6 @@
 }
 .authPanel button:focus-visible,
 .authPanel a:focus-visible {
-  outline: 2px solid rgba(249, 188, 168, 0.9);
+  outline: 2px solid rgba(249, 168, 212, 0.9);
   outline-offset: 2px;
 }

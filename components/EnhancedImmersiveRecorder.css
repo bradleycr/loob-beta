@@ -5,7 +5,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 13, 10, 0.75);
+  background-color: rgba(10, 10, 15, 0.75);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px); /* Safari support */
   z-index: 1000;
@@ -30,8 +30,8 @@
 }
 
 .option-card {
-  background-color: rgba(35, 30, 25, 0.85);
-  border: 1px solid rgba(230, 193, 179, 0.2);
+  background-color: rgba(25, 25, 35, 0.85);
+  border: 1px solid rgba(230, 179, 204, 0.2);
   border-radius: 16px;
   width: 110px;
   height: 110px;
@@ -55,15 +55,15 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: radial-gradient(circle at center, rgba(230, 193, 179, 0.08), transparent 70%);
+  background: radial-gradient(circle at center, rgba(230, 179, 204, 0.08), transparent 70%);
   opacity: 0.5;
   transition: opacity 0.25s ease;
 }
 
 .option-card:hover, .option-card:focus {
   transform: translateY(-5px);
-  border-color: rgba(230, 193, 179, 0.4);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25), 0 0 15px rgba(230, 193, 179, 0.2);
+  border-color: rgba(230, 179, 204, 0.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25), 0 0 15px rgba(230, 179, 204, 0.2);
 }
 
 .option-card:hover::before, .option-card:focus::before {
@@ -103,7 +103,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: rgba(35, 30, 25, 0.8);
+  background-color: rgba(25, 25, 35, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: rgba(255, 255, 255, 0.8);
   font-size: 1.5rem;
@@ -123,7 +123,7 @@
 }
 
 .close-overlay-button:hover {
-  background-color: rgba(45, 40, 35, 0.95);
+  background-color: rgba(35, 35, 45, 0.95);
   color: white;
   transform: scale(1.05);
 }
@@ -135,7 +135,7 @@
 
 /* Original container styles (for other phases) */
 .enhanced-recorder-container {
-  background-color: #26201a;
+  background-color: #1a1b26;
   border-radius: 16px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
   width: 90%;
@@ -473,8 +473,8 @@
 
 /* Add styles for the modal floating card used in all phases except options */
 .modal-floating-card {
-  background-color: rgba(35, 30, 25, 0.9);
-  border: 1px solid rgba(230, 193, 179, 0.2);
+  background-color: rgba(25, 25, 35, 0.9);
+  border: 1px solid rgba(230, 179, 204, 0.2);
   border-radius: 18px;
   width: 90%;
   max-width: 380px;
@@ -492,7 +492,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at center, rgba(230, 193, 179, 0.08), transparent 70%);
+  background: radial-gradient(circle at center, rgba(230, 179, 204, 0.08), transparent 70%);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -520,7 +520,7 @@
   font-size: 1.3rem;
   font-weight: 600;
   margin: 0;
-  background: linear-gradient(to right, rgba(230, 193, 179, 0.95), rgba(255, 194, 179, 0.95));
+  background: linear-gradient(to right, rgba(230, 179, 204, 0.95), rgba(255, 194, 179, 0.95));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -551,8 +551,8 @@
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  border: 3px solid rgba(230, 193, 179, 0.1);
-  border-top-color: rgba(230, 193, 179, 0.7);
+  border: 3px solid rgba(230, 179, 204, 0.1);
+  border-top-color: rgba(230, 179, 204, 0.7);
   animation: spin 1s ease-in-out infinite;
 }
 
@@ -575,10 +575,10 @@
 }
 
 .memory-preview {
-  background-color: rgba(30, 25, 20, 0.8);
+  background-color: rgba(20, 20, 30, 0.8);
   border-radius: 12px;
   padding: 16px;
-  border: 1px solid rgba(230, 193, 179, 0.15);
+  border: 1px solid rgba(230, 179, 204, 0.15);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -588,7 +588,7 @@
 .memory-type {
   font-size: 0.9rem;
   font-weight: 500;
-  color: rgba(230, 193, 179, 0.8);
+  color: rgba(230, 179, 204, 0.8);
 }
 
 .memory-text {
@@ -618,24 +618,24 @@
 }
 
 .action-button.confirm {
-  background: linear-gradient(to right, rgba(230, 193, 179, 0.8), rgba(255, 194, 179, 0.8));
-  color: rgba(30, 25, 20, 0.9);
+  background: linear-gradient(to right, rgba(230, 179, 204, 0.8), rgba(255, 194, 179, 0.8));
+  color: rgba(20, 20, 30, 0.9);
 }
 
 .action-button.confirm:hover {
-  background: linear-gradient(to right, rgba(230, 193, 179, 0.9), rgba(255, 194, 179, 0.9));
+  background: linear-gradient(to right, rgba(230, 179, 204, 0.9), rgba(255, 194, 179, 0.9));
   transform: translateY(-2px);
 }
 
 .action-button.retry {
-  background-color: rgba(230, 193, 179, 0.1);
-  color: rgba(230, 193, 179, 0.9);
-  border: 1px solid rgba(230, 193, 179, 0.2);
+  background-color: rgba(230, 179, 204, 0.1);
+  color: rgba(230, 179, 204, 0.9);
+  border: 1px solid rgba(230, 179, 204, 0.2);
 }
 
 .action-button.retry:hover {
-  background-color: rgba(230, 193, 179, 0.15);
-  border-color: rgba(230, 193, 179, 0.3);
+  background-color: rgba(230, 179, 204, 0.15);
+  border-color: rgba(230, 179, 204, 0.3);
   transform: translateY(-2px);
 }
 
@@ -710,7 +710,7 @@
   top: 20px;
   right: 20px;
   z-index: 1010;
-  background-color: rgba(30, 25, 20, 0.8);
+  background-color: rgba(20, 20, 30, 0.8);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
@@ -725,8 +725,8 @@
   bottom: 100px;
   left: 50%;
   transform: translateX(-50%);
-  background-color: rgba(30, 25, 20, 0.8);
-  border: 1px solid rgba(230, 193, 179, 0.2);
+  background-color: rgba(20, 20, 30, 0.8);
+  border: 1px solid rgba(230, 179, 204, 0.2);
   border-radius: 50px;
   padding: 10px 20px;
   color: rgba(255, 255, 255, 0.9);

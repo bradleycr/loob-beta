@@ -42,7 +42,7 @@ export default function CreaturesGalleryPage() {
       style={{
         minHeight: '100vh',
         background:
-          'radial-gradient(circle at 20% 0%, #442f1c 0%, #24190f 45%, #160e08 100%)',
+          'radial-gradient(circle at 20% 0%, #1c2444 0%, #0f1424 45%, #080b16 100%)',
         color: '#f4f6ff',
         padding: '40px 24px 72px',
         fontFamily: 'var(--font-loob, Comfortaa), system-ui, sans-serif',
@@ -63,7 +63,7 @@ export default function CreaturesGalleryPage() {
         <h1 style={{ fontSize: 40, margin: '10px 0 8px', fontWeight: 700 }}>
           Choose your companion
         </h1>
-        <p style={{ margin: 0, color: '#c4ad9a', fontSize: 16, maxWidth: 640, lineHeight: 1.5 }}>
+        <p style={{ margin: 0, color: '#9aa4c4', fontSize: 16, maxWidth: 640, lineHeight: 1.5 }}>
           Six original pixel creatures. Shown below at full size and down to
           28px to check they stay legible everywhere in the app.
         </p>
@@ -88,7 +88,7 @@ export default function CreaturesGalleryPage() {
                 borderRadius: 24,
                 border: '1px solid rgba(255,255,255,0.08)',
                 background:
-                  'linear-gradient(160deg, rgba(70, 52, 36, 0.92) 0%, rgba(38, 27, 18, 0.96) 70%)',
+                  'linear-gradient(160deg, rgba(36,42,70,0.92) 0%, rgba(18,22,38,0.96) 70%)',
                 padding: 20,
                 boxShadow: '0 24px 50px rgba(0,0,0,0.35)',
               }}
@@ -137,7 +137,7 @@ export default function CreaturesGalleryPage() {
                   <h2 style={{ margin: '4px 0 8px', fontSize: 26, fontWeight: 700 }}>
                     {creature.name}
                   </h2>
-                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#e4d3c4' }}>
+                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#c4cbe4' }}>
                     {creature.description}
                   </p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -166,7 +166,7 @@ export default function CreaturesGalleryPage() {
                     key={stat}
                     style={{ display: 'grid', gridTemplateColumns: '104px 1fr 32px', gap: 10, alignItems: 'center' }}
                   >
-                    <span style={{ fontSize: 11.5, color: '#d4bfae' }}>{stat}</span>
+                    <span style={{ fontSize: 11.5, color: '#aeb7d4' }}>{stat}</span>
                     <span
                       style={{
                         height: 8,
@@ -186,7 +186,7 @@ export default function CreaturesGalleryPage() {
                         }}
                       />
                     </span>
-                    <span style={{ fontSize: 11, color: '#f8ebdf', textAlign: 'right' }}>{value}</span>
+                    <span style={{ fontSize: 11, color: '#dfe4f8', textAlign: 'right' }}>{value}</span>
                   </div>
                 ))}
               </div>
@@ -211,7 +211,7 @@ export default function CreaturesGalleryPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: 'rgba(22, 14, 8, 0.55)',
+                        background: 'rgba(8,11,22,0.55)',
                         borderRadius: 14,
                         border: '1px solid rgba(255,255,255,0.05)',
                       }}
@@ -227,7 +227,7 @@ export default function CreaturesGalleryPage() {
                         }}
                       />
                     </div>
-                    <span style={{ fontSize: 10, color: '#b8a28f', display: 'block', marginTop: 4 }}>
+                    <span style={{ fontSize: 10, color: '#8f99b8', display: 'block', marginTop: 4 }}>
                       {size.label}
                     </span>
                   </div>

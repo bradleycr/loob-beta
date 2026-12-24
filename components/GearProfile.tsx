@@ -98,7 +98,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         }
       }}
     >
-      <div className="bg-[#241f1a] text-white rounded-xl w-full max-w-2xl p-6 relative overflow-y-auto max-h-[90vh] shadow-2xl">
+      <div className="bg-[#1a1a24] text-white rounded-xl w-full max-w-2xl p-6 relative overflow-y-auto max-h-[90vh] shadow-2xl">
         {/* Close button - Updated styling */}
         <button
           className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-black/20 text-white hover:bg-black/30 transition-colors focus:outline-none"
@@ -116,7 +116,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
 
         {/* Main Image Gallery */}
         {isLoadingImages ? (
-          <div className="w-full h-[400px] flex items-center justify-center bg-[#2e2822] rounded-lg mb-8">
+          <div className="w-full h-[400px] flex items-center justify-center bg-[#22222e] rounded-lg mb-8">
             <CircularProgress />
           </div>
         ) : imageUrls.length > 0 ? (
@@ -190,7 +190,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
         ) : null}
 
         {/* Status Section */}
-        <div className="flex items-center justify-between mb-6 p-4 bg-[#2e2822] rounded-lg">
+        <div className="flex items-center justify-between mb-6 p-4 bg-[#22222e] rounded-lg">
           <div className="flex items-center space-x-2">
             <span className={`w-3 h-3 rounded-full ${
               gear.status === 'available' ? 'bg-green-500' : 'bg-yellow-500'
@@ -212,7 +212,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
           </div>
           
           {showVibeEntity && (
-            <div className="relative h-40 mb-4 rounded-lg overflow-hidden bg-[#2e2822]">
+            <div className="relative h-40 mb-4 rounded-lg overflow-hidden bg-[#22222e]">
               <VibeEntity 
                 entityId={gear.loobricateId}
                 className="gear-vibe-entity"
@@ -235,7 +235,7 @@ export const GearProfile: React.FC<GearProfileProps> = ({ gear, onClose }) => {
             {gear.history.map((entry, index) => (
               <div 
                 key={index} 
-                className="p-3 bg-[#2e2822] rounded-lg flex items-center justify-between"
+                className="p-3 bg-[#22222e] rounded-lg flex items-center justify-between"
               >
                 <div>
                   <span className="font-medium">{entry.action}</span>

@@ -9,7 +9,7 @@
 }
 
 .step.active {
-  background-color: rgba(246, 141, 64, 0.2);
+  background-color: rgba(246, 160, 87, 0.2);
   opacity: 1;
 }
 
@@ -17,7 +17,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background-color: rgba(246, 141, 64, 0.3);
+  background-color: rgba(246, 160, 87, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,7 +27,7 @@
 }
 
 .step.active .step-number {
-  background-color: rgb(246, 141, 64);
+  background-color: rgb(246, 160, 87;
 }
 
 .step-text {
@@ -46,7 +46,7 @@
 
 .metric-label {
   font-size: 0.75rem;
-  color: rgb(175, 164, 156);
+  color: rgb(156, 163, 175);
   margin-bottom: 0.25rem;
 }
 
