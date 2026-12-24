@@ -14,7 +14,6 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Sparkles,
 } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
 import { GenUICard, type CardAction } from './GenUICard';
@@ -123,12 +122,10 @@ export function ChatWelcome({
 }: ChatWelcomeProps) {
   const name =
     companion.name || (companion.isBaseCompanion ? 'Loob' : 'your companion');
-  const role = companion.role || (companion.isBaseCompanion ? 'Your guide' : '');
   const traits = companion.traits || [];
 
   return (
     <section className="chat-welcome" data-testid="chat-welcome">
-      <div className="chat-welcome-aura" aria-hidden />
       <div className="chat-welcome-avatar">
         <div className="chat-welcome-avatar-inner">
           <CompanionIcon
@@ -137,42 +134,30 @@ export function ChatWelcome({
             className="chat-welcome-avatar-img"
           />
         </div>
-        <span className="chat-welcome-presence" aria-hidden />
       </div>
 
-      <p className="chat-welcome-eyebrow">{role || 'Your companion'}</p>
-      <h1 className="chat-welcome-title">{greeting}</h1>
-      {companion.description ? (
-        <p className="chat-welcome-description">{companion.description}</p>
-      ) : null}
+      <div className="chat-welcome-message">
+        <h1 className="chat-welcome-title">{greeting}</h1>
+        {companion.description ? (
+          <p className="chat-welcome-description">{companion.description}</p>
+        ) : null}
+      </div>
 
       {prompts.length > 0 ? (
         <div className="chat-welcome-deck">
           <div className="chat-deck-head">
-            <span className="chat-deck-label">
-              <Sparkles aria-hidden className="chat-inline-icon" />
-              Start with
-            </span>
-            <span className="chat-deck-hint">or type your own below</span>
+            <span className="chat-deck-label">Start with</span>
+            <span className="chat-deck-hint">or type your own</span>
           </div>
           <div className="chat-prompt-grid">
-            {prompts.slice(0, 3).map((prompt, index) => (
+            {prompts.slice(0, 3).map((prompt) => (
               <button
                 key={prompt}
                 type="button"
                 className="chat-prompt-card"
-                onClick={() => onPrompt(prompt)}
+                onClick={() => onPrompt?.(prompt)}
               >
-                <span className="chat-prompt-index" aria-hidden>
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <span className="chat-prompt-copy">
-                  <span className="chat-prompt-text">{prompt}</span>
-                  <span className="chat-prompt-cta">
-                    Ask {name}
-                    <ArrowUpRight aria-hidden className="chat-inline-icon" />
-                  </span>
-                </span>
+                <span className="chat-prompt-text">{prompt}</span>
               </button>
             ))}
           </div>
@@ -184,10 +169,7 @@ export function ChatWelcome({
           {({ open }) => (
             <>
               <DisclosureButton className="chat-disclosure-btn">
-                <span className="chat-disclosure-label">
-                  <span className="chat-disclosure-dot" aria-hidden />
-                  Meet {name}
-                </span>
+                <span className="chat-disclosure-label">Meet {name}</span>
                 <ChevronDown
                   aria-hidden
                   className={`chat-disclosure-chevron ${open ? 'is-open' : ''}`}

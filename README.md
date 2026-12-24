@@ -51,7 +51,7 @@ click-through walkthrough of what joining feels like.
 | **Companion chat** | Talk with your chosen companion. The first bond is one of Logis, Harmoni or Ash; the other companions are unlocked on the map. |
 | **Loobrary** | The lending library: browse spaces, gear, skills and services shared by your communities. Search, filter, open a listing and ask to borrow. |
 | **Host an event** | Name an event in Profile and pick from fifteen pixel-art needs. Your companion matches real listings, starts agent-to-agent negotiations and sends one batched green-light email. |
-| **Bespoke chat** | Companion chat in the same pastel-tech / pixel-framed language: compact welcome card, command tiles and a console-style composer. |
+| **Chat jobs** | Plan events, find things, add to the Loobrary and start or update a Loobricate, with starter prompts, generative reply cards and progressive disclosure. |
 | **Loobricates** | Join or create a community, see its shelf and members, and share resources into it. Management follows your Loob account, not a separate password. |
 | **Ask to borrow** | Starts an agent-to-agent conversation, proposes pickup/return terms, and opens a confirmation step for both humans. |
 | **Memory Bank** | Private notes and voice memories, plus **Agent tokens** for external tools to add or query memories. |
