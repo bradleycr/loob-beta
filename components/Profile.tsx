@@ -25,6 +25,7 @@ import AvatarFigure from './AvatarFigure';
 import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
 import { DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import HostEventModal, { readSavedHostEvents, type SavedHostEvent } from './HostEvent';
 
 // Line icons for Profile section headers — match the picker's muted-line vocabulary.
 type ProfileIconName = 'compass' | 'spark' | 'user' | 'mic' | 'refresh' | 'users' | 'star' | 'avatar';
@@ -187,6 +188,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [routeMessage, setRouteMessage] = useState<string>('');
   const [showDailyDumpModal, setShowDailyDumpModal] = useState<boolean>(false);
   const [showDailyQuestModal, setShowDailyQuestModal] = useState(false);
+  const [showHostEventModal, setShowHostEventModal] = useState(false);
+  const [lastHostEvent, setLastHostEvent] = useState<SavedHostEvent | null>(null);
   const [loadingState, setLoadingState] = useState<'idle' | 'loading' | 'error' | 'success'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasLoadedInitialData, setHasLoadedInitialData] = useState(false);
@@ -204,6 +207,11 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isEntriesLoading, setIsEntriesLoading] = useState(false);
+
+  useEffect(() => {
+    const saved = readSavedHostEvents();
+    if (saved[0]) setLastHostEvent(saved[0]);
+  }, []);
 
   // Companion circle summary: shown for guests too, because it comes from local session state.
   const circleIds = useMemo(() => {
@@ -915,6 +923,41 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
           </div>
         </section>
 
+        <button
+          type="button"
+          className="profile-host-event"
+          onClick={() => setShowHostEventModal(true)}
+          aria-label="Host an event"
+        >
+          <span className="profile-host-event-art" aria-hidden="true">
+            <img src="/motifs/main-hall.png" alt="" width={33} height={33} />
+            <img src="/motifs/catering.png" alt="" width={33} height={33} />
+            <img src="/motifs/speaker-stack.png" alt="" width={33} height={33} />
+            <img src="/motifs/party-lights.png" alt="" width={33} height={33} />
+          </span>
+          <span className="profile-host-event-copy">
+            <span className="profile-host-event-eyebrow">
+              {lastHostEvent ? 'Host an event · Sourcing' : 'Host an event'}
+            </span>
+            <span className="profile-host-event-title">
+              {lastHostEvent ? lastHostEvent.name : 'Plan something?'}
+              {!lastHostEvent && <span className="profile-host-event-badge">New</span>}
+            </span>
+            <span className="profile-host-event-sub">
+              {lastHostEvent
+                ? `${lastHostEvent.needIds.length + lastHostEvent.customNeeds.length} needs in motion. ${
+                    walkingCompanion?.name || 'Your companion'
+                  } will email you when there's a decision to green-light.`
+                : `Pick what you need. ${walkingCompanion?.name || 'Your companion'} sources it, negotiates with other agents, and asks for your green light.`}
+            </span>
+          </span>
+          <span className="profile-host-event-chevron" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+          </span>
+        </button>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 profile-hub-grid">
           {/* Column 1: Brief & Companions */}
           <div className="space-y-3 md:col-span-5 order-1">
@@ -1274,6 +1317,16 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             />
           </div>
         )}
+
+        <HostEventModal
+          open={showHostEventModal}
+          onClose={() => setShowHostEventModal(false)}
+          companionName={walkingCompanion?.name}
+          ownerId={user.userId}
+          displayName={user.pseudonym}
+          companionId={user.activeCompanion || undefined}
+          onLaunched={(event) => setLastHostEvent(event)}
+        />
 
         {showCompanionManager && (
           <div 

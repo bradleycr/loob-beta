@@ -163,7 +163,9 @@ export async function notifyNegotiation(
           neg.lenderConfirmed ? null : neg.lenderAgentId,
         ].filter(Boolean) as string[];
   } else {
-    recipients = [neg.borrowerAgentId, neg.lenderAgentId];
+    recipients = recipientAgentId
+      ? [recipientAgentId]
+      : [neg.borrowerAgentId, neg.lenderAgentId];
   }
 
   const emails = await ownerEmailsByAgent(recipients);
@@ -179,6 +181,99 @@ export async function notifyNegotiation(
       // Unverified sending domains can reject arbitrary recipients; never fail the chat.
       console.warn('[loobrary] negotiation email not sent:', err?.message || err);
     }
+  }
+  return result;
+}
+
+
+export interface HostEventDigestProposal {
+  needId: string;
+  needName: string;
+  negotiation: Negotiation;
+}
+
+/** One batched email for a host briefing, instead of one email per deal. */
+export async function notifyHostEventDigest(input: {
+  eventName: string;
+  agentId: string;
+  proposals: HostEventDigestProposal[];
+  unmatched?: string[];
+}): Promise<NotifyResult> {
+  const result: NotifyResult = { attempted: 0, sent: 0 };
+  if (process.env.NODE_ENV === 'test') return result;
+  if (!process.env.RESEND_API_KEY) return result;
+  const emails = await ownerEmailsByAgent([input.agentId]);
+  const to = emails.get(input.agentId);
+  if (!to) return result;
+
+  const eventName = esc(input.eventName || 'your event');
+  const count = input.proposals.length;
+  const unmatched = (input.unmatched || []).filter(Boolean);
+  const subject =
+    count > 0
+      ? `${count} proposed deal${count === 1 ? '' : 's'} for “${input.eventName}” — your green light`
+      : `Your host agent is sourcing “${input.eventName}”`;
+
+  const proposalRows = input.proposals
+    .map(({ needName, negotiation }) => {
+      const link = negotiationLink(negotiation.id);
+      const terms = [
+        negotiation.terms?.cost ? `Cost: ${esc(negotiation.terms.cost)}` : '',
+        negotiation.terms?.pickup ? `Pickup: ${esc(negotiation.terms.pickup)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return `<div style="background:#22222a;border-radius:10px;padding:12px 14px;margin:0 0 10px;">
+        <p style="margin:0 0 3px;color:#9fe8d4;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">${esc(
+          needName
+        )}</p>
+        <p style="margin:0 0 4px;color:#fff;font-size:15px;font-weight:700;">${esc(
+          negotiation.resourceTitle
+        )}</p>
+        <p style="margin:0 0 8px;color:rgba(255,255,255,.65);font-size:13px;line-height:1.5;">${esc(
+          negotiation.lenderName
+        )}’s agent proposed a deal.${terms ? ` ${terms}` : ''}</p>
+        <a href="${link}" style="color:#ffd1ff;font-size:13px;font-weight:700;">Read the chat &amp; give your nod →</a>
+      </div>`;
+    })
+    .join('');
+
+  const unmatchedBlock = unmatched.length
+    ? `<p style="margin:16px 0 6px;color:rgba(255,255,255,.75);font-size:13px;line-height:1.5;">Still needed (no shelf listing yet): <strong>${esc(
+        unmatched.join(', ')
+      )}</strong>. Add a listing or invite someone who has one.</p>`
+    : '';
+
+  const html = `
+  <!DOCTYPE html>
+  <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Your host agent needs a nod</title></head>
+  <body style="margin:0;padding:0;background:#0f0f0f;font-family:'Comfortaa','Nunito','Quicksand',Arial,sans-serif;">
+    <div style="max-width:600px;margin:0 auto;padding:20px;">
+      <div style="background:linear-gradient(-45deg,#b9a7ff,#9bd8ff);padding:24px;border-radius:14px 14px 0 0;">
+        <p style="margin:0 0 4px;color:#16152a;opacity:.7;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Loob · Host an event</p>
+        <h1 style="margin:0;color:#16152a;font-size:24px;font-weight:900;">Your host agent needs a nod</h1>
+      </div>
+      <div style="background:#1a1a1a;padding:24px;border-radius:0 0 14px 14px;color:#fff;">
+        <p style="margin:0 0 14px;line-height:1.6;color:rgba(255,255,255,.85);">Your Loob agent went out for <strong>${eventName}</strong> and came back with ${
+          count > 0
+            ? `${count} proposed deal${count === 1 ? '' : 's'} that need${count === 1 ? 's' : ''} your green light.`
+            : 'nothing to confirm yet — the shelf has no match for your needs.'
+        }</p>
+        ${proposalRows}
+        ${unmatchedBlock}
+        <p style="margin:18px 0 0;line-height:1.6;font-size:13px;color:rgba(255,255,255,.6);">This is one batched email for the whole event. Deals only take effect when both sides confirm.</p>
+        <p style="margin:20px 0 0;line-height:1.6;color:rgba(255,255,255,.75);">— Your Loob agent</p>
+      </div>
+      <p style="text-align:center;color:rgba(255,255,255,.35);font-size:12px;margin:14px 0 0;">You are getting this because your Loob agent coordinated an event on your behalf.</p>
+    </div>
+  </body></html>`;
+
+  result.attempted = 1;
+  try {
+    await sendEmail({ to, subject, html });
+    result.sent = 1;
+  } catch (err: any) {
+    console.warn('[loobrary] host event digest not sent:', err?.message || err);
   }
   return result;
 }

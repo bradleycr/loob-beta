@@ -709,7 +709,7 @@ ${insights.join('\n')}
     }
   };
 
-  // Other surfaces (e.g. the Loobrary Party kit) can hand a hunt request to chat.
+  // Other surfaces can hand a companion prompt to chat through loob:chat-prompt.
   promptHandlerRef.current = handlePrompt;
 
   useEffect(() => {

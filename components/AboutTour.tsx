@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { STARTER_COMPANIONS, WILD_COMPANIONS } from '@/lib/companions';
-import { PARTY_MOTIFS } from '@/lib/motifs';
+import { EVENT_NEEDS } from '@/lib/motifs';
 import './AboutTour.css';
 
 type StepId = 'companion' | 'memory' | 'loobrary' | 'party' | 'loobricate' | 'borrow' | 'map' | 'join';
@@ -58,15 +58,15 @@ const STEPS: TourStep[] = [
   },
   {
     id: 'party',
-    short: 'Party kit',
-    eyebrow: '04 · Bespoke Party kit',
-    title: 'Collect the motifs. Then find the real thing.',
+    short: 'Host an event',
+    eyebrow: '04 · Host an event',
+    title: 'Tell your companion what the event needs.',
     body:
-      'Planning a party starts as a little quest. Collect pixel-art motifs for the PA, the decks, the room and the people — then send your companion hunting for the real versions on the shelf and out in the world.',
+      'Open Host an event in your Profile and pick the pieces you need — from the room and catering to sound, lights and volunteers. Your companion finds real versions, negotiates with other people’s agents, and asks for your green light when it matters.',
     points: [
-      'Eight Bespoke motifs: speaker stack, microphone, DJ decks, disco ball, singer, dancer, main hall and basement bar.',
-      'Tap a motif to add it to your kit; progress is saved on this device.',
-      'Your companion checks the Loobrary first, then helps you ask to borrow the real one.',
+      'Fifteen Bespoke needs, from Main hall and Catering to Party lights and Volunteers.',
+      'Add your own needs; your companion checks the Loobrary first, then compares location and value.',
+      'Updates stay batched. You get one email or nudge when a decision needs your OK.',
     ],
   },
   {
@@ -327,23 +327,23 @@ export default function AboutTour() {
       return (
         <div className="about-party-demo">
           <div className="about-demo-head">
-            <span className="about-mini-kicker">Bespoke · Party kit</span>
-            <span className="about-private-pill">3 / 8 collected</span>
+            <span className="about-mini-kicker">Bespoke · Host an event</span>
+            <span className="about-private-pill">5 / 15 picked</span>
           </div>
           <div className="about-party-grid">
-            {PARTY_MOTIFS.map((motif, index) => (
+            {EVENT_NEEDS.map((need, index) => (
               <span
-                key={motif.id}
-                className={`about-party-tile${index < 3 ? ' is-collected' : ''}`}
+                key={need.id}
+                className={`about-party-tile${index < 5 ? ' is-collected' : ''}`}
               >
-                <img src={motif.image} alt="" width={62} height={62} />
-                <strong>{motif.name}</strong>
-                {index < 3 ? <i className="about-party-stamp">In kit</i> : null}
+                <img src={need.image} alt="" width={48} height={48} />
+                <strong>{need.name}</strong>
+                {index < 5 ? <i className="about-party-stamp">Picked</i> : null}
               </span>
             ))}
           </div>
           <p className="about-stage-caption">
-            Collect the motifs, then send your companion to find the real ones.
+            Pick the needs. Your companion sources them, negotiates and brings back one plan.
           </p>
         </div>
       );

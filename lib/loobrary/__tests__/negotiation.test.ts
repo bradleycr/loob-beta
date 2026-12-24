@@ -357,3 +357,94 @@ describe('negotiation email nudge', () => {
     expect(lenderReminder.html).toContain('just needs your nod');
   });
 });
+
+
+describe('host an event orchestration', () => {
+  it('creates the host agent, opens one negotiation per matched listing and reports gaps', async () => {
+    const { lender, resource } = await setup();
+
+    const res = await req('POST', '/api/loobrary/host-events', {
+      eventName: '  Midsummer courtyard party  ',
+      ownerId: 'owner-host',
+      name: 'Hana',
+      companionId: 'logis',
+      needs: [
+        { id: 'speaker-stack', name: 'Speaker stack', resourceId: resource.id },
+        { id: 'catering', name: 'Catering', resourceId: null },
+        { id: 'main-hall', name: 'Main hall', resourceId: 'res_missing' },
+        { id: 'speaker-stack', name: 'Speaker stack', resourceId: resource.id },
+        { id: 'custom-0', name: 'Cloakroom', resourceId: null },
+      ],
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.event).toEqual({
+      name: 'Midsummer courtyard party',
+      needs: 5,
+      started: 1,
+      unmatched: 4,
+    });
+    expect(res.body.agent.name).toBe('Hana');
+    expect(res.body.proposals).toHaveLength(1);
+    expect(res.body.proposals[0]).toMatchObject({
+      needId: 'speaker-stack',
+      needName: 'Speaker stack',
+      resourceId: resource.id,
+      resourceTitle: 'Cordless Drill',
+      lenderName: lender.name,
+      status: 'awaiting_confirmation',
+    });
+    expect(typeof res.body.proposals[0].negotiationId).toBe('string');
+    expect(res.body.unmatched.map((u: any) => u.needName)).toEqual([
+      'Catering',
+      'Main hall',
+      'Speaker stack',
+      'Cloakroom',
+    ]);
+    expect(res.body.unmatched.map((u: any) => u.reason)).toEqual([
+      'no_listing',
+      'listing_missing',
+      'duplicate_listing',
+      'no_listing',
+    ]);
+    expect(res.body.emailed).toBe(false); // tests never send email
+
+    const agents = await req('GET', '/api/loobrary/agents');
+    const host = agents.body.agents.find((a: any) => a.ownerId === 'owner-host');
+    expect(host).toMatchObject({ name: 'Hana', companionId: 'logis' });
+
+    // The deal is a visible two-agent negotiation waiting for confirmation.
+    const neg = await req('GET', `/api/loobrary/negotiations/${res.body.proposals[0].negotiationId}`);
+    expect(neg.body.negotiation).toMatchObject({
+      resourceId: resource.id,
+      borrowerAgentId: host.id,
+      lenderAgentId: lender.id,
+      status: 'awaiting_confirmation',
+    });
+    expect(neg.body.negotiation.messages.length).toBeGreaterThanOrEqual(2);
+
+    // Re-running the briefing is idempotent: no second loan/negotiation is minted.
+    const again = await req('POST', '/api/loobrary/host-events', {
+      eventName: 'Midsummer courtyard party',
+      ownerId: 'owner-host',
+      name: 'Hana',
+      needs: [{ id: 'speaker-stack', name: 'Speaker stack', resourceId: resource.id }],
+    });
+    expect(again.status).toBe(201);
+    expect(again.body.proposals[0].negotiationId).toBe(res.body.proposals[0].negotiationId);
+    expect(again.body.agent.id).toBe(res.body.agent.id);
+    const health = await req('GET', '/api/loobrary/health');
+    expect(health.body.nodes.negotiations).toBe(1);
+    expect(health.body.nodes.agents).toBe(3); // lender + unused borrower from setup + host
+  });
+
+  it('rejects a missing event name, owner or needs list', async () => {
+    expect((await req('POST', '/api/loobrary/host-events', { ownerId: 'o', needs: [] })).status).toBe(400);
+    expect(
+      (await req('POST', '/api/loobrary/host-events', { eventName: 'X', needs: [] })).status
+    ).toBe(400);
+    expect(
+      (await req('POST', '/api/loobrary/host-events', { eventName: 'X', ownerId: 'o' })).status
+    ).toBe(400);
+  });
+});
