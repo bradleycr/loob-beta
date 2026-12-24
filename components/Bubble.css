@@ -1,21 +1,21 @@
 .interactive-link {
-  color: #FF69B4;
+  color: #FF9269;
   text-decoration: none;
   font-weight: 500;
   padding: 0.1em 0.3em;
   border-radius: 0.2em;
-  background-color: rgba(255, 105, 180, 0.1);
+  background-color: rgba(255, 146, 105, 0.1);
   transition: all 0.2s ease;
 }
 
 .interactive-link:hover {
-  background-color: rgba(255, 105, 180, 0.2);
-  color: #FF1493;
+  background-color: rgba(255, 146, 105, 0.2);
+  color: #FF794D;
   text-decoration: none;
 }
 
 .interactive-link:active {
-  background-color: rgba(255, 105, 180, 0.3);
+  background-color: rgba(255, 146, 105, 0.3);
 }
 
 .bubble-content {
@@ -463,8 +463,8 @@
 
 .markdown-content .callout.note,
 .markdown-content .callout.info {
-  background-color: rgba(30, 64, 175, 0.15);
-  border-left: 4px solid rgba(30, 64, 175, 0.4);
+  background-color: rgba(175, 104, 46, 0.15);
+  border-left: 4px solid rgba(175, 104, 46, 0.4);
 }
 
 .markdown-content .callout.tip {
@@ -554,7 +554,7 @@
 }
 
 .talk-bubble.user {
-  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
+  background: var(--gradient-user, linear-gradient(135deg, #ffb38a, #ff8f9f));
   color: #1a1a1a;
   margin-left: auto;
   margin-right: 0;
@@ -565,7 +565,7 @@
 .talk-bubble.agent {
   background-color: var(--agent-bubble-bg, #FFFFFF);
   border: 1px solid var(--agent-bubble-border, #E2E8F0);
-  color: var(--agent-bubble-text, #1E293B);
+  color: var(--agent-bubble-text, #3B2A1E);
   margin-right: auto;
   margin-left: 0;
   padding-right: 1.5rem;
@@ -644,11 +644,11 @@
 
 .feedback-text {
   font-size: 0.875rem;
-  color: #64748b;
+  color: #8b7464;
   padding: 0.5rem;
   background-color: #f8fafc;
   border-radius: 0.5rem;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #f68d40;
 }
 
 .choices-container {
@@ -660,7 +660,7 @@
 
 .choice-button {
   background-color: #f1f5f9;
-  color: #1e293b;
+  color: #3b2a1e;
   border: none;
   border-radius: 0.5rem;
   padding: 0.5rem 1rem;
@@ -674,7 +674,7 @@
 }
 
 .choice-button.selected {
-  background-color: #3b82f6;
+  background-color: #f68d40;
   color: white;
 }
 
@@ -683,11 +683,11 @@
   border-radius: 0.5rem;
   padding: 1rem;
   margin: 0.75rem 0;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #f68d40;
 }
 
 .more-details-btn {
-  background-color: #3b82f6;
+  background-color: #f68d40;
   color: white;
   border: none;
   border-radius: 0.25rem;
@@ -699,7 +699,7 @@
 }
 
 .more-details-btn:hover {
-  background-color: #2563eb;
+  background-color: #eb893d;
 }
 
 .camp-cards-container {
@@ -711,7 +711,7 @@
 
 /* Collapsible thinking content styles */
 .thinking-collapsible {
-  background-color: rgba(30, 30, 37, 0.6);
+  background-color: rgba(37, 34, 30, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.5rem;
   margin: 1rem 0;
@@ -739,7 +739,7 @@
 }
 
 .thinking-trigger-open-wrapper {
-  background-color: rgba(255, 105, 180, 0.15);
+  background-color: rgba(255, 146, 105, 0.15);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -760,7 +760,7 @@
   justify-content: center;
   margin-right: 0.5rem;
   font-size: 0.7rem;
-  color: rgba(255, 105, 180, 0.9);
+  color: rgba(255, 146, 105, 0.9);
   transition: transform 0.2s ease;
 }
 
@@ -770,7 +770,7 @@
 
 .thinking-content-wrapper {
   padding: 1rem;
-  background-color: rgba(30, 30, 40, 0.4);
+  background-color: rgba(40, 35, 30, 0.4);
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -863,8 +863,8 @@
   width: 10px;
   height: 10px;
   border-radius: 5px;
-  background-color: #3b82f6;
-  color: #3b82f6;
+  background-color: #f68d40;
+  color: #f68d40;
   animation: dot-flashing 1s infinite linear alternate;
   animation-delay: 0.5s;
 }
@@ -882,8 +882,8 @@
   width: 10px;
   height: 10px;
   border-radius: 5px;
-  background-color: #3b82f6;
-  color: #3b82f6;
+  background-color: #f68d40;
+  color: #f68d40;
   animation: dot-flashing 1s infinite alternate;
   animation-delay: 0s;
 }
@@ -893,18 +893,18 @@
   width: 10px;
   height: 10px;
   border-radius: 5px;
-  background-color: #3b82f6;
-  color: #3b82f6;
+  background-color: #f68d40;
+  color: #f68d40;
   animation: dot-flashing 1s infinite alternate;
   animation-delay: 1s;
 }
 
 @keyframes dot-flashing {
   0% {
-    background-color: #3b82f6;
+    background-color: #f68d40;
   }
   50%, 100% {
-    background-color: rgba(59, 130, 246, 0.2);
+    background-color: rgba(246, 141, 64, 0.2);
   }
 }
 
@@ -988,7 +988,7 @@ input:checked + .thinking-toggle-slider:before {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background-color: #64748b;
+  background-color: #8b7464;
   color: white;
   font-size: 10px;
   font-weight: bold;
@@ -997,7 +997,7 @@ input:checked + .thinking-toggle-slider:before {
 .thinking-tooltip .tooltip-text {
   visibility: hidden;
   width: 200px;
-  background-color: #334155;
+  background-color: #554133;
   color: #fff;
   text-align: center;
   border-radius: 6px;
@@ -1022,7 +1022,7 @@ input:checked + .thinking-toggle-slider:before {
   margin-left: -5px;
   border-width: 5px;
   border-style: solid;
-  border-color: #334155 transparent transparent transparent;
+  border-color: #554133 transparent transparent transparent;
 }
 
 .thinking-tooltip:hover .tooltip-text {
@@ -1076,7 +1076,7 @@ input:checked + .thinking-toggle-slider:before {
   display: block;
   margin-top: 0.75rem;
   margin-bottom: 0.25rem;
-  color: rgba(255, 105, 180, 0.8);
+  color: rgba(255, 146, 105, 0.8);
   font-weight: 600;
 }
 
@@ -1266,7 +1266,7 @@ input:checked + .thinking-toggle-slider:before {
 .assistant-message {
   margin-right: auto;
   border-bottom-left-radius: 0.25rem;
-  background: rgba(42, 43, 54, 0.8);
+  background: rgba(54, 48, 42, 0.8);
   backdrop-filter: blur(8px);
   color: rgba(255, 255, 255, 0.95);
 }
@@ -1355,7 +1355,7 @@ input:checked + .thinking-toggle-slider:before {
 
 /* Thinking component styling */
 .thinking-collapsible {
-  background-color: rgba(30, 30, 37, 0.6);
+  background-color: rgba(37, 34, 30, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.5rem;
   margin: 1rem 0;
@@ -1380,7 +1380,7 @@ input:checked + .thinking-toggle-slider:before {
 
 .thinking-content-wrapper {
   padding: 1rem;
-  background-color: rgba(30, 30, 40, 0.4);
+  background-color: rgba(40, 35, 30, 0.4);
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -1395,7 +1395,7 @@ input:checked + .thinking-toggle-slider:before {
   }
   
   .assistant-message {
-    background-color: rgba(42, 43, 54, 0.8);
+    background-color: rgba(54, 48, 42, 0.8);
     color: rgba(255, 255, 255, 0.95);
   }
 }
@@ -1521,9 +1521,9 @@ input:checked + .thinking-toggle-slider:before {
 .bubble-container .message-bubble.user-message {
   margin-left: auto;
   border-bottom-right-radius: 0.25rem;
-  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
-  color: #1a1a1a;
-  font-weight: 500;
+  background: var(--gradient-user, linear-gradient(135deg, #ffb38a, #ff8f9f));
+  color: #2a1415;
+  font-weight: 600;
   border: none;
   animation: none;
 }
@@ -1532,7 +1532,7 @@ input:checked + .thinking-toggle-slider:before {
 .bubble-container .message-bubble.assistant-message {
   margin-right: auto;
   border-bottom-left-radius: 0.25rem;
-  background: rgba(42, 43, 54, 0.8);
+  background: rgba(54, 48, 42, 0.8);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
@@ -1540,13 +1540,13 @@ input:checked + .thinking-toggle-slider:before {
 /* Override any conflicting styles */
 .bubble-container .message-bubble.user-message,
 .bubble-container .message-bubble.assistant-message {
-  background-color: rgba(42, 43, 54, 0.8) !important;
+  background-color: rgba(54, 48, 42, 0.8) !important;
   color: #ffffff !important;
 }
 
 /* Override only assistant message styles - user message handled separately */
 .bubble-container .message-bubble.assistant-message {
-  background-color: rgba(42, 43, 54, 0.8) !important;
+  background-color: rgba(54, 48, 42, 0.8) !important;
   color: #ffffff !important;
 }
 
@@ -1594,16 +1594,16 @@ input:checked + .thinking-toggle-slider:before {
 /* Override any conflicting styles */
 .bubble-container .message-bubble.user-message,
 .bubble-container .message-bubble.assistant-message {
-  background-color: rgba(42, 43, 54, 0.8) !important;
+  background-color: rgba(54, 48, 42, 0.8) !important;
   color: #ffffff !important;
 }
 
 .bubble-container .message-bubble.user-message {
   margin-left: auto;
   border-bottom-right-radius: 0.25rem;
-  background: linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85));
-  color: #1a1a1a;
-  font-weight: 500;
+  background: var(--gradient-user, linear-gradient(135deg, #ffb38a, #ff8f9f));
+  color: #2a1415;
+  font-weight: 600;
   border: none;
   animation: none;
 }
@@ -1619,16 +1619,16 @@ input:checked + .thinking-toggle-slider:before {
 
 /* Update link colors to match theme */
 .message-text a {
-  color: rgba(255, 105, 180, 0.9) !important;
+  color: rgba(255, 146, 105, 0.9) !important;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 105, 180, 0.4);
+  text-decoration-color: rgba(255, 146, 105, 0.4);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
   transition: all 0.2s ease;
 }
 
 .message-text a:hover {
-  text-decoration-color: rgba(255, 105, 180, 0.8);
+  text-decoration-color: rgba(255, 146, 105, 0.8);
   text-decoration-thickness: 2px;
 }
 
@@ -1639,7 +1639,7 @@ input:checked + .thinking-toggle-slider:before {
   padding: 1rem;
   margin: 0.5rem 0;
   overflow-x: auto;
-  border-left: 3px solid rgba(255, 105, 180, 0.5);
+  border-left: 3px solid rgba(255, 146, 105, 0.5);
 }
 
 .message-text code {
@@ -1653,7 +1653,7 @@ input:checked + .thinking-toggle-slider:before {
 /* Update processing indicator color */
 .processing-indicator {
   font-weight: 500;
-  color: rgba(255, 105, 180, 0.9);
+  color: rgba(255, 146, 105, 0.9);
   display: flex;
   align-items: center;
 }
@@ -1663,7 +1663,7 @@ input:checked + .thinking-toggle-slider:before {
   width: 12px;
   height: 12px;
   margin-left: 8px;
-  background-color: rgba(255, 105, 180, 0.9);
+  background-color: rgba(255, 146, 105, 0.9);
   border-radius: 50%;
   display: inline-block;
   animation: pulse 1.5s infinite ease-in-out;
@@ -1671,11 +1671,11 @@ input:checked + .thinking-toggle-slider:before {
 
 /* Update camp card styling */
 .camp-card {
-  background: rgba(255, 105, 180, 0.1);
+  background: rgba(255, 146, 105, 0.1);
   border-radius: 10px;
   padding: 1rem;
   margin: 1.25rem 0;
-  border-left: 3px solid rgba(255, 105, 180, 0.5);
+  border-left: 3px solid rgba(255, 146, 105, 0.5);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -1697,12 +1697,12 @@ input:checked + .thinking-toggle-slider:before {
 
 /* Update feedback message styling */
 .feedback-message {
-  background: rgba(255, 105, 180, 0.1);
+  background: rgba(255, 146, 105, 0.1);
   border-radius: 0.5rem;
   padding: 0.75rem;
   margin-top: 0.5rem;
   font-size: 0.9rem;
-  color: rgba(255, 105, 180, 0.9);
+  color: rgba(255, 146, 105, 0.9);
 }
 
 .bubble-container .message-bubble.user-message .message-text {
@@ -1711,6 +1711,6 @@ input:checked + .thinking-toggle-slider:before {
 
 /* Add new system-message class */
 .system-message {
-  @apply bg-[rgba(87,93,120,0.98)] text-white rounded-3xl rounded-bl-md py-2.5 px-4 shadow-md;
-  border: 1px solid rgba(150, 150, 200, 0.2);
+  @apply bg-[rgba(120, 102, 87, 0.98)] text-white rounded-3xl rounded-bl-md py-2.5 px-4 shadow-md;
+  border: 1px solid rgba(200, 176, 150, 0.2);
 } 

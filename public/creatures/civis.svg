@@ -5,9 +5,9 @@
       <stop offset="100%" stop-color="#ffd98a" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="civisShell" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6d84b8"/>
-      <stop offset="55%" stop-color="#445986"/>
-      <stop offset="100%" stop-color="#2b3a5e"/>
+      <stop offset="0%" stop-color="#b88e6d"/>
+      <stop offset="55%" stop-color="#866144"/>
+      <stop offset="100%" stop-color="#5e412b"/>
     </linearGradient>
     <linearGradient id="civisRim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffe2a3"/>
@@ -24,30 +24,30 @@
   </defs>
 
   <circle cx="120" cy="116" r="112" fill="url(#civisGlow)"/>
-  <ellipse cx="120" cy="216" rx="68" ry="11" fill="#050814" opacity="0.45"/>
+  <ellipse cx="120" cy="216" rx="68" ry="11" fill="#140c05" opacity="0.45"/>
 
   <!-- balance staff and arm (held on the left) -->
-  <path d="M 60 148 Q 46 148 42 140" fill="none" stroke="#161b2e" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 60 148 Q 46 148 42 140" fill="none" stroke="#2e2116" stroke-width="14" stroke-linecap="round"/>
   <path d="M 60 148 Q 46 148 42 140" fill="none" stroke="#e8cfa0" stroke-width="8" stroke-linecap="round"/>
-  <path d="M 41 88 L 41 142" fill="none" stroke="#161b2e" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 41 88 L 41 142" fill="none" stroke="#2e2116" stroke-width="10" stroke-linecap="round"/>
   <path d="M 41 88 L 41 142" fill="none" stroke="url(#civisGold)" stroke-width="4.8" stroke-linecap="round"/>
-  <circle cx="41" cy="84" r="6.5" fill="url(#civisGold)" stroke="#161b2e" stroke-width="3.2"/>
-  <path d="M 19 98 L 63 98" fill="none" stroke="#161b2e" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="41" cy="84" r="6.5" fill="url(#civisGold)" stroke="#2e2116" stroke-width="3.2"/>
+  <path d="M 19 98 L 63 98" fill="none" stroke="#2e2116" stroke-width="9" stroke-linecap="round"/>
   <path d="M 19 98 L 63 98" fill="none" stroke="url(#civisGold)" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M 23 101 L 23 119 M 59 101 L 59 119" fill="none" stroke="#161b2e" stroke-width="3" stroke-linecap="round"/>
-  <path d="M 12 119 Q 23 138 34 119 Z" fill="url(#civisGold)" stroke="#161b2e" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M 48 119 Q 59 138 70 119 Z" fill="url(#civisGold)" stroke="#161b2e" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 23 101 L 23 119 M 59 101 L 59 119" fill="none" stroke="#2e2116" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 12 119 Q 23 138 34 119 Z" fill="url(#civisGold)" stroke="#2e2116" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 48 119 Q 59 138 70 119 Z" fill="url(#civisGold)" stroke="#2e2116" stroke-width="3.5" stroke-linejoin="round"/>
   <path d="M 17 121 Q 23 130 29 121" fill="none" stroke="#fff3d6" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
   <path d="M 53 121 Q 59 130 65 121" fill="none" stroke="#fff3d6" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
 
   <!-- shell dome -->
-  <path d="M 42 168 C 42 106 74 62 120 62 C 166 62 198 106 198 168 Z" fill="url(#civisShell)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M 62 112 C 72 84 94 68 120 66" fill="none" stroke="#aec2e8" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 42 168 C 42 106 74 62 120 62 C 166 62 198 106 198 168 Z" fill="url(#civisShell)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 62 112 C 72 84 94 68 120 66" fill="none" stroke="#e8c7ae" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
 
   <!-- hemicycle of deliberation (arcs + seats) -->
-  <path d="M 64 166 A 56 56 0 0 1 176 166" fill="none" stroke="#9fb8e6" stroke-width="3.5" opacity="0.75"/>
-  <path d="M 82 166 A 38 38 0 0 1 158 166" fill="none" stroke="#9fb8e6" stroke-width="3.5" opacity="0.7"/>
-  <path d="M 100 166 A 20 20 0 0 1 140 166" fill="none" stroke="#9fb8e6" stroke-width="3.5" opacity="0.65"/>
+  <path d="M 64 166 A 56 56 0 0 1 176 166" fill="none" stroke="#e6bd9f" stroke-width="3.5" opacity="0.75"/>
+  <path d="M 82 166 A 38 38 0 0 1 158 166" fill="none" stroke="#e6bd9f" stroke-width="3.5" opacity="0.7"/>
+  <path d="M 100 166 A 20 20 0 0 1 140 166" fill="none" stroke="#e6bd9f" stroke-width="3.5" opacity="0.65"/>
   <circle cx="78" cy="138" r="4" fill="#ffe2a3"/>
   <circle cx="98" cy="116" r="4" fill="#ffe2a3"/>
   <circle cx="120" cy="108" r="4" fill="#ffe2a3"/>
@@ -56,44 +56,44 @@
   <circle cx="120" cy="128" r="3.2" fill="#ffc4d4"/>
 
   <!-- star of office at the apex -->
-  <path d="M 120 74 l 3 7.6 l 8.2 0.8 l -6.2 5.4 l 1.8 8 l -6.8 -4.1 l -6.8 4.1 l 1.8 -8 l -6.2 -5.4 l 8.2 -0.8 z" fill="#ffe2a3" stroke="#161b2e" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M 120 74 l 3 7.6 l 8.2 0.8 l -6.2 5.4 l 1.8 8 l -6.8 -4.1 l -6.8 4.1 l 1.8 -8 l -6.2 -5.4 l 8.2 -0.8 z" fill="#ffe2a3" stroke="#2e2116" stroke-width="2.6" stroke-linejoin="round"/>
 
   <!-- ballot tucked into the rim -->
   <g transform="rotate(10 170 141)">
-    <rect x="157" y="128" width="23" height="27" rx="3" fill="#fff8e7" stroke="#161b2e" stroke-width="3.5"/>
-    <path d="M 162 136 H 175 M 162 142 H 172" stroke="#9fb0cc" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="157" y="128" width="23" height="27" rx="3" fill="#fff8e7" stroke="#2e2116" stroke-width="3.5"/>
+    <path d="M 162 136 H 175 M 162 142 H 172" stroke="#ccb29f" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M 162 148 L 166 152 L 175 143" fill="none" stroke="#ff8f96" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
   <!-- golden rim -->
-  <path d="M 36 164 Q 36 152 48 152 L 192 152 Q 204 152 204 164 L 204 172 Q 204 182 192 182 L 48 182 Q 36 182 36 172 Z" fill="url(#civisRim)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 36 164 Q 36 152 48 152 L 192 152 Q 204 152 204 164 L 204 172 Q 204 182 192 182 L 48 182 Q 36 182 36 172 Z" fill="url(#civisRim)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
   <path d="M 50 160 L 190 160" stroke="#fff3d6" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
 
   <!-- feet -->
-  <ellipse cx="86" cy="210" rx="14" ry="8.5" fill="#8ea2c8" stroke="#161b2e" stroke-width="4"/>
-  <ellipse cx="154" cy="210" rx="14" ry="8.5" fill="#8ea2c8" stroke="#161b2e" stroke-width="4"/>
+  <ellipse cx="86" cy="210" rx="14" ry="8.5" fill="#c8a78e" stroke="#2e2116" stroke-width="4"/>
+  <ellipse cx="154" cy="210" rx="14" ry="8.5" fill="#c8a78e" stroke="#2e2116" stroke-width="4"/>
 
   <!-- head -->
-  <path d="M 120 148 C 141 148 153 162 153 180 C 153 198 139 211 120 211 C 101 211 87 198 87 180 C 87 162 99 148 120 148 Z" fill="url(#civisSkin)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 120 148 C 141 148 153 162 153 180 C 153 198 139 211 120 211 C 101 211 87 198 87 180 C 87 162 99 148 120 148 Z" fill="url(#civisSkin)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
   <path d="M 100 166 C 102 158 108 154 116 152" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
-  <path d="M 106 148 Q 120 142 134 148" fill="none" stroke="#161b2e" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 106 148 Q 120 142 134 148" fill="none" stroke="#2e2116" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
 
   <!-- spectacles + eyes -->
   <circle cx="106" cy="176" r="10.5" fill="#ffffff" opacity="0.45"/>
   <circle cx="134" cy="176" r="10.5" fill="#ffffff" opacity="0.45"/>
-  <circle cx="106" cy="177" r="4.6" fill="#1b2038"/>
-  <circle cx="134" cy="177" r="4.6" fill="#1b2038"/>
+  <circle cx="106" cy="177" r="4.6" fill="#38291b"/>
+  <circle cx="134" cy="177" r="4.6" fill="#38291b"/>
   <circle cx="104.5" cy="175" r="1.8" fill="#ffffff"/>
   <circle cx="132.5" cy="175" r="1.8" fill="#ffffff"/>
-  <circle cx="106" cy="176" r="10.5" fill="none" stroke="#2b3f66" stroke-width="3.4"/>
-  <circle cx="134" cy="176" r="10.5" fill="none" stroke="#2b3f66" stroke-width="3.4"/>
-  <path d="M 116.5 174 Q 120 170 123.5 174" fill="none" stroke="#2b3f66" stroke-width="3" stroke-linecap="round"/>
-  <path d="M 95.5 172 L 88 169 M 144.5 172 L 152 169" fill="none" stroke="#2b3f66" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="106" cy="176" r="10.5" fill="none" stroke="#66442b" stroke-width="3.4"/>
+  <circle cx="134" cy="176" r="10.5" fill="none" stroke="#66442b" stroke-width="3.4"/>
+  <path d="M 116.5 174 Q 120 170 123.5 174" fill="none" stroke="#66442b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 95.5 172 L 88 169 M 144.5 172 L 152 169" fill="none" stroke="#66442b" stroke-width="3" stroke-linecap="round"/>
   <circle cx="95" cy="172" r="2" fill="#e0a447"/>
   <circle cx="145" cy="172" r="2" fill="#e0a447"/>
 
   <!-- gentle smile and blush -->
-  <path d="M 112 193 Q 120 199 128 193" fill="none" stroke="#161b2e" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 112 193 Q 120 199 128 193" fill="none" stroke="#2e2116" stroke-width="3.5" stroke-linecap="round"/>
   <ellipse cx="96" cy="189" rx="7" ry="4.5" fill="#ff9a9a" opacity="0.65"/>
   <ellipse cx="144" cy="189" rx="7" ry="4.5" fill="#ff9a9a" opacity="0.65"/>
 

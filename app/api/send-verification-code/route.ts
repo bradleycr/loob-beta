@@ -34,10 +34,10 @@ const verificationCodeEmailTemplate = (
         .email-container { background-color: #0F0F0F !important; }
         .email-body { background-color: #1A1A1A !important; color: #FFFFFF !important; }
         .email-content { color: #FFFFFF !important; }
-        .code-box { background-color: #2A2A2A !important; color: #f9a8d4 !important; }
+        .code-box { background-color: #2A2A2A !important; color: #f9bca8 !important; }
         .note-box { background-color: #2A2A2A !important; }
         .note-text { color: rgba(255, 255, 255, 0.7) !important; }
-        .footer-text { color: #f9a8d4 !important; }
+        .footer-text { color: #f9bca8 !important; }
       }
     </style>
   </head>
@@ -46,7 +46,7 @@ const verificationCodeEmailTemplate = (
       <div style="text-align: center; margin-bottom: 1rem;">
         <img src="https://loob.space/LoobLogo.png" alt="Loob Logo" style="width: 100px; height: auto;" />
       </div>
-      <div style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff); padding: 2rem; border-radius: 10px 10px 0 0; text-align: center;">
+      <div style="background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1); padding: 2rem; border-radius: 10px 10px 0 0; text-align: center;">
         <h1 style="color: #1a1a1a; margin: 0; font-size: 2rem; font-weight: 900;">Verification Code</h1>
       </div>
       
@@ -55,7 +55,7 @@ const verificationCodeEmailTemplate = (
         
         <p class="email-content" style="margin-bottom: 1.5rem; line-height: 1.6; color: #FFFFFF;">To link your Omi account to your Loob account, please use the verification code below:</p>
         
-        <div class="code-box" style="background-color: #2A2A2A; border-radius: 8px; padding: 20px; margin: 2rem 0; text-align: center; font-family: monospace; font-size: 2rem; font-weight: bold; letter-spacing: 0.5rem; color: #f9a8d4;">
+        <div class="code-box" style="background-color: #2A2A2A; border-radius: 8px; padding: 20px; margin: 2rem 0; text-align: center; font-family: monospace; font-size: 2rem; font-weight: bold; letter-spacing: 0.5rem; color: #f9bca8;">
           ${verificationCode}
         </div>
         
@@ -67,7 +67,7 @@ const verificationCodeEmailTemplate = (
       </div>
       
       <div style="text-align: center; padding-top: 2rem;">
-        <p class="footer-text" style="margin: 0 0 0.5rem 0; font-size: 0.8rem; color: #f9a8d4;">© ${new Date().getFullYear()} Loob</p>
+        <p class="footer-text" style="margin: 0 0 0.5rem 0; font-size: 0.8rem; color: #f9bca8;">© ${new Date().getFullYear()} Loob</p>
       </div>
     </div>
   </body>

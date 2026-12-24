@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(5, 3, 13, 0.72);
+  background: rgba(13, 4, 6, 0.72);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -20,7 +20,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   background:
     radial-gradient(110% 80% at 85% 0%, rgba(255, 138, 148, 0.14) 0%, transparent 55%),
-    linear-gradient(165deg, #241a3d 0%, #171126 55%, #100d1d 100%);
+    linear-gradient(165deg, #3d1a22 0%, #261116 55%, #1d0d11 100%);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
   padding: 22px;
   color: #f7eff6;
@@ -82,7 +82,7 @@
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(10, 7, 20, 0.55);
+  background: rgba(20, 7, 10, 0.55);
   color: #fffaf8;
   font: inherit;
   font-size: 0.82rem;
@@ -157,7 +157,7 @@
   overflow-wrap: anywhere;
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgba(5, 3, 13, 0.6);
+  background: rgba(13, 4, 6, 0.6);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.72rem;
   color: #fffaf8;
@@ -233,7 +233,7 @@
   padding: 10px;
   overflow-x: auto;
   border-radius: 12px;
-  background: rgba(5, 3, 13, 0.65);
+  background: rgba(13, 4, 6, 0.65);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.68rem;
   line-height: 1.5;

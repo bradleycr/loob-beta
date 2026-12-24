@@ -5,15 +5,19 @@
   left: 0;
   right: 0;
   height: var(--header-height);
-  background: var(--background-primary);
+  background-color: rgba(18, 11, 13, 0.78);
+  background-image:
+    linear-gradient(105deg, rgba(255, 122, 89, 0.20), rgba(255, 95, 143, 0.12) 32%, rgba(255, 176, 122, 0.18) 64%, rgba(255, 95, 143, 0.14));
+  background-size: 300% 300%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--side-padding);
   z-index: 50;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px); /* For Safari */
+  border-bottom: 1px solid rgba(255, 166, 126, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); /* For Safari */
+  box-shadow: 0 8px 30px rgba(12, 6, 8, 0.22);
 }
 
 /* Left Icons Section */
@@ -149,7 +153,9 @@
   max-width: 400px;
   flex: 0 1 400px;
   padding: 0.25rem;
-  background-color: var(--background-soft, #1e1e1e);
+  background-color: rgba(42, 26, 30, 0.82);
+  border: 1px solid rgba(255, 168, 132, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 214, 190, 0.06), 0 8px 22px rgba(10, 5, 7, 0.22);
   border-radius: 9999px;
   overflow: hidden;
   margin: 0 auto; /* Center the slider container */
@@ -164,9 +170,9 @@
   border-radius: 9999px;
   z-index: 0;
   transition: all 0.3s ease;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background: linear-gradient(-45deg, #ff7a59, #ff5f8f, #ffb07a, #ffd2bd);
   background-size: 400% 400%;
-  animation: gradient-shift 15s ease infinite;
+  animation: gradient-shift 12s ease infinite;
 }
 
 @keyframes gradient-shift {
@@ -234,7 +240,7 @@
 
 /* Active button - dark ink on the light gradient so the label stays legible */
 .slider-button.active {
-  color: #1b141a;
+  color: #1b1514;
   transition: color 0.3s ease;
 }
 

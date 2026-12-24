@@ -552,7 +552,7 @@ export const SmorgasbordModal: React.FC<SmorgasbordModalProps> = ({
                       ).length;
                       
                       // Determine fill color based on matches (if in collaboration mode)
-                      let fillColor = selectedCategory === category ? "rgba(236, 72, 153, 0.4)" : "rgba(80, 80, 100, 0.4)";
+                      let fillColor = selectedCategory === category ? "rgba(236, 117, 72, 0.4)" : "rgba(100, 90, 80, 0.4)";
                       if (isCollaborationMode && collaborationStatus === 'active') {
                         if (matchingCount > 0) {
                           // More matches = more intense green

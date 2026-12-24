@@ -67,7 +67,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
-    ctx.fillStyle = '#1a141c';
+    ctx.fillStyle = '#1c1415';
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();

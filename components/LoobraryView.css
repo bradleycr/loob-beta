@@ -7,11 +7,14 @@
   min-height: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  background:
-    radial-gradient(1200px 500px at 15% -10%, rgba(255, 147, 164, 0.10), transparent 60%),
-    radial-gradient(900px 420px at 105% 5%, rgba(77, 255, 255, 0.06), transparent 55%),
-    var(--background-primary, #0d0d12);
-  color: var(--text-primary, #f5f5f7);
+  background-color: var(--background-primary, #120b0d);
+  background-image:
+    radial-gradient(62% 45% at 12% 0%, rgba(255, 122, 89, 0.20), transparent 64%),
+    radial-gradient(50% 40% at 100% 6%, rgba(255, 95, 143, 0.14), transparent 64%),
+    radial-gradient(60% 45% at 55% 100%, rgba(255, 176, 122, 0.14), transparent 66%),
+    var(--liquid-gradient-soft);
+  background-size: 150% 150%, 160% 160%, 160% 160%, 320% 320%;
+  color: var(--text-primary, #fff8f2);
   padding: calc(var(--header-height, 4rem) + 1.25rem) 1rem 5rem;
   box-sizing: border-box;
 }
@@ -53,7 +56,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   margin: 0 0 0.25rem;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1);
   background-size: 300% 300%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -73,7 +76,7 @@
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #b9a7ff;
+  color: #ffa7bd;
 }
 
 .loobrary-subtitle {
@@ -120,7 +123,7 @@
 }
 
 .loobrary-btn-primary {
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1);
   background-size: 200% 200%;
   color: #1a1014;
   box-shadow: 0 6px 18px rgba(255, 147, 164, 0.28);
@@ -165,7 +168,7 @@
   font-weight: 800;
   font-size: 1rem;
   color: #1a1014;
-  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1ff);
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd1d1);
 }
 
 .loobrary-idtext {
@@ -205,7 +208,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff9a9e, #ffd1ff);
+  background: linear-gradient(90deg, #ff9a9e, #ffd1d1);
   transition: width 0.4s ease;
 }
 
@@ -263,9 +266,9 @@
   padding: 0.6rem 0.85rem;
   border-radius: 12px;
   font-size: 0.86rem;
-  background: rgba(77, 255, 255, 0.08);
-  border: 1px solid rgba(77, 255, 255, 0.28);
-  color: #c9ffff;
+  background: rgba(97, 255, 174, 0.08);
+  border: 1px solid rgba(97, 255, 174, 0.28);
+  color: #c9ffe3;
 }
 
 .loobrary-error {
@@ -439,9 +442,9 @@
 }
 
 .loobrary-kind-icon.kind-space {
-  background: rgba(147, 197, 255, 0.16);
-  color: #c4dcff;
-  border-color: rgba(147, 197, 255, 0.34);
+  background: rgba(255, 190, 147, 0.16);
+  color: #ffdcc4;
+  border-color: rgba(255, 190, 147, 0.34);
 }
 
 .loobrary-kind-icon.kind-skill {
@@ -451,9 +454,9 @@
 }
 
 .loobrary-kind-icon.kind-service {
-  background: rgba(255, 147, 236, 0.15);
-  color: #ffd0f5;
-  border-color: rgba(255, 147, 236, 0.34);
+  background: rgba(255, 158, 147, 0.15);
+  color: #ffd6d0;
+  border-color: rgba(255, 158, 147, 0.34);
 }
 
 .loobrary-card-heading {
@@ -493,9 +496,9 @@
 }
 
 .loobrary-chip-house {
-  background: rgba(212, 197, 220, 0.16);
-  color: #d4c5dc;
-  border-color: rgba(212, 197, 220, 0.4);
+  background: rgba(220, 197, 200, 0.16);
+  color: #dcc5c8;
+  border-color: rgba(220, 197, 200, 0.4);
 }
 
 .loobrary-card-desc {
@@ -681,7 +684,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(6, 6, 10, 0.72);
+  background: rgba(10, 8, 6, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   overflow-y: auto;
@@ -695,7 +698,7 @@
   overflow-y: auto;
   border-radius: 22px;
   padding: 1.15rem 1.15rem 1rem;
-  background: #16161d;
+  background: #1d1a16;
   border: 1px solid rgba(255, 147, 164, 0.25);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   display: flex;
@@ -821,7 +824,7 @@
 }
 
 .loobrary-field select option {
-  background: #16161d;
+  background: #1d1a16;
   color: #fff;
 }
 
@@ -885,7 +888,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(16, 9, 18, 0.75);
+  background: rgba(18, 9, 10, 0.75);
   color: #fff;
   font-size: 0.6rem;
   cursor: pointer;

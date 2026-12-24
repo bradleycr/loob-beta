@@ -16,7 +16,7 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({ onClose, isOpen, chi
       data-testid="modal-overlay"
     >
       <div 
-        className="bg-[#1a1b26] rounded-lg w-full max-w-2xl overflow-hidden shadow-lg border border-gray-800 p-6 text-white"
+        className="bg-[#26201a] rounded-lg w-full max-w-2xl overflow-hidden shadow-lg border border-gray-800 p-6 text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {children}

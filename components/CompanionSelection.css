@@ -37,22 +37,22 @@ html, body {
   --text-secondary: #FFC4BC;
   --text-tertiary: #FFAB9C;
   --background-primary: #121212;
-  --background-secondary: #1a1b26;
+  --background-secondary: #26201a;
   --background-soft: #1e1e1e;
-  --accent-primary: #2a2b36;
-  --accent-secondary: #32333e;
+  --accent-primary: #36302a;
+  --accent-secondary: #3e3832;
   --accent-highlight: #FFC4BC;
-  --border-primary: #2a2b36;
+  --border-primary: #36302a;
   
   /* Brand Gradients */
   --primary-gradient: linear-gradient(135deg, #FFC4BC, #FFAB9C);
   --pokemon-gradient: linear-gradient(135deg, #FFAB9C, #FF8A7A);
-  --card-gradient: linear-gradient(to bottom, #2a2b36, #222531);
+  --card-gradient: linear-gradient(to bottom, #36302a, #312922);
   
   /* Element Gradients */
-  --ghost-gradient: linear-gradient(135deg, #9D91FF, #7F6FFF);
+  --ghost-gradient: linear-gradient(135deg, #FFCC91, #FFBC6F);
   --fire-gradient: linear-gradient(135deg, #FFA359, #FF7B1F);
-  --water-gradient: linear-gradient(135deg, #5db9ff, #3d8ad8);
+  --water-gradient: linear-gradient(135deg, #ff9a5d, #d87a3d);
   --electric-gradient: linear-gradient(135deg, #FFE17A, #FFD42A);
   --grass-gradient: linear-gradient(135deg, #8cd46f, #5bb73d);
   --ash-gradient: linear-gradient(135deg, #FF9E8F, #FF7D6A);
@@ -76,7 +76,7 @@ html, body {
 .companion-selection-overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(135deg, rgba(26, 27, 38, 0.97), rgba(18, 18, 24, 0.98));
+  background: linear-gradient(135deg, rgba(38, 32, 26, 0.97), rgba(24, 21, 18, 0.98));
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -194,7 +194,7 @@ html, body {
 }
 
 .dialog-box {
-  background: linear-gradient(135deg, rgba(42, 43, 54, 0.9), rgba(50, 51, 62, 0.85));
+  background: linear-gradient(135deg, rgba(54, 48, 42, 0.9), rgba(62, 56, 50, 0.85));
   border-radius: 24px;
   padding: 1.5rem;
   border: 2px solid rgba(255, 196, 188, 0.3);
@@ -322,7 +322,7 @@ html, body {
 
 /* Compact dialog for selection phase */
 .compact-dialog {
-  background: linear-gradient(135deg, rgba(42, 43, 54, 0.8), rgba(50, 51, 62, 0.75));
+  background: linear-gradient(135deg, rgba(54, 48, 42, 0.8), rgba(62, 56, 50, 0.75));
   border-radius: 16px;
   padding: 1rem;
   margin-bottom: 1rem;
@@ -847,7 +847,7 @@ html, body {
     bottom: 10px;
     left: 0;
     right: 0;
-    background: linear-gradient(to top, rgba(26, 27, 38, 0.95), rgba(26, 27, 38, 0.8), rgba(26, 27, 38, 0));
+    background: linear-gradient(to top, rgba(38, 32, 26, 0.95), rgba(38, 32, 26, 0.8), rgba(38, 32, 26, 0));
     padding: 12px 5px 8px;
     margin: 0;
     z-index: 100;
@@ -1018,7 +1018,7 @@ html, body {
 
 .companion-level {
   background: var(--accent-highlight);
-  color: #1a1b26;
+  color: #26201a;
   font-weight: 700;
   padding: 0.25rem 0.5rem;
   border-radius: 10px;
@@ -1355,7 +1355,7 @@ html, body {
   
   .companion-thumbnail:hover:not(.active) {
     transform: translateY(-2px);
-    background: rgba(50, 51, 62, 0.8);
+    background: rgba(62, 56, 50, 0.8);
     border-color: rgba(255, 196, 188, 0.3);
   }
 }
@@ -1532,7 +1532,7 @@ html, body {
 .journey-transition {
   position: fixed;
   inset: 0;
-  background: linear-gradient(135deg, rgba(26, 27, 38, 0.99), rgba(18, 18, 24, 1));
+  background: linear-gradient(135deg, rgba(38, 32, 26, 0.99), rgba(24, 21, 18, 1));
   display: flex;
   flex-direction: column;
   align-items: center;

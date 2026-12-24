@@ -77,7 +77,7 @@ remains the source of truth for location-gated access.
 
 ## Public tour
 
-The **public tour** (`/about`, `components/AboutTour.tsx`) has eight steps. Step 04,
+The **public tour** (`/about`, `components/AboutTour.tsx`) has six steps. Step 03,
 *Tell your companion what the event needs.*, shows the fifteen pixel-art needs and the
 host → source → green-light loop. Keep tour copy in sync if the catalogue changes.
 

@@ -17,7 +17,7 @@
   padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   background:
     radial-gradient(90% 60% at 50% 12%, rgba(255, 138, 148, 0.14), transparent 65%),
-    rgba(5, 3, 13, 0.78);
+    rgba(13, 4, 6, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
   backdrop-filter: blur(16px) saturate(1.1);
   animation: dq-fade 0.2s ease both;
@@ -36,9 +36,9 @@
   padding: 20px 18px 22px;
   color: #fff7f4;
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(118, 78, 170, 0.5), transparent 58%),
+    radial-gradient(120% 70% at 50% 0%, rgba(170, 78, 95, 0.5), transparent 58%),
     radial-gradient(80% 45% at 100% 100%, rgba(255, 138, 148, 0.16), transparent 68%),
-    linear-gradient(165deg, #21183a 0%, #171126 52%, #100d1d 100%);
+    linear-gradient(165deg, #3a1820 0%, #261116 52%, #1d0d11 100%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.55),
@@ -258,7 +258,7 @@
 .dq-btn:focus-visible { outline: 2px solid #ffc857; outline-offset: 2px; }
 .dq-btn:disabled { cursor: default; }
 .dq-btn--primary {
-  color: #24141d;
+  color: #241814;
   background: linear-gradient(135deg, #ff8a94 0%, #ffb199 58%, #ffc48a 100%);
   box-shadow: 0 10px 24px rgba(255, 138, 148, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
@@ -387,7 +387,7 @@
   z-index: 10041;
   padding: 11px 18px;
   border-radius: 999px;
-  background: rgba(24, 18, 36, 0.96);
+  background: rgba(36, 18, 22, 0.96);
   border: 1px solid rgba(255, 200, 87, 0.36);
   color: #ffe6a6;
   font-size: 0.82rem;

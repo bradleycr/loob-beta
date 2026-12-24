@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Scout, the satellite owl recon companion">
   <defs>
     <radialGradient id="scoutGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#7fe6d0" stop-opacity="0.3"/>
-      <stop offset="100%" stop-color="#7fe6d0" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#7fe6aa" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#7fe6aa" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="scoutBody" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#aac3e2"/>
-      <stop offset="100%" stop-color="#56708f"/>
+      <stop offset="0%" stop-color="#e2c1aa"/>
+      <stop offset="100%" stop-color="#8f6d56"/>
     </linearGradient>
     <linearGradient id="scoutWing" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#7d9bc0"/>
-      <stop offset="100%" stop-color="#476180"/>
+      <stop offset="0%" stop-color="#c0987d"/>
+      <stop offset="100%" stop-color="#805e47"/>
     </linearGradient>
     <linearGradient id="scoutDish" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#ffd7d0"/>
@@ -19,71 +19,71 @@
   </defs>
 
   <circle cx="120" cy="118" r="112" fill="url(#scoutGlow)"/>
-  <ellipse cx="120" cy="216" rx="56" ry="10" fill="#050814" opacity="0.42"/>
+  <ellipse cx="120" cy="216" rx="56" ry="10" fill="#140c05" opacity="0.42"/>
 
   <!-- satellite dish "ear" -->
-  <path d="M 84 86 Q 70 66 60 54" fill="none" stroke="#161b2e" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 84 86 Q 70 66 60 54" fill="none" stroke="#2e2116" stroke-width="5.5" stroke-linecap="round"/>
   <g transform="rotate(-26 52 46)">
-    <ellipse cx="52" cy="46" rx="25" ry="12.5" fill="url(#scoutDish)" stroke="#161b2e" stroke-width="4"/>
+    <ellipse cx="52" cy="46" rx="25" ry="12.5" fill="url(#scoutDish)" stroke="#2e2116" stroke-width="4"/>
     <ellipse cx="52" cy="47" rx="17" ry="7.5" fill="#ffe9e3" opacity="0.85"/>
-    <path d="M 52 46 L 52 25" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="52" cy="22" r="5" fill="#ffd36b" stroke="#161b2e" stroke-width="3.2"/>
+    <path d="M 52 46 L 52 25" stroke="#2e2116" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="52" cy="22" r="5" fill="#ffd36b" stroke="#2e2116" stroke-width="3.2"/>
   </g>
   <circle cx="40" cy="30" r="2.2" fill="#ffd36b"/>
 
   <!-- antenna "ear" + signal -->
-  <path d="M 156 84 C 168 68 176 52 181 42" fill="none" stroke="#161b2e" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="184" cy="36" r="7.5" fill="#ff9494" stroke="#161b2e" stroke-width="4"/>
+  <path d="M 156 84 C 168 68 176 52 181 42" fill="none" stroke="#2e2116" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="184" cy="36" r="7.5" fill="#ff9494" stroke="#2e2116" stroke-width="4"/>
   <circle cx="182" cy="33.5" r="2.2" fill="#fff3f0"/>
-  <path d="M 203 14 A 26 26 0 0 1 203 54" fill="none" stroke="#7fe6d0" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-  <path d="M 212 5 A 38 38 0 0 1 212 63" fill="none" stroke="#7fe6d0" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
+  <path d="M 203 14 A 26 26 0 0 1 203 54" fill="none" stroke="#7fe6aa" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 212 5 A 38 38 0 0 1 212 63" fill="none" stroke="#7fe6aa" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
 
   <!-- wings -->
-  <path d="M 62 128 C 40 136 34 162 46 180 C 56 194 72 190 76 174 Z" fill="url(#scoutWing)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M 178 128 C 200 136 206 162 194 180 C 184 194 168 190 164 174 Z" fill="url(#scoutWing)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M 52 150 L 68 160 M 47 164 L 63 172" fill="none" stroke="#b8d0ea" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
-  <path d="M 188 150 L 172 160 M 193 164 L 177 172" fill="none" stroke="#b8d0ea" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 62 128 C 40 136 34 162 46 180 C 56 194 72 190 76 174 Z" fill="url(#scoutWing)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 178 128 C 200 136 206 162 194 180 C 184 194 168 190 164 174 Z" fill="url(#scoutWing)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 52 150 L 68 160 M 47 164 L 63 172" fill="none" stroke="#eaccb8" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 188 150 L 172 160 M 193 164 L 177 172" fill="none" stroke="#eaccb8" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
 
   <!-- owl body -->
-  <path d="M 120 76 C 164 76 184 106 180 142 C 176 178 156 198 120 198 C 84 198 64 178 60 142 C 56 106 76 76 120 76 Z" fill="url(#scoutBody)" stroke="#161b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 120 76 C 164 76 184 106 180 142 C 176 178 156 198 120 198 C 84 198 64 178 60 142 C 56 106 76 76 120 76 Z" fill="url(#scoutBody)" stroke="#2e2116" stroke-width="4" stroke-linejoin="round"/>
   <path d="M 84 84 C 96 79 108 78 120 78" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.4"/>
 
   <!-- pale chest patch -->
-  <path d="M 120 124 C 148 124 160 148 158 168 C 156 186 140 194 120 194 C 100 194 84 186 82 168 C 80 148 92 124 120 124 Z" fill="#dbe9f4" opacity="0.92"/>
-  <path d="M 100 138 Q 108 146 116 138 M 124 138 Q 132 146 140 138" fill="none" stroke="#a9c2de" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 120 124 C 148 124 160 148 158 168 C 156 186 140 194 120 194 C 100 194 84 186 82 168 C 80 148 92 124 120 124 Z" fill="#f4e4db" opacity="0.92"/>
+  <path d="M 100 138 Q 108 146 116 138 M 124 138 Q 132 146 140 138" fill="none" stroke="#debea9" stroke-width="2.6" stroke-linecap="round"/>
 
   <!-- compass emblem -->
-  <circle cx="120" cy="168" r="15.5" fill="#2b3f66" stroke="#7fe6d0" stroke-width="3"/>
+  <circle cx="120" cy="168" r="15.5" fill="#66442b" stroke="#7fe6aa" stroke-width="3"/>
   <path d="M 120 156 L 124.5 168 L 120 180 L 115.5 168 Z" fill="#ff9494"/>
-  <path d="M 111 168 L 129 168" stroke="#7fe6d0" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 111 168 L 129 168" stroke="#7fe6aa" stroke-width="2.4" stroke-linecap="round"/>
   <circle cx="120" cy="168" r="2.2" fill="#ffffff"/>
 
   <!-- lens eyes -->
-  <circle cx="93" cy="112" r="21" fill="#fdfbff" stroke="#161b2e" stroke-width="4"/>
-  <circle cx="147" cy="112" r="21" fill="#fdfbff" stroke="#161b2e" stroke-width="4"/>
-  <circle cx="93" cy="112" r="15" fill="none" stroke="#7fe6d0" stroke-width="3" opacity="0.9"/>
-  <circle cx="147" cy="112" r="15" fill="none" stroke="#7fe6d0" stroke-width="3" opacity="0.9"/>
-  <circle cx="96" cy="113" r="9" fill="#161c30"/>
-  <circle cx="145" cy="113" r="9" fill="#161c30"/>
+  <circle cx="93" cy="112" r="21" fill="#fdfbff" stroke="#2e2116" stroke-width="4"/>
+  <circle cx="147" cy="112" r="21" fill="#fdfbff" stroke="#2e2116" stroke-width="4"/>
+  <circle cx="93" cy="112" r="15" fill="none" stroke="#7fe6aa" stroke-width="3" opacity="0.9"/>
+  <circle cx="147" cy="112" r="15" fill="none" stroke="#7fe6aa" stroke-width="3" opacity="0.9"/>
+  <circle cx="96" cy="113" r="9" fill="#302216"/>
+  <circle cx="145" cy="113" r="9" fill="#302216"/>
   <circle cx="92" cy="108" r="3.6" fill="#ffffff"/>
   <circle cx="141" cy="108" r="3.6" fill="#ffffff"/>
-  <circle cx="101" cy="118" r="2.2" fill="#7fe6d0"/>
-  <circle cx="150" cy="118" r="2.2" fill="#7fe6d0"/>
+  <circle cx="101" cy="118" r="2.2" fill="#7fe6aa"/>
+  <circle cx="150" cy="118" r="2.2" fill="#7fe6aa"/>
 
   <!-- coral beak -->
-  <path d="M 120 124 L 129.5 136 L 120 146 L 110.5 136 Z" fill="#ff9494" stroke="#161b2e" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 120 124 L 129.5 136 L 120 146 L 110.5 136 Z" fill="#ff9494" stroke="#2e2116" stroke-width="3.5" stroke-linejoin="round"/>
 
   <!-- talons -->
   <g fill="none" stroke-linecap="round">
-    <path d="M 100 194 L 94 208 M 100 194 L 100 210 M 100 194 L 106 208" stroke="#161b2e" stroke-width="11"/>
+    <path d="M 100 194 L 94 208 M 100 194 L 100 210 M 100 194 L 106 208" stroke="#2e2116" stroke-width="11"/>
     <path d="M 100 194 L 94 208 M 100 194 L 100 210 M 100 194 L 106 208" stroke="#ffb07f" stroke-width="5.5"/>
-    <path d="M 140 194 L 134 208 M 140 194 L 140 210 M 140 194 L 146 208" stroke="#161b2e" stroke-width="11"/>
+    <path d="M 140 194 L 134 208 M 140 194 L 140 210 M 140 194 L 146 208" stroke="#2e2116" stroke-width="11"/>
     <path d="M 140 194 L 134 208 M 140 194 L 140 210 M 140 194 L 146 208" stroke="#ffb07f" stroke-width="5.5"/>
   </g>
 
   <!-- sparkles -->
-  <path d="M 30 108 l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#c8fff4"/>
+  <path d="M 30 108 l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#c8ffdf"/>
   <path d="M 80 34 l 1.6 -4.8 l 1.6 4.8 l 4.8 1.6 l -4.8 1.6 l -1.6 4.8 l -1.6 -4.8 l -4.8 -1.6 z" fill="#fff3c9"/>
-  <circle cx="214" cy="98" r="3" fill="#7fe6d0"/>
+  <circle cx="214" cy="98" r="3" fill="#7fe6aa"/>
   <circle cx="30" cy="164" r="2.4" fill="#ffc4bc"/>
 </svg>

@@ -46,7 +46,7 @@ export const AppSplash: React.FC<AppSplashProps> = ({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: '#141420',
+        backgroundColor: '#201a14',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
@@ -59,7 +59,7 @@ export const AppSplash: React.FC<AppSplashProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'radial-gradient(circle, rgba(249, 168, 212, 0.15) 0%, rgba(0, 0, 0, 0.8) 70%, transparent 100%)',
+          background: 'radial-gradient(circle, rgba(249, 188, 168, 0.15) 0%, rgba(0, 0, 0, 0.8) 70%, transparent 100%)',
           zIndex: -1,
           animation: 'pulseBackground 8s ease-in-out infinite'
         }}

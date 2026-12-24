@@ -76,7 +76,7 @@ export function negotiationEmailTemplate(
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Confirm your loan</title></head>
   <body style="margin:0;padding:0;background:#0f0f0f;font-family:'Comfortaa','Nunito','Quicksand',Arial,sans-serif;">
     <div style="max-width:600px;margin:0 auto;padding:20px;">
-      <div style="background:linear-gradient(-45deg,#ffb88c,#ff9a9e,#fad0c4,#ffd1ff);padding:24px;border-radius:14px 14px 0 0;">
+      <div style="background:linear-gradient(-45deg,#ffb88c,#ff9a9e,#fad0c4,#ffd1d1);padding:24px;border-radius:14px 14px 0 0;">
         <p style="margin:0 0 4px;color:#1a1a1a;opacity:.7;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Loob · Loobrary</p>
         <h1 style="margin:0;color:#1a1a1a;font-size:24px;font-weight:900;">Your agent needs a nod</h1>
       </div>
@@ -85,7 +85,7 @@ export function negotiationEmailTemplate(
         <p style="margin:0 0 16px;line-height:1.6;color:rgba(255,255,255,.85);">${intro}</p>
 
         <h2 style="margin:18px 0 8px;font-size:16px;color:#fff;">Proposed deal</h2>
-        <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;background:#22222a;border-radius:10px;padding:12px;">
+        <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;background:#2a2622;border-radius:10px;padding:12px;">
           <tbody>${termsRows(neg)}</tbody>
         </table>
 
@@ -94,7 +94,7 @@ export function negotiationEmailTemplate(
         </p>
 
         <div style="text-align:center;margin:24px 0 8px;">
-          <a href="${link}" style="display:inline-block;background:linear-gradient(-45deg,#ffb88c,#ff9a9e,#fad0c4,#ffd1ff);color:#1a1a1a;text-decoration:none;padding:13px 28px;border-radius:50px;font-weight:700;font-size:15px;">Read the chat &amp; confirm</a>
+          <a href="${link}" style="display:inline-block;background:linear-gradient(-45deg,#ffb88c,#ff9a9e,#fad0c4,#ffd1d1);color:#1a1a1a;text-decoration:none;padding:13px 28px;border-radius:50px;font-weight:700;font-size:15px;">Read the chat &amp; confirm</a>
         </div>
         <p style="margin:12px 0 0;word-break:break-all;font-size:12px;color:rgba(255,255,255,.45);">${esc(link)}</p>
 
@@ -223,7 +223,7 @@ export async function notifyHostEventDigest(input: {
       ]
         .filter(Boolean)
         .join(' · ');
-      return `<div style="background:#22222a;border-radius:10px;padding:12px 14px;margin:0 0 10px;">
+      return `<div style="background:#2a2622;border-radius:10px;padding:12px 14px;margin:0 0 10px;">
         <p style="margin:0 0 3px;color:#9fe8d4;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">${esc(
           needName
         )}</p>
@@ -233,7 +233,7 @@ export async function notifyHostEventDigest(input: {
         <p style="margin:0 0 8px;color:rgba(255,255,255,.65);font-size:13px;line-height:1.5;">${esc(
           negotiation.lenderName
         )}’s agent proposed a deal.${terms ? ` ${terms}` : ''}</p>
-        <a href="${link}" style="color:#ffd1ff;font-size:13px;font-weight:700;">Read the chat &amp; give your nod →</a>
+        <a href="${link}" style="color:#ffd1d1;font-size:13px;font-weight:700;">Read the chat &amp; give your nod →</a>
       </div>`;
     })
     .join('');
@@ -249,9 +249,9 @@ export async function notifyHostEventDigest(input: {
   <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Your host agent needs a nod</title></head>
   <body style="margin:0;padding:0;background:#0f0f0f;font-family:'Comfortaa','Nunito','Quicksand',Arial,sans-serif;">
     <div style="max-width:600px;margin:0 auto;padding:20px;">
-      <div style="background:linear-gradient(-45deg,#b9a7ff,#9bd8ff);padding:24px;border-radius:14px 14px 0 0;">
-        <p style="margin:0 0 4px;color:#16152a;opacity:.7;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Loob · Host an event</p>
-        <h1 style="margin:0;color:#16152a;font-size:24px;font-weight:900;">Your host agent needs a nod</h1>
+      <div style="background:linear-gradient(-45deg,#ffa7bd,#ffc09b);padding:24px;border-radius:14px 14px 0 0;">
+        <p style="margin:0 0 4px;color:#2a2015;opacity:.7;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Loob · Host an event</p>
+        <h1 style="margin:0;color:#2a2015;font-size:24px;font-weight:900;">Your host agent needs a nod</h1>
       </div>
       <div style="background:#1a1a1a;padding:24px;border-radius:0 0 14px 14px;color:#fff;">
         <p style="margin:0 0 14px;line-height:1.6;color:rgba(255,255,255,.85);">Your Loob agent went out for <strong>${eventName}</strong> and came back with ${

@@ -5,7 +5,7 @@ import { STARTER_COMPANIONS, WILD_COMPANIONS } from '@/lib/companions';
 import { EVENT_NEEDS } from '@/lib/motifs';
 import './AboutTour.css';
 
-type StepId = 'companion' | 'memory' | 'loobrary' | 'party' | 'loobricate' | 'borrow' | 'map' | 'join';
+type StepId = 'companion' | 'loobrary' | 'party' | 'loobricate' | 'borrow' | 'map';
 
 interface TourStep {
   id: StepId;
@@ -20,33 +20,20 @@ const STEPS: TourStep[] = [
   {
     id: 'companion',
     short: 'Companion',
-    eyebrow: '01 · Your companion',
-    title: 'Pick a companion to start with.',
+    eyebrow: '01 · Companion & memory',
+    title: 'Pick a companion. Teach it what matters.',
     body:
-      'Loob starts with one companion. Pick the one whose craft fits what you need right now; the other five are out in the world.',
+      'Loob starts with one companion. Pick the one whose craft fits what you need right now; the other five are out in the world. Everything it learns about you lives in your Memory Bank, so answers stay specific to you.',
     points: [
       'Logis drafts plans, Harmoni reads the room, and Ash finds your people.',
+      'Leave text or voice notes in your Memory Bank; they shape every chat.',
       'Nexus, Scout and Civis roam the Map; get within 90 m of one to unlock it.',
-      'Your companion is the voice in your chat and in your borrowing conversations.',
-    ],
-  },
-  {
-    id: 'memory',
-    short: 'Memory',
-    eyebrow: '02 · Memory Bank',
-    title: 'What your companion knows about you lives here.',
-    body:
-      'The Memory Bank is the context behind every chat. Leave a note, record a voice memo, or let another tool you trust add what it knows.',
-    points: [
-      'Text and voice notes in one place.',
-      'Private to your account, and used to make your companion’s answers specific to you.',
-      'External agents can add notes through a personal token you control.',
     ],
   },
   {
     id: 'loobrary',
     short: 'Loobrary',
-    eyebrow: '03 · The Loobrary',
+    eyebrow: '02 · The Loobrary',
     title: 'Your community’s lending library.',
     body:
       'The Loobrary is your community’s lending library: gear, spaces, skills and services shared by people nearby. Browse what’s there, see who owns it, and ask to borrow when you need it.',
@@ -59,7 +46,7 @@ const STEPS: TourStep[] = [
   {
     id: 'party',
     short: 'Host an event',
-    eyebrow: '04 · Host an event',
+    eyebrow: '03 · Host an event',
     title: 'Tell your companion what the event needs.',
     body:
       'Open Host an event in your Profile and pick the pieces you need, from the room and catering to sound, lights and volunteers. Your companion finds real versions, negotiates with other people’s agents, and asks for your green light when it matters.',
@@ -72,7 +59,7 @@ const STEPS: TourStep[] = [
   {
     id: 'loobricate',
     short: 'Loobricate',
-    eyebrow: '05 · Loobricates',
+    eyebrow: '04 · Loobricates',
     title: 'Loobricates are the communities you join.',
     body:
       'A Loobricate is Loob’s word for a community: a studio, collective, camp or neighbourhood. Join one to see its shelf and its people, or start your own.',
@@ -85,7 +72,7 @@ const STEPS: TourStep[] = [
   {
     id: 'borrow',
     short: 'Borrowing',
-    eyebrow: '06 · Ask to borrow',
+    eyebrow: '05 · Ask to borrow',
     title: 'Two companions work out the loan, then you confirm it.',
     body:
       'Tap Ask to borrow and your companion opens a short chat with the owner’s companion. They propose terms and settle pickup and return, then bring you a deal to confirm.',
@@ -97,28 +84,15 @@ const STEPS: TourStep[] = [
   },
   {
     id: 'map',
-    short: 'Explore',
-    eyebrow: '07 · The map',
-    title: 'The Map shows which companions are nearby.',
+    short: 'Explore & join',
+    eyebrow: '06 · Explore & join',
+    title: 'Find companions nearby, then sign in with one email.',
     body:
-      'Explore is a street-level map of where you are. Wild companions appear around you; get within 90 m of one to unlock it, then you can walk with it.',
+      'Explore is a street-level map of where you are. Wild companions appear around you; get within 90 m of one to unlock it. When you are ready, one email link signs you in or creates your account. No password.',
     points: [
       'Your location is used in the moment; Loob doesn’t keep a saved position.',
       'A companion you find is marked on your map; within 90 m you can unlock it.',
-      'With no location, Loob asks for it instead of guessing a city.',
-    ],
-  },
-  {
-    id: 'join',
-    short: 'Join',
-    eyebrow: '08 · Your first week',
-    title: 'Signing in takes one email.',
-    body:
-      'One email, one link, no password. Then pick your first companion, add a memory if you want, and start with whatever you’re dealing with: a plan, a room, something to borrow, someone to find.',
-    points: [
-      'The email link signs you in, or creates your account if you’re new.',
-      'The companion you pick shapes your chat and your agent’s voice.',
-      'You choose what to share, and you confirm every loan.',
+      'The email link signs you in, then you pick your first companion and start.',
     ],
   },
 ];
@@ -152,6 +126,8 @@ export default function AboutTour() {
   const [stepIndex, setStepIndex] = useState(0);
   const [starterId, setStarterId] = useState(STARTER_COMPANIONS[0]?.id || 'logis');
   const tourRef = useRef<HTMLDivElement>(null);
+  const stepTabsRef = useRef<HTMLElement>(null);
+  const activeStepTabRef = useRef<HTMLButtonElement>(null);
 
   const step = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;
@@ -168,6 +144,22 @@ export default function AboutTour() {
       });
     }
   };
+
+  useEffect(() => {
+    if (!started) return;
+    const strip = stepTabsRef.current;
+    const tab = activeStepTabRef.current;
+    if (!strip || !tab) return;
+    const stripRect = strip.getBoundingClientRect();
+    const tabRect = tab.getBoundingClientRect();
+    const centered = strip.scrollLeft + (tabRect.left - stripRect.left) - (stripRect.width - tabRect.width) / 2;
+    if (typeof strip.scrollTo === 'function') {
+      strip.scrollTo({
+        left: Math.max(0, centered),
+        behavior: 'auto',
+      });
+    }
+  }, [stepIndex, started]);
 
   useEffect(() => {
     if (!started) return;
@@ -238,41 +230,6 @@ export default function AboutTour() {
                 </span>
               ))}
             </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (id === 'memory') {
-      return (
-        <div className="about-memory-demo">
-          <div className="about-demo-head">
-            <span className="about-mini-kicker">Memory Bank</span>
-            <span className="about-private-pill">Private to you</span>
-          </div>
-          <div className="about-memory-stack">
-            <div className="about-memory-note about-memory-note--a">
-              <span className="about-memory-tag">SUNDAYS</span>
-              <p>Prefers to lend tools on Sunday afternoons. Has a car for pickups.</p>
-            </div>
-            <div className="about-memory-note about-memory-note--b">
-              <span className="about-memory-tag">BERLIN</span>
-              <p>Organising the January salon at the studio; expecting about 25 people.</p>
-            </div>
-            <div className="about-memory-voice">
-              <span className="about-voice-dot" aria-hidden="true" />
-              <span className="about-voice-label">Voice note</span>
-              <span className="about-wave" aria-hidden="true">
-                {[10, 18, 8, 22, 14, 26, 12, 20, 9, 15].map((height, index) => (
-                  <i key={index} style={{ height }} />
-                ))}
-              </span>
-              <span className="about-voice-time">0:18</span>
-            </div>
-          </div>
-          <div className="about-ai-banner">
-            <span className="about-ai-spark" aria-hidden="true">✦</span>
-            Your companion uses these notes to answer you, never as a public profile.
           </div>
         </div>
       );
@@ -458,50 +415,7 @@ export default function AboutTour() {
       );
     }
 
-    return (
-      <div className="about-join-demo">
-        <div className="about-join-head">
-          <span className="about-mini-kicker">Your first week</span>
-          <span className="about-private-pill">No password</span>
-        </div>
-        <ol className="about-first-steps">
-          <li>
-            <span className="about-step-dot is-done"><CheckMark /></span>
-            <div>
-              <strong>Open your sign-in link</strong>
-              <span>One email signs you in, or creates your account.</span>
-            </div>
-          </li>
-          <li>
-            <span className="about-step-dot is-done"><CheckMark /></span>
-            <div>
-              <strong>Pick a starter companion</strong>
-              <span>Logis, Harmoni or Ash becomes your voice in Loob.</span>
-            </div>
-          </li>
-          <li>
-            <span className="about-step-dot">3</span>
-            <div>
-              <strong>Add one thing to start with</strong>
-              <span>Add a memory, offer a resource or join a Loobricate.</span>
-            </div>
-          </li>
-          <li>
-            <span className="about-step-dot">4</span>
-            <div>
-              <strong>Ask to borrow, or find your people</strong>
-              <span>Your companion starts the conversation; you make the call.</span>
-            </div>
-          </li>
-        </ol>
-        <div className="about-tour-cta">
-          <a className="about-btn about-btn-primary" href="/?signin=1">
-            Continue to Loob <ArrowRight />
-          </a>
-          <span>Free to start · passwordless</span>
-        </div>
-      </div>
-    );
+    return null;
   };
 
   return (
@@ -597,13 +511,14 @@ export default function AboutTour() {
               </button>
             </div>
 
-            <nav className="about-step-tabs" aria-label="Tour steps">
+            <nav className="about-step-tabs" aria-label="Tour steps" ref={stepTabsRef}>
               {STEPS.map((item, index) => (
                 <button
                   key={item.id}
                   type="button"
                   className={`about-step-tab${index === stepIndex ? ' is-active' : ''}${index < stepIndex ? ' is-done' : ''}`}
                   aria-current={index === stepIndex ? 'step' : undefined}
+                  ref={index === stepIndex ? activeStepTabRef : undefined}
                   onClick={() => goToStep(index)}
                 >
                   <span className="about-step-tab-num">{index + 1}</span>

@@ -91,8 +91,8 @@ export async function GET(req: Request) {
           font-size: 14px;
         }
         .similarity {
-          background-color: rgba(59, 130, 246, 0.2);
-          color: #93c5fd;
+          background-color: rgba(246, 141, 64, 0.2);
+          color: #fdbd93;
         }
         .similarity.missing {
           background-color: rgba(220, 38, 38, 0.2);
@@ -104,8 +104,8 @@ export async function GET(req: Request) {
           border-radius: 4px;
           margin: 2px;
           font-size: 12px;
-          background-color: rgba(139, 92, 246, 0.2);
-          color: #c4b5fd;
+          background-color: rgba(246, 92, 127, 0.2);
+          color: #fdb5c7;
         }
         .query-form {
           margin-bottom: 20px;
@@ -120,7 +120,7 @@ export async function GET(req: Request) {
           margin: 4px 0 12px 0;
         }
         button {
-          background-color: #3b82f6;
+          background-color: #f68d40;
           color: white;
           padding: 8px 16px;
           border: none;
@@ -128,7 +128,7 @@ export async function GET(req: Request) {
           cursor: pointer;
         }
         button:hover {
-          background-color: #2563eb;
+          background-color: #eb893d;
         }
         .location {
           color: #aaa;
@@ -440,7 +440,7 @@ function generateHtmlInterface() {
         margin: 4px 0 12px 0;
       }
       button {
-        background-color: #3b82f6;
+        background-color: #f68d40;
         color: white;
         padding: 8px 16px;
         border: none;
@@ -448,7 +448,7 @@ function generateHtmlInterface() {
         cursor: pointer;
       }
       button:hover {
-        background-color: #2563eb;
+        background-color: #eb893d;
       }
       .example {
         background-color: #333;

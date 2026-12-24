@@ -46,10 +46,10 @@ function wrapTitle(title: string, maxChars = 30): string[] {
 function pickPalette(seed: string): { a: string; b: string; glow: string; accent: string } {
   const h = hashSeed(seed);
   const palettes = [
-    { a: '#2b1229', b: '#4b213d', glow: '#ff7d6e', accent: '#ffc857' },
-    { a: '#171a33', b: '#2d2450', glow: '#ff9b7a', accent: '#ffd76e' },
-    { a: '#251a32', b: '#3c2345', glow: '#ff8c8c', accent: '#ffcc66' },
-    { a: '#1e2424', b: '#3a2a32', glow: '#ffa36c', accent: '#ffe08a' },
+    { a: '#2b1312', b: '#4b2921', glow: '#ff7d6e', accent: '#ffc857' },
+    { a: '#332517', b: '#50242f', glow: '#ff9b7a', accent: '#ffd76e' },
+    { a: '#321a1e', b: '#452326', glow: '#ff8c8c', accent: '#ffcc66' },
+    { a: '#1e2421', b: '#3a2e2a', glow: '#ffa36c', accent: '#ffe08a' },
   ];
   return palettes[h[0] % palettes.length];
 }
@@ -162,9 +162,9 @@ export function buildResourceCoverSvg(input: {
   <rect width="1200" height="800" fill="url(#dots)"/>
   <circle cx="${1080 - (h[7] % 80)}" cy="${130 + (h[8] % 90)}" r="${ringB}" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/>
   <circle cx="${120 + (h[9] % 50)}" cy="${690 - (h[10] % 80)}" r="${ringA * 0.52}" fill="none" stroke="${palette.accent}" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="8 14"/>
-  <path d="M0 690 C 260 610 430 850 720 740 C 900 670 1040 700 1200 640 L1200 800 L0 800 Z" fill="#0e0712" fill-opacity="0.28"/>
+  <path d="M0 690 C 260 610 430 850 720 740 C 900 670 1040 700 1200 640 L1200 800 L0 800 Z" fill="#120708" fill-opacity="0.28"/>
   <g>
-    <circle cx="${badgeX}" cy="${badgeY}" r="128" fill="#190d1b" fill-opacity="0.58" stroke="#fff7ef" stroke-opacity="0.18" stroke-width="2"/>
+    <circle cx="${badgeX}" cy="${badgeY}" r="128" fill="#1b0d0e" fill-opacity="0.58" stroke="#fff7ef" stroke-opacity="0.18" stroke-width="2"/>
     <circle cx="${badgeX}" cy="${badgeY}" r="112" fill="none" stroke="${palette.glow}" stroke-opacity="0.55" stroke-width="3"/>
     <g transform="translate(${badgeX - 54} ${badgeY - 54}) scale(4.5)" fill="none" stroke="#fff7ef" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       ${iconShapes(input.kind)}

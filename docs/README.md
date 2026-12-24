@@ -7,6 +7,7 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 | --- | --- |
 | [Authentication](authentication.md) | Passwordless email magic links, signed browser sessions, admin access, and the three ways to authenticate Memory API calls. |
 | [Chat interface](chat-interface.md) | Companion chat in the app's original warm dark skin, starter prompts for the four main jobs, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
+| [Visual language](visual-language.md) | Loob's warm pink/orange palette, liquid gradients, the green accent, and the performance rules for motion. |
 | [Host an event](host-event.md) | Bespoke pixel-art design language, the fifteen event needs, shelf matching, agent-to-agent sourcing and the batched green-light email. |
 | [Loobrary graph](loobrary-graph.md) | The community resource graph: nodes, edges, event ledger, trust rules, loan state machine, agent negotiations, REST and MCP surfaces. |
 | [Headless unlocks](headless-unlock.md) | QR/NFC capability codes that add a companion or Loobricate membership to an agent without a browser. |
@@ -16,9 +17,10 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 ## Product tour
 
 The public, signed-out Onboarding surface is **`/about`** (`app/about/page.tsx`,
-`components/AboutTour.tsx`). It is an eight-step, click-friendly walkthrough covering
-the companion bond, Memory Bank, Loobrary, the Bespoke Host an event flow, Loobricates,
-borrowing, the Explore map, and joining. It is linked from the signed-out login screen and intentionally bypasses the
+`components/AboutTour.tsx`). It is a six-step, click-friendly walkthrough covering
+the companion bond and Memory Bank, the Loobrary, the Bespoke Host an event flow,
+Loobricates, borrowing, and Explore plus joining. The step strip automatically scrolls
+the active step into view whenever the step changes. It is linked from the signed-out login screen and intentionally bypasses the
 splash/auth gate in `components/ClientLayout.tsx`. Keep its copy and screens in sync
 with real app behaviour when shipping visible product changes.
 

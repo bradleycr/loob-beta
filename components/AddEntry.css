@@ -11,7 +11,7 @@
   flex-direction: column;
   align-items: center;
   padding: 1rem 2rem;
-  background-color: var(--background-primary, #1a1b26);
+  background-color: var(--background-primary, #26201a);
   color: #f3f3f3;
 }
 
@@ -128,7 +128,7 @@
   font: inherit;
   font-size: 0.9rem;
   font-weight: 700;
-  color: #20131c;
+  color: #201513;
   background: linear-gradient(135deg, #ffb48f, #ff7e79);
   cursor: pointer;
   white-space: nowrap;
@@ -180,8 +180,8 @@
   padding: 1rem;
   margin: 0.5rem 0;
   border-radius: 1rem;
-  border: 1px solid #2a2b36;
-  background: #2a2b36;
+  border: 1px solid #36302a;
+  background: #36302a;
   color: #f3f3f3;
   font-size: 1rem;
   outline: none;
@@ -191,7 +191,7 @@
 .form-input:focus {
   border-color: #ff9494;
   box-shadow: 0 0 0 2px rgba(255, 148, 148, 0.2);
-  background: #32333e;
+  background: #3e3832;
 }
 
 .form-input.error {
@@ -219,7 +219,7 @@
 }
 
 .btn-fleshy:disabled {
-  background: #2a2b36;
+  background: #36302a;
   cursor: not-allowed;
   opacity: 0.7;
 }
@@ -246,7 +246,7 @@
 }
 
 .photo-upload-container {
-  border: 2px dashed #2a2b36;
+  border: 2px dashed #36302a;
   border-radius: 1rem;
   padding: 1rem;
   margin: 0.5rem 0;
@@ -302,7 +302,7 @@
 .photo-upload-placeholder {
   aspect-ratio: 1;
   border-radius: 0.5rem;
-  background: #2a2b36;
+  background: #36302a;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -312,7 +312,7 @@
 }
 
 .photo-upload-placeholder:hover {
-  background: #32333e;
+  background: #3e3832;
 }
 
 .upload-icon {
@@ -358,7 +358,7 @@
 
 .loobricate-section,
 .loobrary-section {
-  background: #2a2b36;
+  background: #36302a;
   border-radius: 1rem;
   padding: 2rem;
   margin-bottom: 2rem;
@@ -367,7 +367,7 @@
 
 .loobricate-section:hover,
 .loobrary-section:hover {
-  background: #32333e;
+  background: #3e3832;
 }
 
 .loobricate-description {
@@ -1300,7 +1300,7 @@
 
 .field-optional {
   font-size: 0.75rem;
-  color: #a6a6b8;
+  color: #b8afa6;
   font-weight: 500;
 }
 
@@ -1393,7 +1393,7 @@
 
 .photo-upload-placeholder {
   aspect-ratio: 1/1;
-  border: 2px dashed #4a5568;
+  border: 2px dashed #68574a;
   border-radius: 0.5rem;
   display: flex;
   flex-direction: column;
@@ -1405,13 +1405,13 @@
 }
 
 .photo-upload-placeholder:hover {
-  border-color: #718096;
+  border-color: #968071;
   background-color: rgba(255, 255, 255, 0.1);
 }
 
 .upload-icon {
   font-size: 1.5rem;
-  color: #718096;
+  color: #968071;
   margin-bottom: 0.5rem;
 }
 
@@ -1457,9 +1457,9 @@
   max-width: 28rem;
   margin: 0;
   padding: 1rem;
-  border: 1px solid #1f2937;
+  border: 1px solid #37291f;
   border-radius: 0.75rem;
-  background-color: #1a1b26;
+  background-color: #26201a;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   animation: none !important;
   max-height: none !important;
@@ -1475,7 +1475,7 @@
   width: 2rem;
   height: 2rem;
   border-radius: 9999px;
-  color: #9ca3af;
+  color: #afa49c;
   background: transparent;
   transform: none !important;
 }
@@ -1517,7 +1517,7 @@
   padding: 1.5rem 1.4rem 1.25rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 20px;
-  background: linear-gradient(180deg, #1b1a23 0%, #17161d 100%);
+  background: linear-gradient(180deg, #231f1a 0%, #1d1a16 100%);
   box-shadow: 0 30px 70px -18px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 .add-entry-auth-close {

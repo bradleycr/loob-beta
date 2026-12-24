@@ -158,13 +158,13 @@ function EmptyArt() {
       <defs>
         <radialGradient id="mb-empty-glow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#ff8a94" stopOpacity="0.34" />
-          <stop offset="55%" stopColor="#9b7bff" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#9b7bff" stopOpacity="0" />
+          <stop offset="55%" stopColor="#ff7b9b" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#ff7b9b" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="mb-empty-stroke" x1="55" y1="40" x2="165" y2="120" gradientUnits="userSpaceOnUse">
           <stop stopColor="#ffd6a8" />
           <stop offset="0.55" stopColor="#ff8a94" />
-          <stop offset="1" stopColor="#b39cff" />
+          <stop offset="1" stopColor="#ff9cb4" />
         </linearGradient>
       </defs>
       <ellipse cx="110" cy="82" rx="92" ry="62" fill="url(#mb-empty-glow)" />
@@ -174,7 +174,7 @@ function EmptyArt() {
       <path d="M29 89h22M29 95h13" stroke="rgba(255,217,212,0.45)" strokeWidth="2" strokeLinecap="round" transform="rotate(-12 22 78)" />
       <path d="M171 65h18M171 71h10" stroke="rgba(255,200,87,0.55)" strokeWidth="2" strokeLinecap="round" transform="rotate(10 164 54)" />
       {/* memory vessel */}
-      <circle cx="110" cy="80" r="42" fill="rgba(20,15,40,0.72)" stroke="url(#mb-empty-stroke)" strokeWidth="1.6" />
+      <circle cx="110" cy="80" r="42" fill="rgba(40, 15, 21, 0.72)" stroke="url(#mb-empty-stroke)" strokeWidth="1.6" />
       <circle cx="110" cy="80" r="33" fill="none" stroke="rgba(255,255,255,0.09)" strokeDasharray="3 6" />
       <path d="M96 69c-5 3-7 8-6 13M124 69c5 3 7 8 6 13M92 88c3-7 10-11 18-11s15 4 18 11M99 95c3 4 7 6 11 6s8-2 11-6M103 78h.01M117 78h.01" stroke="#ffe3c2" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M110 62v36M100 80h20" stroke="rgba(255,138,148,0.6)" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
@@ -182,7 +182,7 @@ function EmptyArt() {
       <path d="M154 30l2.5 6.5 6.5 2.5-6.5 2.5L154 48l-2.5-6.5L145 39l6.5-2.5L154 30Z" fill="#ffc857" opacity=".9" />
       <path d="M58 36l1.7 4.3L64 42l-4.3 1.7L58 48l-1.7-4.3L52 42l4.3-1.7L58 36Z" fill="#ff8a94" opacity=".85" />
       <circle cx="170" cy="100" r="2.4" fill="#ffc857" opacity=".8" />
-      <circle cx="48" cy="58" r="1.8" fill="#b39cff" opacity=".85" />
+      <circle cx="48" cy="58" r="1.8" fill="#ff9cb4" opacity=".85" />
     </svg>
   );
 }
