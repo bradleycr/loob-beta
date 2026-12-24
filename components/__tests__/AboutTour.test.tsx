@@ -25,14 +25,14 @@ describe('AboutTour', () => {
     await user.click(screen.getByRole('button', { name: /take the 60-second tour/i }));
 
     const titles = [
-      /a companion for the way you move/i,
-      /it remembers what matters to you/i,
-      /a shared shelf for real things/i,
+      /pick a companion to start with/i,
+      /what your companion knows about you lives here/i,
+      /your community’s lending library/i,
       /tell your companion what the event needs/i,
-      /find the room you already belong in/i,
-      /your agents do the back-and-forth/i,
-      /walk outside\. meet the wild ones/i,
-      /what happens when you join/i,
+      /loobricates are the communities you join/i,
+      /two companions work out the loan, then you confirm it/i,
+      /the map shows which companions are nearby/i,
+      /signing in takes one email/i,
     ];
 
     expect(screen.getByText(/step 1 of 8/i)).toBeInTheDocument();
