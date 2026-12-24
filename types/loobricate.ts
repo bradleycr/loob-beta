@@ -28,6 +28,7 @@ export interface LoobricateData {
   createdAt: string;
   updatedAt?: string;
   type?: string;
+  joinPolicy?: 'open' | 'invite';
   address?: string;
   status?: string;
   profilePhoto?: string;

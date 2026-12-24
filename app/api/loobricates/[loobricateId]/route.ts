@@ -79,6 +79,7 @@ export async function PUT(
       'adminUsername',
       'tags',
       'type',
+      'joinPolicy',
       'profilePhoto',
       'profilePhotoPath',
       'coverPhoto',
@@ -89,6 +90,16 @@ export async function PUT(
     };
     for (const field of allowedFields) {
       if (updates[field] !== undefined) allowedUpdates[field] = updates[field];
+    }
+    if (
+      allowedUpdates.joinPolicy !== undefined &&
+      allowedUpdates.joinPolicy !== 'open' &&
+      allowedUpdates.joinPolicy !== 'invite'
+    ) {
+      return NextResponse.json(
+        { error: 'joinPolicy must be "open" or "invite"' },
+        { status: 400 }
+      );
     }
 
     // Membership is deliberately not written here: it has one writer,

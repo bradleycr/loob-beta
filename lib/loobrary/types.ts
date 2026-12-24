@@ -96,6 +96,8 @@ export interface Resource {
   lendingTerms?: LendingTerms;
   business?: BusinessInfo;
   photos?: string[];
+  /** Offered by the venue keeper as the venue's own gear, not a member's. */
+  houseGear?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -212,6 +212,7 @@ export interface OfferResourceInput {
   lendingTerms?: LendingTerms;
   business?: BusinessInfo;
   photos?: string[];
+  houseGear?: boolean;
 }
 
 export function offerResource(input: OfferResourceInput): Resource & { owner: Agent } {
@@ -239,6 +240,7 @@ export function offerResource(input: OfferResourceInput): Resource & { owner: Ag
     lendingTerms: input.lendingTerms,
     business: input.business,
     photos: input.photos,
+    houseGear: input.houseGear ? true : undefined,
     createdAt: now,
     updatedAt: now,
   };

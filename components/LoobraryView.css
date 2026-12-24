@@ -492,6 +492,12 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.loobrary-chip-house {
+  background: rgba(212, 197, 220, 0.16);
+  color: #d4c5dc;
+  border-color: rgba(212, 197, 220, 0.4);
+}
+
 .loobrary-card-desc {
   margin: 0;
   font-size: 0.85rem;

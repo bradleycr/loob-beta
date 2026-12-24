@@ -226,6 +226,7 @@ export function toLoobricateView(doc: any, role?: ConnectionRole) {
     adminUsername: doc.adminUsername || '',
     tags: doc.tags || [],
     type: doc.type || 'community',
+    joinPolicy: doc.joinPolicy === 'invite' ? 'invite' : 'open',
     members: Array.isArray(doc.members) ? doc.members : [],
     admins: Array.isArray(doc.admins) ? doc.admins : [],
     email: doc.email,

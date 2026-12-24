@@ -43,6 +43,7 @@ export interface CreateLoobricateInput {
   profilePhoto?: string;
   profilePhotoPath?: string;
   type?: 'community' | 'venue' | 'gear' | 'talent';
+  joinPolicy?: 'open' | 'invite';
 }
 
 export interface JoinLoobricateInput {
@@ -62,6 +63,7 @@ export interface AddResourceInput extends JoinLoobricateInput {
   availability?: 'available' | 'on_request' | 'unavailable';
   lendingTerms?: { free?: boolean; deposit?: number; notes?: string };
   photos?: string[];
+  houseGear?: boolean;
 }
 
 async function getCollection(): Promise<any> {
@@ -141,6 +143,7 @@ function appView(row: AnyRecord): AnyRecord {
     adminUsername: row.adminUsername || '',
     tags: row.tags || [],
     type: row.type || 'community',
+    joinPolicy: row.joinPolicy === 'invite' ? 'invite' : 'open',
     members: row.members || [],
     admins: row.admins || [],
     dataType: 'loobricate',
@@ -320,6 +323,7 @@ export async function createLoobricate(
     profilePhotoPath: profile.profilePhotoPath,
     createdBy: ownerId,
     creatorPseudonym,
+    joinPolicy: input.joinPolicy === 'invite' ? 'invite' : 'open',
     members: ownerId ? [ownerId] : [],
     admins: ownerId ? [ownerId] : [],
     dataType: 'loobricate',
@@ -463,8 +467,33 @@ export async function joinLoobricate(input: JoinLoobricateInput): Promise<{
     throw new LoobError(400, 'invalid_body', 'JSON object body required');
   }
   const { row, community } = await resolveLoobricate(input.loobricateId);
+  const agentIdIn = input.agentId?.trim();
+  const ownerIdIn = input.ownerId?.trim();
+  if (!agentIdIn && !ownerIdIn) {
+    throw new LoobError(
+      400,
+      'missing_identity',
+      'Provide agentId, or ownerId (plus name if this owner has no agent yet)'
+    );
+  }
+  // Check the invite gate before resolveAgent, which registers a brand-new
+  // agent straight into the community.
+  const existing = agentIdIn ? engine.getAgent(agentIdIn) : engine.findAgentByOwner(ownerIdIn!);
+  const memberBefore = Boolean(
+    existing && engine.listAgents(community.id).some((a) => a.id === existing.id)
+  );
+  const ownerKey = String(existing?.ownerId || ownerIdIn || '');
+  const placeAdmins: string[] = Array.isArray(row?.admins) ? row!.admins.map(String) : [];
+  if (row?.joinPolicy === 'invite' && !memberBefore && !(ownerKey && placeAdmins.includes(ownerKey))) {
+    throw new LoobError(
+      403,
+      'invite_only',
+      'This Loobricate is invite only. Ask an admin to add you.'
+    );
+  }
   const { agent, created } = resolveAgent(input, community.id);
-  const alreadyMember = engine.listAgents(community.id).some((a) => a.id === agent.id);
+  const alreadyMember =
+    memberBefore || engine.listAgents(community.id).some((a) => a.id === agent.id);
   let finalAgent = agent;
   if (!alreadyMember) {
     finalAgent = engine.registerAgent({
@@ -579,6 +608,7 @@ export async function addResourceToLoobricate(input: AddResourceInput): Promise<
     availability: input.availability,
     lendingTerms: input.lendingTerms,
     photos,
+    houseGear: input.houseGear === true,
   });
   return { ...joined, resource };
 }

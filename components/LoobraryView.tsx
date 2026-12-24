@@ -71,6 +71,7 @@ interface ResourceLite {
   photos?: string[];
   availability?: 'available' | 'on_request' | 'unavailable';
   lendingTerms?: { free?: boolean; deposit?: number; currency?: string; notes?: string };
+  houseGear?: boolean;
   createdAt: string;
 }
 
@@ -265,6 +266,7 @@ interface LoobricateLite {
   profilePhoto?: string;
   communityId?: string;
   community?: { id: string; name: string } | null;
+  joinPolicy?: 'open' | 'invite';
 }
 
 function loobricateCommunityId(l: LoobricateLite): string {
@@ -330,7 +332,13 @@ export const LoobraryView: React.FC = () => {
   const [formCommunityId, setFormCommunityId] = useState('');
   const [formPhotos, setFormPhotos] = useState<string[]>([]);
   const [formPhotoBusy, setFormPhotoBusy] = useState(false);
+  const [formHouseGear, setFormHouseGear] = useState(false);
   const canUploadPhotos = Boolean(userId) && !userId.startsWith('anon-');
+  const shareTargetId = formCommunityId || (communityFilter !== 'all' ? communityFilter : '');
+  const shareTarget = loobricates.find((l) => loobricateCommunityId(l) === shareTargetId);
+  const canMarkHouseGear = Boolean(
+    shareTarget && (shareTarget.admins || []).some((a) => a === userId || a === pseudonym)
+  );
 
   const handleSharePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -671,10 +679,12 @@ export const LoobraryView: React.FC = () => {
             notes: formNotes.trim() || undefined,
           },
           photos: formPhotos,
+          houseGear: canMarkHouseGear && formHouseGear ? true : undefined,
         }),
       });
       setShowShare(false);
       setFormPhotos([]);
+      setFormHouseGear(false);
       setFormTitle('');
       setFormDesc('');
       setFormTags('');
@@ -895,6 +905,7 @@ export const LoobraryView: React.FC = () => {
             </span>
           </div>
           <span className={`loobrary-chip kind-chip-${r.kind}`}>{Meta.label}</span>
+          {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
         </div>
         {r.description ? (
           <p className="loobrary-card-desc">{r.description}</p>
@@ -1357,9 +1368,14 @@ export const LoobraryView: React.FC = () => {
                             type="button"
                             className="loobrary-btn loobrary-btn-secondary"
                             onClick={() => joinExistingLoobricate(l)}
-                            disabled={!myAgent || joining}
+                            disabled={!myAgent || joining || l.joinPolicy === 'invite'}
+                            title={
+                              l.joinPolicy === 'invite'
+                                ? 'An admin of this Loobricate has to add you first.'
+                                : undefined
+                            }
                           >
-                            {joining ? 'Joining…' : 'Join'}
+                            {joining ? 'Joining…' : l.joinPolicy === 'invite' ? 'Invite only' : 'Join'}
                           </button>
                         ) : null}
                         <button
@@ -1474,6 +1490,16 @@ export const LoobraryView: React.FC = () => {
                 );
               })}
             </div>
+            {canMarkHouseGear ? (
+              <label className="loobrary-checkbox">
+                <input
+                  type="checkbox"
+                  checked={formHouseGear}
+                  onChange={(e) => setFormHouseGear(e.target.checked)}
+                />
+                <span>House gear, kept at the venue for the Loobricate</span>
+              </label>
+            ) : null}
             <label className="loobrary-field">
               <span>Title</span>
               <input

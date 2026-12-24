@@ -145,6 +145,10 @@ server.tool(
     tags: z.array(z.string()).optional(),
     profilePhoto: z.string().optional(),
     type: z.enum(['community', 'venue', 'gear', 'talent']).optional(),
+    joinPolicy: z
+      .enum(['open', 'invite'])
+      .optional()
+      .describe('invite means an admin has to add people before they can join. Defaults to open.'),
   },
   wrap(async (a) => loobricates.createLoobricate({ ...a, name: required(a.name, 'name') }))
 );
@@ -189,6 +193,10 @@ server.tool(
         notes: z.string().optional(),
       })
       .optional(),
+    houseGear: z
+      .boolean()
+      .optional()
+      .describe('True when the venue keeper offers this as the venue own gear that stays at the Loobricate.'),
   },
   wrap(async (a) =>
     loobricates.addResourceToLoobricate({
@@ -254,6 +262,10 @@ server.tool(
         perk: z.string().optional(),
       })
       .optional(),
+    houseGear: z
+      .boolean()
+      .optional()
+      .describe('True when the venue keeper offers this as the venue own gear that stays at the Loobricate.'),
   },
   wrap(async (a) => ({
     resource: engine.offerResource({
