@@ -6,6 +6,7 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 | Document | What it covers |
 | --- | --- |
 | [Authentication](authentication.md) | Passwordless email magic links, signed browser sessions, admin access, and the three ways to authenticate Memory API calls. |
+| [Chat interface](chat-interface.md) | Companion chat shell, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
 | [Loobrary graph](loobrary-graph.md) | The community resource graph: nodes, edges, event ledger, trust rules, loan state machine, agent negotiations, REST and MCP surfaces. |
 | [Headless unlocks](headless-unlock.md) | QR/NFC capability codes that add a companion or Loobricate membership to an agent without a browser. |
 | [Image storage](IMAGE_STORAGE.md) | Upload limits, generated illustrations and the IPFS → Vercel Blob → local disk fallback order. |
