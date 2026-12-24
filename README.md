@@ -429,10 +429,11 @@ a negotiation transcript reads like it comes from someone who actually knows its
 
 Send one note (`content`) or a batch (`memories`). Identify the person by Loob `userId`
 (shown in the app / available from the session) or by the account `email`. Up to 100
-notes per call; duplicates are skipped.
+notes per call; duplicates are skipped. Every call needs credentials (see below):
 
 ```bash
 curl -s -X POST https://loob-beta.vercel.app/api/memories/ingest \
+  -H "Authorization: Bearer $LOOB_MEMORY_TOKEN" \
   -H 'content-type: application/json' \
   -d '{
     "userId": "<loob-user-uuid>",
@@ -449,9 +450,24 @@ Saved entries are normal Memory Bank docs (`type: "memory"`, `metadata.source: "
 `metadata.origin: "external"`), so they appear in the in-app Memory Bank and are editable
 there like any other note.
 
-If `LOOB_MEMORY_INGEST_KEY` is set on the deployment, every ingest call must send the
-same value as `x-loob-ingest-key` (the CLI and MCP tools pass `LOOB_INGEST_KEY` through
-automatically). Leave it unset only on local/dev instances you keep private.
+### Authentication and permissions
+
+- **Personal agent token (recommended)** — open your Memory Archive in Loob and click the
+  key icon (**Agent tokens**). Create a token, copy it once, and store it as
+  `LOOB_INGEST_KEY` (CLI / MCP) or send it as `Authorization: Bearer loob_mem_…`.
+  A token can only read and write its owner's memories; revoke it from the same dialog.
+  Only a SHA-256 hash is stored server-side.
+- **Signed-in browser session** — the Memory Archive UI uses its `loob_session` cookie
+  automatically; no token is needed for in-app reads and writes.
+- **Service key (optional)** — set `LOOB_MEMORY_INGEST_KEY` on the deployment for trusted
+  server-to-server jobs that must target any user. Send the same value as a Bearer token
+  or `x-loob-ingest-key`.
+- `POST /api/memories/query` uses the same auth and returns ranked notes for
+  `{ "userId"?, "query", "limit"? }` (default 5, max 20). Personal tokens may omit
+  `userId`; passing another user's id returns `403`.
+
+There is no unauthenticated access to the memory API: requests without valid credentials
+receive `401`, and cross-account access receives `403`.
 
 ### CLI script
 
@@ -480,4 +496,6 @@ With the MCP server connected (see above), set `LOOB_USER_ID` and optionally
 - `loob_recall_memory` — search the person's Memory Bank by `query` (returns the same
   ranked notes the in-app chat uses).
 
-`loob_remember` with an `email` resolves the user without needing the UUID.
+Set `LOOB_INGEST_KEY` to a personal agent token (or the deployment's service key).
+`loob_remember` with an `email` resolves the user without needing the UUID for service-key
+callers; personal tokens implicitly target their own account.

@@ -1,6 +1,11 @@
 import { NextRequest } from 'next/server';
 import { GET } from '../memories/connections/route';
 
+process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
+const AUTH = { authorization: 'Bearer test-service-key' };
+const authed = (url: string, init: any = {}) =>
+  new NextRequest(url, { ...init, headers: { ...(init.headers || {}), ...AUTH } });
+
 const findMock = jest.fn();
 
 jest.mock('@/lib/astradb', () => ({
@@ -48,13 +53,13 @@ describe('/api/memories/connections', () => {
   });
 
   it('requires a userId and scopes the query to that user', async () => {
-    const res = await GET(new NextRequest('http://localhost/api/memories/connections'));
+    const res = await GET(authed('http://localhost/api/memories/connections'));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'Missing required query parameter: userId' });
     expect(findMock).not.toHaveBeenCalled();
 
     serveDocs([]);
-    const ok = await GET(new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`));
+    const ok = await GET(authed(`http://localhost/api/memories/connections?userId=${USER}`));
     expect(ok.status).toBe(200);
     expect(findMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -66,7 +71,7 @@ describe('/api/memories/connections', () => {
 
   it('returns an empty graph when the user has no memories', async () => {
     serveDocs([]);
-    const res = await GET(new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`));
+    const res = await GET(authed(`http://localhost/api/memories/connections?userId=${USER}`));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ nodes: [], links: [] });
   });
@@ -79,7 +84,7 @@ describe('/api/memories/connections', () => {
       { _id: 'no-content', userId: USER, type: 'memory' },
     ]);
 
-    const res = await GET(new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`));
+    const res = await GET(authed(`http://localhost/api/memories/connections?userId=${USER}`));
     const data = await res.json();
     expect(data.nodes.map((n: any) => n.id)).toEqual(['m1']);
     expect(data.links).toEqual([]);
@@ -89,7 +94,7 @@ describe('/api/memories/connections', () => {
     serveDocs([workshop, bicycles, gardening]);
 
     const res = await GET(
-      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}&memoryId=m1`),
+      authed(`http://localhost/api/memories/connections?userId=${USER}&memoryId=m1`),
     );
     expect(res.status).toBe(200);
     const data = await res.json();
@@ -110,7 +115,7 @@ describe('/api/memories/connections', () => {
     serveDocs([workshop, bicycles]);
 
     const res = await GET(
-      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}&memoryId=missing`),
+      authed(`http://localhost/api/memories/connections?userId=${USER}&memoryId=missing`),
     );
     expect(await res.json()).toEqual({ nodes: [], links: [] });
   });
@@ -118,7 +123,7 @@ describe('/api/memories/connections', () => {
   it('builds the whole-user graph with one edge per related pair and no self-links', async () => {
     serveDocs([workshop, bicycles, gardening]);
 
-    const res = await GET(new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`));
+    const res = await GET(authed(`http://localhost/api/memories/connections?userId=${USER}`));
     const data = await res.json();
 
     expect(data.nodes.map((n: any) => n.id).sort()).toEqual(['m1', 'm2', 'm3']);
@@ -142,7 +147,7 @@ describe('/api/memories/connections', () => {
     serveDocs(docs);
 
     const res = await GET(
-      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}&memoryId=m1`),
+      authed(`http://localhost/api/memories/connections?userId=${USER}&memoryId=m1`),
     );
     const data = await res.json();
     expect(data.nodes).toHaveLength(60);
@@ -155,7 +160,7 @@ describe('/api/memories/connections', () => {
       throw new Error('DB down');
     });
 
-    const res = await GET(new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`));
+    const res = await GET(authed(`http://localhost/api/memories/connections?userId=${USER}`));
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Failed to load memory connections', message: 'DB down' });
     errorSpy.mockRestore();

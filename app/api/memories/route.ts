@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astradb';
 import type { Doc } from '../../../lib/db';
+import { authenticateMemoryRequest, canAccessMemoryUser } from '../../../lib/memoryAuth';
 
 // Default user ID for universal Omi memories
 const DEFAULT_USER_ID = "7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9";
@@ -46,6 +47,14 @@ export async function GET(req: Request) {
         : mockMemories;
 
       return NextResponse.json(filteredMemories);
+    }
+
+    const auth = await authenticateMemoryRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only read your own memories' }, { status: 403 });
     }
 
     const messagesCollection = await astraDb.collection("messages");
@@ -252,6 +261,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Memory id and userId are required' }, { status: 400 });
     }
 
+    const auth = await authenticateMemoryRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only delete your own memories' }, { status: 403 });
+    }
+
     const messages = await astraDb.collection('messages');
     // Scope the delete to the owner so one user can never remove another's memory.
     const result = await messages.deleteOne({ _id: id, userId });
@@ -284,6 +301,14 @@ export async function POST(req: Request) {
     }
     if (!content) {
       return NextResponse.json({ error: 'Missing required field: content' }, { status: 400 });
+    }
+
+    const auth = await authenticateMemoryRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only save memories to your own account' }, { status: 403 });
     }
 
     const messages = await astraDb.collection('messages');

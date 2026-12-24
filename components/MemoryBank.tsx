@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { format, isToday, isYesterday, isValid, parseISO } from 'date-fns';
 import { useGlobalState } from './GlobalStateContext';
 import { MemoryGraph } from './MemoryGraph';
+import { AgentTokensModal } from './AgentTokensModal';
 import { FEATURES } from '@/lib/featureFlags';
 import './MemoryBank.css';
 
@@ -112,6 +113,15 @@ function SparkIcon() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
       <path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z" />
+    </svg>
+  );
+}
+
+function KeyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l2 2M14 9l2 2" />
     </svg>
   );
 }
@@ -318,6 +328,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showCreateMemory, setShowCreateMemory] = useState(false);
   const [showOmiInstructions, setShowOmiInstructions] = useState(false);
+  const [showAgentTokens, setShowAgentTokens] = useState(false);
 
   const requestIdRef = useRef(0);
   const memoriesRef = useRef<MemoryEntry[]>([]);
@@ -415,7 +426,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
 
   // Escape closes the most specific layer first.
   useEffect(() => {
-    if (showCreateMemory) return;
+    if (showCreateMemory || showAgentTokens) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (confirmDeleteId) {
@@ -428,7 +439,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showCreateMemory, confirmDeleteId, showOmiInstructions]);
+  }, [showCreateMemory, showAgentTokens, confirmDeleteId, showOmiInstructions]);
 
   const filteredMemories = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -784,6 +795,15 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
           <div className="mb-head-actions">
             <button
               type="button"
+              className="mb-icon-btn"
+              onClick={() => setShowAgentTokens(true)}
+              aria-label="Agent tokens"
+              title="Agent tokens — connect an external agent"
+            >
+              <KeyIcon />
+            </button>
+            <button
+              type="button"
               className={`mb-icon-btn ${isRefreshing ? 'is-spinning' : ''}`}
               onClick={() => fetchMemories({ force: true })}
               disabled={isRefreshing || loading}
@@ -973,6 +993,8 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
           )}
         </div>
       </div>
+
+      {showAgentTokens && <AgentTokensModal onClose={() => setShowAgentTokens(false)} />}
 
       {showCreateMemory && (
         <CreateMemory
