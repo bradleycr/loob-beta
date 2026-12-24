@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionCookie } from '@/lib/auth';
 import { getDb } from '../../../lib/db/index';
 import { createLoobricate, ensureLoobricateRowImage } from '../../../lib/loobrary/loobricates';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
@@ -52,6 +53,14 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     
     // Validate required fields. Description is optional for headless parity.
@@ -69,9 +78,9 @@ export async function POST(request: NextRequest) {
       createLoobricate({
         name: body.name,
         description: body.description || '',
-        ownerId: body.ownerId || body.createdBy,
-        creatorPseudonym: body.creatorPseudonym,
-        ownerName: body.ownerName || body.creatorPseudonym,
+        ownerId: session.userId,
+        creatorPseudonym: session.pseudonym,
+        ownerName: session.pseudonym,
         location: body.location,
         latitude: body.latitude,
         longitude: body.longitude,

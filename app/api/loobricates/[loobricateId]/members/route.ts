@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionCookie } from '@/lib/auth';
 import { getDb } from '../../../../../lib/db/index';
 import { changeMembership, MembershipError } from '../../../../../lib/loobrary/connections';
 
@@ -20,12 +21,33 @@ export async function PUT(
   const { loobricateId } = await params;
 
   try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
     const { userId, username, action } = await request.json();
 
     if ((!userId && !username) || !action) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
+      );
+    }
+
+    if (userId && userId !== session.userId) {
+      return NextResponse.json(
+        { error: 'You can only change your own membership' },
+        { status: 403 }
+      );
+    }
+    if (!userId && username !== session.pseudonym) {
+      return NextResponse.json(
+        { error: 'You can only change your own membership' },
+        { status: 403 }
       );
     }
 

@@ -1,18 +1,28 @@
 import { openai } from '../../../lib/openai-client';
 import { NextResponse } from 'next/server';
 import { astraDb } from '../../../lib/astradb';
+import { authenticateMemoryRequest, canAccessMemoryUser } from '../../../lib/memoryAuth';
 import { v4 as uuidv4 } from "uuid";
 
 // Initialize OpenAI
 export async function POST(req: Request) {
   try {
-    const { content, timestamp, userId, pseudonym } = await req.json();
+    const auth = await authenticateMemoryRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const { content, timestamp, userId: requestedUserId, pseudonym } = await req.json().catch(() => ({}));
+    const userId = typeof requestedUserId === 'string' ? requestedUserId.trim() : (auth.actorId || '');
     const trimmedContent = typeof content === 'string' ? content.trim() : '';
     if (!userId || !trimmedContent) {
       return NextResponse.json(
         { error: 'User ID and content are required' },
         { status: 400 }
       );
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only write your own memories' }, { status: 403 });
     }
 
     const messagesCollection = await astraDb.collection("messages");
@@ -94,14 +104,22 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    const auth = await authenticateMemoryRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
-    
+    const userId = searchParams.get('userId')?.trim() || auth.actorId || '';
+
     if (!userId) {
       return NextResponse.json(
         { error: 'User ID is required' },
         { status: 400 }
       );
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only read your own memories' }, { status: 403 });
     }
 
     const messagesCollection = await astraDb.collection("messages");

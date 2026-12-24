@@ -67,7 +67,21 @@ Operational mutation paths in the Loobrary graph use their own env keys:
 Set `LOOB_UNLOCK_ADMIN_KEY` on any public deployment. Leaving it unset opens unlock
 minting, which is only appropriate for local graphs and tests.
 
-## 4. Memory API authentication
+## 4. Account API routes require a signed-in session
+
+Beyond the memory API, these browser-facing mutations now require a non-anonymous
+session and act only on the session's own `userId` (they return `401` when signed
+out and `403` when a caller names another account):
+
+- `POST /api/entries` — owner (`createdBy`, `creatorPseudonym`) comes from the session, never the body.
+- `PATCH /api/entries/[id]` — only the entry's owner may edit it; only editable fields are accepted.
+- `GET|POST /api/daily-dumps` and `GET|POST /api/daily-dumps/today` — session or memory token required.
+- `POST /api/users/[userId]/companions` — path `userId` must match the session.
+- `POST /api/user-preferences` — body `userId` defaults to the session and must match it if supplied.
+- `POST /api/loobricates` — owner/pseudonym come from the session.
+- `PUT /api/loobricates/[loobricateId]/members` — a user may only add/remove their own membership.
+
+## 5. Memory API authentication
 
 Every memory endpoint (`/api/memories*`, `/api/memories/query`,
 `/api/memories/ingest`, `/api/memories/connections`, `/api/omi-create-memory`) requires

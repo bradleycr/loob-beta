@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionCookie } from '@/lib/auth';
 import { getDb } from '../../../lib/db/index';
 
 const astraDb = getDb();
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, preferences } = await request.json();
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
+    const { userId: requestedUserId, preferences } = await request.json();
+    const providedUserId = typeof requestedUserId === 'string' ? requestedUserId.trim() : '';
+    const userId = providedUserId || session.userId;
     
     if (!userId) {
       return NextResponse.json(
@@ -14,7 +25,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!preferences || typeof preferences !== 'object') {
+    if (userId !== session.userId) {
+      return NextResponse.json(
+        { error: 'You can only update your own preferences' },
+        { status: 403 }
+      );
+    }
+
+    if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
       return NextResponse.json(
         { error: 'Preferences must be a valid object' },
         { status: 400 }
@@ -36,30 +54,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update user document with new preferences
     const updateData: Record<string, any> = { 
       updatedAt: new Date().toISOString() 
     };
 
-    // Handle preferences.activeCompanion specially if it's a string
+    // Companion selection lives on the account; every other preference is
+    // stored inside the preferences object rather than spread onto the account
+    // (spreading allowed arbitrary keys to overwrite account fields).
     if (preferences.activeCompanion) {
       if (typeof preferences.activeCompanion === 'string') {
-        // Create a proper activeCompanion object with id
         updateData.activeCompanion = { id: preferences.activeCompanion };
         updateData.hasChosenCompanion = true;
       } else if (typeof preferences.activeCompanion === 'object' && preferences.activeCompanion.id) {
-        // Use as is if it's a proper object with id
         updateData.activeCompanion = preferences.activeCompanion;
         updateData.hasChosenCompanion = true;
       }
     }
 
-    // Handle other preferences
-    Object.entries(preferences).forEach(([key, value]) => {
-      if (key !== 'activeCompanion') {
-        updateData[key] = value;
-      }
-    });
+    const { activeCompanion: _activeCompanion, ...storedPreferences } = preferences;
+    const existingPreferences =
+      user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences)
+        ? user.preferences
+        : {};
+    updateData.preferences = { ...existingPreferences, ...storedPreferences };
 
     // Update user document
     const result = await libraryCollection.updateOne(

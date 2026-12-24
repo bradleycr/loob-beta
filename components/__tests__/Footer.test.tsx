@@ -1,20 +1,35 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { Footer } from '../Footer';
-import { renderWithProviders } from '../../test/setup';
+import { render, screen, act } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { Footer } from '../Footer';
+
 describe('Footer', () => {
-  it('renders without crashing', () => {
-    renderWithProviders(<Footer />);
+  const originalWidth = window.innerWidth;
+
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
   });
 
-  // Add more test cases here based on component functionality
-  // Example:
-  // it('responds to user interaction', async () => {
-  //   const user = userEvent.setup();
-  //   renderWithProviders(<Footer />);
-  //   const element = screen.getByRole('button');
-  //   await user.click(element);
-  //   expect(screen.getByText('Expected Text')).toBeInTheDocument();
-  // });
+  it('shows attribution links on desktop', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    render(<Footer />);
+
+    expect(screen.getByRole('link', { name: 'Visit Loob Labs' })).toHaveAttribute(
+      'href',
+      'https://www.seks.design/looblabs/'
+    );
+    expect(screen.getByRole('link', { name: 'Visit Seks Design' })).toBeInTheDocument();
+  });
+
+  it('disappears when the viewport becomes mobile', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    const { container } = render(<Footer />);
+    expect(container.querySelector('footer')).not.toBeNull();
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(container.querySelector('footer')).toBeNull();
+  });
 });

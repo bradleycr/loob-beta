@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from 'next/server';
+import { getSessionCookie } from '@/lib/auth';
 import * as astraDb from '../../../lib/astradb';
 import * as loobrary from '../../../lib/loobrary/engine';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
@@ -77,6 +78,14 @@ async function mirrorEntryToLoobrary(entry: any): Promise<string | undefined> {
 
 export async function POST(request: Request) {
   try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
     const data = await request.json();
     
     // Validate required fields
@@ -102,7 +111,7 @@ export async function POST(request: Request) {
 
     // Every Loobrary item carries 1–5 images. Uploaded URLs win; if none were
     // uploaded (or only invalid/blob URLs arrived), generate a Loob cover.
-    data.photos = await resolveResourcePhotos(data.photos, {
+    const photos = await resolveResourcePhotos(data.photos, {
       title: String(data.title || 'Loobrary resource'),
       kind: toResourceKind(data.offeringType),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
@@ -112,12 +121,27 @@ export async function POST(request: Request) {
     // Get the entries collection
     const entriesCollection = await astraDb.getCollection('entries');
     
+    // Never trust identity fields from the client: the signed-in account owns the entry.
+    const {
+      _id: _ignoredId,
+      createdBy: _ignoredCreatedBy,
+      creatorPseudonym: _ignoredCreatorPseudonym,
+      dataType: _ignoredDataType,
+      createdAt: _ignoredCreatedAt,
+      updatedAt: _ignoredUpdatedAt,
+      ...safeData
+    } = data;
+
     // Create the entry
+    const now = new Date().toISOString();
     const entry = {
-      ...data,
+      ...safeData,
+      photos,
+      createdBy: session.userId,
+      creatorPseudonym: session.pseudonym,
       dataType: 'userEntry',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
     
     // Insert the entry into the database
