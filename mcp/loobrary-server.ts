@@ -172,13 +172,13 @@ server.tool(
 
 server.tool(
   'loob_add_to_loobricate',
-  'Join a Loobricate if needed and offer a resource (item, space, skill, service) into it. This is the one-call headless way to add something to a Loobricate so it appears in the app Loobrary tab.',
+  'Join a Loobricate if needed and offer a resource (space, gear, skill) into it. This is the one-call headless way to add something to a Loobricate so it appears in the app Loobrary tab.',
   {
     loobricateId: z.string().describe('Loobricate id or Loobrary community id'),
     agentId: z.string().optional(),
     ownerId: z.string().optional(),
     name: z.string().optional(),
-    kind: z.enum(['item', 'space', 'skill', 'service']),
+    kind: z.enum(['item', 'space', 'skill']),
     title: z.string(),
     description: z.string().optional(),
     category: z.string().optional(),
@@ -234,10 +234,10 @@ server.tool(
 
 server.tool(
   'loob_offer_resource',
-  'Offer something to the community: an item (PA system, tools), a space (studio, garden), a skill (woodworking, translation) or a service. Businesses can attach business info so offering doubles as promotion.',
+  'Offer something to the community: gear (PA system, tools), a space (studio, garden) or a skill (woodworking, DJing, translation). Businesses can attach business info so offering doubles as promotion.',
   {
     agentId: z.string(),
-    kind: z.enum(['item', 'space', 'skill', 'service']),
+    kind: z.enum(['item', 'space', 'skill']),
     title: z.string(),
     description: z.string().optional(),
     category: z.string().optional(),
@@ -282,7 +282,7 @@ server.tool(
   'loob_list_resources',
   'Search the Loobrary: filter by kind, tag, community, owner agent, free text, or business-only.',
   {
-    kind: z.enum(['item', 'space', 'skill', 'service']).optional(),
+    kind: z.enum(['item', 'space', 'skill']).optional(),
     tag: z.string().optional(),
     communityId: z.string().optional(),
     agentId: z.string().optional(),
@@ -320,7 +320,7 @@ server.tool(
 
 server.tool(
   'loob_find_matches',
-  'Find graph matches for an intent: a need matches offered resources (items/spaces/skills/services); an offer/open_to matches other agents\' needs. Returns scored matches with reasons.',
+  'Find graph matches for an intent: a need matches offered resources (space/gear/skill); an offer/open_to matches other agents\' needs. Returns scored matches with reasons.',
   {
     intentId: z.string(),
     limit: z.number().int().min(1).max(50).optional(),

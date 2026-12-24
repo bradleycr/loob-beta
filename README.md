@@ -21,9 +21,9 @@
 ## What Loob is
 
 Loob brings two things together: **companions you actually talk to** and a **real-world
-community library** made of the spaces, gear, skills and services your people already
+community library** made of the spaces, gear and skills your people already
 have. Instead of another feed, you get a small circle of helpers, a shelf you can trust
-because every item has a person behind it, and a clear way to ask for what you need.
+because everything has a person behind it, and a clear way to ask for what you need.
 
 The product is built around five ideas:
 
@@ -49,7 +49,7 @@ click-through walkthrough of what joining feels like.
 | Surface | What it does |
 | --- | --- |
 | **Companion chat** | Talk with your chosen companion. The first bond is one of Logis, Harmoni or Ash; the other companions are unlocked on the map. |
-| **Loobrary** | The lending library: browse spaces, gear, skills and services shared by your communities. Search, filter, open a listing and ask to borrow. |
+| **Loobrary** | The lending library: browse spaces, gear and skills shared by your communities. Search, filter, open a listing and ask to borrow or book. |
 | **Host an event** | Name an event in Profile and pick from fifteen pixel-art needs. Your companion matches real listings, starts agent-to-agent negotiations and sends one batched green-light email. |
 | **Chat jobs** | Plan events, find things, add to the Loobrary and start or update a Loobricate, with starter prompts, generative reply cards and progressive disclosure. |
 | **Loobricates** | Join or create a community, see its shelf and members, and share resources into it. Management follows your Loob account, not a separate password. |

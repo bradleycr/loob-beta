@@ -1091,7 +1091,7 @@
 
 .about-resource-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.55rem;
 }
 
@@ -1148,10 +1148,6 @@
 
 .about-resource-cover--skill {
   background: linear-gradient(145deg, #3d735d, #6da28b 58%, #b8e4d8);
-}
-
-.about-resource-cover--service {
-  background: linear-gradient(145deg, #7a4a5c, #c98ba1 58%, #ffd8cf);
 }
 
 .about-resource-cover span {

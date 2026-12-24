@@ -181,14 +181,16 @@ interface TrustLite {
   };
 }
 
-const KIND_META: Record<ResourceKind, { label: string; plural: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  item: { label: 'Item', plural: 'Items', Icon: FaBoxOpen },
-  space: { label: 'Space', plural: 'Spaces', Icon: FaDoorOpen },
-  skill: { label: 'Skill', plural: 'Skills', Icon: FaLightbulb },
-  service: { label: 'Service', plural: 'Services', Icon: FaTools },
+const KIND_META: Record<ResourceKind, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
+  item: { label: 'Gear', Icon: FaBoxOpen },
+  space: { label: 'Space', Icon: FaDoorOpen },
+  skill: { label: 'Skill', Icon: FaLightbulb },
+  // Legacy listings saved as "service" now sit under Skill.
+  service: { label: 'Skill', Icon: FaLightbulb },
 };
 
-const KIND_ORDER: ResourceKind[] = ['item', 'space', 'skill', 'service'];
+const KIND_ORDER: ResourceKind[] = ['space', 'item', 'skill'];
+const normalizeKind = (kind: ResourceKind): ResourceKind => (kind === 'service' ? 'skill' : kind);
 
 const STATUS_LABEL: Record<LoanStatus, string> = {
   requested: 'Requested',
@@ -511,7 +513,7 @@ export const LoobraryView: React.FC = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return resources.filter((r) => {
-      if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
+      if (kindFilter !== 'all' && normalizeKind(r.kind) !== kindFilter) return false;
       if (communityFilter !== 'all' && r.communityId !== communityFilter) return false;
       if (tab === 'mine' && myAgent && r.ownerAgentId !== myAgent.id) return false;
       if (q) {
@@ -884,7 +886,8 @@ export const LoobraryView: React.FC = () => {
   // -------------------------------------------------------------------------
 
   const renderCard = (r: ResourceLite) => {
-    const Meta = KIND_META[r.kind] || KIND_META.item;
+    const displayKind = normalizeKind(r.kind);
+    const Meta = KIND_META[displayKind] || KIND_META.item;
     const mine = myAgent && r.ownerAgentId === myAgent.id;
     const unavailable = r.availability === 'unavailable';
     const terms = termsLine(r);
@@ -894,7 +897,7 @@ export const LoobraryView: React.FC = () => {
           <img className="loobrary-card-photo" src={r.photos[0]} alt={r.title} loading="lazy" />
         ) : null}
         <div className="loobrary-card-top">
-          <span className={`loobrary-kind-icon kind-${r.kind}`}>
+          <span className={`loobrary-kind-icon kind-${displayKind}`}>
             <Meta.Icon />
           </span>
           <div className="loobrary-card-heading">
@@ -904,7 +907,7 @@ export const LoobraryView: React.FC = () => {
               {r.location?.label ? ` · ${r.location.label}` : ''}
             </span>
           </div>
-          <span className={`loobrary-chip kind-chip-${r.kind}`}>{Meta.label}</span>
+          <span className={`loobrary-chip kind-chip-${displayKind}`}>{Meta.label}</span>
           {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
         </div>
         {r.description ? (
@@ -961,13 +964,14 @@ export const LoobraryView: React.FC = () => {
       neg && (neg.status === 'negotiating' || neg.status === 'awaiting_confirmation') && loan.status === 'requested'
         ? []
         : actionsFor(loan);
-    const Meta = loan.resourceKind ? KIND_META[loan.resourceKind] : null;
+    const loanKind = loan.resourceKind ? normalizeKind(loan.resourceKind) : null;
+    const Meta = loanKind ? KIND_META[loanKind] : null;
     return (
       <article key={loan.id} className={`loobrary-loan status-${loan.status}`}>
         <div className="loobrary-loan-main">
           <div className="loobrary-loan-title">
             {Meta ? (
-              <span className={`loobrary-kind-icon small kind-${loan.resourceKind}`}>
+              <span className={`loobrary-kind-icon small kind-${loanKind}`}>
                 <Meta.Icon />
               </span>
             ) : null}
@@ -1020,7 +1024,7 @@ export const LoobraryView: React.FC = () => {
             <p className="loobrary-eyebrow">Bespoke lending library</p>
             <h1 className="loobrary-title">Loobrary</h1>
             <p className="loobrary-subtitle">
-              The lending library for real things: borrow gear, spaces, skills and services from people nearby.
+              The lending library for real things: borrow space, gear and skill from people nearby.
             </p>
           </div>
           <div className="loobrary-hero-actions">
@@ -1161,7 +1165,7 @@ export const LoobraryView: React.FC = () => {
                     className={`loobrary-chip-btn ${kindFilter === k ? 'active' : ''}`}
                     onClick={() => setKindFilter(k)}
                   >
-                    {KIND_META[k].plural}
+                    {KIND_META[k].label}
                   </button>
                 ))}
               </div>
@@ -1511,9 +1515,7 @@ export const LoobraryView: React.FC = () => {
                     ? 'e.g. PA sound system'
                     : formKind === 'space'
                     ? 'e.g. 60 m² studio with workshop bench'
-                    : formKind === 'skill'
-                    ? 'e.g. Sourdough baking lessons'
-                    : 'e.g. Bike repair'
+                    : 'e.g. DJ set or dance class'
                 }
               />
             </label>

@@ -164,9 +164,9 @@ export const ResourceUploadModal: React.FC<ResourceUploadModalProps> = ({
                     onChange={handleInputChange}
                     className="w-full bg-[#2a2b36] text-white rounded-lg p-3 border border-gray-600"
                   >
-                    <option value="venue">Venue</option>
+                    <option value="venue">Space</option>
                     <option value="gear">Gear</option>
-                    <option value="talent">Talent</option>
+                    <option value="talent">Skill</option>
                   </select>
                 </div>
 

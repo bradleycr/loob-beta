@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
               String(body.offeringType || '').toLowerCase().includes('skill')
             ? 'skill'
             : String(body.offeringType || '').toLowerCase().includes('service')
-              ? 'service'
+              ? 'skill'
               : 'item';
       const photos = await resolveResourcePhotos(
         Array.isArray(body.photos) && body.photos.length ? body.photos : body.photoUrls,

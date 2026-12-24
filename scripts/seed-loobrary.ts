@@ -44,7 +44,7 @@ const AGENTS = [
 
 interface SeedResource {
   ownerId: string;
-  kind: 'item' | 'space' | 'skill' | 'service';
+  kind: 'space' | 'item' | 'skill';
   title: string;
   description: string;
   category: string;
@@ -117,7 +117,7 @@ const RESOURCES: SeedResource[] = [
   },
   {
     ownerId: 'agt_adi',
-    kind: 'service',
+    kind: 'skill',
     title: 'Bike repair',
     description: 'Brakes, gears, punctures and bearings fixed at the courtyard stand. You bring the parts, Adi brings the tools.',
     category: 'repair',
@@ -127,7 +127,7 @@ const RESOURCES: SeedResource[] = [
   },
   {
     ownerId: 'agt_mira',
-    kind: 'service',
+    kind: 'skill',
     title: 'Website setup',
     description: 'A simple one-page site for a community project: domain, hosting and a contact form, set up in an afternoon.',
     category: 'tech',
@@ -166,7 +166,7 @@ function seed() {
   const community = engine.registerCommunity({
     id: COMMUNITY_ID,
     name: 'Loob Beta Commons',
-    description: 'A neighbourhood commons in the Loob beta: tools, spaces, skills and services shared by four members.',
+    description: 'A neighbourhood commons in the Loob beta: gear, spaces and skills shared by four members.',
   });
   console.log(`${existingCommunity ? 'kept' : 'created'} community ${community.id} "${community.name}"`);
 

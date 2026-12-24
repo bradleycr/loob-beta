@@ -1,6 +1,6 @@
 # Bespoke host an event
 
-The Loobrary is Loob's **lending library**: gear, spaces, skills and services shared by
+The Loobrary is Loob's **lending library**: spaces, gear and skills shared by
 people nearby. **Host an event** is the planning layer inside Profile: the host names an
 event, picks pixel-art needs, and their companion goes out to source real listings and
 negotiate with other owners' agents.
@@ -29,7 +29,7 @@ storage and is not user-uploaded.
 
 `lib/motifs.ts` is the single source of truth:
 
-- `EVENT_NEEDS` — fifteen needs with id, name, kind (`Space` / `Gear` / `Talent` /
+- `EVENT_NEEDS` — fifteen needs with id, name, kind (`Space` / `Gear` / `Skill` /
   `Food & drink` / `Crew`), blurb, image path, match rule and keywords.
 - `matchKinds` + `keywords` — how a need recognises its real-world listing on the shelf.
   Matching is kind-aware (a space cannot satisfy a gear need) and scans title,

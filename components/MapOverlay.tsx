@@ -35,8 +35,8 @@ interface MapOverlayProps {
 
 // Type constants
 const OFFERING_TYPES = {
-  VENUE: { label: "Venue", value: "venue", icon: FaMapMarkerAlt },
-  TALENT: { label: "Talent", value: "talent", icon: FaUser },
+  VENUE: { label: "Space", value: "venue", icon: FaMapMarkerAlt },
+  TALENT: { label: "Skill", value: "talent", icon: FaUser },
   GEAR: { label: "Gear", value: "gear", icon: FaTools },
 } as const;
 
@@ -100,7 +100,7 @@ export const MapOverlay: React.FC<MapOverlayProps> = ({
         <input
           type="text"
           className="search-input"
-          placeholder="Search venues, gear, and talent..."
+          placeholder="Search spaces, gear, and skills..."
           value={searchQuery}
           onChange={handleSearchInput}
         />

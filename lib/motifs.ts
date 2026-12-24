@@ -2,7 +2,7 @@
 // The host names an event and picks needs; their companion finds the real
 // versions, negotiates with other owners' agents and asks for a green light.
 
-export type NeedKind = 'Space' | 'Gear' | 'Talent' | 'Food & drink' | 'Crew';
+export type NeedKind = 'Space' | 'Gear' | 'Skill' | 'Food & drink' | 'Crew';
 
 export interface NeedResourceLike {
   id?: string;
@@ -122,7 +122,7 @@ export const EVENT_NEEDS: EventNeed[] = [
   {
     id: 'singer',
     name: 'Singer',
-    kind: 'Talent',
+    kind: 'Skill',
     blurb: 'A voice for the room: torch songs, pop or a late-night encore.',
     image: '/motifs/singer.png',
     matchKinds: ['skill', 'service'],
@@ -131,7 +131,7 @@ export const EVENT_NEEDS: EventNeed[] = [
   {
     id: 'dancer',
     name: 'Dancer',
-    kind: 'Talent',
+    kind: 'Skill',
     blurb: 'A dancer who gets the floor moving and makes the room brave.',
     image: '/motifs/dancer.png',
     matchKinds: ['skill', 'service'],
@@ -140,7 +140,7 @@ export const EVENT_NEEDS: EventNeed[] = [
   {
     id: 'photographer',
     name: 'Photographer',
-    kind: 'Talent',
+    kind: 'Skill',
     blurb: 'Someone to catch the speeches, the confetti and the good light.',
     image: '/motifs/photographer.png',
     matchKinds: ['skill', 'service'],

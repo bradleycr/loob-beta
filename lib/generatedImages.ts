@@ -55,7 +55,7 @@ function pickPalette(seed: string): { a: string; b: string; glow: string; accent
 }
 
 function kindLabel(kind: ResourceKind): string {
-  return kind === 'item' ? 'ITEM' : kind === 'space' ? 'SPACE' : kind === 'skill' ? 'SKILL' : 'SERVICE';
+  return kind === 'item' ? 'GEAR' : kind === 'space' ? 'SPACE' : 'SKILL';
 }
 
 function iconShapes(kind: ResourceKind): string {

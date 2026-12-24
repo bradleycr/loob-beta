@@ -47,7 +47,7 @@ const ENDPOINTS = [
   'GET  /api/loobrary/stats',
   'GET  /api/loobrary/search?q=',
   'GET  /api/loobrary/resources?kind=&tag=&communityId=&agentId=&q=&business=1&available=1',
-  'POST /api/loobrary/resources                { agentId, kind: item|space|skill|service, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business?, houseGear? }',
+  'POST /api/loobrary/resources                { agentId, kind: space|item|skill, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business?, houseGear? }',
   'GET  /api/loobrary/resources/:id',
   'PATCH /api/loobrary/resources/:id           { actorAgentId, title?, description?, tags?, availability? }',
   'GET  /api/loobrary/agents?communityId=',
@@ -125,7 +125,7 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
         name: 'loobrary-graph',
         version: '0.1.0',
         description:
-          'Loob\'s headless community resource graph: offers (items, spaces, skills, services), needs, verified loans, derived trust levels.',
+          'Loob\'s headless community resource graph: offers (space, gear, skill), needs, verified loans, derived trust levels.',
         docs: 'docs/loobrary-graph.md',
         unlockDocs: 'docs/headless-unlock.md',
         mcp: 'mcp/loobrary-server.ts',
