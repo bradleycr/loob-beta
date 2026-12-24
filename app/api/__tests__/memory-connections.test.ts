@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { GET } from '../memories/connections/route';
+import { createSessionToken, SESSION_COOKIE_NAME } from '../../../lib/sessionToken';
 
 process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
 const AUTH = { authorization: 'Bearer test-service-key' };
@@ -18,6 +19,20 @@ jest.mock('@/lib/astradb', () => ({
 
 function serveDocs(docs: any[]) {
   findMock.mockReturnValue({ toArray: async () => docs });
+}
+
+function sessionCookie(userId: string) {
+  process.env.SESSION_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+  const token = createSessionToken({
+    userId,
+    pseudonym: 'Ada',
+    email: 'ada@example.com',
+    isAnonymous: false,
+    hasChosenCompanion: true,
+    discoveredCompanions: [],
+    connectedLoobricates: [],
+  } as any);
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`;
 }
 
 const USER = 'user-a';
@@ -50,6 +65,30 @@ const gardening = {
 describe('/api/memories/connections', () => {
   beforeEach(() => {
     findMock.mockReset();
+  });
+
+  it('rejects unauthenticated and cross-account graph requests without querying the database', async () => {
+    const unauthenticated = await GET(
+      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`),
+    );
+    expect(unauthenticated.status).toBe(401);
+
+    const crossAccount = await GET(
+      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`, {
+        headers: { cookie: sessionCookie('user-b') },
+      }),
+    );
+    expect(crossAccount.status).toBe(403);
+    expect(findMock).not.toHaveBeenCalled();
+
+    serveDocs([]);
+    const owner = await GET(
+      new NextRequest(`http://localhost/api/memories/connections?userId=${USER}`, {
+        headers: { cookie: sessionCookie(USER) },
+      }),
+    );
+    expect(owner.status).toBe(200);
+    expect(findMock).toHaveBeenCalledTimes(1);
   });
 
   it('requires a userId and scopes the query to that user', async () => {

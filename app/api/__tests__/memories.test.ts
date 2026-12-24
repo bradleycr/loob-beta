@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
 import { GET, POST, DELETE } from '../memories/route';
+import { createSessionToken, SESSION_COOKIE_NAME } from '../../../lib/sessionToken';
 
 // The route mints ids with Web Crypto; jsdom's implementation omits randomUUID.
 process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
@@ -69,9 +70,107 @@ function seed(doc: any) {
   db.__docs().push(doc);
 }
 
+function sessionCookie(userId: string) {
+  process.env.SESSION_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+  const token = createSessionToken({
+    userId,
+    pseudonym: 'Ada',
+    email: 'ada@example.com',
+    isAnonymous: false,
+    hasChosenCompanion: true,
+    discoveredCompanions: [],
+    connectedLoobricates: [],
+  } as any);
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`;
+}
+
+function sessionRequest(
+  url: string,
+  userId: string,
+  init: { method?: string; body?: any } = {},
+) {
+  return new NextRequest(url, {
+    method: init.method || 'GET',
+    headers: {
+      cookie: sessionCookie(userId),
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
+    },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  });
+}
+
 describe('/api/memories', () => {
   beforeEach(() => {
     db.__reset();
+  });
+
+  describe('authentication and ownership', () => {
+    it('rejects unauthenticated reads, writes and deletes without touching the database', async () => {
+      const base = 'http://localhost/api/memories';
+      const read = await GET(new NextRequest(`${base}?userId=user-a`));
+      expect(read.status).toBe(401);
+
+      const write = await POST(
+        new NextRequest(base, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ userId: 'user-a', content: 'Should not save' }),
+        }),
+      );
+      expect(write.status).toBe(401);
+
+      const remove = await DELETE(new NextRequest(`${base}?id=a1&userId=user-a`));
+      expect(remove.status).toBe(401);
+      expect(db.__docs()).toHaveLength(0);
+    });
+
+    it('blocks cross-account reads, writes and deletes even with a valid session', async () => {
+      seed({ _id: 'a1', userId: 'user-a', content: 'Mine', type: 'memory' });
+
+      const read = await GET(
+        sessionRequest('http://localhost/api/memories?userId=user-a', 'user-b'),
+      );
+      expect(read.status).toBe(403);
+
+      const write = await POST(
+        sessionRequest('http://localhost/api/memories', 'user-b', {
+          method: 'POST',
+          body: { userId: 'user-a', content: 'Injected' },
+        }),
+      );
+      expect(write.status).toBe(403);
+
+      const remove = await DELETE(
+        sessionRequest('http://localhost/api/memories?id=a1&userId=user-a', 'user-b'),
+      );
+      expect(remove.status).toBe(403);
+
+      expect(db.__docs().map((doc) => doc._id)).toEqual(['a1']);
+      expect(db.__docs()[0].content).toBe('Mine');
+    });
+
+    it('allows a signed-in owner to write, read and delete their own memory', async () => {
+      const created = await POST(
+        sessionRequest('http://localhost/api/memories', 'user-a', {
+          method: 'POST',
+          body: { userId: 'user-a', content: 'Owner note' },
+        }),
+      );
+      expect(created.status).toBe(200);
+      const { id } = await created.json();
+
+      const read = await GET(
+        sessionRequest('http://localhost/api/memories?userId=user-a', 'user-a'),
+      );
+      expect(read.status).toBe(200);
+      expect((await read.json()).map((memory: any) => memory.content)).toContain('Owner note');
+
+      const removed = await DELETE(
+        sessionRequest(`http://localhost/api/memories?id=${id}&userId=user-a`, 'user-a'),
+      );
+      expect(removed.status).toBe(200);
+      expect(db.__docs()).toHaveLength(0);
+    });
   });
 
   describe('GET', () => {

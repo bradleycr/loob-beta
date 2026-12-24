@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
 import { POST } from '../memories/ingest/route';
+import { createSessionToken, SESSION_COOKIE_NAME } from '../../../lib/sessionToken';
 
 process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
 
@@ -65,8 +66,53 @@ function post(body: any) {
   );
 }
 
+function sessionPost(body: any, userId: string) {
+  process.env.SESSION_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+  const token = createSessionToken({
+    userId,
+    pseudonym: 'Ada',
+    email: 'ada@example.com',
+    isAnonymous: false,
+    hasChosenCompanion: true,
+    discoveredCompanions: [],
+    connectedLoobricates: [],
+  } as any);
+  return POST(
+    new NextRequest('http://localhost/api/memories/ingest', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      },
+      body: JSON.stringify(body),
+    })
+  );
+}
+
 describe('/api/memories/ingest', () => {
   beforeEach(() => db.__reset());
+
+  it('rejects unauthenticated ingest and cross-account session ingest', async () => {
+    const unauthenticated = await POST(
+      new NextRequest('http://localhost/api/memories/ingest', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ userId: 'u1', content: 'No auth' }),
+      }),
+    );
+    expect(unauthenticated.status).toBe(401);
+
+    const crossAccount = await sessionPost({ userId: 'u2', content: 'Wrong account' }, 'u1');
+    expect(crossAccount.status).toBe(403);
+
+    const ownAccount = await sessionPost({ content: 'My own note' }, 'u1');
+    expect(ownAccount.status).toBe(200);
+    const payload = await ownAccount.json();
+    expect(payload.userId).toBe('u1');
+    expect(payload.saved).toBe(1);
+    expect(db.__docs()).toHaveLength(1);
+    expect(db.__docs()[0]).toMatchObject({ userId: 'u1', content: 'My own note' });
+  });
 
   it('requires a user', async () => {
     const res = await post({ memories: [{ content: 'x' }] });
