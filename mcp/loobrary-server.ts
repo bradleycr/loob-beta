@@ -61,6 +61,13 @@ function json(value: any): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
 }
 
+function memoryRequestHeaders(): Record<string, string> {
+  return {
+    'content-type': 'application/json',
+    ...(process.env.LOOB_INGEST_KEY ? { 'x-loob-ingest-key': process.env.LOOB_INGEST_KEY } : {}),
+  };
+}
+
 function fail(err: any): ToolResult {
   const code = err instanceof LoobError ? err.code : 'error';
   const msg = err?.message || String(err);
@@ -570,7 +577,7 @@ server.tool(
     apiUrl: z.string().optional().describe('Loob app base URL; defaults to LOOB_API_URL'),
   },
   wrap(async (a: any) => {
-    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob-beta.vercel.app').replace(/\/+$/, '');
+    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob.vercel.app').replace(/\/+$/, '');
     const userId = a.userId || process.env.LOOB_USER_ID || '';
     if (!userId && !a.email) {
       throw new LoobError(400, 'missing_arg', 'userId, email or LOOB_USER_ID is required');
@@ -583,10 +590,7 @@ server.tool(
     if (!memories.length) throw new LoobError(400, 'missing_arg', 'content or memories is required');
     const res = await fetch(`${api}/api/memories/ingest`, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(process.env.LOOB_INGEST_KEY ? { 'x-loob-ingest-key': process.env.LOOB_INGEST_KEY } : {}),
-      },
+      headers: memoryRequestHeaders(),
       body: JSON.stringify({
         userId: userId || undefined,
         email: a.email || undefined,
@@ -612,12 +616,12 @@ server.tool(
     apiUrl: z.string().optional(),
   },
   wrap(async (a: any) => {
-    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob-beta.vercel.app').replace(/\/+$/, '');
+    const api = String(a.apiUrl || process.env.LOOB_API_URL || 'https://loob.vercel.app').replace(/\/+$/, '');
     const userId = a.userId || process.env.LOOB_USER_ID || '';
     if (!userId) throw new LoobError(400, 'missing_arg', 'userId or LOOB_USER_ID is required');
     const res = await fetch(`${api}/api/memories/query`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: memoryRequestHeaders(),
       body: JSON.stringify({ userId, query: a.query, limit: a.limit }),
     });
     const payload: any = await res.json().catch(() => ({}));

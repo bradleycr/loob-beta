@@ -121,7 +121,7 @@ Never commit `.env.local` or real keys. See [Authentication](docs/authentication
 ```bash
 npm run dev                  # Next.js dev server on :3000
 npx tsc --noEmit -p tsconfig.json
-npx jest --runInBand         # current baseline: 82 suites, 320 tests
+npx jest --runInBand         # current baseline: 60 suites, 330 tests
 npm run build                # production build (Vercel uses Node 22)
 npm run loobrary:mcp         # stdio MCP server for agents
 npm run loob:remember -- "A note for my companion"

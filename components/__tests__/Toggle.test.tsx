@@ -1,20 +1,26 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders } from '../../test/setup';import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '../../test/setup';import '@testing-library/jest-dom';
-import { renderWithProviders } from '../../test/setup';import { Toggle } from '../Toggle';
-import { renderWithProviders } from '../../test/setup';
+import '@testing-library/jest-dom';
+import { Toggle } from '../Toggle';
+
 describe('Toggle', () => {
-  it('renders without crashing', () => {
-    renderWithProviders(<Toggle />);
+  it('reflects the enabled state and renders its label', () => {
+    render(<Toggle enabled={false} label="Companion voice" onChange={jest.fn()} />);
+
+    expect(screen.getByText('Companion voice')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+
+    const { rerender } = render(<Toggle enabled={true} label="Companion voice" onChange={jest.fn()} />);
+    expect(screen.getAllByRole('checkbox')[1]).toBeChecked();
+
+    rerender(<Toggle enabled={false} label="Companion voice" onChange={jest.fn()} />);
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked();
   });
 
-  // Add more test cases here based on component functionality
-  // Example:
-  // it('responds to user interaction', async () => {
-  //   const user = userEvent.setup();
-  //   renderWithProviders(<Toggle />);
-  //   const element = screen.getByRole('button');
-  //   await user.click(element);
-  //   expect(screen.getByText('Expected Text')).toBeInTheDocument();
-  // });
+  it('calls onChange when the switch is clicked', () => {
+    const onChange = jest.fn();
+    render(<Toggle enabled={false} label="Sound" onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
 });

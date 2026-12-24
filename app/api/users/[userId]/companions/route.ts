@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionCookie } from '@/lib/auth';
 import { getCollection } from '@/lib/astradb';
 
 // Create a simple in-memory cache for companion update operations
@@ -13,6 +14,14 @@ export async function POST(
   context: { params: { userId: string } }
 ) {
   try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
     const params = await Promise.resolve(context.params);
     const { userId } = params;
     
@@ -20,6 +29,13 @@ export async function POST(
       return NextResponse.json(
         { error: 'User ID is required' },
         { status: 400 }
+      );
+    }
+
+    if (session.userId !== userId) {
+      return NextResponse.json(
+        { error: 'You can only update your own companion' },
+        { status: 403 }
       );
     }
 
