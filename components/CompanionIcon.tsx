@@ -13,7 +13,7 @@ interface CompanionIconProps {
 
 /**
  * Shared companion icon renderer.
- * Paths ("/creatures/logis.svg", "/LoobLogo.png") render as an image so the
+ * Paths ("/creatures/pixel/logis.png", "/LoobLogo.png") render as an image so the
  * bespoke creature artwork and the Loob logo display everywhere; legacy emoji
  * values fall back to text so existing stored companions still work.
  */

@@ -168,6 +168,11 @@ public/dataset/labels/
 *.jpg
 *.jpeg
 *.png
+# Bespoke pixel-art assets are source, not test output
+!public/creatures/pixel/
+!public/creatures/pixel/*.png
+!public/motifs/
+!public/motifs/*.png
 *.txt
 !requirements.txt
 !package.txt

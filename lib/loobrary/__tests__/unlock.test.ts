@@ -65,7 +65,7 @@ describe('minting unlocks', () => {
       maxRedemptions: null,
     });
     expect(body.target).toMatchObject({ kind: 'daemon', id: 'scout', name: 'Scout' });
-    expect(body.target.icon).toBe('/creatures/scout.svg');
+    expect(body.target.icon).toBe('/creatures/pixel/scout.png');
     expect(body.urls.web).toBe(`https://loob.test/u/${body.code}`);
     expect(body.tagPayload).toBe(body.urls.web);
     expect(body.qrSvg.startsWith('<svg')).toBe(true);

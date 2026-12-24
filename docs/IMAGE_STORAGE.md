@@ -58,8 +58,10 @@ create duplicate objects.
 
 ## Generated art
 
-- Companion art is static and versioned in `public/creatures/<id>.svg`
-  (`ash`, `civis`, `harmoni`, `logis`, `nexus`, `scout`).
+- Companion art is static and versioned in `public/creatures/pixel/<id>.png`
+  (`ash`, `civis`, `harmoni`, `logis`, `nexus`, `scout`). The older
+  `public/creatures/<id>.svg` portraits remain for legacy references. Party kit motif
+  art is likewise static under `public/motifs/` (see `docs/party-kit.md`).
 - Generated listing covers are deterministic SVGs rendered by `lib/generatedImages.ts`
   from the item's id/title/category, and go through the same `storeImage()` path with
   `allowSvg: true`.
