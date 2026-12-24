@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Bubble } from './Bubble';
+import { ArrowUp, Plus } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
-import { PromptSuggestionsRow } from "./PromptSuggestions/PromptSuggestionsRow";
-import { AudioRecorder } from "./AudioRecorder";
 import { ImmersiveAudioRecorder } from "./ImmersiveAudioRecorder";
 import CompanionManager, { Companion, defaultCompanions, baseLoobCompanion } from "./CompanionManager";
 import "./ChatModal.css";
@@ -15,8 +13,13 @@ import useConfiguration from '../app/hooks/useConfiguration';
 import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
 import { EnhancedImmersiveRecorder } from './EnhancedImmersiveRecorder';
-import { GenUICard, CardAction } from './GenUICard';
-import LLMResponseFormatter from '../lib/LLMResponseFormatter';
+import {
+  ChatAnswer,
+  ChatTyping,
+  ChatUserBubble,
+  ChatWelcome,
+  type ChatCompanionLite,
+} from './ChatAnswer';
 import { useKnowledgeGraph } from '../hooks/useKnowledgeGraph';
 
 interface ChatModalProps {
@@ -68,34 +71,11 @@ interface MemoryData {
   createdAt: string;
 }
 
-const messageBubbleStyles = {
-  maxWidth: '80%',
-  padding: '8px 12px',
-  borderRadius: '20px',
-  margin: '4px 0',
-  wordBreak: 'break-word' as const,
-  animation: 'fadeIn 0.3s ease-in-out',
-  backdropFilter: 'blur(8px)',
-  WebkitBackdropFilter: 'blur(8px)',
-};
-
-const userMessageStyles = {
-  ...messageBubbleStyles,
-  background: 'linear-gradient(135deg, rgba(255, 170, 180, 0.85), rgba(255, 190, 190, 0.85))',
-  color: '#1a1a1a',
-  marginLeft: 'auto',
-  borderBottomRightRadius: '4px',
-  boxShadow: '0 2px 5px rgba(0, 0, 0, 0.07)',
-};
-
-const assistantMessageStyles = {
-  ...messageBubbleStyles,
-  backgroundColor: 'rgba(42, 43, 54, 0.8)',
-  color: '#ffffff',
-  marginRight: 'auto',
-  borderBottomLeftRadius: '4px',
-  border: '1px solid rgba(255, 255, 255, 0.1)',
-};
+const FALLBACK_STARTER_PROMPTS = [
+  "Who are you?",
+  "Help me find my people",
+  "What can I do here?",
+];
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
   // Check if this is a returning user with localStorage
@@ -222,8 +202,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     setResolvedCompanion(foundCompanion || baseLoobCompanion);
   }, [activeCompanionId]);
   
-  const { llm } = useConfiguration();
+  const { llm, showThinking } = useConfiguration();
   const [showCompanionManager, setShowCompanionManager] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [showResourceTooltip, setShowResourceTooltip] = useState(false);
   const [showResourceModal, setShowResourceModal] = useState(false);
   const [resourceData, setResourceData] = useState<ResourceData | null>(null);
@@ -576,15 +557,45 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
 
   const inputDisabled = isProcessing || isRecording;
 
+  const resetComposer = useCallback(() => {
+    handleInputChange({ target: { value: "" } } as React.ChangeEvent<HTMLTextAreaElement>);
+  }, [handleInputChange]);
+
   const handleSend = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!input.trim()) return;
-    
+    if (!input.trim() || inputDisabled) return;
+
     handleSubmit(e);
-    handleInputChange({ target: { value: "" } } as React.ChangeEvent<HTMLInputElement>);
+    resetComposer();
     setShowIntroMessage(false);
     setTimeout(scrollToBottom, 100);
   };
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (!input.trim() || inputDisabled) return;
+      handleSubmit({ preventDefault: () => {} } as React.FormEvent<HTMLFormElement>);
+      resetComposer();
+      setShowIntroMessage(false);
+      setTimeout(scrollToBottom, 100);
+    }
+  };
+
+  const handleNewChat = () => {
+    setMessages([]);
+    setShowIntroMessage(true);
+    resetComposer();
+    setShowScrollButton(false);
+    window.setTimeout(() => composerRef.current?.focus(), 0);
+  };
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [input]);
 
   // Enhanced function to get contextual memories for the AI
   const getContextualMemories = async (query: string): Promise<string> => {
@@ -1440,85 +1451,6 @@ ${insights.join('\n')}
     setShowEnhancedRecorder(true);
   };
   
-  // Modify the existing renderMessageContent function to handle memory cards
-  const renderMessageContent = (message: any) => {
-    // Existing rendering logic
-    if (message.role === 'assistant') {
-      try {
-        // Check if this message is a memory creation confirmation
-        if (message.ui?.type === 'memory-created' && message.ui.memoryData) {
-          const memory = message.ui.memoryData;
-          
-          // Create actions based on memory type
-          const actions: CardAction[] = [];
-          
-          // For memory type "want-to-know" - usually just an acknowledgment
-          if (memory.type === 'want-to-know') {
-            actions.push({
-              label: 'Got it',
-              action: () => {},
-              type: 'secondary'
-            });
-          }
-          
-          // For memory type "looking-for" - option to search or remind later
-          if (memory.type === 'looking-for') {
-            actions.push({
-              label: 'Search Now',
-              action: () => {
-                // Trigger a search with the content
-                handlePrompt(`Find: ${memory.content}`);
-              },
-              type: 'primary'
-            });
-            
-            actions.push({
-              label: 'Remind Later',
-              action: () => {
-                // This would set up a reminder in a real implementation
-                append({
-                  role: 'assistant',
-                  content: `I'll remind you about "${memory.content}" later.`
-                });
-              },
-              type: 'secondary'
-            });
-          }
-          
-          // Return text content with the card below it
-          return (
-            <>
-              <div className="message-text">{message.content}</div>
-              <GenUICard
-                title={memory.type === 'want-to-know' ? 'Memory Saved' : 
-                       memory.type === 'looking-for' ? 'Search Request' : 
-                       'Note Saved'}
-                type="memory"
-                data={{
-                  content: memory.content,
-                  keywords: memory.keywords,
-                  createdAt: memory.createdAt
-                }}
-                actions={actions}
-              />
-            </>
-          );
-        }
-      } catch (error) {
-        console.error('Error rendering enhanced message content:', error);
-      }
-    }
-    
-    // Apply markdown formatting to all message content
-    return message.content;
-  };
-
-  // Render actual message JSX with markdown formatting
-  const renderMessageMarkdown = (content: string) => {
-    const formattedContent = LLMResponseFormatter.enhanceMarkdown(content);
-    return <div className="message-text" dangerouslySetInnerHTML={{ __html: formattedContent }} />;
-  }
-
   // Add this effect to ensure ChatModal visibility right after login
   useEffect(() => {
     // Force a reflow to ensure proper component rendering
@@ -1553,29 +1485,6 @@ ${insights.join('\n')}
       observer.disconnect();
     };
   }, []);
-
-  // Update the message rendering in the chat
-  const renderMessage = (message: ExtendedChatMessage) => {
-    const isUser = message.role === 'user';
-    const styles = isUser ? userMessageStyles : assistantMessageStyles;
-    
-    return (
-      <div key={message.id} style={styles}>
-        {message.content}
-      </div>
-    );
-  };
-
-  // Appears while the companion is composing a reply
-  const renderTypingIndicator = () => {
-    return (
-      <div className="chat-typing" role="status" aria-live="polite" aria-label="Loob is typing">
-        <span className="chat-typing-dot" />
-        <span className="chat-typing-dot" />
-        <span className="chat-typing-dot" />
-      </div>
-    );
-  };
 
   // Add an effect to ensure intro message is shown when auth is ready
   useEffect(() => {
@@ -1617,125 +1526,157 @@ ${insights.join('\n')}
     }
   }, [userId, resolvedCompanion, isAnonymous, pseudonym, messages.length]);
 
+  const companionName = (!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Loob' : resolvedCompanion.name;
+  const companionRole = resolvedCompanion?.role || ((!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Your guide' : 'Companion');
+  const companionAccent = resolvedCompanion?.accent || '#ff93a4';
+  const companionLite: ChatCompanionLite = {
+    id: resolvedCompanion?.id,
+    name: companionName,
+    icon: (!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : resolvedCompanion.icon,
+    accent: companionAccent,
+    role: companionRole,
+    description: resolvedCompanion?.description,
+    traits: resolvedCompanion?.traits,
+    isBaseCompanion: !resolvedCompanion || resolvedCompanion.isBaseCompanion,
+  };
+  const companionPromptSource = resolvedCompanion as (Companion & { prompts?: string[]; greeting?: string }) | null;
+  const starterPrompts = companionPromptSource?.prompts?.length ? companionPromptSource.prompts : FALLBACK_STARTER_PROMPTS;
+  const latestUserPrompt = [...messages].reverse().find((m) => m.role === 'user')?.content;
+  const followUps = starterPrompts.filter((prompt) => prompt !== latestUserPrompt).slice(0, 2);
+  const greeting = resolvedCompanion ? getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '') : '';
+
   return (
-    <div className="chat-modal-container w-full h-full flex flex-col">
-      <div className="chatbot-section">
-        {/* Chat Header with Companion Button - Updated for better mobile responsiveness */}
-        <div className="flex items-center justify-between px-3 py-2 relative z-10 bg-[#1e1e1e]/80 backdrop-blur-md">
+    <div
+      className="chat-modal-container chat-redesign w-full h-full flex flex-col"
+      style={{ '--companion-accent': companionAccent } as React.CSSProperties}
+    >
+      <div className="chatbot-section chat-shell">
+        <header className="chat-shell-header">
           <button
             onClick={() => setShowCompanionManager(true)}
-            className="chat-companion-btn group relative"
+            className="chat-identity-trigger"
+            aria-label={`Change companion (${companionName})`}
           >
-            <div className="flex items-center gap-2">
-              {(!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? (
-                <div className="w-8 h-8 relative flex items-center justify-center overflow-hidden rounded-full">
-                  <img 
-                    src="/LoobLogo.png" 
-                    alt="Loob" 
-                    className="w-7 h-7 object-contain transform group-hover:scale-110 transition-transform duration-300"
-                    style={{objectFit: 'contain'}}
-                  />
-                </div>
-              ) : (
-                <CompanionIcon
-                  icon={resolvedCompanion.icon}
-                  name={resolvedCompanion.name}
-                  className="w-8 h-8 object-contain transform group-hover:scale-110 transition-transform duration-300"
-                />
-              )}
-              <div className="flex flex-col items-start">
-                <span className="text-xs text-gray-400">
-                  Your companion
-                </span>
-                <span className="text-sm text-gray-200 font-medium truncate max-w-[120px] sm:max-w-[150px]">
-                  {(!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Loob' : resolvedCompanion.name}
-                </span>
-              </div>
-            </div>
-            <span className="chat-companion-change">
+            <span className="chat-identity-avatar">
+              <CompanionIcon
+                icon={companionLite.icon}
+                name={companionName}
+                className="chat-identity-avatar-img"
+              />
+            </span>
+            <span className="chat-identity-copy">
+              <span className="chat-identity-eyebrow">Your companion</span>
+              <span className="chat-identity-name">{companionName}</span>
+            </span>
+            <span className="chat-identity-change">
               Change <span aria-hidden>→</span>
             </span>
           </button>
-        </div>
+          <button
+            type="button"
+            className="chat-new-btn"
+            onClick={handleNewChat}
+            aria-label="Start a new chat"
+          >
+            <Plus aria-hidden className="chat-inline-icon" />
+            <span className="chat-new-btn-label">New chat</span>
+          </button>
+        </header>
 
-        {/* Chat Messages Section - Adjusted margin to create more unified appearance */}
-        <div 
+        <div
           ref={messagesContainerRef}
-          className="native-scroll-container flex-1"
+          className="native-scroll-container chat-scroll-area flex-1"
           onScroll={debouncedScroll}
           onTouchMove={preventScrollPropagation}
-          tabIndex={-1} 
+          tabIndex={-1}
           data-testid="chat-messages-container"
         >
           <div className={`chat-thread ${messages.length === 0 && !isLoading ? 'is-empty' : ''}`}>
-            {showIntroMessage && resolvedCompanion && (
-              <div ref={latestMessageRef}>
-                <Bubble
-                  key="intro-message"
-                  content={{
-                    role: "system",
-                    content: getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || ''),
-                  }}
-                  icon={(!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : resolvedCompanion.icon || '🤖'}
-                />
-              </div>
+            {messages.length === 0 && !isLoading && showIntroMessage && resolvedCompanion && (
+              <ChatWelcome
+                companion={companionLite}
+                greeting={greeting}
+                prompts={starterPrompts}
+                onPrompt={handlePrompt}
+              />
             )}
-            {messages.map((message) => renderMessage(message))}
+            {messages.map((message, index) => {
+              const key = message.id || `${message.role}-${index}`;
+              if (message.role === 'user') {
+                return (
+                  <ChatUserBubble
+                    key={key}
+                    message={message}
+                    userName={pseudonym || (isAnonymous ? 'Guest' : 'You')}
+                  />
+                );
+              }
+              return (
+                <ChatAnswer
+                  key={key}
+                  message={message}
+                  companion={companionLite}
+                  isLast={index === messages.length - 1 && !isLoading}
+                  showReasoning={showThinking}
+                  followUps={followUps}
+                  onPrompt={handlePrompt}
+                />
+              );
+            })}
             {isProcessing && isRecording && (
-              <div ref={latestMessageRef}>
-                <Bubble
-                  content={{
-                    role: "user",
-                    content: "Processing your voice message...",
-                  }}
-                />
+              <div className="chat-voice-status" role="status">
+                Processing your voice message…
               </div>
             )}
-            {isLoading && renderTypingIndicator()}
-            {!messages.length && !isLoading && (
-              <div className="chat-starters">
-                <div className="chat-starters-head">
-                  <span className="chat-starters-label">Try asking</span>
-                  <span className="chat-starters-hint">or type your own below</span>
-                </div>
-                <PromptSuggestionsRow
-                  onPromptClick={handlePrompt}
-                  hasMessages={messages.length > 0}
-                />
-              </div>
-            )}
+            {isLoading && <ChatTyping companion={companionLite} />}
           </div>
         </div>
 
-        {/* Bottom Controls Section - Removed visual separation */}
-        <div className="mobile-controls-wrapper">
-
-          {/* Input and Send Button - Unified native app-like control bar */}
-          <div className="chatbot-input-container sticky bottom-0 left-0 right-0 z-20 bg-[#1e1e1e]/95 backdrop-blur-md px-3 py-2 md:relative md:bg-transparent">
-            <form className="chat-composer" onSubmit={handleSend}>
-              {/* Input Field */}
-              <input
-                onChange={handleInputChange}
+        <div className="mobile-controls-wrapper chat-composer-wrap">
+          <div className="chatbot-input-container chat-composer-dock">
+            <form className="chat-composer chat-composer-shell" onSubmit={handleSend}>
+              <textarea
+                ref={composerRef}
+                rows={1}
+                onChange={(e) =>
+                  handleInputChange(e as unknown as React.ChangeEvent<HTMLInputElement>)
+                }
+                onKeyDown={handleComposerKeyDown}
                 value={input}
                 disabled={inputDisabled}
-                className={`chatbot-input flex-1 text-sm md:text-base outline-none rounded-2xl p-3
-                  ${inputDisabled ? 'opacity-50 cursor-not-allowed' : ''}
-                  no-zoom-fix`}
-                placeholder={isProcessing ? 'Processing...' : isRecording ? 'Recording...' : 'Send a message...'}
+                className={`chat-composer-input ${inputDisabled ? 'is-disabled' : ''}`}
+                placeholder={
+                  isProcessing
+                    ? 'Processing…'
+                    : isRecording
+                      ? 'Recording…'
+                      : `Message ${companionName}…`
+                }
+                aria-label={`Message ${companionName}`}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck="false"
               />
-              
-              {/* Send Button */}
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 disabled={!input.trim() || inputDisabled}
-                className="send-button font-medium transition-all duration-200 disabled:opacity-70 flex-shrink-0"
+                className="chat-send-btn"
+                aria-label="Send message"
               >
-                {isLoading ? 'Sending...' : 'Send'}
+                <span className="chat-send-icon-wrap" aria-hidden>
+                  {isLoading ? (
+                    <span className="chat-send-spinner" />
+                  ) : (
+                    <ArrowUp className="chat-send-icon" />
+                  )}
+                </span>
+                <span className="chat-send-label">{isLoading ? 'Sending' : 'Send'}</span>
               </button>
             </form>
+            <p className="chat-composer-hint">
+              <kbd>Enter</kbd> to send <span aria-hidden>·</span> <kbd>Shift</kbd> +{' '}
+              <kbd>Enter</kbd> for a new line
+            </p>
           </div>
         </div>
       </div>
@@ -1821,18 +1762,18 @@ ${insights.join('\n')}
       {/* Scroll to bottom button - improved position for mobile */}
       {showScrollButton && (
         <button
+          type="button"
           onClick={scrollToBottom}
-          className="fixed bottom-20 right-4 md:absolute md:bottom-4 md:right-4 gradient-button shadow-lg rounded-full p-2.5 
-            hover:opacity-90 transition-all duration-200 
-            flex items-center justify-center z-10"
+          className="chat-scroll-btn"
           aria-label="Scroll to bottom"
         >
-          <svg 
-            className="w-5 h-5 text-gray-800" 
-            fill="none" 
-            strokeWidth="2" 
-            viewBox="0 0 24 24" 
+          <svg
+            className="chat-scroll-icon"
+            fill="none"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
             stroke="currentColor"
+            aria-hidden
           >
             <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
           </svg>
