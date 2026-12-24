@@ -798,7 +798,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
               className="mb-icon-btn"
               onClick={() => setShowAgentTokens(true)}
               aria-label="Agent tokens"
-              title="Agent tokens — connect an external agent"
+              title="Agent tokens: connect an external agent"
             >
               <KeyIcon />
             </button>
@@ -947,7 +947,7 @@ export const MemoryBank: React.FC<MemoryBankProps> = ({ onClose }) => {
               <p className="mb-empty-eyebrow">Memory archive</p>
               <h3>No memories yet</h3>
               <p className="mb-empty-copy">
-                Share a brief — a plan, an update or an ask — and it lands here, searchable and ready for the
+                Share a brief (a plan, an update or an ask) and it lands here, searchable and ready for the
                 next conversation.
               </p>
               <div className="mb-empty-actions">

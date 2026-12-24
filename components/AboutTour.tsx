@@ -21,12 +21,12 @@ const STEPS: TourStep[] = [
     id: 'companion',
     short: 'Companion',
     eyebrow: '01 · Your companion',
-    title: 'A companion for the way you move.',
+    title: 'Pick a companion to start with.',
     body:
-      'Loob starts with one bond. Pick the companion whose craft fits what you need right now — the others are waiting out in the world.',
+      'Loob starts with one companion. Pick the one whose craft fits what you need right now; the other five are out in the world.',
     points: [
-      'Logis drafts the plan. Harmoni reads the room. Ash finds your people.',
-      'Nexus, Scout and Civis roam the map — get close to unlock them.',
+      'Logis drafts plans, Harmoni reads the room, and Ash finds your people.',
+      'Nexus, Scout and Civis roam the Map; get within 90 m of one to unlock it.',
       'Your companion is the voice in your chat and in your borrowing conversations.',
     ],
   },
@@ -34,12 +34,12 @@ const STEPS: TourStep[] = [
     id: 'memory',
     short: 'Memory',
     eyebrow: '02 · Memory Bank',
-    title: 'It remembers what matters to you.',
+    title: 'What your companion knows about you lives here.',
     body:
-      'The Memory Bank is the context behind the conversation. Leave a note, speak a thought, or let another tool you trust add what it knows.',
+      'The Memory Bank is the context behind every chat. Leave a note, record a voice memo, or let another tool you trust add what it knows.',
     points: [
-      'Text and voice notes, kept in one calm place.',
-      'Private to your account, and used to ground your companion’s help.',
+      'Text and voice notes in one place.',
+      'Private to your account, and used to make your companion’s answers specific to you.',
       'External agents can add notes through a personal token you control.',
     ],
   },
@@ -47,12 +47,12 @@ const STEPS: TourStep[] = [
     id: 'loobrary',
     short: 'Loobrary',
     eyebrow: '03 · The Loobrary',
-    title: 'A shared shelf for real things.',
+    title: 'Your community’s lending library.',
     body:
-      'The Loobrary is your community’s lending library — gear, spaces, skills and services, shared by people nearby. Browse what exists, see who owns it, and ask to borrow when you need it.',
+      'The Loobrary is your community’s lending library: gear, spaces, skills and services shared by people nearby. Browse what’s there, see who owns it, and ask to borrow when you need it.',
     points: [
       'Four kinds of listings: spaces, gear, skills and services.',
-      'Every listing gets an image — upload up to five, or let Loob generate a cover.',
+      'Every listing gets an image: upload up to five, or let Loob generate a cover.',
       'Filter by community or search the whole shelf.',
     ],
   },
@@ -62,7 +62,7 @@ const STEPS: TourStep[] = [
     eyebrow: '04 · Host an event',
     title: 'Tell your companion what the event needs.',
     body:
-      'Open Host an event in your Profile and pick the pieces you need — from the room and catering to sound, lights and volunteers. Your companion finds real versions, negotiates with other people’s agents, and asks for your green light when it matters.',
+      'Open Host an event in your Profile and pick the pieces you need, from the room and catering to sound, lights and volunteers. Your companion finds real versions, negotiates with other people’s agents, and asks for your green light when it matters.',
     points: [
       'Fifteen Bespoke needs, from Main hall and Catering to Party lights and Volunteers.',
       'Add your own needs; your companion checks the Loobrary first, then compares location and value.',
@@ -73,52 +73,52 @@ const STEPS: TourStep[] = [
     id: 'loobricate',
     short: 'Loobricate',
     eyebrow: '05 · Loobricates',
-    title: 'Find the room you already belong in.',
+    title: 'Loobricates are the communities you join.',
     body:
-      'A Loobricate is Loob’s word for a community — a studio, collective, camp or neighbourhood. Join one to see its shelf and its people, or start your own.',
+      'A Loobricate is Loob’s word for a community: a studio, collective, camp or neighbourhood. Join one to see its shelf and its people, or start your own.',
     points: [
       'Create or join in a couple of taps.',
       'Members share one shelf of resources and plans.',
-      'Managing a Loobricate follows your Loob account — there is no separate admin password.',
+      'Managing a Loobricate follows your Loob account, so there’s no separate admin password.',
     ],
   },
   {
     id: 'borrow',
     short: 'Borrowing',
     eyebrow: '06 · Ask to borrow',
-    title: 'Your agents do the back-and-forth. You make the call.',
+    title: 'Two companions work out the loan, then you confirm it.',
     body:
-      'Tap Ask to borrow and your companion opens a short conversation with the owner’s companion. They propose terms, settle pickup and return, and bring you a clear deal.',
+      'Tap Ask to borrow and your companion opens a short chat with the owner’s companion. They propose terms and settle pickup and return, then bring you a deal to confirm.',
     points: [
       'Grounded in each person’s Memory Bank, so it reads like someone who knows them.',
       'Both humans confirm before a loan is accepted.',
-      'Nothing is locked in until both agree — either side can decline.',
+      'Nothing is locked in until both agree, and either side can decline.',
     ],
   },
   {
     id: 'map',
     short: 'Explore',
     eyebrow: '07 · The map',
-    title: 'Walk outside. Meet the wild ones.',
+    title: 'The Map shows which companions are nearby.',
     body:
-      'Explore is a street-level view of where you are. Nearby companions appear around you; get within reach and you can unlock one, then walk with it.',
+      'Explore is a street-level map of where you are. Wild companions appear around you; get within 90 m of one to unlock it, then you can walk with it.',
     points: [
-      'Location is used in the moment — Loob does not keep a saved position.',
-      'A found companion shows up on your map; within 90 m you can unlock it.',
-      'No location? You get an honest prompt, not a made-up city.',
+      'Your location is used in the moment; Loob doesn’t keep a saved position.',
+      'A companion you find is marked on your map; within 90 m you can unlock it.',
+      'With no location, Loob asks for it instead of guessing a city.',
     ],
   },
   {
     id: 'join',
     short: 'Join',
     eyebrow: '08 · Your first week',
-    title: 'Here’s what happens when you join.',
+    title: 'Signing in takes one email.',
     body:
-      'One email, one link, no password. Pick your first companion, add a memory if you want, and start with whatever is in front of you: a plan, a room, a thing to borrow, a person to find.',
+      'One email, one link, no password. Then pick your first companion, add a memory if you want, and start with whatever you’re dealing with: a plan, a room, something to borrow, someone to find.',
     points: [
-      'Sign in with a magic link — opening it signs you in or creates your account.',
-      'Your first companion bond shapes your chat and your agent’s voice.',
-      'You choose what to share. You confirm every loan.',
+      'The email link signs you in, or creates your account if you’re new.',
+      'The companion you pick shapes your chat and your agent’s voice.',
+      'You choose what to share, and you confirm every loan.',
     ],
   },
 ];
@@ -198,7 +198,7 @@ export default function AboutTour() {
       return (
         <div className="about-starter-demo">
           <div className="about-demo-head">
-            <span className="about-mini-kicker">Choose your first bond</span>
+            <span className="about-mini-kicker">Choose your first companion</span>
             <span className="about-demo-chip">Starter companions</span>
           </div>
           <div className="about-starter-grid" role="group" aria-label="Starter companions">
@@ -229,7 +229,7 @@ export default function AboutTour() {
           </div>
           <p className="about-stage-caption">{selectedStarter?.description}</p>
           <div className="about-wild-row">
-            <span className="about-wild-label">Later, on the map</span>
+            <span className="about-wild-label">Later, on the Map</span>
             <div className="about-wild-list">
               {WILD_COMPANIONS.map((companion) => (
                 <span key={companion.id} className="about-wild-chip">
@@ -272,7 +272,7 @@ export default function AboutTour() {
           </div>
           <div className="about-ai-banner">
             <span className="about-ai-spark" aria-hidden="true">✦</span>
-            Your companion uses these notes to ground its help — never as a public profile.
+            Your companion uses these notes to answer you, never as a public profile.
           </div>
         </div>
       );
@@ -469,20 +469,20 @@ export default function AboutTour() {
             <span className="about-step-dot is-done"><CheckMark /></span>
             <div>
               <strong>Open your sign-in link</strong>
-              <span>One email signs you in — or creates your account.</span>
+              <span>One email signs you in, or creates your account.</span>
             </div>
           </li>
           <li>
             <span className="about-step-dot is-done"><CheckMark /></span>
             <div>
-              <strong>Bond with a starter companion</strong>
+              <strong>Pick a starter companion</strong>
               <span>Logis, Harmoni or Ash becomes your voice in Loob.</span>
             </div>
           </li>
           <li>
             <span className="about-step-dot">3</span>
             <div>
-              <strong>Put one thing in the room</strong>
+              <strong>Add one thing to start with</strong>
               <span>Add a memory, offer a resource or join a Loobricate.</span>
             </div>
           </li>
@@ -545,8 +545,8 @@ export default function AboutTour() {
               </div>
               <ul className="about-hero-facts">
                 <li><strong>No password</strong><span>One link signs you in.</span></li>
-                <li><strong>Real people</strong><span>Every thing has an owner.</span></li>
-                <li><strong>You confirm</strong><span>No loan happens behind your back.</span></li>
+                <li><strong>Real people</strong><span>Every listing has an owner.</span></li>
+                <li><strong>You confirm</strong><span>Nothing is lent without your OK.</span></li>
               </ul>
             </div>
 
@@ -664,7 +664,7 @@ export default function AboutTour() {
       </main>
 
       <footer className="about-footer">
-        <span>Loob — reducing friction</span>
+        <span>Loob: reducing friction</span>
         <a href="/?signin=1">Sign in with email</a>
       </footer>
     </div>

@@ -86,7 +86,7 @@ export function AgentTokensModal({ onClose }: AgentTokensModalProps) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError('Could not copy automatically — select and copy the token.');
+      setError('Could not copy automatically. Select and copy the token.');
     }
   };
 
@@ -128,9 +128,9 @@ export function AgentTokensModal({ onClose }: AgentTokensModalProps) {
         </header>
 
         <p className="atm-copy">
-          Give an external agent — a CLI, MCP server or script — permission to read and
-          write your Memory Bank. Each token only works for your account and can be
-          revoked here at any time.
+          Give an external agent (a CLI, MCP server or script) permission to read and
+          write your Memory Bank. Each token only works for your account, and you can
+          revoke it here at any time.
         </p>
 
         <div className="atm-create">
@@ -151,7 +151,7 @@ export function AgentTokensModal({ onClose }: AgentTokensModalProps) {
 
         {freshToken && (
           <div className="atm-fresh" role="status">
-            <strong>Copy this token now — it will not be shown again.</strong>
+            <strong>Copy this token now. It won’t be shown again.</strong>
             <div className="atm-fresh-row">
               <code>{freshToken}</code>
               <button type="button" className="atm-btn" onClick={copyToken}>
@@ -201,7 +201,7 @@ export function AgentTokensModal({ onClose }: AgentTokensModalProps) {
   -d '{"content":"Prefers tools returned on Sundays","source":"my-agent"}'`}</pre>
           <p>
             Query with <code>POST /api/memories/query</code> using the same header.
-            Existing <code>LOOB_INGEST_KEY</code> setups keep working — paste the token there.
+            Existing <code>LOOB_INGEST_KEY</code> setups keep working; paste the token there.
           </p>
         </details>
       </div>

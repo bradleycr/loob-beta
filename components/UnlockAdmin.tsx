@@ -71,7 +71,7 @@ function printTag(opts: { label: string; code: string; svg: string; url: string 
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   win.document.write(
-    `<!doctype html><html><head><title>${esc(opts.label || opts.code)} — Loob unlock</title>` +
+    `<!doctype html><html><head><title>${esc(opts.label || opts.code)} · Loob unlock</title>` +
       '<style>body{font-family:system-ui,-apple-system,sans-serif;margin:2rem;text-align:center;color:#111}' +
       'svg{width:320px;height:320px}h1{font-size:1.25rem;margin:0 0 .25rem}' +
       'p{font-size:.85rem;color:#444;word-break:break-all}code{font-size:.8rem}</style></head><body>' +
@@ -196,7 +196,7 @@ export default function UnlockAdmin() {
     if (minting) return;
     setMintError(null);
     if (!adminKey.trim()) {
-      setMintError('Enter the unlock admin key first — it is kept in this browser tab only.');
+      setMintError('Enter the unlock admin key first. It is kept in this browser tab only.');
       return;
     }
     if (!targetId.trim()) {
@@ -337,7 +337,7 @@ export default function UnlockAdmin() {
             <span className="unlock-admin-kicker">Loobrary</span>
             <h1 className="unlock-admin-title">Unlock tags</h1>
             <p className="unlock-admin-sub">
-              Mint QR / NFC tags that hand a companion or a loobricate to whoever scans them — no login needed.
+              Mint QR / NFC tags that hand a companion or a loobricate to whoever scans them, no login needed.
               Agents can redeem through the API too; see the{' '}
               <a href="/api/loobrary" target="_blank" rel="noreferrer">
                 API index
@@ -491,7 +491,7 @@ export default function UnlockAdmin() {
                 <input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="e.g. Scout — find me at the commons"
+                  placeholder="e.g. Scout, find me at the commons"
                   maxLength={80}
                 />
               </label>

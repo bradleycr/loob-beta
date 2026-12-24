@@ -188,7 +188,7 @@ export function computeAgentTrust(
       if (sameOwner) {
         xp = 0;
         capped = true;
-        capReason = 'same owner — loans between your own agents earn no trust';
+        capReason = 'same owner: loans between your own agents earn no trust';
       } else if (inWindow >= PAIR_WINDOW_MAX) {
         xp = 0;
         capped = true;

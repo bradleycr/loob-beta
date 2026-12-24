@@ -26,29 +26,29 @@ type Phase = 'choose' | 'bonding' | 'bonded';
 
 const BOND_BEATS = [
   {
-    label: 'The thread',
-    line: 'A thread of light reaches across the dark…',
-    action: 'Reach out',
+    label: 'Your pick',
+    line: 'You picked {name}.',
+    action: 'Next',
   },
   {
-    label: 'The call',
-    line: '{name} feels the call.',
-    action: 'Hear the call',
+    label: 'In chat',
+    line: '{name} answers in its own voice from your very first message.',
+    action: 'Next',
   },
   {
-    label: 'The answer',
-    line: 'Something in you answers.',
-    action: 'Answer back',
+    label: 'Memory',
+    line: 'Add notes to your Memory Bank and {name} uses them when you ask.',
+    action: 'Next',
   },
   {
-    label: 'The choice',
-    line: '{name} chooses you back.',
-    action: 'Seal the bond',
+    label: 'Ready',
+    line: 'That’s it. {name} walks with you from here.',
+    action: 'Start',
   },
 ];
 
 const STEP_ORDER: Phase[] = ['choose', 'bonding', 'bonded'];
-const STEP_LABELS = ['Choose', 'Bond', 'Walk'];
+const STEP_LABELS = ['Pick', 'Confirm', 'Start'];
 
 const STARS = Array.from({ length: 34 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%`,
@@ -180,7 +180,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
       setError(
         err instanceof Error && err.message
           ? err.message
-          : 'The bond did not take. Please try once more.'
+          : 'Couldn’t save your choice. Try again.'
       );
       setSaving(false);
     }
@@ -226,7 +226,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
             <span className="starter-brand-mark" aria-hidden="true">✦</span>
             <span className="starter-brand-name">Loob</span>
             <span className="starter-brand-sep" aria-hidden="true">/</span>
-            <span className="starter-kicker">The first bond</span>
+            <span className="starter-kicker">Your first companion</span>
           </div>
 
           <ol className="starter-steps" aria-label="Onboarding progress">
@@ -268,11 +268,11 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                 transition={transition}
               >
                 <div className="starter-heading">
-                  <p className="starter-eyebrow">One choice · yours for the road</p>
-                  <h2 className="starter-title">Choose the one who walks with you.</h2>
+                  <p className="starter-eyebrow">Pick one to start</p>
+                  <h2 className="starter-title">Choose who walks with you first.</h2>
                   <p className="starter-lede">
-                    This first bond is made once. The rest of the circle starts wild —
-                    get close to them on the Map to unlock them later.
+                    You pick one now and the other five stay wild. Get close to one on
+                    the Map to unlock it later.
                   </p>
                 </div>
 
@@ -466,7 +466,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
 
                 <div
                   className="starter-bond-dots"
-                  aria-label={`Bond ritual step ${bondBeatIndex + 1} of ${BOND_BEATS.length}`}
+                  aria-label={`Step ${bondBeatIndex + 1} of ${BOND_BEATS.length}`}
                 >
                   {BOND_BEATS.map((beat, i) => (
                     <span
@@ -488,10 +488,10 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                       else setBondBeat((beat) => Math.min(beat + 1, BOND_BEATS.length - 1));
                     }}
                   >
-                    <span>{isLastBeat ? `Seal the bond with ${focused.name}` : currentBeat.action}</span>
+                    <span>{isLastBeat ? `Start with ${focused.name}` : currentBeat.action}</span>
                     <span aria-hidden="true">{isLastBeat ? '✦' : '→'}</span>
                   </button>
-                  <p className="starter-bond-note">Take your breath. This part waits for you.</p>
+                  <p className="starter-bond-note">Nothing moves until you tap.</p>
                 </div>
               </motion.div>
             )}
@@ -514,12 +514,12 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                     />
                   </div>
                   <div className="starter-bonded-copy">
-                    <p className="starter-eyebrow">Bonded</p>
+                    <p className="starter-eyebrow">Picked</p>
                     <h2 className="starter-title starter-title--bonded">
                       {focused.name} walks with you.
                     </h2>
                     <p className="starter-lede starter-lede--bonded">
-                      {focused.role} — {focused.traits.slice(0, 2).join(', ').toLowerCase()}.
+                      {focused.role}, {focused.traits.slice(0, 2).join(', ').toLowerCase()}.
                       Ask {focused.name} “{focused.prompts[0]}” when you’re ready.
                     </p>
                     <div className="starter-traits">
@@ -542,16 +542,15 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                       <span
                         key={companion.id}
                         className="starter-wild-slot"
-                        title={`${companion.name} — ${companion.unlockHint || 'find on the Map'}`}
+                        title={`${companion.name}: ${companion.unlockHint || 'find on the Map'}`}
                       >
                         <CompanionIcon icon={companion.icon} name={companion.name} />
                       </span>
                     ))}
                   </div>
                   <p>
-                    <strong>Your first bond is yours to keep.</strong> Get close to the
-                    others on the Map to unlock them — unlocked companions join your
-                    circle, and you choose who walks with you.
+                    Get close to the others on the Map to unlock them. Unlocked
+                    companions join your circle, and you pick who walks with you.
                   </p>
                 </div>
 
@@ -565,7 +564,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
                     onClick={handleEnter}
                     disabled={saving}
                   >
-                    <span>{saving ? 'Saving your bond…' : 'Enter Loob'}</span>
+                    <span>{saving ? 'Saving…' : 'Enter Loob'}</span>
                     {!saving && <span aria-hidden="true">→</span>}
                   </button>
                 </div>

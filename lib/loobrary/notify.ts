@@ -98,7 +98,7 @@ export function negotiationEmailTemplate(
         </div>
         <p style="margin:12px 0 0;word-break:break-all;font-size:12px;color:rgba(255,255,255,.45);">${esc(link)}</p>
 
-        <p style="margin:24px 0 0;line-height:1.6;color:rgba(255,255,255,.75);">— Your Loob agent</p>
+        <p style="margin:24px 0 0;line-height:1.6;color:rgba(255,255,255,.75);">From your Loob agent</p>
       </div>
       <p style="text-align:center;color:rgba(255,255,255,.35);font-size:12px;margin:14px 0 0;">You are getting this because your Loob agent negotiated a loan on your behalf.</p>
     </div>

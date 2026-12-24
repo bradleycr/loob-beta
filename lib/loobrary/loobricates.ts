@@ -275,7 +275,7 @@ function resolveAgent(
     throw new LoobError(
       400,
       'missing_name',
-      `No agent exists for ownerId "${ownerId}" yet — pass name to create one`
+      `No agent exists for ownerId "${ownerId}" yet; pass name to create one`
     );
   }
   const agent = engine.registerAgent({ ownerId, name, communityId });

@@ -484,7 +484,7 @@ export default function LoobCompanionMap() {
     };
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      settleWithoutFix("This browser has no geolocation — enable location to see who's nearby.");
+      settleWithoutFix("This browser has no geolocation. Enable location to see who's nearby.");
       return;
     }
     setLocating(true);
@@ -495,7 +495,7 @@ export default function LoobCompanionMap() {
     const safetyTimer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
-      settleWithoutFix("No location yet — turn on location to see who's nearby.");
+      settleWithoutFix("No location yet. Turn on location to see who's nearby.");
     }, 9000);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -509,7 +509,7 @@ export default function LoobCompanionMap() {
         if (settled) return;
         settled = true;
         window.clearTimeout(safetyTimer);
-        settleWithoutFix("Location off — turn on location to see who's nearby.");
+        settleWithoutFix("Location off. Turn on location to see who's nearby.");
       },
       // Always take a fresh fix for the opening camera: a browser-cached
       // position from minutes ago can be a different neighbourhood or city.
@@ -952,10 +952,10 @@ export default function LoobCompanionMap() {
       try {
         const unlocked = await unlock(companion as unknown as Companion);
         if (unlocked) {
-          showNote(`${companion.name} unlocked — open your circle in chat to walk together`);
+          showNote(`${companion.name} unlocked. Open your circle in chat to walk together`);
           popup?.remove();
         } else {
-          showNote(`Couldn't unlock ${companion.name} — try again`);
+          showNote(`Couldn't unlock ${companion.name}. Try again`);
         }
       } catch (err) {
         showNote(err instanceof Error ? err.message : `Couldn't unlock ${companion.name}`);
@@ -1039,7 +1039,7 @@ export default function LoobCompanionMap() {
         unlocked
           ? `${s.companion.name}, in your circle, ${formatDist(s.distanceM)} away`
           : s.inRange
-          ? `${s.companion.name} is within reach — tap to unlock`
+          ? `${s.companion.name} is within reach. Tap to unlock`
           : `${s.companion.name} is ${formatDist(s.distanceM)} away`
       );
     }
@@ -1089,7 +1089,7 @@ export default function LoobCompanionMap() {
       return;
     }
     lookToward(s.lat, s.lng);
-    showNote(`Turned toward ${s.companion.name} — get within ${Math.round(s.unlockRadius)} m to unlock`);
+    showNote(`Turned toward ${s.companion.name}. Get within ${Math.round(s.unlockRadius)} m to unlock`);
   };
 
   useEffect(() => {
@@ -1137,7 +1137,7 @@ export default function LoobCompanionMap() {
                 ? isStarter
                   ? "Your first companion"
                   : myCompanion.role
-                : "No companion yet — choose in chat"}
+                : "No companion yet. Choose in chat"}
             </small>
           </span>
         </div>
@@ -1183,7 +1183,7 @@ export default function LoobCompanionMap() {
                         {unlocked
                           ? `in your circle · ${formatDist(s.distanceM)} away`
                           : inReach
-                          ? "within reach — unlock here"
+                          ? "within reach, unlock here"
                           : `still wild · ${formatDist(s.distanceM)} away`}
                       </small>
                     </span>
@@ -1197,7 +1197,7 @@ export default function LoobCompanionMap() {
                         ? `Walk with ${s.companion.name}`
                         : inReach
                         ? `Unlock ${s.companion.name}`
-                        : `Show where ${s.companion.name} is — ${formatDist(s.distanceM)} away`
+                        : `Show where ${s.companion.name} is, ${formatDist(s.distanceM)} away`
                     }
                     title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
                   >
@@ -1215,7 +1215,7 @@ export default function LoobCompanionMap() {
         <div className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
           <div className="loobmap-need-location" role="status">
             <strong>Turn on location to start exploring</strong>
-            <p>Loob only shows companions around where you really are — it never guesses a city.</p>
+            <p>Loob only shows companions around where you really are. It never guesses a city.</p>
             <button
               type="button"
               className="loobmap-need-location__btn"
@@ -1252,7 +1252,7 @@ function renderPopup(
   } else if (inRange) {
     action = `<button type="button" class="loobmap-popup__btn" data-spawn-action style="--accent:${c.accent}">Unlock ${c.name}</button>`;
   } else {
-    action = `<div class="loobmap-popup__wait">Still wild — get within ${Math.round(unlockRadius)} m to unlock ${c.name}</div>`;
+    action = `<div class="loobmap-popup__wait">Still wild. Get within ${Math.round(unlockRadius)} m to unlock ${c.name}</div>`;
   }
   return `
     <div class="loobmap-card">

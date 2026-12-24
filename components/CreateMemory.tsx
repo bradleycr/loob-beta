@@ -248,7 +248,7 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
               </svg>
             </div>
             <p className="um-success-copy">
-              Saved to your circle. They&apos;ll use it next time you ask — today&apos;s move is there if you want it.
+              Saved to your circle. They&apos;ll use it next time you ask, and today&apos;s move is waiting if you want it.
             </p>
             <button
               ref={closeRef}

@@ -774,7 +774,7 @@ export const GlobalStateProvider: React.FC<{
     const isFirstBond = !userState.hasChosenCompanion && !activeId;
 
     if (isFirstBond && !isStarterCompanion(canonical.id) && !existingIds.includes(canonical.id)) {
-      throw new Error('Your first companion is chosen from the three starters at the start of your journey.');
+      throw new Error('Your first companion is one of the three starters at sign-up.');
     }
     if (!isFirstBond && !existingIds.includes(canonical.id)) {
       throw new Error(`${canonical.name} is still wild. Unlock them on the Map first.`);

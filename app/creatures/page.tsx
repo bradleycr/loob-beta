@@ -32,7 +32,7 @@ const sizes = [
 ];
 
 export const metadata = {
-  title: 'Loob Companions — Creature Gallery',
+  title: 'Loob Companions · Creature Gallery',
   description: 'Meet the six bespoke companions of Loob.',
 };
 
@@ -64,8 +64,8 @@ export default function CreaturesGalleryPage() {
           Choose your companion
         </h1>
         <p style={{ margin: 0, color: '#9aa4c4', fontSize: 16, maxWidth: 640, lineHeight: 1.5 }}>
-          Six original, hand-drawn creatures — one for every instinct. Shown below at full size and
-          down to 28px to prove they stay legible everywhere in the app.
+          Six original pixel creatures. Shown below at full size and down to
+          28px to check they stay legible everywhere in the app.
         </p>
       </header>
 

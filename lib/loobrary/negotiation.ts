@@ -122,19 +122,19 @@ export function defaultNegotiationDraft(
   const pickupDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const returnDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const pickup = `${dayLabel(pickupDate)}, evening (18:00–19:00)`;
-  const returnBy = `Within 7 days — by ${dayLabel(returnDate)}`;
+  const returnBy = `Within 7 days, by ${dayLabel(returnDate)}`;
 
   const terms = resource.lendingTerms || {};
   const currency = terms.currency || '€';
   let cost: string;
   if (terms.free) {
-    cost = 'Free — no rental fee';
+    cost = 'Free, no rental fee';
   } else if (terms.deposit && terms.deposit > 0) {
     cost = `${currency}${terms.deposit} refundable deposit; returned when the lender confirms receipt`;
   } else if (terms.notes) {
     cost = terms.notes;
   } else {
-    cost = 'No set fee — open to a fair exchange or a hand in return';
+    cost = 'No set fee; open to a fair exchange or a hand in return';
   }
 
   const exchange = terms.free
@@ -165,7 +165,7 @@ export function defaultNegotiationDraft(
     {
       from: 'borrower',
       action: 'propose',
-      text: `Hi ${lender.name} — ${borrower.name} would love to borrow “${title}” from you${description}. Is it available, and what pickup time and terms work for you?`,
+      text: `Hi ${lender.name}, ${borrower.name} would love to borrow “${title}” from you${description}. Is it available, and what pickup time and terms work for you?`,
     },
     {
       from: 'lender',
@@ -175,7 +175,7 @@ export function defaultNegotiationDraft(
     {
       from: 'borrower',
       action: 'accept',
-      text: `That works for ${borrower.name} — pickup ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
+      text: `That works for ${borrower.name}. Pickup ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
         exchange ? ` Exchange: ${exchange}.` : ''
       }`,
     },
@@ -343,16 +343,16 @@ export async function generateNegotiationDraft(
     const prompt = [
       `Today is ${now.toISOString().slice(0, 10)} (Europe/Berlin).`,
       `Simulate a short agent-to-agent conversation (like an Index Network interaction log) between two personal AI agents ("Loob agents") for a community lending library.`,
-      `Each turn is a first-person message from one agent on its human's behalf. Make it read like a real reply from that companion — warm, specific and in character — not a telegraphic action list. The action verb is metadata outside the message, so do NOT start the message text with words like "Propose:", "Counter:" or "Accept:".`,
+      `Each turn is a first-person message from one agent on its human's behalf. Make it read like a real reply from that companion: warm, specific and in character, not a telegraphic action list. The action verb is metadata outside the message, so do NOT start the message text with words like "Propose:", "Counter:" or "Accept:".`,
       `Each turn gets a speaker label added by the app from its "from" field, so never name yourself, your human, or the fact that you are an agent. Do not start every message with an introduction; write only what that companion would actually say next.`,
       `Borrower side: ${persona(borrowerCompanion, borrower)}`,
       `Lender side: ${persona(lenderCompanion, lender)}`,
-      `What ${borrower.name}'s companion ${borrowerCompanion.name} knows about ${borrower.name} (private Memory Bank notes and profile — use only what is relevant, never quote them as notes, never mention "memory" or "Memory Bank", never invent beyond them):\n${borrowerKnowledge}`,
-      `What ${lender.name}'s companion ${lenderCompanion.name} knows about ${lender.name} (private Memory Bank notes and profile — same rules):\n${lenderKnowledge}`,
+      `What ${borrower.name}'s companion ${borrowerCompanion.name} knows about ${borrower.name} (private Memory Bank notes and profile; use only what is relevant, never quote them as notes, never mention "memory" or "Memory Bank", never invent beyond them):\n${borrowerKnowledge}`,
+      `What ${lender.name}'s companion ${lenderCompanion.name} knows about ${lender.name} (private Memory Bank notes and profile, same rules):\n${lenderKnowledge}`,
       hasMemories
         ? `Let the transcript show that each side is speaking from its companion's knowledge of its human. Ground at least one relevant detail per side in those notes when they bear on this deal (for example a preference, constraint, habit, skill or context the companion knows); if none of the notes are relevant, stay practical and do not force them. This is what makes the log read like Index Network's profile interactions rather than a generic negotiation.`
         : `No Memory Bank notes are available for this deal; rely on the profiles and the resource details, and do not invent personal facts.`,
-      `Resource: "${resource.title}" (${resource.kind}). Description: ${resource.description || '—'}.`,
+      `Resource: "${resource.title}" (${resource.kind}). Description: ${resource.description || 'no description given'}.`,
       `Lender's terms: ${termBits || 'no preset terms; agree something fair (free, swap or a hand in return)'}.`,
       `Location: ${resource.location?.label || 'agree between yourselves'}.`,
       `The agents should settle: a concrete pickup slot in the next 1–3 days (day + time window), a return deadline (in about a week), the cost/rental/exchange, and one practical condition.`,

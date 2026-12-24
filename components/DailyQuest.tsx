@@ -259,7 +259,7 @@ export const DailyQuest: React.FC<DailyQuestProps> = ({ hasDumpedToday, onOpenDu
         <p className="dq-locked-lead">One useful next step, if there is one.</p>
         <p className="dq-locked-text">
           Brief your companions on what you&apos;re working on. If there&apos;s a concrete
-          move worth making, it lands here — no streak, no homework.
+          move worth making, it lands here. No streak, no homework.
         </p>
         <div className="dq-locked-steps" aria-hidden="true">
           <span className="is-current"><i>1</i> Brief</span>

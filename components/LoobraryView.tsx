@@ -337,7 +337,7 @@ export const LoobraryView: React.FC = () => {
     e.target.value = '';
     if (!files.length) return;
     if (!canUploadPhotos) {
-      setError('Sign in to upload photos — we generate a cover for guests.');
+      setError('Sign in to upload photos. Guests get a generated cover.');
       return;
     }
     const slots = 5 - formPhotos.length;
@@ -753,8 +753,8 @@ export const LoobraryView: React.FC = () => {
       setNegotiations((prev) => [negotiation, ...prev.filter((n) => n.id !== negotiation.id)]);
       setFlash(
         negotiation.status === 'confirmed'
-          ? 'Deal confirmed — the loan is accepted.'
-          : 'Confirmed on your side — waiting for the other person.'
+          ? 'Deal confirmed. The loan is accepted.'
+          : 'Confirmed on your side. Waiting for the other person.'
       );
       await refresh(myAgent);
     } catch (e: any) {
@@ -778,7 +778,7 @@ export const LoobraryView: React.FC = () => {
       );
       setChatOpen(negotiation);
       setNegotiations((prev) => [negotiation, ...prev.filter((n) => n.id !== negotiation.id)]);
-      setFlash('Declined — the loan request was cancelled.');
+      setFlash('Declined. The loan request was cancelled.');
       await refresh(myAgent);
     } catch (e: any) {
       setError(e?.message || 'Could not decline that deal');
@@ -801,10 +801,10 @@ export const LoobraryView: React.FC = () => {
         }),
       });
       const done: Record<LoanAction, string> = {
-        accept: 'Accepted — arrange the handover when ready.',
+        accept: 'Accepted. Arrange the handover when ready.',
         decline: 'Declined.',
         handover: 'Handed over. The loan is live.',
-        return: 'Marked as returned — the lender will confirm receipt.',
+        return: 'Marked as returned. The lender will confirm receipt.',
         receipt: 'Receipt confirmed. Trust earned.',
         cancel: 'Cancelled.',
       };
@@ -899,7 +899,7 @@ export const LoobraryView: React.FC = () => {
         {r.description ? (
           <p className="loobrary-card-desc">{r.description}</p>
         ) : (
-          <p className="loobrary-card-desc is-empty">No description yet — ask {mine ? 'yourself' : 'the owner'} to add one.</p>
+          <p className="loobrary-card-desc is-empty">No description yet. Ask {mine ? 'yourself' : 'the owner'} to add one.</p>
         )}
         {r.tags && r.tags.length > 0 ? (
           <div className="loobrary-tags">
@@ -1009,7 +1009,7 @@ export const LoobraryView: React.FC = () => {
             <p className="loobrary-eyebrow">Bespoke lending library</p>
             <h1 className="loobrary-title">Loobrary</h1>
             <p className="loobrary-subtitle">
-              The lending library for real things — borrow gear, spaces, skills and services from people nearby.
+              The lending library for real things: borrow gear, spaces, skills and services from people nearby.
             </p>
           </div>
           <div className="loobrary-hero-actions">
@@ -1187,7 +1187,7 @@ export const LoobraryView: React.FC = () => {
                 <span>
                   {tab === 'mine'
                     ? myCount === 0
-                      ? 'Your shelf is empty. Share something you have — a tool, a room, a skill, a hand.'
+                      ? 'Your shelf is empty. Share something you have: a tool, a room, a skill, a hand.'
                       : 'Nothing on your shelf matches that filter.'
                     : resources.length === 0
                     ? 'The shelf is empty. Be the first to share something.'
@@ -1531,7 +1531,7 @@ export const LoobraryView: React.FC = () => {
                   {formPhotoBusy
                     ? 'Uploading…'
                     : formPhotos.length >= 5
-                      ? '5 photos — limit reached'
+                      ? '5 photos, limit reached'
                       : formPhotos.length
                         ? 'Add another photo'
                         : 'Upload photos'}
@@ -1653,7 +1653,7 @@ export const LoobraryView: React.FC = () => {
                 </p>
                 <p className="loobrary-chat-hint">
                   They&apos;re settling pickup time, cost or exchange, and the conditions. No typing
-                  needed — the chat opens here as soon as they agree.
+                  needed: the chat opens here as soon as they agree.
                 </p>
               </div>
             ) : (
@@ -1674,11 +1674,11 @@ export const LoobraryView: React.FC = () => {
                     )
                   ) : chatOpen.status === 'confirmed' ? (
                     <p>
-                      Both sides confirmed. The loan is accepted — close this chat to arrange the
+                      Both sides confirmed. The loan is accepted, so close this chat and arrange the
                       handover.
                     </p>
                   ) : chatOpen.status === 'declined' ? (
-                    <p>Deal declined — the loan request was cancelled.</p>
+                    <p>Deal declined. The loan request was cancelled.</p>
                   ) : (
                     <p>Your Loob agent is still talking to {chatOtherName}&apos;s agent…</p>
                   )}
@@ -1721,7 +1721,7 @@ export const LoobraryView: React.FC = () => {
 
                 {chatOpen.borrowerMemoryCount || chatOpen.lenderMemoryCount ? (
                   <p className="loobrary-chat-grounding">
-                    Grounded in companion memory — {chatOpen.borrowerName}:{' '}
+                    Grounded in companion memory: {chatOpen.borrowerName}:{' '}
                     {noteCountLabel(chatOpen.borrowerMemoryCount)} · {chatOpen.lenderName}:{' '}
                     {noteCountLabel(chatOpen.lenderMemoryCount)}
                   </p>
@@ -1777,7 +1777,7 @@ export const LoobraryView: React.FC = () => {
                 ) : (
                   <div className="loobrary-modal-actions loobrary-chat-actions">
                     <span className="loobrary-chat-footnote">
-                      View only — your Loob agent handles the back-and-forth.
+                      View only. Your Loob agent handles the back-and-forth.
                     </span>
                     <button
                       type="button"

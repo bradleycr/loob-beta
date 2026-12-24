@@ -110,13 +110,13 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
   if (!isReturningUser) {
     switch (activeCompanion.id) {
       case 'logis':
-        return `${userGreeting}Logis here. Give me a goal and I'll draft the plan before anything else moves.`;
+        return `${userGreeting}Logis here. Give me a goal and I'll draft the plan.`;
       case 'harmoni':
-        return `${userGreeting}Harmoni here. Let's take the temperature of the room — starting with you.`;
+        return `${userGreeting}Harmoni here. Let's take the temperature of the room, starting with you.`;
       case 'ash':
-        return `${userGreeting}Ash here. Tell me what kind of people feel like home, and I'll help you find them.`;
+        return `${userGreeting}Ash here. Tell me what kind of people you want to meet, and I'll help you find them.`;
       case 'scout':
-        return `${userGreeting}Scout here. Give me something to find — I'll scan the horizon and bring back the shortlist.`;
+        return `${userGreeting}Scout here. Give me something to find and I'll bring back a shortlist.`;
       case 'nexus':
         return `${userGreeting}Nexus here. Tell me what you're working on and who you'd love to meet.`;
       case 'civis':
@@ -131,7 +131,7 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
       case 'logis':
         return `${userGreeting}Logis here. What should we plan or build today?`;
       case 'harmoni':
-        return `${userGreeting}Harmoni here. How are you landing — and what needs a little calm?`;
+        return `${userGreeting}Harmoni here. How are you landing, and what needs a little calm?`;
       case 'ash':
         return `${userGreeting}Ash here. Who are your people today, and where are you looking?`;
       case 'scout':

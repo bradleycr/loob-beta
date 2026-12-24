@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
 
     const response: Record<string, any> = {
       success: true,
-      message: `Check your inbox — we sent a sign-in link to ${email}.`,
+      message: `Check your inbox. We sent a sign-in link to ${email}.`,
       delivery,
     };
     if (process.env.NODE_ENV !== 'production') {

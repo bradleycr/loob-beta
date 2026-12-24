@@ -106,7 +106,7 @@ describe('UnlockAdmin', () => {
     await screen.findByText('Desk scout');
 
     await user.type(screen.getByLabelText('Admin key'), 'test-admin-key');
-    await user.type(screen.getByPlaceholderText(/Scout — find me/), 'Kitchen logis');
+    await user.type(screen.getByPlaceholderText(/Scout, find me/), 'Kitchen logis');
     await user.click(screen.getByRole('button', { name: 'Mint unlock tag' }));
 
     expect(await screen.findByText('Tag ready')).toBeInTheDocument();

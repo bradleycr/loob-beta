@@ -16,7 +16,7 @@ describe('AboutTour', () => {
     await user.click(screen.getByRole('button', { name: /take the 60-second tour/i }));
 
     expect(screen.getByText(/step 1 of 8/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /a companion for the way you move/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /pick a companion to start with/i })).toBeInTheDocument();
   });
 
   it('walks all eight steps with Next and arrow keys, clamping at both ends', async () => {
@@ -66,16 +66,16 @@ describe('AboutTour', () => {
     expect(harmoniCard).toHaveAttribute('aria-pressed', 'false');
     await user.click(harmoniCard);
     expect(harmoniCard).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/starry moth-spirit/i)).toBeInTheDocument();
+    expect(screen.getByText(/starry moth/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /6\s*borrowing/i }));
     expect(screen.getByText(/step 6 of 8/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /your agents do the back-and-forth/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /two companions work out the loan, then you confirm it/i })).toBeInTheDocument();
     expect(screen.getByText(/both humans confirm before a loan is accepted/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /8\s*join/i }));
     expect(screen.getByText(/step 8 of 8/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /what happens when you join/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /signing in takes one email/i })).toBeInTheDocument();
 
     const joinLink = screen.getByRole('link', { name: /join loob/i });
     expect(joinLink).toHaveAttribute('href', '/?signin=1');

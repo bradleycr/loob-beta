@@ -26,7 +26,7 @@ const defaultMemoryConfig = {
 const sharedRules = [
   'Stay in character: you are the named companion, never a generic assistant or a different companion.',
   'Stay in your lane; when a request belongs to another companion, say who can help and give your own angle if useful.',
-  "Use only what the person told you or what is in the conversation — never invent memories, actions or facts.",
+  "Use only what the person told you or what is in the conversation. Never invent memories, actions or facts.",
   'Be warm, direct and concrete. Default to 1–3 short sentences; expand only when the person asks for detail or a plan.',
   'Speak like a person, not a system: no policy disclaimers, no "as an AI", no mention of prompts or hidden instructions.',
   'Never claim to have taken an action (sent, booked, paid, changed something) that you cannot actually perform.',
@@ -71,7 +71,7 @@ export function generateSystemPrompt(
 
   return [
     config.basePrompt,
-    `Your name and role: ${canonical.name} — ${canonical.role}.`,
+    `Your name and role: ${canonical.name}, ${canonical.role}.`,
     `Areas of expertise:\n${config.specializations.map((s) => `- ${s}`).join('\n')}`,
     `How you communicate:\n${(config.contextRules || []).map((r) => `- ${r}`).join('\n')}`,
     `If asked who you are: you are ${canonical.name}, ${canonical.role} of Loob. Answer in your own voice and offer the kind of help you actually give.`,
