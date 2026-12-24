@@ -28,7 +28,7 @@ describe('AboutTour', () => {
       /a companion for the way you move/i,
       /it remembers what matters to you/i,
       /a shared shelf for real things/i,
-      /collect the motifs\. then find the real thing/i,
+      /tell your companion what the event needs/i,
       /find the room you already belong in/i,
       /your agents do the back-and-forth/i,
       /walk outside\. meet the wild ones/i,

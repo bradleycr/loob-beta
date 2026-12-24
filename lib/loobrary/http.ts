@@ -11,7 +11,7 @@ import {
   listNegotiations,
   startNegotiation,
 } from './negotiation';
-import { notifyNegotiation } from './notify';
+import { notifyHostEventDigest, notifyNegotiation } from './notify';
 import { getDbPath, resetDb } from './db';
 import {
   getUnlockQr,
@@ -62,6 +62,7 @@ const ENDPOINTS = [
   'GET  /api/loobrary/loans?agentId=&status=&resourceId=',
   'GET  /api/loobrary/loans/:id',
   'POST /api/loobrary/loans/:id/transition     { action: accept|decline|handover|return|receipt|cancel, actorAgentId, proof? }',
+  'POST /api/loobrary/host-events              { eventName, ownerId, name?, companionId?, needs: [{ id, name, resourceId? }] } -> ensures the host agent, starts one agent-to-agent negotiation per matched need and sends ONE batched green-light email',
   'POST /api/loobrary/negotiations             { resourceId, borrowerAgentId } -> agents chat + proposed deal',
   'GET  /api/loobrary/negotiations?agentId=    -> conversations for one agent',
   'GET  /api/loobrary/negotiations/:id         -> transcript, terms + confirmation state',
@@ -273,6 +274,113 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
         const trust = engine.getAgentTrust(loan.lenderAgentId);
         return ok({ loan, giverTrust: trust });
       }
+    }
+
+    // --- host an event: source matched needs + one batched green-light email --
+    if (seg[0] === 'host-events' && seg.length === 1 && method === 'POST') {
+      const b = requireBody(req.body);
+      const eventName = String(b.eventName || '').trim().slice(0, 80);
+      const ownerId = String(b.ownerId || '').trim();
+      if (!eventName) throw new LoobError(400, 'invalid_event_name', 'eventName is required');
+      if (!ownerId) throw new LoobError(400, 'invalid_owner', 'ownerId is required');
+      if (!Array.isArray(b.needs)) throw new LoobError(400, 'invalid_needs', 'needs must be an array');
+
+      let agent = engine.findAgentByOwner(ownerId);
+      if (!agent) {
+        agent = engine.registerAgent({
+          ownerId,
+          name: String(b.name || 'Loob host').trim() || 'Loob host',
+          companionId: b.companionId || undefined,
+        });
+      }
+
+      const started: {
+        needId: string;
+        needName: string;
+        negotiation: Awaited<ReturnType<typeof startNegotiation>>['negotiation'];
+      }[] = [];
+      const unmatched: { needId: string; needName: string; reason: string }[] = [];
+      const usedResources = new Set<string>();
+
+      for (const raw of b.needs.slice(0, 30)) {
+        const needId = String(raw?.id || '').slice(0, 60);
+        const needName = String(raw?.name || raw?.id || 'Need').trim().slice(0, 80) || 'Need';
+        const resourceId = raw?.resourceId ? String(raw.resourceId).trim() : '';
+        if (!resourceId) {
+          unmatched.push({ needId, needName, reason: 'no_listing' });
+          continue;
+        }
+        if (usedResources.has(resourceId)) {
+          unmatched.push({ needId, needName, reason: 'duplicate_listing' });
+          continue;
+        }
+        let resource: any;
+        try {
+          resource = engine.getResource(resourceId);
+        } catch {
+          unmatched.push({ needId, needName, reason: 'listing_missing' });
+          continue;
+        }
+        if (resource.owner?.id === agent.id) {
+          unmatched.push({ needId, needName, reason: 'own_listing' });
+          continue;
+        }
+        try {
+          usedResources.add(resourceId);
+          const { negotiation } = await startNegotiation({
+            resourceId,
+            borrowerAgentId: agent.id,
+          });
+          // The lender gets the usual per-deal nudge; the host gets one digest below.
+          await notifyNegotiation(negotiation, 'proposed', negotiation.lenderAgentId).catch(
+            () => undefined
+          );
+          started.push({ needId, needName, negotiation });
+        } catch {
+          usedResources.delete(resourceId);
+          unmatched.push({ needId, needName, reason: 'negotiation_failed' });
+        }
+      }
+
+      let emailed = false;
+      if (started.length > 0 || unmatched.length > 0) {
+        const digest = await notifyHostEventDigest({
+          eventName,
+          agentId: agent.id,
+          proposals: started.map(({ needId, needName, negotiation }) => ({
+            needId,
+            needName,
+            negotiation,
+          })),
+          unmatched: unmatched.filter((item) => item.reason === 'no_listing').map((item) => item.needName),
+        }).catch(() => ({ attempted: 0, sent: 0 }));
+        emailed = digest.sent > 0;
+      }
+
+      return ok(
+        {
+          event: {
+            name: eventName,
+            needs: b.needs.length,
+            started: started.length,
+            unmatched: unmatched.length,
+          },
+          agent: { id: agent.id, name: agent.name },
+          proposals: started.map(({ needId, needName, negotiation }) => ({
+            needId,
+            needName,
+            negotiationId: negotiation.id,
+            resourceId: negotiation.resourceId,
+            resourceTitle: negotiation.resourceTitle,
+            lenderName: negotiation.lenderName,
+            status: negotiation.status,
+            terms: negotiation.terms,
+          })),
+          unmatched,
+          emailed,
+        },
+        201
+      );
     }
 
     // --- agent-to-agent negotiations (Ask to borrow starts a chat) -----------

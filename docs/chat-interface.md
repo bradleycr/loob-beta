@@ -8,11 +8,20 @@ icons, Markdown stack, and Headless UI disclosure primitives.
 
 ## Structure
 
+- **Bespoke pastel-tech skin** — the shell, welcome card, reply cards and composer
+  use the same foundation as Host an event: deep indigo surfaces, pastel lavender /
+  mint / blush / butter accents, hard 1px frames, offset pixel shadows, mono
+  micro-labels, blueprint grid details, and `image-rendering: pixelated`
+  companion sprites. Welcome is a compact left-aligned companion card with a
+  framed pixel portrait and a three-tile command deck, not a centred hero with
+  oversized type. The composer is a flat console panel with a chunky mint send
+  key. These overrides live at the end of `ChatModal.css` under *Bespoke
+  pastel-tech pass*; keep them when editing the earlier chat rules.
 - **Shell and identity** — `ChatModal` renders a `.chat-shell` with a compact
   companion identity trigger (opens `CompanionManager`) and a **New chat**
-  action. The active companion's `accent` is passed into the shell as
-  `--companion-accent`, so rings, chips, send button, links, and highlights
-  follow the companion rather than a single hard-coded pink.
+  action. The active companion's `accent` is still passed into the shell as
+  `--companion-accent` for existing components, but the Bespoke pass uses the
+  fixed pastel palette so the chat matches the rest of the app.
 - **Welcome** — `ChatWelcome` shows the companion avatar, greeting, description,
   three starter cards from the companion definition (`lib/companions.ts`, with a
   fallback for base/unknown companions), and a collapsed **Meet {name}** row

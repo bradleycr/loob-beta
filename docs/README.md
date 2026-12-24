@@ -6,8 +6,8 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 | Document | What it covers |
 | --- | --- |
 | [Authentication](authentication.md) | Passwordless email magic links, signed browser sessions, admin access, and the three ways to authenticate Memory API calls. |
-| [Chat interface](chat-interface.md) | Companion chat shell, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
-| [Party kit](party-kit.md) | Bespoke pixel-art design language, the eight collectible Party kit motifs, shelf matching and the agent hunt flow. |
+| [Chat interface](chat-interface.md) | Companion chat shell, pastel-tech pixel framing, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
+| [Host an event](host-event.md) | Bespoke pixel-art design language, the fifteen event needs, shelf matching, agent-to-agent sourcing and the batched green-light email. |
 | [Loobrary graph](loobrary-graph.md) | The community resource graph: nodes, edges, event ledger, trust rules, loan state machine, agent negotiations, REST and MCP surfaces. |
 | [Headless unlocks](headless-unlock.md) | QR/NFC capability codes that add a companion or Loobricate membership to an agent without a browser. |
 | [Image storage](IMAGE_STORAGE.md) | Upload limits, generated illustrations and the IPFS → Vercel Blob → local disk fallback order. |
@@ -17,7 +17,7 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 
 The public, signed-out Onboarding surface is **`/about`** (`app/about/page.tsx`,
 `components/AboutTour.tsx`). It is an eight-step, click-friendly walkthrough covering
-the companion bond, Memory Bank, Loobrary, the Bespoke Party kit, Loobricates,
+the companion bond, Memory Bank, Loobrary, the Bespoke Host an event flow, Loobricates,
 borrowing, the Explore map, and joining. It is linked from the signed-out login screen and intentionally bypasses the
 splash/auth gate in `components/ClientLayout.tsx`. Keep its copy and screens in sync
 with real app behaviour when shipping visible product changes.
