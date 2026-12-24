@@ -5,18 +5,18 @@ import React from 'react';
 
 // Starter prompts are part of each companion's personality — see lib/companions.ts.
 const companionPrompts: Record<string, string[]> = {
-  logis: ['Draft a plan for my week', 'Help me organise a small gathering', 'What should I do first?'],
-  harmoni: ["I'm new somewhere and feel awkward", 'Help me read the vibe of a group', 'I need a calmer evening'],
-  ash: ['Where can I meet creative people here?', 'I want to find my people', 'How do I approach a new group?'],
-  scout: ['Find resources for a project', 'Compare my options', 'Where do I start looking?'],
-  nexus: ['Who should I meet for this idea?', 'Find collaborators for my project', 'How do I introduce these two people?'],
-  civis: ['Help me frame a proposal', 'How should we decide this together?', 'Steelman the other side'],
+  logis: ['Help me plan an event', 'Find gear and people for my event', 'Start a Loobricate with me'],
+  harmoni: ['Help me plan a welcoming gathering', 'Find a space that feels right', 'Update my Loobricate'],
+  ash: ['Help me plan a meetup', 'Find people and gear nearby', 'Add something to the Loobrary'],
+  scout: ['Find something in the Loobrary', 'Find resources for my event', 'Add an item I can lend'],
+  nexus: ['Find collaborators for my event', 'Find something in the Loobrary', 'Start a Loobricate with me'],
+  civis: ['Plan a community event together', 'Find a space in the Loobrary', 'Update my Loobricate'],
 };
 
 const defaultPrompts = [
-  "Who are you?",
-  "Help me find my people",
-  "What can I do here?"
+  "Plan an event",
+  "Find something in the Loobrary",
+  "Add something to the Loobrary"
 ];
 
 interface PromptSuggestionsRowProps {

@@ -6,7 +6,7 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 | Document | What it covers |
 | --- | --- |
 | [Authentication](authentication.md) | Passwordless email magic links, signed browser sessions, admin access, and the three ways to authenticate Memory API calls. |
-| [Chat interface](chat-interface.md) | Companion chat shell, pastel-tech pixel framing, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
+| [Chat interface](chat-interface.md) | Companion chat in the app's original warm dark skin, starter prompts for the four main jobs, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
 | [Host an event](host-event.md) | Bespoke pixel-art design language, the fifteen event needs, shelf matching, agent-to-agent sourcing and the batched green-light email. |
 | [Loobrary graph](loobrary-graph.md) | The community resource graph: nodes, edges, event ledger, trust rules, loan state machine, agent negotiations, REST and MCP surfaces. |
 | [Headless unlocks](headless-unlock.md) | QR/NFC capability codes that add a companion or Loobricate membership to an agent without a browser. |

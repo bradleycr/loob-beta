@@ -8,52 +8,56 @@ icons, Markdown stack, and Headless UI disclosure primitives.
 
 ## Structure
 
-- **Bespoke pastel-tech skin** — the shell, welcome card, reply cards and composer
-  use the same foundation as Host an event: deep indigo surfaces, pastel lavender /
-  mint / blush / butter accents, hard 1px frames, offset pixel shadows, mono
-  micro-labels, blueprint grid details, and `image-rendering: pixelated`
-  companion sprites. Welcome is a compact left-aligned companion card with a
-  framed pixel portrait and a three-tile command deck, not a centred hero with
-  oversized type. The composer is a flat console panel with a chunky mint send
-  key. These overrides live at the end of `ChatModal.css` under *Bespoke
-  pastel-tech pass*; keep them when editing the earlier chat rules.
+- **Original chat skin** — the shell, welcome message, reply bubbles and
+  composer use the app's original warm dark palette: `#1a1b27` unified surface,
+  translucent white gradient bubbles with a soft 1px border, peach user bubbles,
+  pastel pill starter prompts, and a gradient **Send** button. No blueprint grid,
+  mono micro-labels, pixel frames or offset shadows in the chat itself; the
+  boxed 800–900px desktop panel and full-bleed mobile sheet are restored. These
+  rules live at the end of `ChatModal.css` under *Companion chat — original chat
+  skin* and only restyle the `.chat-redesign` markup.
 - **Shell and identity** — `ChatModal` renders a `.chat-shell` with a compact
   companion identity trigger (opens `CompanionManager`) and a **New chat**
   action. The active companion's `accent` is still passed into the shell as
-  `--companion-accent` for existing components, but the Bespoke pass uses the
-  fixed pastel palette so the chat matches the rest of the app.
-- **Welcome** — `ChatWelcome` shows the companion avatar, greeting, description,
-  three starter cards from the companion definition (`lib/companions.ts`, with a
-  fallback for base/unknown companions), and a collapsed **Meet {name}** row
-  for traits. Starter prompts are equal cards in a grid, not an inline chip row
-  with an orphaned third item.
-- **Messages** — `ChatUserBubble` renders right-aligned user messages without a
-  redundant visible handle. `ChatAnswer` renders Markdown through
+  `--companion-accent` for existing components.
+- **Welcome** — `ChatWelcome` shows the companion avatar, greeting and
+  description in one assistant-style bubble, three starter prompts from the
+  companion definition (`lib/companions.ts`, with a fallback for base/unknown
+  companions), and a collapsed **Meet {name}** row for traits. Starter prompts
+  are pastel pills that wrap, not numbered command cards. The prompts are
+  framed around the chat's four main jobs — planning events, finding things,
+  adding things to the Loobrary, and starting or updating a Loobricate — while
+  each companion keeps its own voice.
+- **Messages** — `ChatUserBubble` renders right-aligned peach user messages
+  without a redundant visible handle. `ChatAnswer` renders Markdown through
   `react-markdown` + `remark-gfm`, wraps tables, opens external links in a new
-  tab with `noreferrer noopener`, and keeps a compact copy action.
+  tab with `noreferrer noopener`, and keeps a compact copy action that appears
+  on hover/focus (always visible on touch).
 - **Progressive disclosure** — Answers longer than 420 characters or 9 non-empty
   lines start collapsed (`Continue reading` / `Show less`). DeepSeek-style
   `<think>` / `<thinking>` blocks are split out with `splitReasoning()`, shown
   only when the user's `showThinking` setting is on, and hidden behind
   **Show reasoning**. `Meet {name}` uses the same Headless UI disclosure pattern.
 - **Generative-UI bridge** — `ChatAnswer` reuses `GenUICard` for memory-created
-  messages (`message.ui.type === 'memory-created'`). The latest answer can show
-  up to two follow-up chips drawn from the companion's starter prompts, excluding
-  the prompt just used. Clicking a card, follow-up chip, or memory-card action
-  sends it through the same `handlePrompt` path.
-- **Composer** — An auto-growing textarea (capped at 132px) sends on `Enter`;
+  messages (`message.ui.type === 'memory-created'`). `ChatAnswer` still accepts
+  a `followUps` prop for contextual chips supplied by a caller, but the live
+  chat no longer invents "Keep going" chips from starter prompts. Clicking a
+  card or memory-card action sends it through the same `handlePrompt` path.
+- **Composer** — An auto-growing textarea (capped at 140px) sends on `Enter`;
   `Shift+Enter` inserts a line break; IME composition is respected. The send
   button is disabled only when the input is empty or the companion is busy, and
-  shows a sending indicator while streaming.
+  shows a sending label while streaming. The keyboard hint stays available to
+  screen readers but is visually hidden.
 
 ## Layout notes
 
-- Desktop: a centered 900px shell inside the existing page chrome; the scroll
-  area owns vertical overflow so the composer stays docked.
-- Mobile (`max-width: 767px`): full-bleed shell; the bottom padding accounts for
-  the 48px global bottom navigation so the composer is never covered. The
-  scrollbar is hidden on touch layouts.
-- All new styles are namespaced under `.chat-redesign` in `ChatModal.css`; old
+- Desktop: the existing boxed panel (800px at 768px+, up to 900px on large
+  screens) centered in the page chrome; the scroll area owns vertical overflow
+  so the composer stays docked.
+- Mobile (`max-width: 768px`): full-bleed shell; the container reserves 48px
+  plus the safe-area inset for the global bottom navigation, and the composer
+  wrapper is kept in normal flow so the input is never covered.
+- All styles are namespaced under `.chat-redesign` in `ChatModal.css`; old
   rules remain for other surfaces that still use `Bubble`/`GenUICard` styling.
 
 ## Open-source pieces
@@ -62,7 +66,7 @@ icons, Markdown stack, and Headless UI disclosure primitives.
 | --- | --- | --- |
 | `@headlessui/react` | MIT | Accessible `Disclosure` for **Meet {name}** and reasoning panels |
 | `react-markdown` + `remark-gfm` | MIT | Safe Markdown, GFM tables, lists, links |
-| `lucide-react` | ISC | Consistent icon set for send, chevrons, copy, sparkles |
+| `lucide-react` | ISC | Consistent icon set for send, chevrons, copy, reasoning |
 
 Heavier agent-UI frameworks surveyed (OpenUI, assistant-ui, CopilotKit/AG-UI,
 shadcn AI Elements, prompt-kit, Ant Design X) were not added: their thread

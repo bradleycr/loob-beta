@@ -72,9 +72,9 @@ interface MemoryData {
 }
 
 const FALLBACK_STARTER_PROMPTS = [
-  "Who are you?",
-  "Help me find my people",
-  "What can I do here?",
+  "Plan an event",
+  "Find something in the Loobrary",
+  "Add something to the Loobrary",
 ];
 
 const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
@@ -1556,8 +1556,6 @@ ${insights.join('\n')}
   };
   const companionPromptSource = resolvedCompanion as (Companion & { prompts?: string[]; greeting?: string }) | null;
   const starterPrompts = companionPromptSource?.prompts?.length ? companionPromptSource.prompts : FALLBACK_STARTER_PROMPTS;
-  const latestUserPrompt = [...messages].reverse().find((m) => m.role === 'user')?.content;
-  const followUps = starterPrompts.filter((prompt) => prompt !== latestUserPrompt).slice(0, 2);
   const greeting = resolvedCompanion ? getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '') : '';
 
   return (
@@ -1633,7 +1631,6 @@ ${insights.join('\n')}
                   companion={companionLite}
                   isLast={index === messages.length - 1 && !isLoading}
                   showReasoning={showThinking}
-                  followUps={followUps}
                   onPrompt={handlePrompt}
                 />
               );
