@@ -220,8 +220,8 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
         <div className="companion-manager-body">
           <p className="companion-manager-lede">
-            Your first companion was a bond you made once. Everyone else starts wild — get close
-            to them on the Map to unlock them, then choose who walks with you.
+            Everyone you’ve unlocked is here. The rest are out on the Map: get close to one
+            to unlock it, then pick who walks with you.
           </p>
 
           <section aria-labelledby="companion-unlocked-heading">
@@ -308,7 +308,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
                     <span className="companion-manager-locked-copy">
                       <span className="companion-manager-locked-name">{companion.name}</span>
                       <span className="companion-manager-locked-hint">
-                        {companion.unlockHint || 'Still wild — find on the Map'}
+                        {companion.unlockHint || 'Still wild, find on the Map'}
                       </span>
                     </span>
                     <span className="companion-manager-locked-go" aria-hidden="true">
@@ -319,8 +319,8 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               </div>
 
               <p className="companion-manager-tip">
-                Get close to a wild companion on the Map to unlock them. Unlocked companions join
-                your circle — then choose who walks with you.
+                Get close to a wild companion on the Map to unlock them. Once they’re in your
+                circle, pick who walks with you.
               </p>
             </section>
           )}

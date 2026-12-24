@@ -94,7 +94,7 @@ const CORE_RESPONSES: Record<string, StructuredResponse> = {
   },
   
   INTEGRATION_GUIDANCE: {
-    text: "Integration is a personal journey. What would be most helpful right now?",
+    text: "Closing the loop is a personal thing. What would be most helpful right now?",
     state: 'initial',
     visualState: {
       mood: 'calm',

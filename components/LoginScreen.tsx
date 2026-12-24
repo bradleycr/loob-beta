@@ -105,7 +105,7 @@ export const LoginScreen: React.FC<{
             <span className="loginAboutPlay" aria-hidden="true">▶</span>
             <span className="loginAboutCopy">
               <strong>See how Loob works</strong>
-              <small>Take the visual tour — 60 seconds</small>
+              <small>Take the visual tour in 60 seconds</small>
             </span>
             <span className="loginAboutArrow" aria-hidden="true">→</span>
           </a>

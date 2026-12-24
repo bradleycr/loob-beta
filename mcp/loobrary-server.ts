@@ -145,6 +145,10 @@ server.tool(
     tags: z.array(z.string()).optional(),
     profilePhoto: z.string().optional(),
     type: z.enum(['community', 'venue', 'gear', 'talent']).optional(),
+    joinPolicy: z
+      .enum(['open', 'invite'])
+      .optional()
+      .describe('invite means an admin has to add people before they can join. Defaults to open.'),
   },
   wrap(async (a) => loobricates.createLoobricate({ ...a, name: required(a.name, 'name') }))
 );
@@ -189,6 +193,10 @@ server.tool(
         notes: z.string().optional(),
       })
       .optional(),
+    houseGear: z
+      .boolean()
+      .optional()
+      .describe('True when the venue keeper offers this as the venue own gear that stays at the Loobricate.'),
   },
   wrap(async (a) =>
     loobricates.addResourceToLoobricate({
@@ -254,6 +262,10 @@ server.tool(
         perk: z.string().optional(),
       })
       .optional(),
+    houseGear: z
+      .boolean()
+      .optional()
+      .describe('True when the venue keeper offers this as the venue own gear that stays at the Loobricate.'),
   },
   wrap(async (a) => ({
     resource: engine.offerResource({
@@ -344,7 +356,7 @@ server.tool(
 
 server.tool(
   'loob_transition_loan',
-  'Advance a loan: accept/decline (lender), handover (lender, optional NFC/QR/location proof), return (borrower), receipt (lender — completes the loan and awards trust), cancel (either).',
+  'Advance a loan: accept/decline (lender), handover (lender, optional NFC/QR/location proof), return (borrower), receipt (lender, completes the loan and awards trust), cancel (either).',
   {
     loanId: z.string(),
     action: z.enum(['accept', 'decline', 'handover', 'return', 'receipt', 'cancel']),
@@ -415,7 +427,7 @@ server.tool(
 
 server.tool(
   'loob_agent_nudges',
-  'Get contextual nudges for a companion to bring to its human: share something (if nothing offered yet), respond to a loan request, confirm a return, vouch, level progress. Each nudge has `ask` — a question the companion can literally ask.',
+  'Get contextual nudges for a companion to bring to its human: share something (if nothing offered yet), respond to a loan request, confirm a return, vouch, level progress. Each nudge has an `ask` field: a question the companion can literally ask.',
   { agentId: z.string() },
   wrap(async (a) => ({ agentId: a.agentId, nudges: engine.getNudges(a.agentId) }))
 );
@@ -439,7 +451,7 @@ server.tool(
 
 server.tool(
   'loob_community_graph',
-  'The community\'s resource graph: members, offered resources, needs, loans and edges — for visualisation or planning.',
+  'The community\'s resource graph: members, offered resources, needs, loans and edges, for visualisation or planning.',
   { communityId: z.string() },
   wrap(async (a) => engine.getCommunityGraph(a.communityId))
 );
@@ -645,7 +657,7 @@ server.prompt(
       'Nudges for this check-in:',
       ...brief.nudges.map((n) => `- [${n.kind}] ${n.text}${n.ask ? ` Ask: "${n.ask}"` : ''}`),
       '',
-      'Pick the single most useful one and ask your human about it, briefly and warmly. If they share a resource, use loob_offer_resource. Remember: trust can only be earned by giving — never promise anything purchasable.',
+      'Pick the single most useful one and ask your human about it, briefly and warmly. If they share a resource, use loob_offer_resource. Remember: trust can only be earned by giving, never promised for purchase.',
     ];
     return {
       messages: [{ role: 'user' as const, content: { type: 'text' as const, text: lines.join('\n') } }],

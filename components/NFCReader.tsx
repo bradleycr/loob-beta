@@ -429,7 +429,7 @@ export const NFCReader: React.FC = () => {
         <header className="scan-head">
           <h1 className="scan-title">Scan</h1>
           <p className="scan-subtitle">
-            Use an NFC tag or a QR code — both open the same Loob item or community.
+            Use an NFC tag or a QR code. Both open the same Loob item or community.
           </p>
         </header>
 

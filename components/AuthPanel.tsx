@@ -65,9 +65,9 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
       } else {
         setSent(true);
         if (data?.delivery === 'failed') {
-          setNotice('Email could not be sent from this machine — use the link below to continue (dev only).');
+          setNotice('Email could not be sent from this machine. Use the link below to continue (dev only).');
         } else {
-          setNotice(data?.message || `Check your inbox — we sent a sign-in link to ${address}.`);
+          setNotice(data?.message || `Check your inbox. We sent a sign-in link to ${address}.`);
         }
         if (data?.devLink) setDevLink(data.devLink);
       }
@@ -126,11 +126,11 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
         )}
 
         <button type="submit" className="authPanelPrimaryBtn" disabled={busy || sent}>
-          {busy ? 'Sending link…' : sent ? 'Link sent — check your inbox' : 'Email me a sign-in link'}
+          {busy ? 'Sending link…' : sent ? 'Link sent, check your inbox' : 'Email me a sign-in link'}
         </button>
 
         <p className="authPanelHint">
-          No password needed — opening the link signs you in, or creates your account if you&apos;re new.
+          No password needed. Opening the link signs you in, or creates your account if you&apos;re new.
         </p>
       </form>
     </div>

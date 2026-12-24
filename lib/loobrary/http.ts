@@ -47,7 +47,7 @@ const ENDPOINTS = [
   'GET  /api/loobrary/stats',
   'GET  /api/loobrary/search?q=',
   'GET  /api/loobrary/resources?kind=&tag=&communityId=&agentId=&q=&business=1&available=1',
-  'POST /api/loobrary/resources                { agentId, kind: item|space|skill|service, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business? }',
+  'POST /api/loobrary/resources                { agentId, kind: item|space|skill|service, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business?, houseGear? }',
   'GET  /api/loobrary/resources/:id',
   'PATCH /api/loobrary/resources/:id           { actorAgentId, title?, description?, tags?, availability? }',
   'GET  /api/loobrary/agents?communityId=',
@@ -73,7 +73,7 @@ const ENDPOINTS = [
   'POST /api/loobrary/loobricates              { name, description?, ownerId?, ownerName?, location?, tags?, adminUsername?, adminPassword? } -> creates the app Loobricate + Loobrary community',
   'GET  /api/loobrary/loobricates/:id          -> one Loobricate (app id or community id)',
   'POST /api/loobrary/loobricates/:id/join     { agentId?, ownerId?, name? } -> join the Loobricate (idempotent)',
-  'POST /api/loobrary/loobricates/:id/resources { agentId?, ownerId?, name?, kind, title, description?, tags?, category?, location?, availability?, lendingTerms? } -> join if needed + offer a resource',
+  'POST /api/loobrary/loobricates/:id/resources { agentId?, ownerId?, name?, kind, title, description?, tags?, category?, location?, availability?, lendingTerms?, houseGear? } -> join if needed + offer a resource',
   'GET  /api/loobrary/communities',
   'POST /api/loobrary/communities              { name, description?, location?, loobricateId? }',
   'POST /api/loobrary/communities/sync         (imports Loobricates from the app store)',
@@ -178,6 +178,7 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
           tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
           seed: `${body.communityId || ''}:${body.title || ''}`,
         });
+        body.houseGear = body.houseGear === true;
         return ok({ resource: engine.offerResource(body) }, 201);
       }
       if (seg.length === 2 && method === 'GET') {

@@ -781,8 +781,8 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             <AddressInput errorMessage={fieldErrors.location} location={formData.location} latitude={formData.latitude} longitude={formData.longitude} onSelect={handleAddressSelect} />
             
             <p className="loobricate-admin-note">
-              You&apos;ll be the admin of this Loobricate. No extra password to remember — manage it
-              whenever you&apos;re signed in to Loob.
+              You&apos;ll be the admin of this Loobricate. There&apos;s no extra password to remember:
+              manage it whenever you&apos;re signed in to Loob.
             </p>
           </>
         );

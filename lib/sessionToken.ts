@@ -43,7 +43,7 @@ export function getSessionSecret(): string | null {
   if (!warnedAboutMissingSecret) {
     warnedAboutMissingSecret = true;
     console.warn(
-      `[sessionToken] SESSION_SECRET is missing or shorter than ${MIN_SECRET_LENGTH} chars — session cookies are unsigned. Set it in the environment.`
+      `[sessionToken] SESSION_SECRET is missing or shorter than ${MIN_SECRET_LENGTH} chars, so session cookies are unsigned. Set it in the environment.`
     );
   }
   return null;

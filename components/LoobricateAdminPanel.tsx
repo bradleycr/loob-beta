@@ -40,7 +40,8 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
     addressLine1: '',
     city: '',
     tags: [] as string[],
-    type: 'community'
+    type: 'community',
+    joinPolicy: 'open' as 'open' | 'invite'
   });
   const [users, setUsers] = useState({
     admins: [] as string[],
@@ -156,7 +157,8 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         addressLine1: loobricate.addressLine1 || '',
         city: loobricate.city || '',
         tags: loobricate.tags || [],
-        type: loobricate.type || 'community'
+        type: loobricate.type || 'community',
+        joinPolicy: loobricate.joinPolicy === 'invite' ? 'invite' : 'open'
       });
       setUsers({
         admins: loobricate.admins || [],
@@ -202,7 +204,7 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   );
 
   // Handle input changes
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     setHasChanges(true);
@@ -372,6 +374,7 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         city: formData.city,
         tags: formData.tags,
         type: formData.type,
+        joinPolicy: formData.joinPolicy,
         profilePhoto,
         coverPhoto
       };
@@ -543,6 +546,24 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
                     onChange={handleInputChange}
                     className="form-input"
                   />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="loobricate-join-policy">Who can join</label>
+                  <select
+                    id="loobricate-join-policy"
+                    name="joinPolicy"
+                    value={formData.joinPolicy}
+                    onChange={handleInputChange}
+                    className="form-input"
+                  >
+                    <option value="open">Anyone with a Loob account</option>
+                    <option value="invite">Invited people only</option>
+                  </select>
+                  <p className="users-hint">
+                    Invited people only means an admin has to add someone before they can join
+                    from the Loobrary.
+                  </p>
                 </div>
 
                 <div className="form-group">

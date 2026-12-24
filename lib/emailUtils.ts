@@ -341,7 +341,7 @@ export const magicLinkEmailTemplate = (
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
           <tr>
             <td align="center" style="padding:22px 16px 0 16px;font-family:${EMAIL_FONT_STACK};">
-              <p style="margin:0;mso-line-height-rule:exactly;font-size:12px;line-height:18px;font-weight:700;color:#6B625D;">Loob. Reducing friction.</p>
+              <p style="margin:0;mso-line-height-rule:exactly;font-size:12px;line-height:18px;font-weight:700;color:#6B625D;">Loob: reducing friction.</p>
               <p style="margin:4px 0 0;mso-line-height-rule:exactly;font-size:11px;line-height:17px;color:#5F5651;">You received this email because a sign-in link was requested for this address.</p>
               <p style="margin:10px 0 0;mso-line-height-rule:exactly;font-size:11px;line-height:17px;"><a href="${safeOrigin}" style="color:#6B625D;text-decoration:underline;">Open Loob</a></p>
             </td>
@@ -366,7 +366,7 @@ export const magicLinkEmailText = (username: string, signInUrl: string) =>
     '',
     "Didn't request this email? You can safely ignore it. Nothing on your account will change.",
     '',
-    'Loob. Reducing friction.',
+    'Loob: reducing friction.',
   ].join('\n');
 
 // Email sending function

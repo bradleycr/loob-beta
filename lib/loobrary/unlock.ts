@@ -447,7 +447,7 @@ function resolveOrCreateAgent(input: RedeemUnlockInput) {
     throw new LoobError(
       400,
       'missing_name',
-      `No agent exists for ownerId "${ownerId}" yet — pass name to create one`
+      `No agent exists for ownerId "${ownerId}" yet; pass name to create one`
     );
   }
   return { agent: engine.registerAgent({ ownerId, name }), created: true };

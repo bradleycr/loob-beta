@@ -51,7 +51,7 @@ export const EVENT_NEEDS: EventNeed[] = [
     id: 'catering',
     name: 'Catering',
     kind: 'Food & drink',
-    blurb: 'A cloche and a long table — food that keeps people dancing.',
+    blurb: 'A cloche and a long table, the food that keeps people dancing.',
     image: '/motifs/catering.png',
     matchKinds: ['service', 'item'],
     keywords: ['catering', 'food', 'chef', 'menu', 'dinner', 'snacks'],
@@ -78,7 +78,7 @@ export const EVENT_NEEDS: EventNeed[] = [
     id: 'microphone',
     name: 'Microphone',
     kind: 'Gear',
-    blurb: 'A wired mic with a mint cable — for speeches, songs and toasts.',
+    blurb: 'A wired mic with a mint cable, for speeches, songs and toasts.',
     image: '/motifs/microphone.png',
     matchKinds: ['item'],
     keywords: ['microphone', 'wireless mic', 'vocal mic', 'mic '],
@@ -123,7 +123,7 @@ export const EVENT_NEEDS: EventNeed[] = [
     id: 'singer',
     name: 'Singer',
     kind: 'Talent',
-    blurb: 'A voice for the room — torch songs, pop or a late-night encore.',
+    blurb: 'A voice for the room: torch songs, pop or a late-night encore.',
     image: '/motifs/singer.png',
     matchKinds: ['skill', 'service'],
     keywords: ['singer', 'vocalist', 'singing', 'vocal'],
@@ -275,7 +275,7 @@ export function buildHostPrompt({
     '- Find real options for each need on the Loobrary first, then people and places listed on the map and beyond. Reach out to the owners’ agents and negotiate back and forth on availability, price, timing and terms.'
   );
   lines.push(
-    '- Make the pieces work together as one event: capacity, power, sound, light, food, crew, setup and location. Compare locations and value, and push for the best deal for me — not just the first yes.'
+    '- Make the pieces work together as one event: capacity, power, sound, light, food, crew, setup and location. Compare locations and value, and push for the best deal for me, not just the first yes.'
   );
   lines.push(
     '- Respect trust gates. If a venue, hall or object needs me to have visited, been within its geofence, or scanned a Loobricate’s QR code at the location, do not try to bypass it. Flag it and tell me what I need to unlock.'

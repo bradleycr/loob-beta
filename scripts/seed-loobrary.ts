@@ -60,7 +60,7 @@ const RESOURCES: SeedResource[] = [
     kind: 'item',
     title: 'PA sound system',
     description:
-      'Two powered speakers, a mixer and stands — enough for a park jam or a 60-person yard party. Pick up from Mira, she can show you the basics.',
+      'Two powered speakers, a mixer and stands: enough for a park jam or a 60-person yard party. Pick up from Mira, she can show you the basics.',
     category: 'audio',
     tags: ['sound', 'pa', 'events', 'music'],
     lendingTerms: { free: true, notes: 'Free for community events; bring it back with cables coiled.' },

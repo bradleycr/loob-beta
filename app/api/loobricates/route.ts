@@ -29,6 +29,7 @@ export async function GET() {
       adminUsername: l.adminUsername || '',
       tags: l.tags || [],
       type: l.type || 'community',
+      joinPolicy: l.joinPolicy === 'invite' ? 'invite' : 'open',
       members: l.members || [],
       admins: l.admins || [],
       email: l.email,
@@ -92,6 +93,7 @@ export async function POST(request: NextRequest) {
         profilePhoto: body.profilePhoto,
         profilePhotoPath: body.profilePhotoPath,
         type: body.type,
+        joinPolicy: body.joinPolicy === 'invite' ? 'invite' : 'open',
       })
     );
 

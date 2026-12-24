@@ -212,6 +212,7 @@ export interface OfferResourceInput {
   lendingTerms?: LendingTerms;
   business?: BusinessInfo;
   photos?: string[];
+  houseGear?: boolean;
 }
 
 export function offerResource(input: OfferResourceInput): Resource & { owner: Agent } {
@@ -239,6 +240,7 @@ export function offerResource(input: OfferResourceInput): Resource & { owner: Ag
     lendingTerms: input.lendingTerms,
     business: input.business,
     photos: input.photos,
+    houseGear: input.houseGear ? true : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -511,7 +513,7 @@ export function requestLoan(input: RequestLoanInput): Loan {
     throw new LoobError(400, 'self_loan', 'You cannot borrow your own resource');
   }
   if (lender.ownerId === borrower.ownerId) {
-    throw new LoobError(400, 'same_owner_loan', 'Your own agents cannot borrow from each other — that would not earn trust');
+    throw new LoobError(400, 'same_owner_loan', 'Your own agents cannot borrow from each other; that would not earn trust');
   }
   if (res.data.availability === 'unavailable') {
     throw new LoobError(409, 'unavailable', 'Resource is marked unavailable');
@@ -817,7 +819,7 @@ export function getNudges(agentId: string): Nudge[] {
       nudges.push({
         id: `need_${need.id}`,
         kind: 'match_found',
-        text: `${getAgent(need.agentId).name} needs "${need.text}" — your "${matchingResource.title}" could help.`,
+        text: `${getAgent(need.agentId).name} needs "${need.text}" and your "${matchingResource.title}" could help.`,
         ask: `Someone in your community is looking for "${need.text}". Want me to tell them about your "${matchingResource.title}"?`,
         data: { intentId: need.id, resourceId: matchingResource.id },
       });
@@ -846,7 +848,7 @@ export function getNudges(agentId: string): Nudge[] {
     nudges.push({
       id: 'level_progress',
       kind: 'level_progress',
-      text: `Level ${trust.level.level} ${trust.level.title} — ${trust.level.xpToNext} XP to ${trust.level.nextTitle}.`,
+      text: `Level ${trust.level.level} ${trust.level.title} · ${trust.level.xpToNext} XP to ${trust.level.nextTitle}.`,
       ask: `You're ${trust.level.xpToNext} XP from ${trust.level.nextTitle}. ${topKind ? 'Sharing a skill or item earns trust fast.' : 'A completed loan or a vouch earns trust.'}`,
       data: { xp: trust.xp, next: trust.level.nextLevelAt },
     });
@@ -868,7 +870,7 @@ export function getNudges(agentId: string): Nudge[] {
     nudges.push({
       id: 'business_promote',
       kind: 'share_something',
-      text: 'Offer something from your business to the community — supporters get visible credit.',
+      text: 'Offer something from your business to the community; supporters get visible credit.',
       ask: 'Want to lend something your business owns or offer a skill? Community supporters show up on the Loobrary with their name and a link.',
       data: { business: true },
     });

@@ -897,7 +897,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="text-sm text-gray-300">
-                  No companion yet — pick one in Chat.
+                  No companion yet. Pick one in Chat.
                 </div>
               )}
             </div>
@@ -916,7 +916,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="text-sm text-gray-300">
-                  The others are still wild — meet them on the Map.
+                  The others are still wild. Meet them on the Map.
                 </div>
               )}
             </div>
@@ -969,7 +969,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               
               <div className="mb-4">
                 <div className="profile-rituals-intro">
-                  <p>No feed to keep up with. Drop a plan or a change — your companions use it when you ask.</p>
+                  <p>No feed to keep up with. Drop a plan or a change and your companions use it when you ask.</p>
                 </div>
 
                 <div className="profile-rituals">
@@ -1101,7 +1101,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <ProfileIcon name="users" /> My Loobricates
               </h2>
               <p className="profile-section-sub">
-                Open a circle to browse its listings — spaces, gear, and people you can ask.
+                Open a circle to browse its listings: spaces, gear and people you can ask.
               </p>
               
               {/* Camps list - Mobile-first grid */}
