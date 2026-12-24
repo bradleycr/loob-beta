@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import crypto from 'crypto';
 import { GET, POST, DELETE } from '../account/memory-tokens/route';
 import { createSessionToken, SESSION_COOKIE_NAME } from '../../../lib/sessionToken';
 
@@ -79,6 +80,12 @@ describe('account memory token API', () => {
     expect(payload.token).toMatch(/^loob_mem_/);
     expect(payload.tokenInfo).toMatchObject({ label: 'Claude Code' });
     expect(payload.tokenInfo.id).toMatch(/^mtok_/);
+
+    const stored = docs.find((doc) => doc._id === payload.tokenInfo.id);
+    expect(stored).toBeDefined();
+    expect(stored).not.toHaveProperty('token');
+    expect(stored.hash).toBe(crypto.createHash('sha256').update(payload.token).digest('hex'));
+    expect(JSON.stringify(stored)).not.toContain(payload.token);
 
     const listed = await GET(makeRequest('GET', cookie));
     expect(listed.status).toBe(200);
