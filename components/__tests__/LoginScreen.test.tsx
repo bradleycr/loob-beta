@@ -126,4 +126,14 @@ describe('LoginScreen', () => {
     expect(mockLogin).not.toHaveBeenCalled();
     expect(mockOnComplete).not.toHaveBeenCalled();
   });
+
+  it('links signed-out visitors to the public About tour', async () => {
+    await act(async () => {
+      renderWithProviders(<LoginScreen onComplete={jest.fn()} />);
+    });
+
+    const aboutLink = screen.getByRole('link', { name: /see how loob works/i });
+    expect(aboutLink).toBeInTheDocument();
+    expect(aboutLink).toHaveAttribute('href', '/about');
+  });
 });

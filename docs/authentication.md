@@ -1,123 +1,148 @@
-# Authentication in Loob
+# Authentication
 
-This document outlines the authentication approach used in the Loob application.
+Loob has no passwords. People enter with an email magic link; external agents enter the
+Memory API with a personal token minted by the signed-in account. The app is served in
+production at <https://loob.vercel.app>.
 
-## Overview
+## 1. Signing in: email magic link
 
-Loob uses a hybrid client-side and server-side authentication system:
+**Endpoints**
 
-1. **Client-side authentication** for regular users through the `useAuth` hook
-2. **Server-side verification** for admin routes through API routes
+- `POST /api/auth/magic-link` with `{ "email": "you@example.com" }`
+- `GET /api/auth/magic-link/verify?token=<raw token>`
+- `GET /api/auth/session` — current session snapshot
+- `POST /api/auth/logout` — clears the session cookie
 
-This approach replaces the middleware-based authentication with a more explicit and maintainable solution.
+On `POST /api/auth/magic-link`:
 
-## Components and Tools
+1. The address is validated and normalised. If no `userAccount` exists for it, a
+   passwordless account is created on the spot, so sign-up and sign-in are one step.
+   No `password` field is stored.
+2. A 32-byte random token is generated. The database stores only its SHA-256 hash
+   (`magicTokenHash`) plus `magicTokenExpiresAt` (15 minutes).
+3. The link is emailed. The endpoint always returns the same generic message, so it
+   does not reveal whether an account exists.
+4. Bursts are limited to 12 requests per 15 minutes per IP + email; over the limit
+   returns `429` with `Retry-After`.
+5. Only when `NODE_ENV !== 'production'` the response also includes `devLink` so local
+   development works without an inbox. Production never returns it.
 
-### Client-Side Authentication
+On `GET /api/auth/magic-link/verify`:
 
-- **useAuth Hook** (`hooks/useAuth.ts`) - Main hook for authentication operations:
-  - Login/logout
-  - User state management
-  - Companion selection
-  - Session management
+- The hash is looked up. A missing, unknown or expired token redirects to
+  `/?signin=1&magic=invalid`.
+- A valid token is burned before the session is issued (single use); any legacy
+  `password`, `resetToken` and `resetTokenExpiry` fields on older accounts are removed
+  at the same time.
+- The response sets the session cookie and redirects to `/`.
 
-- **ProtectedRoute Component** (`components/ProtectedRoute.tsx`) - Wraps protected content:
-  - Supports both user and admin routes
-  - Configurable to allow/disallow anonymous users
-  - Shows SplashScreen for authentication when needed
+Email delivery uses Gmail when the `LOOB_GMAIL_*` variables are present, and Resend
+(`RESEND_API_KEY` + `EMAIL_FROM`) as a fallback. Check server logs if a link does not
+arrive; never log the raw token.
 
-### Server-Side Authentication
+## 2. Browser session
 
-- **Authentication Utils** (`utils/auth.ts`) - Server-side helpers:
-  - Check admin authentication status
-  - Protect API routes
-  - Validate reset tokens
+- Cookie name: `loob_session` (HttpOnly; Secure in production).
+- Format: `<base64url(JSON session)>.<base64url(HMAC-SHA256)>`, signed with
+  `SESSION_SECRET`.
+- `SESSION_SECRET` must be at least 32 characters. In production, if it is missing or
+  too short, the app **fails closed**: issuing a cookie throws and no unsigned cookie is
+  accepted. In local dev/tests it warns once and falls back to the old unsigned format.
+- Unsigned legacy cookies (`{"userId":...}`) are honoured only until
+  `SESSION_UNSIGNED_CUTOFF` / the default cutoff (`2027-01-20T00:00:00Z`) so existing
+  browsers get one chance to be re-issued a signed cookie.
+- Runtime status is exposed without the secret via `sessionSigningStatus()`.
 
-- **Admin Check API** (`app/api/admin/check-auth/route.ts`) - Endpoint to verify admin authentication
+Call `POST /api/auth/logout` from the UI so the cookie is expired client-side.
 
-## Authentication Flow
+## 3. Admin and operator routes
 
-### Regular User Flow
+`/api/admin/*` is a separate gate with its own admin cookie and bcrypt password check.
+It is not linked from the public product and is not a substitute for user sessions.
+Operational mutation paths in the Loobrary graph use their own env keys:
 
-1. User arrives at the application
-2. If authentication required, SplashScreen is displayed
-3. User logs in or signs up
-4. Authentication state is stored in localStorage and context
-5. Protected routes check authentication state via the ProtectedRoute component
+- `LOOB_UNLOCK_ADMIN_KEY` — mint/revoke headless unlock tags (send `x-loob-admin-key`).
+- `LOOBRARY_API_KEY` — optional shared key for `/api/loobrary/*` (send `x-loobrary-key`).
 
-### Admin User Flow
+Set `LOOB_UNLOCK_ADMIN_KEY` on any public deployment. Leaving it unset opens unlock
+minting, which is only appropriate for local graphs and tests.
 
-1. Admin navigates to admin pages
-2. ProtectedRoute component checks authentication via API call
-3. If not authenticated, redirects to login page
-4. If authenticated, displays admin content
+## 4. Memory API authentication
 
-## Implementation Example
+Every memory endpoint (`/api/memories*`, `/api/memories/query`,
+`/api/memories/ingest`, `/api/memories/connections`, `/api/omi-create-memory`) requires
+credentials. Unauthenticated calls return `401 {"error":"Authentication required"}`;
+authenticated callers may only read or write their own account unless they use the
+service key (`403` otherwise).
 
-### Protecting User Routes
+Three credential types are accepted:
 
-```tsx
-// In page layouts or components
-import { ProtectedRoute } from '../components/ProtectedRoute';
+| Credential | How it is sent | Scope |
+| --- | --- | --- |
+| Signed browser session | `loob_session` cookie automatically | The signed-in account only |
+| Personal agent token (`loob_mem_…`) | `Authorization: Bearer <token>`, `x-loob-memory-token: <token>`, or legacy `x-loob-ingest-key: <token>` | The token owner's account only |
+| Shared service key (`LOOB_MEMORY_INGEST_KEY`) | `x-loob-ingest-key` (or the bearer forms) | Any account named in the body; for trusted server jobs only |
 
-export default function ProfilePage() {
-  return (
-    <ProtectedRoute type="user">
-      <div>Protected user content</div>
-    </ProtectedRoute>
-  );
-}
+The check order is token/key first, then browser session. A non-anonymous session is
+required; guest sessions (`anon-…`) are rejected for memory access.
+
+### Personal agent tokens
+
+Mint and manage them from **Memory Archive → Agent tokens** in the app, or call the
+account API while signed in:
+
+- `GET /api/account/memory-tokens` — list metadata (`id`, `label`, `prefix`, `createdAt`);
+  never returns the token value or hash.
+- `POST /api/account/memory-tokens` with `{ "label": "Claude Code" }` — returns `201`
+  and the raw token **once**. Only its SHA-256 hash is stored, as a document with
+  `dataType: "memoryToken"` in `usersandloobricates`.
+- `DELETE /api/account/memory-tokens?id=<mtok_…>` — revoke; only the owner can delete
+  their own token.
+
+Limits: 10 active tokens per account; label trimmed to 60 characters. Tokens have the
+prefix `loob_mem_` followed by 32 random bytes encoded as base64url. Revocation is
+immediate (the hash lookup fails on the next request).
+
+### External CLI and MCP
+
+Both the CLI and the MCP server use `x-loob-ingest-key` for the credential. Put a
+personal token there:
+
+```bash
+export LOOB_API_URL=https://loob.vercel.app
+export LOOB_INGEST_KEY=loob_mem_…
+export LOOB_USER_ID=<your Loob user id>
+
+npm run loob:remember -- "I prefer borrowing tools on Sundays."
 ```
 
-### Protecting Admin Routes
+Or from the repo directly:
 
-```tsx
-// In admin layouts or components
-import { ProtectedRoute } from '../components/ProtectedRoute';
-
-export default function AdminLayout({ children }) {
-  return (
-    <ProtectedRoute type="admin" redirectTo="/admin/login">
-      <div className="admin-layout">{children}</div>
-    </ProtectedRoute>
-  );
-}
+```bash
+node scripts/loob-remember.mjs --source claude-code --file context.json
 ```
 
-### Using the Auth Hook Directly
+The MCP server (`npm run loobrary:mcp`) exposes `loob_remember` and
+`loob_recall_memory` using the same `LOOB_INGEST_KEY`. A personal token can act only on
+its owner's account, so pass that account's `userId` (or supply `--email` with the
+account email). The shared `LOOB_MEMORY_INGEST_KEY` is intended for server-to-server
+jobs that explicitly name the target user and must never be handed to a browser or
+external agent.
 
-```tsx
-import { useAuth } from '../hooks/useAuth';
+### Memory endpoints
 
-export default function LoginButton() {
-  const { login, isLoading, error } = useAuth();
-  
-  const handleLogin = async () => {
-    const result = await login(username, password);
-    if (result.success) {
-      // Handle success
-    }
-  };
-  
-  return <button onClick={handleLogin}>Log In</button>;
-}
-```
+- `POST /api/memories/ingest` — `{ userId | email | username, content? | text? | memories?: [{ content, createdAt?, tags?, metadata? }], source?, pseudonym? }`.
+  At most 100 memories per call (`413` above that). Empty input is `400`. Duplicate
+  content is skipped and reported in `duplicates` / `duplicateIds`.
+- `POST /api/memories/query` — ranked recall for the authenticated account; returns
+  matching memories and scores.
+- `GET/POST/DELETE /api/memories` — list, create and delete own memories.
+- `/api/memories/connections` — create/list links between memories.
+- `POST /api/omi-create-memory` — device integration path; same auth guard.
 
-## Protected API Routes
+## 5. What is intentionally not exposed
 
-For API routes that need authentication:
-
-```ts
-// In API route handlers
-import { requireAdminAuth } from '../../../utils/auth';
-import { NextRequest, NextResponse } from 'next/server';
-
-export async function GET(req: NextRequest) {
-  // Check admin authentication
-  const authError = requireAdminAuth(req);
-  if (authError) return authError;
-  
-  // Continue with protected API logic
-  return NextResponse.json({ data: 'protected data' });
-}
-``` 
+- No password login, password reset, or guest access endpoint is shown by default.
+- `FEATURES.guestAccess` and `FEATURES.omiIntegration` in `lib/featureFlags.ts` are off
+  unless `NEXT_PUBLIC_ENABLE_GUEST=true` / `NEXT_PUBLIC_ENABLE_OMI=true`.
+- Public `/about` is a static informational tour; it reads no account data.

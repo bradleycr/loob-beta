@@ -355,6 +355,77 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Signed-out link to the public visual tour (/about). */
+.loginScreen a.loginAboutLink {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  max-width: 360px;
+  margin: 1rem auto 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(255, 180, 196, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 147, 164, 0.1), rgba(183, 155, 255, 0.08));
+  color: #fff7f2;
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.loginScreen a.loginAboutLink:hover {
+  border-color: rgba(255, 180, 196, 0.55);
+  background: linear-gradient(135deg, rgba(255, 147, 164, 0.16), rgba(183, 155, 255, 0.12));
+  transform: translateY(-1px);
+}
+
+.loginScreen a.loginAboutLink:focus-visible {
+  outline: 2px solid rgba(249, 168, 212, 0.9);
+  outline-offset: 2px;
+}
+
+.loginAboutPlay {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffb88c, #ff9a9e, #fad0c4);
+  color: #2a1820;
+  font-size: 0.68rem;
+  padding-left: 2px;
+  box-shadow: 0 6px 16px -6px rgba(255, 147, 164, 0.65);
+}
+
+.loginAboutCopy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.loginAboutCopy strong {
+  font-family: var(--font-loob, 'Comfortaa', sans-serif);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #fff7f2;
+}
+
+.loginAboutCopy small {
+  margin-top: 0.12rem;
+  color: rgba(255, 247, 242, 0.56);
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.loginAboutArrow {
+  margin-left: auto;
+  color: #ffbec9;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
 /* Same width as the auth fields above, never wrapping onto two lines */
 .loginScreen .loginAltActions .actionButton,
 .loginScreen .loginAltActions .actionButton.secondary {
