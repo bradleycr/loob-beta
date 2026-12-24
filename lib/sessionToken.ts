@@ -118,6 +118,9 @@ export interface ParsedSessionToken<T = Record<string, unknown>> {
   legacy: boolean;
 }
 
+/** Name of the signed session cookie shared by browser routes and request auth. */
+export const SESSION_COOKIE_NAME = 'loob_session';
+
 /**
  * Read and validate a session cookie value.
  * Returns null when the token is malformed, tampered, or a legacy unsigned token past its cutoff.

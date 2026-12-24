@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
 import { POST } from '../memories/ingest/route';
 
+process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
+
 if (typeof globalThis.crypto.randomUUID !== 'function') {
   Object.defineProperty(globalThis.crypto, 'randomUUID', { value: randomUUID, configurable: true });
 }
@@ -57,7 +59,7 @@ function post(body: any) {
   return POST(
     new NextRequest('http://localhost/api/memories/ingest', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer test-service-key' },
       body: JSON.stringify(body),
     })
   );

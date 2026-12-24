@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { astraDb } from '../../../../lib/astradb';
+import { authenticateMemoryRequest, canAccessMemoryUser } from '../../../../lib/memoryAuth';
 
 const DEFAULT_USER_ID = '7d42cc8c-fc3b-4314-82cc-8cfc3b5314d9';
 
@@ -63,6 +64,14 @@ export async function GET(request: NextRequest) {
         { error: 'Missing required query parameter: userId' },
         { status: 400 },
       );
+    }
+
+    const auth = await authenticateMemoryRequest(request);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json({ error: 'You can only view your own memory graph' }, { status: 403 });
     }
 
     const messages = await astraDb.collection('messages');

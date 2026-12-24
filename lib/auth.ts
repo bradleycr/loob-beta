@@ -1,13 +1,13 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from './db/index';
-import { createSessionToken, readSessionToken } from './sessionToken';
+import { createSessionToken, readSessionToken, SESSION_COOKIE_NAME } from './sessionToken';
 import { AvatarConfig, normalizeAvatar } from './avatar';
 import { FEATURES } from './featureFlags';
 
 const astraDb = getDb();
 
-export const SESSION_COOKIE_NAME = 'loob_session';
+export { SESSION_COOKIE_NAME };
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 export const SESSION_COOKIE_OPTIONS = {

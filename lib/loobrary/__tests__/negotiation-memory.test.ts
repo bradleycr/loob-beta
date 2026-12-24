@@ -129,7 +129,8 @@ describe('memory-grounded negotiation prompt', () => {
       borrowerMemoryCount: 1,
       lenderMemoryCount: 1,
     });
-    expect(draft.messages[0].text).toContain('Logis');
+    expect(draft.messages[0].text).not.toContain('Logis');
+    expect(draft.messages[0].text).toContain('I need the drill for a shelf project this week.');
   });
 
   it('does not invent personal facts when the Memory Bank is empty', async () => {

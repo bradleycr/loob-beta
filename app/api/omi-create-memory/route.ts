@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { astraDb } from '@/lib/astradb';
 import { getOmiApiKey, omiUserUrl, omiAuthHeaders, readOmiErrorDetails } from '@/lib/omi';
+import { authenticateMemoryRequest, canAccessMemoryUser } from '@/lib/memoryAuth';
 
 /**
  * Creates a memory in the Omi app
@@ -16,6 +17,17 @@ export async function POST(request: NextRequest) {
         success: false, 
         error: 'User ID and memory content are required' 
       }, { status: 400 });
+    }
+
+    const auth = await authenticateMemoryRequest(request);
+    if (!auth.ok) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    if (!canAccessMemoryUser(auth, String(userId))) {
+      return NextResponse.json(
+        { success: false, error: 'You can only add memories for your own account' },
+        { status: 403 }
+      );
     }
 
     // Get the user's Omi UID

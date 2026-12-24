@@ -9,6 +9,7 @@
 
 import { baseLoobCompanion, getCompanionById, type CompanionData } from '../companions';
 import { getDb } from '../db/index';
+import { rankMemoryDocs } from '../memoryRetrieval';
 import type { Agent } from './types';
 
 export interface MemorySnippet {
@@ -25,39 +26,6 @@ export interface AgentOwnerContext {
   ownerDescription?: string;
 }
 
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'but', 'if', 'then', 'of', 'to', 'in', 'on', 'for', 'with',
-  'is', 'are', 'was', 'were', 'be', 'been', 'am', 'do', 'does', 'did', 'have', 'has', 'had',
-  'i', 'me', 'my', 'you', 'your', 'we', 'our', 'they', 'their', 'it', 'this', 'that', 'these',
-  'those', 'what', 'which', 'who', 'how', 'when', 'where', 'why', 'can', 'could', 'should',
-  'would', 'will', 'about', 'from', 'at', 'by', 'as', 'not', 'no', 'so', 'just', 'please',
-]);
-
-function tokenize(text: string): string[] {
-  return (text || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((token) => token.length >= 3 && !STOPWORDS.has(token));
-}
-
-function memoryTime(doc: any): number {
-  const raw = doc?.createdAt || doc?.timestamp || 0;
-  const time = new Date(raw).getTime();
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function textOf(doc: any): string {
-  return typeof doc?.content === 'string' ? doc.content.replace(/\s+/g, ' ').trim() : '';
-}
-
-function isMemoryDoc(doc: any): boolean {
-  if (!doc || typeof doc !== 'object') return false;
-  if (doc.role === 'assistant') return false;
-  if (doc.type === 'chat' || doc.type === 'message') return false;
-  return textOf(doc).length > 0;
-}
-
 /**
  * Pure ranking helper (exported for tests). Picks keyword-relevant memories,
  * then fills with the freshest notes so a companion always has some grounding
@@ -68,54 +36,10 @@ export function rankMemoriesForPrompt(
   query: string,
   limit = 4
 ): MemorySnippet[] {
-  const max = Math.max(1, Math.min(limit, 8));
-  const candidates = (Array.isArray(docs) ? docs : [])
-    .filter(isMemoryDoc)
-    .map((doc) => ({
-      id: String(doc._id || doc.id || ''),
-      content: textOf(doc).slice(0, 320),
-      createdAt: doc.createdAt || doc.timestamp || undefined,
-      time: memoryTime(doc),
-      tokens: new Set(tokenize(textOf(doc))),
-    }));
-
-  const queryTokens = tokenize(query);
-  const scored = candidates
-    .map((candidate) => {
-      let score = 0;
-      for (const token of queryTokens) {
-        if (candidate.tokens.has(token)) score += 1;
-        else if (candidate.content.toLowerCase().includes(token)) score += 0.5;
-      }
-      return { candidate, score };
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return b.candidate.time - a.candidate.time;
-    });
-
-  const picked: typeof scored[number]['candidate'][] = [];
-  const seen = new Set<string>();
-  const add = (candidate: typeof candidates[number]) => {
-    if (seen.has(candidate.content) || picked.length >= max) return;
-    seen.add(candidate.content);
-    picked.push(candidate);
-  };
-
-  for (const entry of scored) add(entry.candidate);
-
-  // If the query has few/no matches, keep the newest notes so the conversation
-  // still reflects what the companion knows.
-  if (picked.length < Math.min(2, max)) {
-    const newest = [...candidates].sort((a, b) => b.time - a.time);
-    for (const candidate of newest) {
-      if (picked.length >= Math.min(2, max)) break;
-      add(candidate);
-    }
-  }
-
-  return picked.map(({ id, content, createdAt }) => ({ id, content, createdAt }));
+  const max = Math.max(1, Math.min(Number(limit) || 4, 8));
+  return rankMemoryDocs(docs, query, max, { fillRecent: true, maxContent: 320 }).map(
+    ({ id, content, createdAt }) => ({ id, content, createdAt })
+  );
 }
 
 /** Resolve the companion that speaks for an agent: explicit choice first, then the owner's active companion. */

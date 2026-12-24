@@ -309,10 +309,15 @@ describe('agent-to-agent negotiation flow', () => {
     });
     expect(res.status).toBe(201);
     const texts = res.body.negotiation.messages.map((m: any) => m.text);
-    expect(res.body.negotiation.messages[0].text).toContain('Harmoni');
+    // Speaker labels come from the transcript, so the message text stays
+    // natural (no repeated "Harmoni here — Bram's Loob agent" prefixes).
+    expect(res.body.negotiation.messages[0].text).not.toContain('Harmoni here');
     expect(res.body.negotiation.messages[0].text).toContain('Bram');
-    expect(res.body.negotiation.messages[1].text).toContain('Logis');
-    expect(res.body.negotiation.messages[1].text).toContain('Lena');
+    expect(res.body.negotiation.messages[1].text).not.toContain('Logis here');
+    expect(res.body.negotiation.messages[1].text).toContain('Bram');
+    expect(res.body.negotiation.messages[1].text).toContain('available');
+    expect(res.body.negotiation.borrowerCompanionId).toBe('harmoni');
+    expect(res.body.negotiation.lenderCompanionId).toBe('logis');
     expect(texts[0]).toContain('PA Speaker');
   });
 });

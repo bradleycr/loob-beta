@@ -148,10 +148,14 @@ export function defaultNegotiationDraft(
   const location = resource.location?.label ? ` at ${resource.location.label}` : '';
   const title = resource.title;
   const description = resource.description ? ` (${resource.description})` : '';
+  // Keep companion resolution here so the local fallback still exercises the
+  // same persona wiring, but the messages themselves read like natural DMs —
+  // the UI labels which companion is speaking, so repeating it in every turn
+  // was just noise.
   const borrowerCompanion = companions?.borrower || companionForAgent(borrower);
   const lenderCompanion = companions?.lender || companionForAgent(lender);
-  const borrowerVoice = `${borrowerCompanion.name}, ${borrower.name}'s Loob agent`;
-  const lenderVoice = `${lenderCompanion.name}, ${lender.name}'s Loob agent`;
+  void borrowerCompanion;
+  void lenderCompanion;
 
   const messages: {
     from: NegotiationParty;
@@ -161,24 +165,24 @@ export function defaultNegotiationDraft(
     {
       from: 'borrower',
       action: 'propose',
-      text: `Hi — ${borrowerVoice} here. ${borrower.name} would like to borrow “${title}” from ${lender.name}${description}. Is it available, and what pickup time and terms work for you?`,
+      text: `Hi ${lender.name} — ${borrower.name} would love to borrow “${title}” from you${description}. Is it available, and what pickup time and terms work for you?`,
     },
     {
       from: 'lender',
       action: 'counter',
-      text: `Hi — ${lenderVoice} here. “${title}” is available. Terms: ${cost}. Pickup works ${pickup}${location}; return ${returnBy}. Does that suit ${borrower.name}?`,
+      text: `Yes, “${title}” is available. Terms: ${cost}. Pickup works ${pickup}${location}; return ${returnBy}. Does that suit ${borrower.name}?`,
     },
     {
       from: 'borrower',
       action: 'accept',
-      text: `${borrowerVoice} here: that works for us. ${borrower.name} can pick up ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
+      text: `That works for ${borrower.name} — pickup ${pickup}${location}. We agree to: ${cost}; return ${returnBy}; ${notes}${
         exchange ? ` Exchange: ${exchange}.` : ''
       }`,
     },
     {
       from: 'lender',
       action: 'confirm',
-      text: `${lenderVoice} here: agreed. I am sending this proposed deal to ${lender.name} for a final nod, and ${borrower.name}'s side will confirm too. Once both humans confirm, the loan is locked in and you'll get the handover details.`,
+      text: `Agreed. I'm sending this proposed deal to ${lender.name} for a final nod, and ${borrower.name}'s side will confirm too. Once both humans confirm, the loan is locked in and you'll get the handover details.`,
     },
   ];
 
@@ -226,9 +230,18 @@ function normalizeDraft(
     const from = m?.from === 'lender' ? 'lender' : m?.from === 'borrower' ? 'borrower' : null;
     let text = cleanText(m?.text, 600);
     if (from && text) {
+      // Speaker identity comes from the transcript label, not the message
+      // text. Strip any self-intro prefix the model still emits so a persona
+      // never reads as "Logis here — Lena's Loob agent: Logis here…".
       const identity = personas?.[from];
-      if (identity && !text.toLowerCase().includes(identity.companion.name.toLowerCase())) {
-        text = `${identity.companion.name} here — ${identity.human.name}'s Loob agent: ${text}`;
+      if (identity) {
+        const name = identity.companion.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const human = identity.human.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const intro = new RegExp(
+          `^(?:hi[,!.]?\\s*)?(?:i(?:'m| am)\\s+)?${name}(?:\\s+here)?(?:\\s*[,:—–-]\\s*(?:speaking\\s+for|${human}'s\\s+loob\\s+agent|on\\s+behalf\\s+of)[^:—–-]*[:—–-]?\\s*|\\s*[:—–-]\\s*)+`,
+          'i'
+        );
+        text = text.replace(intro, '').trim();
       }
       const action = MESSAGE_ACTIONS.includes(m?.action)
         ? (m.action as NegotiationMessageAction)
@@ -331,7 +344,7 @@ export async function generateNegotiationDraft(
       `Today is ${now.toISOString().slice(0, 10)} (Europe/Berlin).`,
       `Simulate a short agent-to-agent conversation (like an Index Network interaction log) between two personal AI agents ("Loob agents") for a community lending library.`,
       `Each turn is a first-person message from one agent on its human's behalf. Make it read like a real reply from that companion — warm, specific and in character — not a telegraphic action list. The action verb is metadata outside the message, so do NOT start the message text with words like "Propose:", "Counter:" or "Accept:".`,
-      `In the first sentence of every message, identify the speaking companion and whose agent it is, e.g. "Logis here, speaking for Lena:" or "I'm Harmoni, Bram's Loob agent —".`,
+      `Each turn gets a speaker label added by the app from its "from" field, so never name yourself, your human, or the fact that you are an agent. Do not start every message with an introduction; write only what that companion would actually say next.`,
       `Borrower side: ${persona(borrowerCompanion, borrower)}`,
       `Lender side: ${persona(lenderCompanion, lender)}`,
       `What ${borrower.name}'s companion ${borrowerCompanion.name} knows about ${borrower.name} (private Memory Bank notes and profile — use only what is relevant, never quote them as notes, never mention "memory" or "Memory Bank", never invent beyond them):\n${borrowerKnowledge}`,

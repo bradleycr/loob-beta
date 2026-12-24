@@ -3,6 +3,11 @@ import { randomUUID } from 'crypto';
 import { GET, POST, DELETE } from '../memories/route';
 
 // The route mints ids with Web Crypto; jsdom's implementation omits randomUUID.
+process.env.LOOB_MEMORY_INGEST_KEY = 'test-service-key';
+const AUTH = { authorization: 'Bearer test-service-key' };
+const authed = (url: string, init: any = {}) =>
+  new NextRequest(url, { ...init, headers: { ...(init.headers || {}), ...AUTH } });
+
 if (typeof globalThis.crypto.randomUUID !== 'function') {
   Object.defineProperty(globalThis.crypto, 'randomUUID', { value: randomUUID, configurable: true });
 }
@@ -71,7 +76,7 @@ describe('/api/memories', () => {
 
   describe('GET', () => {
     it('requires a userId', async () => {
-      const res = await GET(new NextRequest('http://localhost/api/memories'));
+      const res = await GET(authed('http://localhost/api/memories'));
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: 'User ID is required' });
     });
@@ -96,7 +101,7 @@ describe('/api/memories', () => {
         metadata: { source: 'omi' },
       });
 
-      const res = await GET(new NextRequest('http://localhost/api/memories?userId=user-a&limit=10'));
+      const res = await GET(authed('http://localhost/api/memories?userId=user-a&limit=10'));
       expect(res.status).toBe(200);
       const data = await res.json();
 
@@ -118,7 +123,7 @@ describe('/api/memories', () => {
   describe('POST', () => {
     it('validates required fields', async () => {
       const noUser = await POST(
-        new NextRequest('http://localhost/api/memories', {
+        authed('http://localhost/api/memories', {
           method: 'POST',
           body: JSON.stringify({ content: 'hello' }),
         }),
@@ -127,7 +132,7 @@ describe('/api/memories', () => {
       expect(await noUser.json()).toEqual({ error: 'Missing required field: userId' });
 
       const noContent = await POST(
-        new NextRequest('http://localhost/api/memories', {
+        authed('http://localhost/api/memories', {
           method: 'POST',
           body: JSON.stringify({ userId: 'user-a', content: '   ' }),
         }),
@@ -139,7 +144,7 @@ describe('/api/memories', () => {
 
     it('saves a trimmed loob memory with defaults', async () => {
       const res = await POST(
-        new NextRequest('http://localhost/api/memories', {
+        authed('http://localhost/api/memories', {
           method: 'POST',
           body: JSON.stringify({
             userId: 'user-a',
@@ -178,7 +183,7 @@ describe('/api/memories', () => {
       });
 
       const res = await POST(
-        new NextRequest('http://localhost/api/memories', {
+        authed('http://localhost/api/memories', {
           method: 'POST',
           body: JSON.stringify({ userId: 'user-a', content: 'I’m planning a workshop.' }),
         }),
@@ -191,18 +196,18 @@ describe('/api/memories', () => {
 
   describe('DELETE', () => {
     it('requires both id and userId', async () => {
-      const missingId = await DELETE(new NextRequest('http://localhost/api/memories?userId=user-a'));
+      const missingId = await DELETE(authed('http://localhost/api/memories?userId=user-a'));
       expect(missingId.status).toBe(400);
       expect(await missingId.json()).toEqual({ error: 'Memory id and userId are required' });
 
-      const missingUser = await DELETE(new NextRequest('http://localhost/api/memories?id=a1'));
+      const missingUser = await DELETE(authed('http://localhost/api/memories?id=a1'));
       expect(missingUser.status).toBe(400);
     });
 
     it('cannot delete another user’s memory', async () => {
       seed({ _id: 'a1', userId: 'user-a', content: 'Mine', type: 'daily_dump' });
 
-      const res = await DELETE(new NextRequest('http://localhost/api/memories?id=a1&userId=user-b'));
+      const res = await DELETE(authed('http://localhost/api/memories?id=a1&userId=user-b'));
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ error: 'Memory not found' });
       expect(db.__docs()).toHaveLength(1);
@@ -212,12 +217,12 @@ describe('/api/memories', () => {
       seed({ _id: 'a1', userId: 'user-a', content: 'Mine', type: 'daily_dump' });
       seed({ _id: 'b1', userId: 'user-b', content: 'Theirs', type: 'daily_dump' });
 
-      const res = await DELETE(new NextRequest('http://localhost/api/memories?id=a1&userId=user-a'));
+      const res = await DELETE(authed('http://localhost/api/memories?id=a1&userId=user-a'));
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ success: true, id: 'a1' });
       expect(db.__docs().map((d) => d._id)).toEqual(['b1']);
 
-      const again = await DELETE(new NextRequest('http://localhost/api/memories?id=a1&userId=user-a'));
+      const again = await DELETE(authed('http://localhost/api/memories?id=a1&userId=user-a'));
       expect(again.status).toBe(404);
       expect(await again.json()).toEqual({ error: 'Memory not found' });
     });

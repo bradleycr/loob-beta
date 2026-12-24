@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { ingestMemories } from '../../../../lib/memoryStore';
 import { astraDb } from '../../../../lib/astradb';
+import {
+  authenticateMemoryRequest,
+  canAccessMemoryUser,
+} from '../../../../lib/memoryAuth';
 
 interface IngestBody {
   userId?: string;
@@ -48,17 +52,26 @@ async function resolveUserId(body: IngestBody): Promise<string> {
  */
 export async function POST(request: Request) {
   try {
-    const ingestKey = process.env.LOOB_MEMORY_INGEST_KEY;
-    if (ingestKey && request.headers.get('x-loob-ingest-key') !== ingestKey) {
-      return NextResponse.json({ error: 'Unauthorized memory ingest' }, { status: 401 });
+    const auth = await authenticateMemoryRequest(request);
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     const body = (await request.json().catch(() => ({}))) as IngestBody;
-    const userId = await resolveUserId(body);
+    let userId = await resolveUserId(body);
+    if (!userId && !body.email && !body.username && auth.actorId) {
+      userId = auth.actorId;
+    }
     if (!userId) {
       return NextResponse.json(
         { error: 'Missing required field: userId (or email/username)' },
         { status: 400 }
+      );
+    }
+    if (!canAccessMemoryUser(auth, userId)) {
+      return NextResponse.json(
+        { error: 'This token can only write memories for its own account' },
+        { status: 403 }
       );
     }
 
