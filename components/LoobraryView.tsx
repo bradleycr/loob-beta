@@ -19,6 +19,7 @@ import { useGlobalState } from './GlobalStateContext';
 import { getCompanionById } from '../lib/companions';
 import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
+import { PARTY_MOTIFS, MOTIF_BY_ID, matchingResources, motifCompletion, type PartyMotif } from '../lib/motifs';
 import './LoobraryView.css';
 
 /**
@@ -253,7 +254,7 @@ function termsLine(res: ResourceLite): string | null {
 // Component
 // ---------------------------------------------------------------------------
 
-type Tab = 'browse' | 'loans' | 'mine' | 'loobricates';
+type Tab = 'browse' | 'loans' | 'mine' | 'loobricates' | 'kit';
 
 interface LoobricateLite {
   id: string;
@@ -386,6 +387,83 @@ export const LoobraryView: React.FC = () => {
 
   const [pendingAsk, setPendingAsk] = useState<ResourceLite | null>(null);
   const [chatOpen, setChatOpen] = useState<NegotiationLite | null>(null);
+
+  // Bespoke Party kit — collected motifs persist per browser.
+  const [kitIds, setKitIds] = useState<string[]>([]);
+  const [kitReady, setKitReady] = useState(false);
+  const [huntMotif, setHuntMotif] = useState<PartyMotif | null>(null);
+  const companionName = getCompanionById(typeof activeCompanion === 'string' ? activeCompanion : undefined)?.name || 'Loob';
+  const kitCount = motifCompletion(kitIds);
+  const kitComplete = kitCount >= PARTY_MOTIFS.length;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('loob.partyKit.v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setKitIds(parsed.filter((id: unknown): id is string => typeof id === 'string' && !!MOTIF_BY_ID[id]));
+        }
+      }
+    } catch {
+      /* private mode / bad JSON — start with an empty kit */
+    }
+    setKitReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!kitReady) return;
+    try {
+      localStorage.setItem('loob.partyKit.v1', JSON.stringify(kitIds));
+    } catch {
+      /* best-effort only */
+    }
+  }, [kitIds, kitReady]);
+
+  const toggleKit = (motif: PartyMotif) => {
+    const has = kitIds.includes(motif.id);
+    const next = has ? kitIds.filter((id) => id !== motif.id) : [...kitIds, motif.id];
+    setKitIds(next);
+    setFlash(
+      has
+        ? `${motif.name} removed from your party kit.`
+        : next.length >= PARTY_MOTIFS.length
+          ? `${motif.name} added — your party kit is complete.`
+          : `${motif.name} added to your party kit.`
+    );
+  };
+
+  const sendHunt = (motif: PartyMotif) => {
+    setHuntMotif(null);
+    setFlash(`Sending ${companionName} to hunt for a real ${motif.name.toLowerCase()}…`);
+    const shelfMatches = matchingResources(motif, resources) as ResourceLite[];
+    const shelfLine = shelfMatches.length
+      ? `Already on the Loobrary shelf: ${shelfMatches
+          .slice(0, 4)
+          .map((r) => `${r.title} (${r.owner?.name || agentName(r.ownerAgentId)})`)
+          .join('; ')}. Point me to those first.`
+      : 'Nothing matching is on the Loobrary shelf yet.';
+    const prompt = `${motif.huntPrompt}\n\n${shelfLine}`;
+    window.dispatchEvent(new CustomEvent('loob:navigate', { detail: 'Chat' }));
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('loob:chat-prompt', { detail: prompt }));
+    }, 220);
+  };
+
+  const shareMotif = (motif: PartyMotif) => {
+    setHuntMotif(null);
+    setFormKind(motif.kind === 'Space' ? 'space' : motif.kind === 'Talent' ? 'skill' : 'item');
+    setFormTitle(motif.name);
+    setFormDesc(motif.blurb);
+    setFormTags(motif.keywords.slice(0, 3).join(', '));
+    setFormNotes('');
+    setFormLocation('');
+    setFormFree(true);
+    setFormAvailability('available');
+    setFormCommunityId('');
+    setFormPhotos([]);
+    setShowShare(true);
+  };
 
   const refresh = useCallback(
     async (agent: AgentLite | null) => {
@@ -981,15 +1059,18 @@ export const LoobraryView: React.FC = () => {
     );
   };
 
+  const huntMatches = huntMotif ? (matchingResources(huntMotif, resources) as ResourceLite[]) : [];
+
   return (
     <div className="loobrary-container">
       <div className="loobrary-inner">
         {/* Hero */}
         <div className="loobrary-hero">
           <div>
+            <span className="loobrary-eyebrow">Bespoke lending library</span>
             <h1 className="loobrary-title">Loobrary</h1>
             <p className="loobrary-subtitle">
-              What we have, what we can offer — items, spaces, skills and services shared inside the community.
+              The lending library for real things — borrow gear, spaces, skills and services from people nearby.
             </p>
           </div>
           <div className="loobrary-hero-actions">
@@ -1055,6 +1136,13 @@ export const LoobraryView: React.FC = () => {
           </button>
           <button
             type="button"
+            className={`loobrary-tab loobrary-tab-kit ${tab === 'kit' ? 'active' : ''}`}
+            onClick={() => setTab('kit')}
+          >
+            Party kit <span className="loobrary-tab-count">{kitCount}/{PARTY_MOTIFS.length}</span>
+          </button>
+          <button
+            type="button"
             className={`loobrary-tab ${tab === 'loans' ? 'active' : ''}`}
             onClick={() => setTab('loans')}
           >
@@ -1094,6 +1182,25 @@ export const LoobraryView: React.FC = () => {
         {/* Browse / my shelf */}
         {tab === 'browse' || tab === 'mine' ? (
           <>
+            {tab === 'browse' ? (
+              <button type="button" className="loobrary-kit-banner" onClick={() => setTab('kit')}>
+                <span className="loobrary-kit-banner-art" aria-hidden="true">
+                  {PARTY_MOTIFS.slice(0, 4).map((motif) => (
+                    <img key={motif.id} src={motif.image} alt="" width={58} height={58} />
+                  ))}
+                </span>
+                <span className="loobrary-kit-banner-copy">
+                  <span className="loobrary-kit-kicker">Bespoke · Party kit</span>
+                  <strong>Collect the motifs. Send your companion for the real thing.</strong>
+                  <small>
+                    {kitComplete
+                      ? 'Kit complete — time to hunt.'
+                      : `${kitCount} of ${PARTY_MOTIFS.length} collected · open your kit`}
+                  </small>
+                </span>
+                <span className="loobrary-kit-banner-cta">Open kit →</span>
+              </button>
+            ) : null}
             <div className="loobrary-filters">
               <div className="loobrary-search">
                 <FaSearch aria-hidden className="loobrary-search-icon" />
@@ -1201,6 +1308,112 @@ export const LoobraryView: React.FC = () => {
               <div className="loobrary-grid">{filtered.map(renderCard)}</div>
             )}
           </>
+        ) : null}
+
+        {/* Bespoke Party kit */}
+        {tab === 'kit' ? (
+          <div className="loobrary-kit">
+            <section className="loobrary-kit-hero">
+              <div className="loobrary-kit-hero-copy">
+                <span className="loobrary-kit-kicker">Bespoke · Party kit</span>
+                <h2>Collect the motifs. Then find the real thing.</h2>
+                <p>
+                  Pick the pieces your party needs. Each one is a little pixel-art collectible — and when
+                  you&apos;re ready, your companion goes hunting for the real speaker, room or singer, first
+                  on the shelf and then out in the world.
+                </p>
+              </div>
+              <div className="loobrary-kit-progress">
+                <div className="loobrary-kit-progress-head">
+                  <strong>
+                    {kitCount} / {PARTY_MOTIFS.length}
+                  </strong>
+                  <span>{kitComplete ? 'Kit complete' : 'collected'}</span>
+                </div>
+                <div
+                  className="loobrary-kit-pips"
+                  role="progressbar"
+                  aria-label="Party kit collected"
+                  aria-valuemin={0}
+                  aria-valuemax={PARTY_MOTIFS.length}
+                  aria-valuenow={kitCount}
+                >
+                  {PARTY_MOTIFS.map((motif, index) => (
+                    <span
+                      key={motif.id}
+                      className={`loobrary-kit-pip${index < kitCount ? ' is-filled' : ''}`}
+                    />
+                  ))}
+                </div>
+                <p className="loobrary-kit-progress-note">
+                  {kitComplete
+                    ? `All eight are in. Send ${companionName} to hunt.`
+                    : `Collect a motif to add it. ${PARTY_MOTIFS.length - kitCount} to go.`}
+                </p>
+              </div>
+            </section>
+
+            <div className="loobrary-kit-grid">
+              {PARTY_MOTIFS.map((motif) => {
+                const matches = matchingResources(motif, resources);
+                const collected = kitIds.includes(motif.id);
+                return (
+                  <article
+                    key={motif.id}
+                    className={`loobrary-motif-card${collected ? ' is-collected' : ''}`}
+                  >
+                    {collected ? <span className="loobrary-motif-stamp">In kit</span> : null}
+                    <button
+                      type="button"
+                      className="loobrary-motif-art-btn"
+                      onClick={() => setHuntMotif(motif)}
+                      aria-label={`Open ${motif.name}`}
+                    >
+                      <img
+                        src={motif.image}
+                        alt=""
+                        width={128}
+                        height={128}
+                        className="loobrary-motif-art"
+                      />
+                    </button>
+                    <div className="loobrary-motif-meta">
+                      <span className={`loobrary-motif-kind kind-${motif.kind.toLowerCase()}`}>
+                        {motif.kind}
+                      </span>
+                      {matches.length > 0 ? (
+                        <span className="loobrary-motif-onshelf">On shelf · {matches.length}</span>
+                      ) : null}
+                    </div>
+                    <h3>{motif.name}</h3>
+                    <p>{motif.blurb}</p>
+                    <div className="loobrary-motif-actions">
+                      <button
+                        type="button"
+                        className={`loobrary-btn ${collected ? 'loobrary-btn-collected' : 'loobrary-btn-primary'}`}
+                        onClick={() => toggleKit(motif)}
+                        aria-pressed={collected}
+                      >
+                        {collected ? 'In your kit ✓' : 'Collect'}
+                      </button>
+                      <button
+                        type="button"
+                        className="loobrary-btn loobrary-btn-ghost"
+                        onClick={() => setHuntMotif(motif)}
+                      >
+                        Find real one
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <p className="loobrary-kit-foot">
+              Motifs are for planning. Trust on the shelf is still earned only by lending.{' '}
+              {kitComplete ? 'Kit complete — send your companion hunting.' : ''}
+            </p>
+          </div>
         ) : null}
 
         {/* Loobricates */}
@@ -1772,6 +1985,109 @@ export const LoobraryView: React.FC = () => {
             )}
           </div>
         </div>
+        </ModalPortal>
+      ) : null}
+
+      {/* Party kit hunt modal */}
+      {huntMotif ? (
+        <ModalPortal>
+          <div
+            className="loobrary-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Hunt a real ${huntMotif.name}`}
+          >
+            <div className="loobrary-modal loobrary-hunt-modal">
+              <div className="loobrary-modal-head">
+                <div>
+                  <span className="loobrary-kit-kicker">Bespoke · {huntMotif.kind}</span>
+                  <h2>{huntMotif.name}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="loobrary-modal-x"
+                  onClick={() => setHuntMotif(null)}
+                  aria-label="Close"
+                >
+                  <FaTimes />
+                </button>
+              </div>
+
+              <div className="loobrary-hunt-top">
+                <div className="loobrary-hunt-art" aria-hidden="true">
+                  <img src={huntMotif.image} alt="" width={160} height={160} />
+                </div>
+                <div>
+                  <p className="loobrary-hunt-blurb">{huntMotif.blurb}</p>
+                  <p className="loobrary-hunt-hint">
+                    Collect the motif for your kit, then let {companionName} look for the real version
+                    — first on the shelf, then out in the world.
+                  </p>
+                </div>
+              </div>
+
+              <div className="loobrary-hunt-shelf">
+                <h3>Real versions on the shelf</h3>
+                {huntMatches.length === 0 ? (
+                  <p className="loobrary-hunt-empty">
+                    Nothing matching on the shelf yet. Send {companionName} hunting, or share one
+                    you know of.
+                  </p>
+                ) : (
+                  <ul>
+                    {huntMatches.slice(0, 4).map((resource) => (
+                      <li key={resource.id}>
+                        <div>
+                          <strong>{resource.title}</strong>
+                          <span>
+                            {KIND_META[resource.kind]?.label || resource.kind} ·{' '}
+                            {resource.owner?.name || agentName(resource.ownerAgentId)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="loobrary-btn loobrary-btn-primary"
+                          onClick={() => {
+                            setHuntMotif(null);
+                            void startAsk(resource);
+                          }}
+                        >
+                          Ask to borrow
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="loobrary-modal-actions loobrary-hunt-actions">
+                <button
+                  type="button"
+                  className="loobrary-btn loobrary-btn-ghost"
+                  onClick={() => shareMotif(huntMotif)}
+                >
+                  Share one
+                </button>
+                <button
+                  type="button"
+                  className="loobrary-btn loobrary-btn-ghost"
+                  onClick={() => {
+                    toggleKit(huntMotif);
+                    setHuntMotif(null);
+                  }}
+                >
+                  {kitIds.includes(huntMotif.id) ? 'Remove from kit' : 'Collect this motif'}
+                </button>
+                <button
+                  type="button"
+                  className="loobrary-btn loobrary-btn-hunt"
+                  onClick={() => sendHunt(huntMotif)}
+                >
+                  Send {companionName} hunting →
+                </button>
+              </div>
+            </div>
+          </div>
         </ModalPortal>
       ) : null}
     </div>

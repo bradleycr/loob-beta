@@ -2,9 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { STARTER_COMPANIONS, WILD_COMPANIONS } from '@/lib/companions';
+import { PARTY_MOTIFS } from '@/lib/motifs';
 import './AboutTour.css';
 
-type StepId = 'companion' | 'memory' | 'loobrary' | 'loobricate' | 'borrow' | 'map' | 'join';
+type StepId = 'companion' | 'memory' | 'loobrary' | 'party' | 'loobricate' | 'borrow' | 'map' | 'join';
 
 interface TourStep {
   id: StepId;
@@ -48,7 +49,7 @@ const STEPS: TourStep[] = [
     eyebrow: '03 · The Loobrary',
     title: 'A shared shelf for real things.',
     body:
-      'The Loobrary is your community’s inventory of spaces, gear, skills and services. Browse what exists, see who owns it, and ask to borrow when you need it.',
+      'The Loobrary is your community’s lending library — gear, spaces, skills and services, shared by people nearby. Browse what exists, see who owns it, and ask to borrow when you need it.',
     points: [
       'Four kinds of listings: spaces, gear, skills and services.',
       'Every listing gets an image — upload up to five, or let Loob generate a cover.',
@@ -56,9 +57,22 @@ const STEPS: TourStep[] = [
     ],
   },
   {
+    id: 'party',
+    short: 'Party kit',
+    eyebrow: '04 · Bespoke Party kit',
+    title: 'Collect the motifs. Then find the real thing.',
+    body:
+      'Planning a party starts as a little quest. Collect pixel-art motifs for the PA, the decks, the room and the people — then send your companion hunting for the real versions on the shelf and out in the world.',
+    points: [
+      'Eight Bespoke motifs: speaker stack, microphone, DJ decks, disco ball, singer, dancer, main hall and basement bar.',
+      'Tap a motif to add it to your kit; progress is saved on this device.',
+      'Your companion checks the Loobrary first, then helps you ask to borrow the real one.',
+    ],
+  },
+  {
     id: 'loobricate',
     short: 'Loobricate',
-    eyebrow: '04 · Loobricates',
+    eyebrow: '05 · Loobricates',
     title: 'Find the room you already belong in.',
     body:
       'A Loobricate is Loob’s word for a community — a studio, collective, camp or neighbourhood. Join one to see its shelf and its people, or start your own.',
@@ -71,7 +85,7 @@ const STEPS: TourStep[] = [
   {
     id: 'borrow',
     short: 'Borrowing',
-    eyebrow: '05 · Ask to borrow',
+    eyebrow: '06 · Ask to borrow',
     title: 'Your agents do the back-and-forth. You make the call.',
     body:
       'Tap Ask to borrow and your companion opens a short conversation with the owner’s companion. They propose terms, settle pickup and return, and bring you a clear deal.',
@@ -84,7 +98,7 @@ const STEPS: TourStep[] = [
   {
     id: 'map',
     short: 'Explore',
-    eyebrow: '06 · The map',
+    eyebrow: '07 · The map',
     title: 'Walk outside. Meet the wild ones.',
     body:
       'Explore is a street-level view of where you are. Nearby companions appear around you; get within reach and you can unlock one, then walk with it.',
@@ -97,7 +111,7 @@ const STEPS: TourStep[] = [
   {
     id: 'join',
     short: 'Join',
-    eyebrow: '07 · Your first week',
+    eyebrow: '08 · Your first week',
     title: 'Here’s what happens when you join.',
     body:
       'One email, one link, no password. Pick your first companion, add a memory if you want, and start with whatever is in front of you: a plan, a room, a thing to borrow, a person to find.',
@@ -309,6 +323,32 @@ export default function AboutTour() {
       );
     }
 
+    if (id === 'party') {
+      return (
+        <div className="about-party-demo">
+          <div className="about-demo-head">
+            <span className="about-mini-kicker">Bespoke · Party kit</span>
+            <span className="about-private-pill">3 / 8 collected</span>
+          </div>
+          <div className="about-party-grid">
+            {PARTY_MOTIFS.map((motif, index) => (
+              <span
+                key={motif.id}
+                className={`about-party-tile${index < 3 ? ' is-collected' : ''}`}
+              >
+                <img src={motif.image} alt="" width={62} height={62} />
+                <strong>{motif.name}</strong>
+                {index < 3 ? <i className="about-party-stamp">In kit</i> : null}
+              </span>
+            ))}
+          </div>
+          <p className="about-stage-caption">
+            Collect the motifs, then send your companion to find the real ones.
+          </p>
+        </div>
+      );
+    }
+
     if (id === 'loobricate') {
       return (
         <div className="about-community-demo">
@@ -352,9 +392,9 @@ export default function AboutTour() {
         <div className="about-borrow-demo">
           <div className="about-chat-head">
             <span className="about-chat-people">
-              <img src="/creatures/harmoni.svg" alt="" width={28} height={28} />
+              <img src="/creatures/pixel/harmoni.png" alt="" width={28} height={28} />
               <span className="about-chat-link" aria-hidden="true" />
-              <img src="/creatures/logis.svg" alt="" width={28} height={28} />
+              <img src="/creatures/pixel/logis.png" alt="" width={28} height={28} />
             </span>
             <span className="about-chat-title">Loob agent chat</span>
             <span className="about-chat-status">Needs you</span>
@@ -399,15 +439,15 @@ export default function AboutTour() {
             <strong>You</strong>
           </div>
           <div className="about-map-companion about-map-companion--scout">
-            <img src="/creatures/scout.svg" alt="" width={50} height={50} />
+            <img src="/creatures/pixel/scout.png" alt="" width={50} height={50} />
             <span className="about-map-badge">Scout · 60 m</span>
           </div>
           <div className="about-map-companion about-map-companion--nexus">
-            <img src="/creatures/nexus.svg" alt="" width={50} height={50} />
+            <img src="/creatures/pixel/nexus.png" alt="" width={50} height={50} />
             <span className="about-map-badge">Nexus · 220 m</span>
           </div>
           <div className="about-map-companion about-map-companion--civis">
-            <img src="/creatures/civis.svg" alt="" width={50} height={50} />
+            <img src="/creatures/pixel/civis.png" alt="" width={50} height={50} />
             <span className="about-map-badge">Civis · farther off</span>
           </div>
           <div className="about-map-callout">
@@ -513,7 +553,7 @@ export default function AboutTour() {
             <div className="about-hero-art" aria-label="Preview of Loob's companion, Loobrary and map">
               <div className="about-hero-orbit" aria-hidden="true" />
               <div className="about-hero-card about-hero-card--companion">
-                <img src="/creatures/harmoni.svg" alt="" width={104} height={104} />
+                <img src="/creatures/pixel/harmoni.png" alt="" width={104} height={104} />
                 <div>
                   <span className="about-mini-kicker">Your companion</span>
                   <strong>Harmoni</strong>

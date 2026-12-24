@@ -205,6 +205,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { llm, showThinking } = useConfiguration();
   const [showCompanionManager, setShowCompanionManager] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const promptHandlerRef = useRef<((text: string) => Promise<void> | void) | null>(null);
   const [showResourceTooltip, setShowResourceTooltip] = useState(false);
   const [showResourceModal, setShowResourceModal] = useState(false);
   const [resourceData, setResourceData] = useState<ResourceData | null>(null);
@@ -707,6 +708,20 @@ ${insights.join('\n')}
       setIsProcessing(false);
     }
   };
+
+  // Other surfaces (e.g. the Loobrary Party kit) can hand a hunt request to chat.
+  promptHandlerRef.current = handlePrompt;
+
+  useEffect(() => {
+    const onChatPrompt = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail;
+      if (typeof text !== 'string' || !text.trim()) return;
+      setShowIntroMessage(false);
+      void promptHandlerRef.current?.(text.trim());
+    };
+    window.addEventListener('loob:chat-prompt', onChatPrompt);
+    return () => window.removeEventListener('loob:chat-prompt', onChatPrompt);
+  }, []);
 
   const handleResourceUploadFlow = async (message: string) => {
     // Only allow resource upload flow for base Loob and logged-in users

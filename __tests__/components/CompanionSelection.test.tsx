@@ -102,7 +102,7 @@ describe('CompanionSelection', () => {
       .map((img) => img.getAttribute('src') || '')
       .filter((src) => src.startsWith('/creatures/'));
     const renderedIds = Array.from(
-      new Set(srcs.map((s) => s.replace('/creatures/', '').replace('.svg', '')))
+      new Set(srcs.map((s) => (s.split('/').pop() || '').replace(/\.(svg|png)$/, '')))
     ).sort();
 
     expect(srcs.length).toBeGreaterThanOrEqual(6);
@@ -118,7 +118,7 @@ describe('CompanionSelection', () => {
 
   test('every creature has art and a stat block (no emoji fallbacks, no empty cards)', () => {
     CREATURES.forEach((c) => {
-      expect(c.icon).toMatch(/^\/creatures\/[a-z]+\.svg$/);
+      expect(c.icon).toMatch(/^\/creatures\/pixel\/[a-z]+\.png$/);
       expect(c.accent).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(c.traits.length).toBeGreaterThan(0);
       const stats = creatureStats[c.id];

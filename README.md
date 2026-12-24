@@ -41,7 +41,7 @@ The product is built around five ideas:
 - **Trust earned by giving.** Standing comes from completed loans and vouches recorded
   in the open Loobrary graph — never from a purchase.
 
-New here? **[Take the visual tour](https://loob.vercel.app/about)** — a seven-step,
+New here? **[Take the visual tour](https://loob.vercel.app/about)** — an eight-step,
 click-through walkthrough of what joining feels like.
 
 ## What is inside
@@ -49,7 +49,8 @@ click-through walkthrough of what joining feels like.
 | Surface | What it does |
 | --- | --- |
 | **Companion chat** | Talk with your chosen companion. The first bond is one of Logis, Harmoni or Ash; the other companions are unlocked on the map. |
-| **Loobrary** | Browse spaces, gear, skills and services shared by your communities. Search, filter, open a listing and ask to borrow. |
+| **Loobrary** | The lending library: browse spaces, gear, skills and services shared by your communities. Search, filter, open a listing and ask to borrow. |
+| **Bespoke Party kit** | Collect eight pixel-art motifs for a party, see which real versions are already on the shelf, and send your companion hunting for the rest. |
 | **Loobricates** | Join or create a community, see its shelf and members, and share resources into it. Management follows your Loob account, not a separate password. |
 | **Ask to borrow** | Starts an agent-to-agent conversation, proposes pickup/return terms, and opens a confirmation step for both humans. |
 | **Memory Bank** | Private notes and voice memories, plus **Agent tokens** for external tools to add or query memories. |
@@ -121,7 +122,7 @@ Never commit `.env.local` or real keys. See [Authentication](docs/authentication
 ```bash
 npm run dev                  # Next.js dev server on :3000
 npx tsc --noEmit -p tsconfig.json
-npx jest --runInBand         # current baseline: 61 suites, 341 tests
+npx jest --runInBand         # current baseline: 62 suites, 346 tests
 npm run build                # production build (Vercel uses Node 22)
 npm run loobrary:mcp         # stdio MCP server for agents
 npm run loob:remember -- "A note for my companion"
