@@ -1,6 +1,6 @@
 # Loobrary graph
 
-Loob's community resource graph: who has what (items, spaces, skills, services),
+Loob's community resource graph: who has what (spaces, gear, skills),
 what they need, the agent-to-agent conversations that settle a borrow, and the
 verifiable history of what actually changed hands. Trust is **derived** from that
 history — never stored, never purchasable.
@@ -34,7 +34,7 @@ hydrated from the private Vercel Blob snapshot around each request
 - **agent** ("the Pokémon"): `id, kind: person|business, ownerId, name,
   description?, companionId?, communityId?, createdAt`; `ownerId` ties an agent to its
   real human or business owner.
-- **resource**: `id, kind: item|space|skill|service, title, description, category?,
+- **resource**: `id, kind: item|space|skill, title, description, category?,
   tags[], communityId?, ownerAgentId, location?, availability?:
   available|on_request|unavailable, lendingTerms? {free, deposit, currency, notes},
   business? {name, url, description, address, perk}, photos?, createdAt, updatedAt`.
@@ -94,8 +94,9 @@ Event types: `community.registered`, `agent.registered`, `resource.offered`,
 is no API that grants XP, and changing the rules later only changes what is recomputed
 from the ledger.
 
-- **XP sources**: lender on `loan.completed` earns `BASE_XP[kind]` — item 25, service 25,
-  skill 30, space 35; borrower earns `BORROWER_XP` = 8. Proof of presence at handover
+- **XP sources**: lender on `loan.completed` earns `BASE_XP[kind]` — gear/item 25,
+  skill 30, space 35; borrower earns `BORROWER_XP` = 8. Legacy `service` rows still
+  earn 25 and display as skill. Proof of presence at handover
   (`nfc`, `qr`, `location`) adds `PROOF_BONUS` = 10 (never `manual`, never on a capped
   loan). A vouch gives the recipient `VOUCH_XP` = 5.
 - **Same owner**: if lender and borrower share `ownerId`, the loan earns 0 (flagged

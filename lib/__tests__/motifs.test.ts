@@ -36,7 +36,7 @@ describe('Bespoke host-an-event needs', () => {
       ])
     );
     expect(new Set(EVENT_NEEDS.map((need) => need.kind))).toEqual(
-      new Set(['Space', 'Gear', 'Talent', 'Food & drink', 'Crew'])
+      new Set(['Space', 'Gear', 'Skill', 'Food & drink', 'Crew'])
     );
   });
 

@@ -382,7 +382,7 @@ try {
           reply_markup: {
             inline_keyboard: [
               [{ text: '🏢 Location/Venue', callback_data: 'resource_type_location' }],
-              [{ text: '🎨 Talent/Service', callback_data: 'resource_type_talent' }],
+              [{ text: '🎨 Skill', callback_data: 'resource_type_talent' }],
               [{ text: '🎥 Gear/Equipment', callback_data: 'resource_type_gear' }],
               [{ text: '❌ Cancel', callback_data: 'cancel_resource' }]
             ]

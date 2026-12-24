@@ -37,7 +37,7 @@
   border-radius: 12px;
 }
 
-/* Resource-type choices are real buttons with visible labels, so Venue/Talent/Gear
+/* Resource-type choices are real buttons with visible labels, so Space/Gear/Skill
    are no longer three unlabeled 48px icons. */
 .entry-type-icons .entry-type-option {
   appearance: none;

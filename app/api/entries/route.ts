@@ -11,7 +11,7 @@ function toResourceKind(offeringType: unknown): ResourceKind {
   if (t === 'gear' || t === 'item' || t === 'tool' || t === 'tools') return 'item';
   if (t === 'venue' || t === 'location' || t === 'place' || t === 'space') return 'space';
   if (t === 'talent' || t === 'skill') return 'skill';
-  if (t === 'service') return 'service';
+  if (t === 'service') return 'skill';
   return 'item';
 }
 

@@ -142,8 +142,8 @@ describe('AddEntry Component', () => {
     expect(container.querySelector('.form-container')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
 
-    expect(screen.getByRole('button', { name: 'Venue' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Talent' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Space' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Skill' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gear' })).toBeInTheDocument();
   });
 
@@ -164,7 +164,7 @@ describe('AddEntry Component', () => {
 
     try {
       renderComponent();
-      fireEvent.click(screen.getByRole('button', { name: 'Venue' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Space' }));
 
       expect(screen.getByText('No Loobricate to add this to yet')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
@@ -189,7 +189,7 @@ describe('AddEntry Component', () => {
     await waitFor(() => {
       const subtitle = container.querySelector('.subtitle');
       expect(subtitle).toBeInTheDocument();
-      expect(subtitle?.textContent).toBe('Add Venue');
+      expect(subtitle?.textContent).toBe('Add Space');
     });
     
     // Check if the form container is displayed

@@ -36,9 +36,9 @@ const STEPS: TourStep[] = [
     eyebrow: '02 · The Loobrary',
     title: 'Your community’s lending library.',
     body:
-      'The Loobrary is your community’s lending library: gear, spaces, skills and services shared by people nearby. Browse what’s there, see who owns it, and ask to borrow when you need it.',
+      'The Loobrary is your community’s lending library: space, gear and skill shared by people nearby. Browse what’s there, see who owns it, and ask to borrow when you need it.',
     points: [
-      'Four kinds of listings: spaces, gear, skills and services.',
+      'Three kinds of listings: space, gear and skill.',
       'Every listing gets an image: upload up to five, or let Loob generate a cover.',
       'Filter by community or search the whole shelf.',
     ],
@@ -240,10 +240,9 @@ export default function AboutTour() {
         <div className="about-loobrary-demo">
           <div className="about-filter-row" aria-hidden="true">
             <span className="is-active">All</span>
-            <span>Spaces</span>
+            <span>Space</span>
             <span>Gear</span>
-            <span>Skills</span>
-            <span>Services</span>
+            <span>Skill</span>
           </div>
           <div className="about-resource-grid">
             <div className="about-resource-card">
@@ -266,13 +265,6 @@ export default function AboutTour() {
               </div>
               <strong>Sound check</strong>
               <span className="about-resource-meta">2 people offering</span>
-            </div>
-            <div className="about-resource-card">
-              <div className="about-resource-cover about-resource-cover--service">
-                <span>SERVICE</span>
-              </div>
-              <strong>Van + driver</strong>
-              <span className="about-resource-meta">Saturday afternoon</span>
             </div>
           </div>
           <p className="about-stage-caption">Every listing is owned by someone real in your community.</p>

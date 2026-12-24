@@ -27,7 +27,7 @@ describe('generated Loob illustrations', () => {
       kind: 'item',
       tags: ['sound', 'party'],
     });
-    expect(svg).toContain('ITEM · LOOBRARY');
+    expect(svg).toContain('GEAR · LOOBRARY');
     expect(svg).toContain('PA sound system');
     expect(svg).toContain('&amp; amps');
     expect(svg).toContain('#sound');

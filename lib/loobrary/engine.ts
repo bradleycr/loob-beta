@@ -45,7 +45,7 @@ import {
   type TimelineEntry,
 } from './types';
 
-const RESOURCE_KINDS: ResourceKind[] = ['item', 'space', 'skill', 'service'];
+const RESOURCE_KINDS: ResourceKind[] = ['item', 'space', 'skill'];
 const INTENT_KINDS: IntentKind[] = ['need', 'offer', 'open_to'];
 const OPEN_LOAN_STATUSES: LoanStatus[] = [
   'requested',
@@ -196,7 +196,7 @@ export function listAgents(communityId?: string): Agent[] {
 }
 
 // ---------------------------------------------------------------------------
-// Resources: things, spaces, skills, services offered to the community
+// Resources: gear, spaces and skills offered to the community
 // ---------------------------------------------------------------------------
 
 export interface OfferResourceInput {
@@ -217,7 +217,9 @@ export interface OfferResourceInput {
 
 export function offerResource(input: OfferResourceInput): Resource & { owner: Agent } {
   const owner = getAgent(input.agentId);
-  if (!RESOURCE_KINDS.includes(input.kind)) {
+  // Legacy "service" listings fold into skill; the public taxonomy is three kinds.
+  const kind = input.kind === 'service' ? 'skill' : input.kind;
+  if (!RESOURCE_KINDS.includes(kind)) {
     throw new LoobError(400, 'invalid_kind', `kind must be one of ${RESOURCE_KINDS.join(', ')}`);
   }
   if (!input.title?.trim()) throw new LoobError(400, 'invalid_title', 'title is required');
@@ -225,10 +227,10 @@ export function offerResource(input: OfferResourceInput): Resource & { owner: Ag
   if (communityId) getCommunity(communityId);
   const now = nowIso();
   const id = newId('res');
-  const tags = normTags([...(input.tags || []), input.kind, input.category || '']);
+  const tags = normTags([...(input.tags || []), kind, input.category || '']);
   const data: Resource = {
     id,
-    kind: input.kind,
+    kind,
     title: input.title.trim(),
     description: (input.description || '').trim(),
     category: input.category?.trim() || undefined,
@@ -861,7 +863,7 @@ export function getNudges(agentId: string): Nudge[] {
       kind: 'share_something',
       text: `${agent.name} hasn't shared anything yet.`,
       ask: `Do you have any gear, a space, or a skill you could share with ${agent.communityId ? 'your community' : 'the community'}? Even a spare tool or an hour of what you're good at helps someone.`,
-      data: { quickKinds: ['item', 'space', 'skill', 'service'] },
+      data: { quickKinds: ['space', 'item', 'skill'] },
     });
   }
 

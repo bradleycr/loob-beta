@@ -537,7 +537,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           <div>
             <strong>No Loobricate to add this to yet</strong>
             <p>
-              Every item, space, skill and service lives inside a Loobricate community. Create
+              Every space, gear and skill lives inside a Loobricate community. Create
               yours and you&apos;ll manage it automatically as its admin.
             </p>
           </div>
@@ -1188,16 +1188,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
                 onClick={() => handleTypeSelection('Location')}
               >
                 <FaMapMarkerAlt className="icon" aria-hidden />
-                <span>Venue</span>
-              </button>
-              <button
-                type="button"
-                className={`entry-type-option ${selectedType === 'Talent' ? 'active' : ''}`}
-                aria-pressed={selectedType === 'Talent'}
-                onClick={() => handleTypeSelection('Talent')}
-              >
-                <FaUser className="icon" aria-hidden />
-                <span>Talent</span>
+                <span>Space</span>
               </button>
               <button
                 type="button"
@@ -1208,6 +1199,15 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
                 <FaTools className="icon" aria-hidden />
                 <span>Gear</span>
               </button>
+              <button
+                type="button"
+                className={`entry-type-option ${selectedType === 'Talent' ? 'active' : ''}`}
+                aria-pressed={selectedType === 'Talent'}
+                onClick={() => handleTypeSelection('Talent')}
+              >
+                <FaUser className="icon" aria-hidden />
+                <span>Skill</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1217,9 +1217,11 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
             <h2 className="subtitle">
               {selectedType === 'Loobricate' 
                 ? 'Create Loobricate'
-                : selectedType === 'Location' 
-                  ? 'Add Venue'
-                  : `Add ${selectedType}`}
+                : selectedType === 'Location'
+                  ? 'Add Space'
+                  : selectedType === 'Talent'
+                    ? 'Add Skill'
+                    : `Add ${selectedType}`}
             </h2>
             <div className="form-container">
               {renderFormFields()}

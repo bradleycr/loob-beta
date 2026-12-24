@@ -733,7 +733,9 @@ ${insights.join('\n')}
     if (!resourceUpload.isInProgress) {
       // Only start flow if we're already in a resource context
       if (message.toLowerCase().includes('venue') || 
+          message.toLowerCase().includes('space') ||
           message.toLowerCase().includes('gear') || 
+          message.toLowerCase().includes('skill') ||
           message.toLowerCase().includes('talent')) {
         setResourceUpload({
           isInProgress: true,
@@ -742,10 +744,10 @@ ${insights.join('\n')}
         });
         append({
           role: 'assistant',
-          content: "I'll help you add a resource to LOOBRARY. What type of resource is it?\n\n" +
-                  "**A venue or space**\n" +
-                  "**Some gear or equipment**\n" +
-                  "**A talent or service**"
+          content: "I'll help you add to the Loobrary. Is it a space, gear or a skill?\n\n" +
+                  "**Space** (a venue or room)\n" +
+                  "**Gear** (things you can lend)\n" +
+                  "**Skill** (like a DJ or a dancer)"
         });
         return true;
       }
@@ -762,7 +764,13 @@ ${insights.join('\n')}
           offeringType = 'venue';
         } else if (lowerMessage.includes('gear') || lowerMessage.includes('equipment')) {
           offeringType = 'gear';
-        } else if (lowerMessage.includes('talent') || lowerMessage.includes('service')) {
+        } else if (
+          lowerMessage.includes('skill') ||
+          lowerMessage.includes('talent') ||
+          lowerMessage.includes('service') ||
+          lowerMessage.includes('dj') ||
+          lowerMessage.includes('dancer')
+        ) {
           offeringType = 'talent';
         }
 
@@ -772,17 +780,18 @@ ${insights.join('\n')}
             currentStep: 'title',
             collectedData: { ...prev.collectedData, offeringType }
           }));
+          const typeLabel = offeringType === 'venue' ? 'space' : offeringType === 'talent' ? 'skill' : 'gear';
           append({
             role: 'assistant',
-            content: `Great! What would you like to title this ${offeringType}?`
+            content: `Great! What would you like to title this ${typeLabel}?`
           });
         } else {
           append({
             role: 'assistant',
             content: "Please choose one of the following:\n\n" +
-                    "**A venue or space**\n" +
-                    "**Some gear or equipment**\n" +
-                    "**A talent or service**"
+                    "**Space** (a venue or room)\n" +
+                    "**Gear** (things you can lend)\n" +
+                    "**Skill** (like a DJ or a dancer)"
           });
         }
         return true;
