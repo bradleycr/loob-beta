@@ -30,6 +30,9 @@ export type Loobricate = {
   email?: string;
   location?: { lat: number; lng: number };
   role?: 'admin' | 'member';
+  website?: string;
+  unclaimed?: boolean;
+  addedBy?: string;
   profilePhoto?: string;
   profilePhotoPath?: string;
   coverPhoto?: string;
@@ -160,6 +163,8 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
             admins: l.admins || [],
             email: l.email,
             location: l.location,
+            ...(l.website ? { website: l.website } : {}),
+            ...(l.unclaimed !== undefined ? { unclaimed: l.unclaimed === true } : {}),
             dataType: 'loobricate',
             profilePhoto: l.profilePhoto,
             profilePhotoPath: l.profilePhotoPath,
@@ -229,6 +234,8 @@ const fetchConnectedLoobricates = async (userId: string | null): Promise<Loobric
             admins: l.admins || [],
             email: l.email,
             location: l.location,
+            ...(l.website ? { website: l.website } : {}),
+            ...(l.unclaimed !== undefined ? { unclaimed: l.unclaimed === true } : {}),
             dataType: 'loobricate',
             profilePhoto: l.profilePhoto,
             profilePhotoPath: l.profilePhotoPath,

@@ -1,7 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db/index';
+import { getSessionCookie } from '../../../../lib/auth';
+import {
+  isLoobricateAdmin,
+  isLoobricateMember,
+  loobricatePrivateView,
+  loobricatePublicView,
+  type LoobricateViewer,
+} from '../../../../lib/loobrary/publicView';
 
 const astraDb = getDb();
+
+async function currentViewer(): Promise<LoobricateViewer | null> {
+  try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous) return null;
+    return { userId: session.userId, pseudonym: session.pseudonym };
+  } catch {
+    return null;
+  }
+}
 
 async function getCollection() {
   try {
@@ -35,8 +53,14 @@ export async function GET(
       return NextResponse.json({ error: 'Loobricate not found' }, { status: 404 });
     }
 
-    console.log('Found loobricate:', loobricate);
-    return NextResponse.json(loobricate);
+    // Signed-out visitors (and people who are neither admin nor member of this
+    // place) get the public fields only: no email, member or admin ids.
+    const viewer = await currentViewer();
+    const seesPrivate =
+      isLoobricateAdmin(loobricate, viewer) || isLoobricateMember(loobricate, viewer);
+    return NextResponse.json(
+      seesPrivate ? loobricatePrivateView(loobricate) : loobricatePublicView(loobricate)
+    );
   } catch (error) {
     console.error('Error fetching loobricate:', error);
     return NextResponse.json(

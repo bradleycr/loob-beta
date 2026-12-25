@@ -27,6 +27,8 @@ export interface LoobricateLocationInput {
 export interface CreateLoobricateInput {
   name: string;
   description?: string;
+  /** Fixed document id for code-shipped places. Omit to let the store generate one. */
+  id?: string;
   ownerId?: string;
   ownerName?: string;
   creatorPseudonym?: string;
@@ -44,6 +46,9 @@ export interface CreateLoobricateInput {
   profilePhotoPath?: string;
   type?: 'community' | 'venue' | 'gear' | 'talent';
   joinPolicy?: 'open' | 'invite';
+  website?: string;
+  /** Set to 'loob' for places the app itself adds (curated), never for user-created ones. */
+  addedBy?: string;
 }
 
 export interface JoinLoobricateInput {
@@ -301,13 +306,17 @@ export async function createLoobricate(
   const creatorPseudonym =
     input.creatorPseudonym?.trim() || input.ownerName?.trim() || ownerId || undefined;
   const loobricateType = input.type || 'community';
+  const fixedId = input.id?.trim() || undefined;
+  const website = /^https?:\/\//i.test(input.website?.trim() || '') ? input.website!.trim() : undefined;
+  const addedBy = input.addedBy?.trim() || undefined;
   const profile = await ensureLoobricateProfileFields(
     input.profilePhoto,
     input.profilePhotoPath,
-    { name, type: loobricateType, seed: `${ownerId || ''}:${name}:${loobricateType}` }
+    { name, type: loobricateType, seed: `${ownerId || fixedId || ''}:${name}:${loobricateType}` }
   );
 
   const doc: AnyRecord = {
+    ...(fixedId ? { _id: fixedId } : {}),
     name,
     description,
     type: loobricateType,
@@ -324,6 +333,8 @@ export async function createLoobricate(
     createdBy: ownerId,
     creatorPseudonym,
     joinPolicy: input.joinPolicy === 'invite' ? 'invite' : 'open',
+    ...(website ? { website } : {}),
+    ...(addedBy ? { addedBy } : {}),
     members: ownerId ? [ownerId] : [],
     admins: ownerId ? [ownerId] : [],
     dataType: 'loobricate',
