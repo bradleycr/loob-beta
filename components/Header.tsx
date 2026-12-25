@@ -34,9 +34,6 @@ export const Header: React.FC<HeaderProps> = ({
   
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
-  
-  // Add state to track the last main navigation selection (Chat or Map)
-  const [lastMainView, setLastMainView] = useState<"Chat" | "Map">("Chat");
 
   // The "+" button opens a small menu: add an entry or browse the Loobrary.
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -67,13 +64,6 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
   
-  // Update lastMainView only when Chat or Map is explicitly selected
-  useEffect(() => {
-    if (activeView === "Chat" || activeView === "Map") {
-      setLastMainView(activeView);
-    }
-  }, [activeView]);
-
   // Close the "+" menu whenever navigation happens.
   useEffect(() => {
     setIsAddMenuOpen(false);
@@ -100,9 +90,9 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [isAddMenuOpen]);
   
-  // Custom handler for main navigation views to update the lastMainView
+  // The pill follows the view that is actually open, so a jump from a chat link
+  // (which does not go through this header) still highlights Map.
   const handleMainViewToggle = (view: "Chat" | "Map") => {
-    setLastMainView(view);
     toggleView(view);
   };
 
@@ -212,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div
             className={`slider-pill ${
               isMainView
-                ? lastMainView === "Chat"
+                ? activeView === "Chat"
                   ? "active-chat"
                   : "active-discover"
                 : "is-hidden"
