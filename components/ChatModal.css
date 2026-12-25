@@ -2724,9 +2724,12 @@ body.in-chat-view {
 }
 
 @media (max-width: 767px) {
+  /* The companion chip sits inside the header with room above it, under the
+     phone's status bar / notch instead of pressed against the screen edge. */
   .chat-redesign .chat-shell-header {
-    height: 52px;
-    padding: 0 0.65rem 0 0.5rem;
+    height: auto;
+    min-height: 60px;
+    padding: calc(0.4rem + env(safe-area-inset-top, 0px)) 0.65rem 0.4rem 0.5rem;
   }
 
   .chat-redesign .chat-identity-trigger {

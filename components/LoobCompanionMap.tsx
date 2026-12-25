@@ -38,6 +38,12 @@ import {
 } from "@/lib/map/loobricates";
 import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
 import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
+import {
+  LANDMARK_ARROW_FIT,
+  fitLandmark,
+  landmarkArrowLeft,
+  landmarkHalfSize,
+} from "@/lib/map/landmarkLayout";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
 import { LoobricateProfile } from "./LoobricateProfile";
@@ -418,6 +424,9 @@ export default function LoobCompanionMap({
   const [loobricates, setLoobricates] = useState<MapLoobricate[]>([]);
   const [loobricatesLoaded, setLoobricatesLoaded] = useState(false);
   const [landmarkViews, setLandmarkViews] = useState<LandmarkView[]>([]);
+  // Rendered size of each label, reported by its own ref, so placement can fit
+  // the real box on screen instead of guessing a width.
+  const landmarkSizes = useRef<Record<string, { w: number; h: number }>>({});
   const [selectedLoobricateId, setSelectedLoobricateId] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<string | null>(null);
   const [openLoobricate, setOpenLoobricate] = useState<any | null>(null);
@@ -489,6 +498,11 @@ export default function LoobCompanionMap({
   const geoEnvRef = useRef<GeoEnvironment | null>(null);
   const [locating, setLocating] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
+  // The location prompt is a compact bar; its full wording opens on tap.
+  const [askOpen, setAskOpen] = useState(false);
+  // How tall the bottom HUD is right now, so the map controls can sit above it
+  // instead of hiding behind a panel or a place card.
+  const [bottomHudH, setBottomHudH] = useState(0);
   // "Places around you" starts as a one-line bar so the map stays visible;
   // tapping the bar opens the list.
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1347,8 +1361,6 @@ export default function LoobCompanionMap({
     const w = box.clientWidth || 0;
     const h = box.clientHeight || 0;
     if (!w || !h) return;
-    const minX = Math.round(Math.max(56, Math.min(92, w * 0.24)));
-    const maxX = Math.max(w - minX, minX);
     // Keep a landmark clear of the two fixed HUD stacks: measure them rather
     // than trusting fixed numbers, since the phone headers and the bottom
     // sheet change height with the content and the viewport.
@@ -1374,6 +1386,23 @@ export default function LoobCompanionMap({
         bottomClear = Math.max(bottomClear, bottomEdge + 44);
       }
     }
+    // MapLibre's zoom/compass stack and its attribution live inside the map
+    // too, so labels stay off them the same way: a label never sits behind the
+    // controls and never crowds them.
+    let rightLimit = w;
+    box
+      .querySelectorAll(".maplibregl-ctrl-bottom-right > .maplibregl-ctrl")
+      .forEach((el) => {
+        const cr = el.getBoundingClientRect();
+        if (cr.width <= 0 || cr.height <= 0) return;
+        const left = Math.ceil(cr.left - boxRect.left);
+        if (left > w * 0.5 && cr.height > 60) {
+          rightLimit = Math.min(rightLimit, left);
+        } else {
+          bottomEdge = Math.max(bottomEdge, Math.ceil(boxRect.bottom - cr.top));
+          bottomClear = Math.max(bottomClear, bottomEdge + 44);
+        }
+      });
     let minY = Math.min(topClear, Math.max(h - 120, 0));
     let maxY = Math.max(h - bottomClear, minY);
     // A plate is centred on its anchor, so half a plate has to fit either side.
@@ -1393,8 +1422,6 @@ export default function LoobCompanionMap({
         maxY = h / 2 + 28;
       }
     }
-    const cx = w / 2;
-    const cy = (minY + maxY) / 2;
     const mapBearing = m.getBearing();
     const ordered = here
       ? [...loobricates].sort(
@@ -1405,6 +1432,10 @@ export default function LoobCompanionMap({
       : [...loobricates];
     const placed: LandmarkView[] = [];
     for (const item of ordered) {
+      // The label is centred on its anchor, so its own rendered box decides how
+      // far in it may sit: badge + plate + arrow always fits on screen.
+      const { halfW, halfH } = landmarkHalfSize(landmarkSizes.current[item.id], w);
+      const { lo, hi, loY, hiY, ex, ey } = fitLandmark({ vw: w, halfW, halfH, minY, maxY, rightLimit });
       const p = m.project([item.longitude, item.latitude]);
       let screenX = p.x;
       let screenY = p.y;
@@ -1419,37 +1450,42 @@ export default function LoobCompanionMap({
         if (here) {
           const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
           const rel = ((b - mapBearing) * Math.PI) / 180;
-          screenX = cx + Math.sin(rel) * w;
-          screenY = cy - Math.cos(rel) * h;
+          screenX = ex + Math.sin(rel) * w;
+          screenY = ey - Math.cos(rel) * h;
         } else {
           // No fix to aim from: park it in the middle of the safe area.
-          screenX = cx;
-          screenY = cy;
+          screenX = ex;
+          screenY = ey;
         }
       }
-      const inside = screenX >= minX && screenX <= maxX && screenY >= minY && screenY <= maxY;
+      const inside = screenX >= lo && screenX <= hi && screenY >= loY && screenY <= hiY;
       let x = screenX;
       let y = screenY;
       let edge = false;
       let arrowDeg = 0;
       if (!inside) {
         edge = true;
-        const dx = screenX - cx;
-        const dy = screenY - cy;
+        const dx = screenX - ex;
+        const dy = screenY - ey;
         const len = Math.hypot(dx, dy) || 1;
         const ux = dx / len;
         const uy = dy / len;
-        const tx = ux === 0 ? Infinity : (maxX - minX) / 2 / Math.abs(ux);
-        const ty = uy === 0 ? Infinity : (maxY - minY) / 2 / Math.abs(uy);
+        const tx = ux === 0 ? Infinity : (hi - lo) / 2 / Math.abs(ux);
+        const ty = uy === 0 ? Infinity : (hiY - loY) / 2 / Math.abs(uy);
         const t = Math.min(tx, ty);
-        x = cx + ux * t;
-        y = cy + uy * t;
+        x = ex + ux * t;
+        y = ey + uy * t;
         arrowDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
       }
+      // A label that points off screen carries an arrow beside it, so it sits a
+      // little further in: the arrow never pushes text past the edge.
+      const inset = edge ? LANDMARK_ARROW_FIT : 0;
+      const loX = Math.min(lo + inset, hi);
+      const hiX = Math.max(hi - inset, loX);
       let spot: { x: number; y: number } | null = null;
       for (const offset of LANDMARK_STACK_OFFSETS) {
-        const candX = Math.min(Math.max(x, minX), maxX);
-        const candY = Math.min(Math.max(y + offset, minY), maxY);
+        const candX = Math.min(Math.max(x, loX), hiX);
+        const candY = Math.min(Math.max(y + offset, loY), hiY);
         const collides = placed.some(
           (pt) =>
             Math.abs(pt.x - candX) < LANDMARK_MIN_DX &&
@@ -1461,19 +1497,36 @@ export default function LoobCompanionMap({
         }
       }
       if (!spot) {
-        spot = { x: Math.min(Math.max(x, minX), maxX), y: Math.min(Math.max(y, minY), maxY) };
+        spot = { x: Math.min(Math.max(x, loX), hiX), y: Math.min(Math.max(y, loY), hiY) };
       }
       placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg });
     }
     setLandmarkViews(placed);
   }, [loobricates]);
 
+  // Each label reports its rendered box; if that changes (a second line, a
+  // direction arrow, a longer name) placement reruns so the box still fits.
+  const landmarkFrame = useRef(0);
+  const noteLandmarkSize = (id: string, el: HTMLElement | null) => {
+    if (!el) return;
+    const lw = Math.ceil(el.offsetWidth);
+    const lh = Math.ceil(el.offsetHeight);
+    const prev = landmarkSizes.current[id];
+    if (prev && prev.w === lw && prev.h === lh) return;
+    landmarkSizes.current[id] = { w: lw, h: lh };
+    if (landmarkFrame.current) return;
+    landmarkFrame.current = window.requestAnimationFrame(() => {
+      landmarkFrame.current = 0;
+      computeLandmarks();
+    });
+  };
+
   useEffect(() => {
     if (!mapReady) return;
     computeLandmarks();
     // The card that replaces the bottom panel when a place is chosen changes
     // the safe area, so the landmarks are placed again.
-  }, [computeLandmarks, mapReady, loc, selectedLoobricateId]);
+  }, [computeLandmarks, mapReady, loc, selectedLoobricateId, bottomHudH, askOpen]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -1560,8 +1613,30 @@ export default function LoobCompanionMap({
     locate();
   };
 
+  // Track the bottom HUD's height so the zoom/compass stack can be pushed up
+  // above it: controls must never sit behind a panel or a place card.
+  const bottomHudNode = useRef<HTMLDivElement | null>(null);
+  const bottomHudObserver = useRef<ResizeObserver | null>(null);
+  const setBottomHud = useCallback((node: HTMLDivElement | null) => {
+    bottomHudObserver.current?.disconnect();
+    bottomHudNode.current = node;
+    if (!node) {
+      setBottomHudH(0);
+      return;
+    }
+    const measure = () => setBottomHudH(Math.ceil(node.getBoundingClientRect().height));
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      bottomHudObserver.current = new ResizeObserver(measure);
+      bottomHudObserver.current.observe(node);
+    }
+  }, []);
+
   return (
-    <div className="loobmap-root">
+    <div
+      className="loobmap-root"
+      style={{ "--loobmap-bottom-hud": `${bottomHudH}px` } as React.CSSProperties}
+    >
       <div ref={containerRef} className="loobmap-canvas" />
 
       {/* Top HUD: where you are + who walks with you */}
@@ -1624,13 +1699,24 @@ export default function LoobCompanionMap({
               : dist === null
                 ? "Locked · turn on location to unlock"
                 : `Locked · ${formatDist(dist)} away`;
+            // One short line under the name, and none when there is nothing new
+            // to say: with no fix the padlock already says locked.
+            const stateLabel = unlocked ? "Unlocked" : "Locked";
+            const stateRest = unlocked
+              ? ` · ${typeLabel}`
+              : dist === null
+                ? ""
+                : ` · ${formatDist(dist)} away`;
+            const plateNote = stateRest ? `${stateLabel}${stateRest}` : null;
+            const arrowLeft = landmarkArrowLeft(view.arrowDeg);
             return (
               <button
                 key={view.id}
                 type="button"
-                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
+                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${view.edge && arrowLeft ? "is-arrow-start" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
                 style={{ left: Math.round(view.x), top: Math.round(view.y) }}
                 data-loobricate-id={item.id}
+                ref={(el) => noteLandmarkSize(item.id, el)}
                 data-unlocked={unlocked ? "true" : "false"}
                 onClick={() => {
                   setSelectedLoobricateId(item.id);
@@ -1676,20 +1762,16 @@ export default function LoobCompanionMap({
                 </span>
                 <span className="loobmap-landmark__plate">
                   <strong>{item.name}</strong>
-                  <small>
-                    <span className="loobmap-landmark__state-text">
-                      {unlocked ? "Unlocked" : dist === null ? "Turn on location" : "Locked"}
-                    </span>
-                    {unlocked
-                      ? ` · ${typeLabel}`
-                      : dist === null
-                        ? null
-                        : ` · ${formatDist(dist)} away`}
-                  </small>
+                  {plateNote ? (
+                    <small>
+                      <span className="loobmap-landmark__state-text">{stateLabel}</span>
+                      {stateRest}
+                    </small>
+                  ) : null}
                 </span>
                 {view.edge ? (
                   <span
-                    className="loobmap-landmark__arrow"
+                    className={`loobmap-landmark__arrow${arrowLeft ? " is-start" : ""}`}
                     style={{ transform: `rotate(${Math.round(view.arrowDeg)}deg)` }}
                     aria-hidden="true"
                   />
@@ -1704,7 +1786,7 @@ export default function LoobCompanionMap({
       {/* With location off, tapping a place still opens its card; the card says
           what waits for a fix instead of offering an Unlock it cannot do. */}
       {!loc && selectedLoobricate ? (
-        <div className="loobmap-hud loobmap-hud--bottom">
+        <div ref={setBottomHud} className="loobmap-hud loobmap-hud--bottom">
           <div
             className="loobmap-card loobmap-loobricate-card"
             role="dialog"
@@ -1745,15 +1827,12 @@ export default function LoobCompanionMap({
                 "A place someone made for their people."}
             </p>
             <div className="loobmap-card__meta">
-              <span>Location off — distance hidden</span>
+              <span>Distance hidden</span>
               <span>
                 {selectedLoobricate.joinPolicy === "invite"
                   ? "Invite to join"
                   : "Open to join"}
               </span>
-            </div>
-            <div className="loobmap-card__wait">
-              Turn on location to unlock
             </div>
             <button
               type="button"
@@ -1773,7 +1852,7 @@ export default function LoobCompanionMap({
           </div>
         </div>
       ) : loc ? (
-        <div className="loobmap-hud loobmap-hud--bottom">
+        <div ref={setBottomHud} className="loobmap-hud loobmap-hud--bottom">
           {selectedLoobricate ? (
             <div
               className="loobmap-card loobmap-loobricate-card"
@@ -1870,7 +1949,7 @@ export default function LoobCompanionMap({
                     Unlock {selectedLoobricate.name}
                   </button>
                   <small className="loobmap-card__hint">
-                    Locked keeps it on the map. Unlocking is just for you — joining still
+                    Locked keeps it on the map. Unlocking is just for you; joining still
                     follows the place&apos;s own rules.
                   </small>
                 </>
@@ -1909,7 +1988,7 @@ export default function LoobCompanionMap({
                 <div className="loobmap-empty">
                   <p>
                     {loobricatesLoaded
-                      ? "No places on the map yet. Every Loobricate someone starts becomes a landmark here — yours could be the first light near you."
+                      ? "No places on the map yet. Every Loobricate someone starts becomes a landmark here. Yours could be the first light near you."
                       : "Looking for places near you…"}
                   </p>
                   {loobricatesLoaded ? (
@@ -2014,7 +2093,7 @@ export default function LoobCompanionMap({
                 </div>
               ) : (
                 <p className="loobmap-wild-quiet">
-                  No wild companion out near you today. They stay rare — one might turn up
+                  No wild companion out near you today. They stay rare, and one might turn up
                   another day.
                 </p>
               )}
@@ -2032,35 +2111,50 @@ export default function LoobCompanionMap({
           )}
         </div>
       ) : (
-        <div className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
-          <div className="loobmap-need-location" role="status">
-            <strong>Look around now, or turn on location</strong>
-            <p>
-              Every saved place is on the map already, so you can look around now. Turn on
-              location to walk there, unlock places and meet companions.
-            </p>
-            <button
-              type="button"
-              className="loobmap-need-location__btn"
-              onClick={handleLocateClick}
-              disabled={locating}
-            >
-              {locating ? "Finding you…" : "Use my location"}
-            </button>
+        <div ref={setBottomHud} className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
+          <div className={`loobmap-need-location${askOpen ? " is-open" : ""}`} role="status">
+            <div className="loobmap-need-location__bar">
+              <button
+                type="button"
+                className="loobmap-need-location__summary"
+                onClick={() => setAskOpen((open) => !open)}
+                aria-expanded={askOpen}
+                aria-controls="loobmap-need-location-details"
+              >
+                <span className="loobmap-need-location__line">Look around now</span>
+                <span className="loobmap-need-location__chevron" aria-hidden="true">
+                  {askOpen ? "▴" : "▾"}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="loobmap-need-location__btn"
+                onClick={handleLocateClick}
+                disabled={locating}
+              >
+                {locating ? "Finding you…" : "Use my location"}
+              </button>
+            </div>
+            {askOpen ? (
+              <div className="loobmap-need-location__details" id="loobmap-need-location-details">
+                <p>
+                  Every saved place is on the map already, so you can look around now. Turn
+                  on location to see how far each place is, unlock them when you arrive, and
+                  meet companions.
+                </p>
+                <p>
+                  Loob asks your browser only after you tap the button, and only for that. It
+                  never guesses a city.
+                </p>
+              </div>
+            ) : null}
             {locating && slowLocate ? (
               <small className="loobmap-need-location__note" role="status">
-                Still searching — a fix can take a moment indoors or in a tunnel.
+                Still searching. A fix can take a moment indoors or in a tunnel.
               </small>
             ) : locNote ? (
               <small className="loobmap-need-location__note">{locNote}</small>
             ) : null}
-            <details className="loobmap-why">
-              <summary>Why does Loob ask?</summary>
-              <p>
-                It asks your browser only after you tap the button, and only to show how far
-                places are and to unlock them when you arrive. It never guesses a city.
-              </p>
-            </details>
             <span className="loobmap-credit">
               Map data © OpenStreetMap · OpenFreeMap · MapLibre
             </span>
