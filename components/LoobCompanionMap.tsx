@@ -41,8 +41,10 @@ import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
 import {
   LANDMARK_ARROW_FIT,
   fitLandmark,
+  isOutsideViewport,
   landmarkArrowLeft,
   landmarkHalfSize,
+  overlapsAvatar,
 } from "@/lib/map/landmarkLayout";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
@@ -96,6 +98,8 @@ const LANDMARK_PAD_BOTTOM = 176;
 const LANDMARK_MIN_DX = 150;
 const LANDMARK_MIN_DY = 50;
 const LANDMARK_STACK_OFFSETS = [0, 52, -52, 104, -104, 156, -156, 208, -208];
+/** Gap kept above the avatars when a label has to be lifted off them. */
+const LANDMARK_AVATAR_CLEARANCE = 112;
 
 // Guests get a stable per-device key so their daily wild-companion roll is the
 // same all day, the way a signed-in account's userId is.
@@ -881,7 +885,9 @@ export default function LoobCompanionMap({
       // Keep the HUD usable even if a tile host hiccups; don't crash the map.
       console.warn("[loobmap] map error", event?.error ?? event);
     });
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    // Map credit is rendered once as a small corner line in the component
+    // (see .loobmap-mapcredit) so it stays one fixed, compact credit instead of
+    // MapLibre's auto-expanded block on phones.
     // Zoom pill; the compass appears because drag now turns the view.
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "bottom-right");
     map.on("load", () => {
@@ -1280,6 +1286,28 @@ export default function LoobCompanionMap({
       .slice(0, 4);
   }, [loobricates, loc]);
 
+  // Row 9: anything further than this is not "nearby". When every saved place
+  // is beyond it, the sheet says so warmly and offers the nearest real place
+  // plus a way to start something here, instead of listing distant places as
+  // if they were around the corner.
+  const nearestPlace = useMemo(() => {
+    if (!loc || loobricates.length === 0) return null;
+    let best: { item: MapLoobricate; dist: number } | null = null;
+    for (const item of loobricates) {
+      const dist = haversine(loc.lat, loc.lng, item.latitude, item.longitude);
+      if (!best || dist < best.dist) best = { item, dist };
+    }
+    return best;
+  }, [loobricates, loc]);
+  const nothingNearby = nearestPlace !== null && nearestPlace.dist > 25000;
+  const wasNothingNearby = useRef(false);
+  useEffect(() => {
+    // Open the sheet the first time the explorer finds themselves far from
+    // every place, so the warm state is seen without hunting for it.
+    if (nothingNearby && !wasNothingNearby.current) setSheetOpen(true);
+    wasNothingNearby.current = nothingNearby;
+  }, [nothingNearby]);
+
   // "Show me on the map" from companion chat (or a ?view=Map&place= link):
   // select the place and bring it into view; the place card does the rest.
   useEffect(() => {
@@ -1389,6 +1417,17 @@ export default function LoobCompanionMap({
     // MapLibre's zoom/compass stack and its attribution live inside the map
     // too, so labels stay off them the same way: a label never sits behind the
     // controls and never crowds them.
+    // Our small map credit line sits above the bottom HUD; keep labels off it.
+    const creditEl =
+      box.querySelector(".loobmap-mapcredit") ||
+      box.parentElement?.querySelector(".loobmap-mapcredit");
+    if (creditEl) {
+      const cr = creditEl.getBoundingClientRect();
+      if (cr.height > 0) {
+        bottomEdge = Math.max(bottomEdge, Math.ceil(boxRect.bottom - cr.top) + 8);
+        bottomClear = Math.max(bottomClear, bottomEdge + 8);
+      }
+    }
     let rightLimit = w;
     box
       .querySelectorAll(".maplibregl-ctrl-bottom-right > .maplibregl-ctrl")
@@ -1423,6 +1462,14 @@ export default function LoobCompanionMap({
       }
     }
     const mapBearing = m.getBearing();
+    // The explorer and companion markers stand on the explorer's own point, so
+    // a label for the place they are standing at would cover them both. Keep
+    // that zone free and push such a label up or aside.
+    const herePoint = here ? m.project([here.lng, here.lat]) : null;
+    const avatarZone =
+      herePoint && Number.isFinite(herePoint.x) && Number.isFinite(herePoint.y)
+        ? { x: herePoint.x, y: herePoint.y }
+        : null;
     const ordered = here
       ? [...loobricates].sort(
           (a, b) =>
@@ -1459,12 +1506,15 @@ export default function LoobCompanionMap({
         }
       }
       const inside = screenX >= lo && screenX <= hi && screenY >= loY && screenY <= hiY;
+      // A direction arrow is only for a place whose own position is outside the
+      // viewport. One that is on screen but tucked under the HUD is pulled into
+      // the free strip so its label stays tappable, without an arrow.
+      const offscreen = bogus || isOutsideViewport(screenX, screenY, w, h);
       let x = screenX;
       let y = screenY;
       let edge = false;
       let arrowDeg = 0;
       if (!inside) {
-        edge = true;
         const dx = screenX - ex;
         const dy = screenY - ey;
         const len = Math.hypot(dx, dy) || 1;
@@ -1475,29 +1525,76 @@ export default function LoobCompanionMap({
         const t = Math.min(tx, ty);
         x = ex + ux * t;
         y = ey + uy * t;
-        arrowDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+        edge = offscreen;
+        arrowDeg = offscreen ? (Math.atan2(dx, -dy) * 180) / Math.PI : 0;
       }
       // A label that points off screen carries an arrow beside it, so it sits a
       // little further in: the arrow never pushes text past the edge.
       const inset = edge ? LANDMARK_ARROW_FIT : 0;
       const loX = Math.min(lo + inset, hi);
       const hiX = Math.max(hi - inset, loX);
-      let spot: { x: number; y: number } | null = null;
-      for (const offset of LANDMARK_STACK_OFFSETS) {
-        const candX = Math.min(Math.max(x, loX), hiX);
-        const candY = Math.min(Math.max(y + offset, loY), hiY);
-        const collides = placed.some(
+      // Sideways shifts let a label step around the avatars instead of over them.
+      const xShifts = [0, halfW * 0.6 + 56, -(halfW * 0.6 + 56)];
+      const isFree = (candX: number, candY: number) =>
+        !overlapsAvatar(candX, candY, halfW, halfH, avatarZone) &&
+        !placed.some(
           (pt) =>
             Math.abs(pt.x - candX) < LANDMARK_MIN_DX &&
             Math.abs(pt.y - candY) < LANDMARK_MIN_DY
         );
-        if (!collides) {
+      let spot: { x: number; y: number } | null = null;
+      for (const offset of LANDMARK_STACK_OFFSETS) {
+        for (const shift of xShifts) {
+          const candX = Math.min(Math.max(x + shift, loX), hiX);
+          const candY = Math.min(Math.max(y + offset, loY), hiY);
+          if (!isFree(candX, candY)) continue;
           spot = { x: candX, y: candY };
           break;
         }
+        if (spot) break;
+      }
+      // The short stack can be blocked out on a small phone (a place you are
+      // standing at sits under the avatar zone and the other label covers the
+      // rest). Sweep the whole free strip and take the nearest clear slot, so
+      // two labels never stack on top of each other.
+      if (!spot) {
+        let best: { x: number; y: number; cost: number } | null = null;
+        for (let candY = loY; candY <= hiY; candY += 24) {
+          for (const shift of [0, 56, -56, 112, -112]) {
+            const candX = Math.min(Math.max(x + shift, loX), hiX);
+            if (!isFree(candX, candY)) continue;
+            const cost = Math.abs(candX - x) + Math.abs(candY - y);
+            if (!best || cost < best.cost) best = { x: candX, y: candY, cost };
+          }
+        }
+        spot = best ? { x: best.x, y: best.y } : null;
       }
       if (!spot) {
-        spot = { x: Math.min(Math.max(x, loX), hiX), y: Math.min(Math.max(y, loY), hiY) };
+        // Nothing fully clear: lift the label above the avatars rather than
+        // covering them, and keep it off the closest already placed label.
+        const fallback = {
+          x: Math.min(Math.max(x, loX), hiX),
+          y: Math.min(Math.max(y, loY), hiY),
+        };
+        if (overlapsAvatar(fallback.x, fallback.y, halfW, halfH, avatarZone) && avatarZone) {
+          fallback.y = Math.min(
+            Math.max(avatarZone.y - LANDMARK_AVATAR_CLEARANCE - halfH, loY),
+            hiY
+          );
+        }
+        const blocker = placed.find(
+          (pt) =>
+            Math.abs(pt.x - fallback.x) < LANDMARK_MIN_DX &&
+            Math.abs(pt.y - fallback.y) < LANDMARK_MIN_DY
+        );
+        if (blocker) {
+          const nudged = blocker.y + LANDMARK_MIN_DY;
+          fallback.y = Math.min(Math.max(nudged, loY), hiY);
+          if (overlapsAvatar(fallback.x, fallback.y, halfW, halfH, avatarZone)) {
+            fallback.x = Math.min(Math.max(fallback.x + LANDMARK_MIN_DX * 0.6, loX), hiX);
+          }
+        }
+        spot = fallback;
       }
       placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg });
     }
@@ -1638,6 +1735,16 @@ export default function LoobCompanionMap({
       style={{ "--loobmap-bottom-hud": `${bottomHudH}px` } as React.CSSProperties}
     >
       <div ref={containerRef} className="loobmap-canvas" />
+
+      <a
+        className="loobmap-mapcredit"
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Map data from OpenStreetMap contributors"
+      >
+        Map data © OpenStreetMap contributors
+      </a>
 
       {/* Top HUD: where you are + who walks with you */}
       <div className="loobmap-hud loobmap-hud--top">
@@ -1977,6 +2084,8 @@ export default function LoobCompanionMap({
                   {loobricatesLoaded
                     ? loobricates.length === 0
                       ? "nothing saved yet"
+                      : nothingNearby
+                      ? "nothing within 25 km"
                       : `${loobricates.filter((l) => unlockedLoobricates.has(l.id)).length} of ${loobricates.length} unlocked`
                     : "loading…"}
                 </span>
@@ -1996,6 +2105,32 @@ export default function LoobCompanionMap({
                       Start a Loobricate
                     </button>
                   ) : null}
+                </div>
+              ) : nothingNearby && nearestPlace ? (
+                <div className="loobmap-empty loobmap-faraway" data-testid="map-nothing-nearby">
+                  <p className="loobmap-faraway__hello">
+                    It&rsquo;s quiet around here — nothing saved within 25 km yet.
+                  </p>
+                  <p>
+                    That&rsquo;s just room to begin. The nearest place is{" "}
+                    <strong>{nearestPlace.item.name}</strong>, about{" "}
+                    {formatDist(nearestPlace.dist)} away.
+                  </p>
+                  <div className="loobmap-faraway__actions">
+                    <button type="button" className="loobmap-card__cta" onClick={startLoobricate}>
+                      Start a Loobricate
+                    </button>
+                    <button
+                      type="button"
+                      className="loobmap-faraway__near"
+                      onClick={() => {
+                        setSelectedLoobricateId(nearestPlace.item.id);
+                        lookToward(nearestPlace.item.latitude, nearestPlace.item.longitude);
+                      }}
+                    >
+                      See {nearestPlace.item.name}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="loobmap-nearby__list">
@@ -2104,9 +2239,11 @@ export default function LoobCompanionMap({
               ) : null}
                 </div>
               ) : null}
-              <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
-                {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
-              </span>
+              {inviteNote ? (
+                <span className="loobmap-credit is-note" role="status">
+                  {inviteNote}
+                </span>
+              ) : null}
             </div>
           )}
         </div>
@@ -2155,9 +2292,6 @@ export default function LoobCompanionMap({
             ) : locNote ? (
               <small className="loobmap-need-location__note">{locNote}</small>
             ) : null}
-            <span className="loobmap-credit">
-              Map data © OpenStreetMap · OpenFreeMap · MapLibre
-            </span>
           </div>
         </div>
       )}
