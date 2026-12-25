@@ -59,6 +59,21 @@ describe('Header', () => {
     });
   });
 
+  it('draws the Chat tab with a shipped PNG icon, never the favicon', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    // The favicon.ico here is a PNG with the wrong extension, so next/image
+    // refused it and the tab showed a broken image with "Lo" alt text.
+    const slider = document.querySelector('.slider-container') as HTMLElement;
+    const img = slider.querySelector('.slider-button img') as HTMLImageElement;
+    expect(img).not.toBeNull();
+    const src = decodeURIComponent(img.getAttribute('src') || '');
+    expect(src).toContain('LoobLogo.png');
+    expect(src).not.toContain('favicon');
+  });
+
   it('keeps the centre pill to Chat and Explore, with the Loobrary under "+"', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);

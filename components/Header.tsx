@@ -216,8 +216,10 @@ export const Header: React.FC<HeaderProps> = ({
             aria-current={activeView === "Chat" ? "page" : undefined}
             onClick={() => handleMainViewToggle("Chat")}
           >
-            <Image 
-              src="/favicon.ico"
+            {/* A real PNG from public, so the tab icon renders at every size.
+                (/favicon.ico is a PNG with an .ico name and next/image refused it.) */}
+            <Image
+              src="/LoobLogo.png"
               alt="Loob"
               width={40}
               height={40}
