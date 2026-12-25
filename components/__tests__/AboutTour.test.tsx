@@ -29,7 +29,7 @@ describe('AboutTour', () => {
       /your community’s lending library/i,
       /tell your companion what the event needs/i,
       /loobricates are the communities you join/i,
-      /two companions work out the loan, then you confirm it/i,
+      /two companions work out the loan\. you confirm/i,
       /find companions nearby, then sign in with one email/i,
     ];
 
@@ -68,8 +68,8 @@ describe('AboutTour', () => {
 
     await user.click(screen.getByRole('button', { name: /5\s*borrowing/i }));
     expect(screen.getByText(/step 5 of 6/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /two companions work out the loan, then you confirm it/i })).toBeInTheDocument();
-    expect(screen.getByText(/both humans confirm before a loan is accepted/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /two companions work out the loan\. you confirm/i })).toBeInTheDocument();
+    expect(screen.getByText(/both people confirm, and either can decline/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /6\s*explore & join/i }));
     expect(screen.getByText(/step 6 of 6/i)).toBeInTheDocument();
@@ -102,6 +102,37 @@ describe('AboutTour', () => {
         Object.defineProperty(HTMLElement.prototype, 'scrollTo', original);
       } else {
         delete (HTMLElement.prototype as unknown as { scrollTo?: unknown }).scrollTo;
+      }
+    }
+  });
+
+  it('snaps the tour back to the top whenever the step changes', async () => {
+    const scrollIntoView = jest.fn();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(<AboutTour />);
+
+      await user.click(screen.getByRole('button', { name: /take the 60-second tour/i }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+
+      scrollIntoView.mockClear();
+      await user.click(screen.getByRole('button', { name: /^next/i }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+
+      scrollIntoView.mockClear();
+      await user.keyboard('{ArrowRight}');
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    } finally {
+      if (original) {
+        Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+      } else {
+        delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
       }
     }
   });

@@ -15,7 +15,6 @@
   font-size: 16px;
   line-height: 1.55;
   -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
 }
 
 .about-page *,
@@ -1896,11 +1895,210 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .about-page {
-    scroll-behavior: auto;
+/* Compact mobile tour: keep each step close to one screen */
+
+@media (max-width: 620px) {
+  .about-shell {
+    padding-top: 0.65rem;
+    padding-bottom: 2rem;
   }
 
+  .about-progress-row {
+    margin-bottom: 0.45rem;
+  }
+
+  .about-step-tabs {
+    margin-bottom: 0.55rem;
+  }
+
+  .about-card {
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+
+  .about-kicker {
+    font-size: 0.62rem;
+  }
+
+  .about-step-title {
+    margin: 0.35rem 0 0.45rem;
+    font-size: clamp(1.34rem, 6.3vw, 1.8rem);
+    line-height: 1.07;
+  }
+
+  .about-step-body {
+    margin-bottom: 0.65rem;
+    font-size: 0.86rem;
+    line-height: 1.48;
+  }
+
+  .about-points {
+    gap: 0.4rem;
+  }
+
+  .about-points li {
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.38;
+  }
+
+  .about-point-mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .about-stage {
+    min-height: 0;
+    padding: 0.65rem;
+    border-radius: 16px;
+  }
+
+  .about-starter-demo {
+    gap: 0.45rem;
+  }
+
+  .about-starter-grid {
+    gap: 0.35rem;
+  }
+
+  .about-page .about-starter-card {
+    padding: 0.45rem 0.25rem 0.5rem;
+    border-radius: 14px;
+  }
+
+  .about-starter-art,
+  .about-starter-art img {
+    width: 60px;
+    height: 60px;
+  }
+
+  .about-starter-card strong {
+    font-size: 0.76rem;
+  }
+
+  .about-starter-role {
+    font-size: 0.48rem;
+  }
+
+  .about-wild-row {
+    gap: 0.4rem;
+    padding-top: 0.5rem;
+  }
+
+  .about-wild-chip {
+    padding: 0.16rem 0.4rem 0.16rem 0.2rem;
+    font-size: 0.58rem;
+  }
+
+  .about-wild-chip img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .about-stage-caption {
+    font-size: 0.68rem;
+    line-height: 1.4;
+  }
+
+  .about-loobrary-demo {
+    gap: 0.5rem;
+  }
+
+  .about-resource-cover {
+    height: 56px;
+  }
+
+  .about-resource-card strong {
+    padding-top: 0.4rem;
+    font-size: 0.72rem;
+  }
+
+  .about-resource-meta {
+    font-size: 0.56rem;
+  }
+
+  .about-party-grid {
+    gap: 0.22rem;
+  }
+
+  .about-party-tile {
+    padding: 0.28rem 0.06rem 0.26rem;
+  }
+
+  .about-community-cover {
+    height: 82px;
+  }
+
+  .about-community-body {
+    padding: 0.7rem 0.75rem 0.8rem;
+  }
+
+  .about-community-body p {
+    margin-bottom: 0.55rem;
+    font-size: 0.68rem;
+  }
+
+  .about-community-members {
+    margin-top: 0.55rem;
+  }
+
+  .about-borrow-demo {
+    gap: 0.35rem;
+  }
+
+  .about-chat-head {
+    padding-bottom: 0.4rem;
+  }
+
+  .about-chat-people img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .about-chat-meta {
+    margin-bottom: 0.1rem;
+    font-size: 0.48rem;
+  }
+
+  .about-chat-thread {
+    gap: 0.3rem;
+  }
+
+  .about-chat-bubble {
+    padding: 0.38rem 0.48rem;
+    font-size: 0.62rem;
+    line-height: 1.32;
+  }
+
+  .about-deal-bar {
+    gap: 0.35rem;
+    padding: 0.45rem 0.5rem;
+  }
+
+  .about-deal-bar strong {
+    font-size: 0.66rem;
+  }
+
+  .about-confirm-chip {
+    padding: 0.18rem 0.38rem;
+    font-size: 0.54rem;
+  }
+
+  .about-map-demo {
+    min-height: 280px;
+  }
+
+  .about-nav {
+    margin-top: 0;
+    padding-top: 0.6rem;
+  }
+
+  .about-key-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .about-stage > * {
     animation: none;
   }
