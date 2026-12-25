@@ -46,6 +46,9 @@ type LoanStatus =
   | 'declined'
   | 'cancelled';
 type LoanAction = 'accept' | 'decline' | 'handover' | 'return' | 'receipt' | 'cancel';
+// Vouch is not a loan state transition — it goes to POST /vouch — but it lives
+// on the same action row so a completed loan has one clear next step.
+type LoanRowAction = LoanAction | 'vouch';
 
 interface AgentLite {
   id: string;
@@ -312,6 +315,7 @@ export const LoobraryView: React.FC = () => {
   const [myAgent, setMyAgent] = useState<AgentLite | null>(null);
   const [trust, setTrust] = useState<TrustLite | null>(null);
   const [loans, setLoans] = useState<LoanLite[]>([]);
+  const [vouchedLoanIds, setVouchedLoanIds] = useState<string[]>([]);
   const [negotiations, setNegotiations] = useState<NegotiationLite[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -432,11 +436,12 @@ export const LoobraryView: React.FC = () => {
         if (agent) {
           const [detail, loanRes, negRes] = await Promise.all([
             api<{ trust: TrustLite }>(`/agents/${agent.id}`),
-            api<{ loans: LoanLite[] }>(`/loans?agentId=${agent.id}`),
+            api<{ loans: LoanLite[]; vouchedLoanIds?: string[] }>(`/loans?agentId=${agent.id}`),
             api<{ negotiations: NegotiationLite[] }>(`/negotiations?agentId=${agent.id}`),
           ]);
           setTrust(detail.trust || null);
           setLoans(loanRes.loans || []);
+          setVouchedLoanIds(loanRes.vouchedLoanIds || []);
           setNegotiations(negRes.negotiations || []);
         }
       } catch (e: any) {
@@ -829,11 +834,39 @@ export const LoobraryView: React.FC = () => {
     }
   };
 
-  const actionsFor = (loan: LoanLite): { action: LoanAction; label: string; primary?: boolean }[] => {
+  const doVouch = async (loan: LoanLite) => {
+    if (!myAgent) return;
+    const toAgentId = loan.lenderAgentId === myAgent.id ? loan.borrowerAgentId : loan.lenderAgentId;
+    if (!toAgentId || toAgentId === myAgent.id) return;
+    try {
+      setBusy(`${loan.id}:vouch`);
+      setError(null);
+      await api('/vouch', {
+        method: 'POST',
+        body: JSON.stringify({ fromAgentId: myAgent.id, toAgentId, loanId: loan.id }),
+      });
+      setFlash(`Vouched for ${agentName(toAgentId)}. That's trust on the record.`);
+      await refresh(myAgent);
+    } catch (e: any) {
+      const msg = String(e?.message || '');
+      if (/already/i.test(msg)) {
+        // Already vouched on this loan (e.g. from another tab) — resync quietly.
+        setVouchedLoanIds((prev) => (prev.includes(loan.id) ? prev : [...prev, loan.id]));
+        setFlash('You already vouched for this loan.');
+        await refresh(myAgent).catch(() => {});
+      } else {
+        setError(msg || 'Could not vouch for that loan');
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const actionsFor = (loan: LoanLite): { action: LoanRowAction; label: string; primary?: boolean }[] => {
     if (!myAgent) return [];
     const isLender = loan.lenderAgentId === myAgent.id;
     const isBorrower = loan.borrowerAgentId === myAgent.id;
-    const out: { action: LoanAction; label: string; primary?: boolean }[] = [];
+    const out: { action: LoanRowAction; label: string; primary?: boolean }[] = [];
     switch (loan.status) {
       case 'requested':
         if (isLender) {
@@ -852,6 +885,20 @@ export const LoobraryView: React.FC = () => {
       case 'returned_pending':
         if (isLender) out.push({ action: 'receipt', label: 'Confirm receipt', primary: true });
         break;
+      case 'completed': {
+        // A finished loan is where trust is earned: let either side vouch for
+        // the other once. The engine enforces one vouch per loan per agent.
+        const other = isLender ? loan.borrowerAgentId : loan.lenderAgentId;
+        if (
+          (isLender || isBorrower) &&
+          other &&
+          other !== myAgent.id &&
+          !vouchedLoanIds.includes(loan.id)
+        ) {
+          out.push({ action: 'vouch', label: `Vouch for ${agentName(other)}`, primary: true });
+        }
+        break;
+      }
       default:
         break;
     }
@@ -982,6 +1029,7 @@ export const LoobraryView: React.FC = () => {
             <strong>{counterpart}</strong>
             {' · '}
             {STATUS_LABEL[loan.status] || loan.status}
+            {vouchedLoanIds.includes(loan.id) ? ' · Vouched' : ''}
             {' · '}
             {timeAgo(loan.updatedAt || loan.createdAt)}
           </div>
@@ -1005,7 +1053,7 @@ export const LoobraryView: React.FC = () => {
               type="button"
               className={`loobrary-btn ${a.primary ? 'loobrary-btn-primary' : 'loobrary-btn-ghost'}`}
               disabled={busy === `${loan.id}:${a.action}`}
-              onClick={() => doTransition(loan, a.action)}
+              onClick={() => (a.action === 'vouch' ? doVouch(loan) : doTransition(loan, a.action))}
             >
               {busy === `${loan.id}:${a.action}` ? '…' : a.label}
             </button>
@@ -1055,6 +1103,15 @@ export const LoobraryView: React.FC = () => {
                     {trust.level.xpToNext != null && trust.level.nextTitle
                       ? ` · ${trust.level.xpToNext} XP to ${trust.level.nextTitle}`
                       : ''}
+                    {(() => {
+                      // Counts were computed server-side but never shown; they
+                      // are the concrete evidence behind the level.
+                      const t = trust.totals;
+                      const bits: string[] = [];
+                      if (t?.completedLoans) bits.push(`${t.completedLoans} completed loan${t.completedLoans === 1 ? '' : 's'}`);
+                      if (t?.vouchesReceived) bits.push(`${t.vouchesReceived} vouch${t.vouchesReceived === 1 ? '' : 'es'}`);
+                      return bits.length ? ` · ${bits.join(' · ')}` : '';
+                    })()}
                   </>
                 ) : (
                   'Your Loob agent'

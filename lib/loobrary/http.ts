@@ -59,7 +59,7 @@ const ENDPOINTS = [
   'POST /api/loobrary/intents                  { agentId, kind: need|offer|open_to, text, tags?, category?, communityId? }',
   'GET  /api/loobrary/intents/:id/matches?limit=',
   'POST /api/loobrary/loans                    { resourceId, borrowerAgentId, note? }',
-  'GET  /api/loobrary/loans?agentId=&status=&resourceId=',
+  'GET  /api/loobrary/loans?agentId=&status=&resourceId= -> also vouchedLoanIds for that agent',
   'GET  /api/loobrary/loans/:id',
   'POST /api/loobrary/loans/:id/transition     { action: accept|decline|handover|return|receipt|cancel, actorAgentId, proof? }',
   'POST /api/loobrary/host-events              { eventName, ownerId, name?, companionId?, needs: [{ id, name, resourceId? }] } -> ensures the host agent, starts one agent-to-agent negotiation per matched need and sends ONE batched green-light email',
@@ -249,12 +249,16 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
     // --- loans --------------------------------------------------------------
     if (seg[0] === 'loans') {
       if (seg.length === 1 && method === 'GET') {
+        const agentId = query.get('agentId') || undefined;
         return ok({
           loans: engine.listLoans({
-            agentId: query.get('agentId') || undefined,
+            agentId,
             status: (query.get('status') as any) || undefined,
             resourceId: query.get('resourceId') || undefined,
           }),
+          // Which of these loans this agent has already vouched for, so the UI
+          // can show a Vouch button once instead of failing on a repeat.
+          vouchedLoanIds: agentId ? engine.vouchedLoanIds(agentId) : [],
         });
       }
       if (seg.length === 1 && method === 'POST') {
