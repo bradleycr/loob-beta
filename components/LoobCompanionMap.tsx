@@ -20,7 +20,6 @@ import {
   GeolocationFlow,
   currentGeoEnvironment,
   locationFailureMessage,
-  shouldAutoLocate,
   hasGrantedLocationPermission,
   type GeoEnvironment,
   type GeoFailure,
@@ -32,6 +31,14 @@ import {
   normalizeCompanionIds,
   type CompanionData,
 } from "@/lib/companions";
+import {
+  LOOBRICATE_UNLOCK_RADIUS_M,
+  loobricateTypeLabel,
+  type MapLoobricate,
+} from "@/lib/map/loobricates";
+import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
+import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
+import { LoobricateProfile } from "./LoobricateProfile";
 
 // No hard-coded fallback city and no cached start position: the map always
 // opens in a neutral world view and only moves once THIS visit gets a fresh
@@ -68,6 +75,28 @@ type Spawn = {
   /** Distance you need to be within to unlock. */
   unlockRadius: number;
   distanceM: number;
+};
+
+// Loobricate landmarks: every saved place is drawn on the map, kept clear of
+// the top/bottom HUD, and pulled to the edge of the view when it is far away
+// so it can still be seen and tapped from the other side of town.
+const LANDMARK_PAD_X = 52;
+const LANDMARK_PAD_TOP = 104;
+const LANDMARK_PAD_BOTTOM = 176;
+const LANDMARK_MIN_DX = 150;
+const LANDMARK_MIN_DY = 50;
+const LANDMARK_STACK_OFFSETS = [0, 52, -52, 104, -104, 156, -156, 208, -208];
+
+// Guests get a stable per-device key so their daily wild-companion roll is the
+// same all day, the way a signed-in account's userId is.
+const GUEST_KEY_STORAGE = "loobMapGuestKey";
+
+type LandmarkView = {
+  id: string;
+  x: number;
+  y: number;
+  edge: boolean;
+  arrowDeg: number;
 };
 
 const EARTH_R = 6371000;
@@ -374,6 +403,67 @@ export default function LoobCompanionMap() {
     return ids;
   }, [discoveredCompanions, activeCreature]);
 
+  // ---- Loobricate landmarks -------------------------------------------------
+  const signedIn = Boolean(user && !user.isAnonymous && user.userId);
+  const { unlocked: unlockedLoobricates, unlock: unlockLoobricate } =
+    useLoobricateUnlocks(signedIn);
+  const [loobricates, setLoobricates] = useState<MapLoobricate[]>([]);
+  const [loobricatesLoaded, setLoobricatesLoaded] = useState(false);
+  const [landmarkViews, setLandmarkViews] = useState<LandmarkView[]>([]);
+  const [selectedLoobricateId, setSelectedLoobricateId] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<string | null>(null);
+  const [openLoobricate, setOpenLoobricate] = useState<any | null>(null);
+  const [slowLocate, setSlowLocate] = useState(false);
+  const [personKey, setPersonKey] = useState("");
+
+  // Every Loobricate with a real saved location comes from the public map feed.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/mapData", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data?.loobricates) ? data.loobricates : [];
+        setLoobricates(
+          list.filter(
+            (item: any) =>
+              item &&
+              typeof item.id === "string" &&
+              typeof item.latitude === "number" &&
+              typeof item.longitude === "number"
+          )
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setLoobricates([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoobricatesLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Who you are for today's wild-companion roll: the account, or a stable
+  // per-device guest key kept in localStorage.
+  useEffect(() => {
+    if (signedIn && user?.userId) {
+      setPersonKey(user.userId);
+      return;
+    }
+    try {
+      let key = window.localStorage.getItem(GUEST_KEY_STORAGE);
+      if (!key) {
+        key = `guest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        window.localStorage.setItem(GUEST_KEY_STORAGE, key);
+      }
+      setPersonKey(key);
+    } catch {
+      setPersonKey("");
+    }
+  }, [signedIn, user?.userId]);
+
   // Start with no position. The map opens at WORLD_CENTER and only flies to
   // the user when this visit's geolocation returns a fresh fix.
   const [loc, setLoc] = useState<UserLocation | null>(null);
@@ -392,6 +482,17 @@ export default function LoobCompanionMap() {
   // Which way you are facing: compass heading (deg from north) or the HUD label.
   const [facing, setFacing] = useState<string | null>(null);
   const [compassEnabled, setCompassEnabled] = useState(false);
+
+  // A slow location fix gets a word of explanation instead of silence.
+  useEffect(() => {
+    if (!locating) {
+      setSlowLocate(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowLocate(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [locating]);
+
   const compassHeadingRef = useRef<number | null>(null);
   const gpsHeadingRef = useRef<number | null>(null);
   const facingRef = useRef<string | null>(null);
@@ -522,17 +623,13 @@ export default function LoobCompanionMap() {
     geoFlowRef.current.locate();
   }, [applyPosition, noteLocationFailure]);
 
-  // Ask once on desktop. Touch-first browsers wait for the Use my location tap,
-  // which avoids an automatic permission prompt before the visitor is ready.
+  // Explain why before the browser asks: only locate on its own when the
+  // browser already remembers permission for this site. First-timers read the
+  // "Turn on location" card and tap Use my location, so the permission prompt
+  // only ever appears after the reason is on screen.
   useEffect(() => {
     let cancelled = false;
     const start = async () => {
-      if (shouldAutoLocate()) {
-        locate();
-        return;
-      }
-      // Touch browsers wait for a tap unless location was already granted;
-      // returning visitors should not have to press the button every time.
       if (await hasGrantedLocationPermission()) {
         if (!cancelled) locate();
       }
@@ -874,17 +971,27 @@ export default function LoobCompanionMap() {
     };
   }, [loc, mapReady, myCompanion, applyHeading, avatar]);
 
-  // Spawns: anchored at discoveryLocation when near it, otherwise roaming
-  // around the anchor at least a short walk away.
+  // Wild companions are rare: at most one, and only on about one day in five
+  // for this person (stable all day). No companion at all on the other days.
+  const wildIds = useMemo(
+    () => (personKey ? resolveWildCompanionIds(wildDayKey(), personKey) : []),
+    [personKey]
+  );
+
+  // One wild companion, anchored at its discoveryLocation when near it,
+  // otherwise roaming a short walk from the anchor.
   const spawns: Spawn[] = useMemo(() => {
     if (!loc || !spawnAnchor) return [];
-    return CREATURES.map((c, index) => {
+    const out: Spawn[] = [];
+    for (const id of wildIds) {
+      const c = CREATURES.find((item) => item.id === id);
+      if (!c) continue;
       const seed = roamSeed(c.id);
       if (c.discoveryLocation) {
         const d = haversine(loc.lat, loc.lng, c.discoveryLocation.lat, c.discoveryLocation.lng);
         if (d <= ROAM_MAX_DISCOVERY_M) {
           const radius = c.discoveryLocation.radius || 120;
-          return {
+          out.push({
             companion: c,
             lat: c.discoveryLocation.lat,
             lng: c.discoveryLocation.lng,
@@ -892,16 +999,15 @@ export default function LoobCompanionMap() {
             inRange: d <= radius,
             unlockRadius: radius,
             distanceM: d,
-          };
+          });
+          continue;
         }
       }
-      // Spread the roamers around the anchor in distinct compass sectors so
-      // their markers don't pile up on one edge of a small phone map.
-      const bearing = (index * (360 / CREATURES.length) + (seed % 24) + 360) % 360;
+      const bearing = (seed % 24 + 360) % 360;
       const distM = ROAM_MIN_M + (seed % ROAM_SPREAD_M);
       const [sLng, sLat] = destPoint(spawnAnchor.lat, spawnAnchor.lng, bearing, distM);
       const distanceM = haversine(loc.lat, loc.lng, sLat, sLng);
-      return {
+      out.push({
         companion: c,
         lat: sLat,
         lng: sLng,
@@ -909,9 +1015,10 @@ export default function LoobCompanionMap() {
         inRange: distanceM <= WILD_UNLOCK_RADIUS_M,
         unlockRadius: WILD_UNLOCK_RADIUS_M,
         distanceM,
-      };
-    });
-  }, [loc, spawnAnchor]);
+      });
+    }
+    return out;
+  }, [loc, spawnAnchor, wildIds]);
 
   // Marker click handlers are bound once; read the latest spawn state from a ref
   // so moving / GPS updates don't leave a stale "in range" decision in the popup.
@@ -1050,6 +1157,18 @@ export default function LoobCompanionMap() {
       .slice(0, 6);
   }, [spawns, myCompanion.id]);
 
+  // Loobricates around you, closest first (the map itself draws all of them).
+  const placesNearby = useMemo(() => {
+    if (!loc) return loobricates.slice(0, 4);
+    return [...loobricates]
+      .sort(
+        (a, b) =>
+          haversine(loc.lat, loc.lng, a.latitude, a.longitude) -
+          haversine(loc.lat, loc.lng, b.latitude, b.longitude)
+      )
+      .slice(0, 4);
+  }, [loobricates, loc]);
+
   // Turn the view toward a companion without ever moving the camera's centre
   // off the explorer. Zooms out just enough that the target is in frame above
   // the explorer, keeping whatever tilt the user has chosen.
@@ -1094,6 +1213,176 @@ export default function LoobCompanionMap() {
     const timer = window.setTimeout(() => setInviteNote(null), 3600);
     return () => window.clearTimeout(timer);
   }, [inviteNote]);
+
+  // ---- Loobricate landmarks: positions, selection, unlock --------------------
+  // Project each saved place onto the screen; anything outside the HUD-safe
+  // area is pulled to the ring at the edge with an arrow pointing toward it,
+  // then nudged apart so close neighbours stay separately tappable.
+  const computeLandmarks = useCallback(() => {
+    const m = mapRef.current;
+    const here = locRef.current;
+    if (!m || !here || loobricates.length === 0) {
+      setLandmarkViews((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    const box = m.getContainer();
+    const w = box.clientWidth || 0;
+    const h = box.clientHeight || 0;
+    if (!w || !h) return;
+    const minX = LANDMARK_PAD_X;
+    const maxX = Math.max(w - LANDMARK_PAD_X, minX);
+    const minY = LANDMARK_PAD_TOP;
+    const maxY = Math.max(h - LANDMARK_PAD_BOTTOM, minY);
+    const cx = w / 2;
+    const cy = (minY + maxY) / 2;
+    const mapBearing = m.getBearing();
+    const ordered = [...loobricates].sort(
+      (a, b) =>
+        haversine(here.lat, here.lng, a.latitude, a.longitude) -
+        haversine(here.lat, here.lng, b.latitude, b.longitude)
+    );
+    const placed: LandmarkView[] = [];
+    for (const item of ordered) {
+      const p = m.project([item.longitude, item.latitude]);
+      let screenX = p.x;
+      let screenY = p.y;
+      // A place behind a pitched camera projects to wild numbers: fall back to
+      // its compass bearing so it still shows up at the right edge.
+      const bogus =
+        !Number.isFinite(p.x) ||
+        !Number.isFinite(p.y) ||
+        Math.abs(p.x) > w * 4 ||
+        Math.abs(p.y) > h * 4;
+      if (bogus) {
+        const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
+        const rel = ((b - mapBearing) * Math.PI) / 180;
+        screenX = cx + Math.sin(rel) * w;
+        screenY = cy - Math.cos(rel) * h;
+      }
+      const inside = screenX >= minX && screenX <= maxX && screenY >= minY && screenY <= maxY;
+      let x = screenX;
+      let y = screenY;
+      let edge = false;
+      let arrowDeg = 0;
+      if (!inside) {
+        edge = true;
+        const dx = screenX - cx;
+        const dy = screenY - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const tx = ux === 0 ? Infinity : (maxX - minX) / 2 / Math.abs(ux);
+        const ty = uy === 0 ? Infinity : (maxY - minY) / 2 / Math.abs(uy);
+        const t = Math.min(tx, ty);
+        x = cx + ux * t;
+        y = cy + uy * t;
+        arrowDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+      }
+      let spot: { x: number; y: number } | null = null;
+      for (const offset of LANDMARK_STACK_OFFSETS) {
+        const candX = Math.min(Math.max(x, minX), maxX);
+        const candY = Math.min(Math.max(y + offset, minY), maxY);
+        const collides = placed.some(
+          (pt) =>
+            Math.abs(pt.x - candX) < LANDMARK_MIN_DX &&
+            Math.abs(pt.y - candY) < LANDMARK_MIN_DY
+        );
+        if (!collides) {
+          spot = { x: candX, y: candY };
+          break;
+        }
+      }
+      if (!spot) {
+        spot = { x: Math.min(Math.max(x, minX), maxX), y: Math.min(Math.max(y, minY), maxY) };
+      }
+      placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg });
+    }
+    setLandmarkViews(placed);
+  }, [loobricates]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    computeLandmarks();
+  }, [computeLandmarks, mapReady, loc]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !mapReady) return;
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        computeLandmarks();
+      });
+    };
+    m.on("move", schedule);
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      m.off("move", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [mapReady, computeLandmarks]);
+
+  const selectedLoobricate = useMemo(
+    () =>
+      selectedLoobricateId
+        ? loobricates.find((item) => item.id === selectedLoobricateId) ?? null
+        : null,
+    [selectedLoobricateId, loobricates]
+  );
+
+  const handleUnlockLoobricate = useCallback(
+    (item: MapLoobricate) => {
+      void unlockLoobricate(item.id);
+      setCelebration(item.id);
+    },
+    [unlockLoobricate]
+  );
+
+  useEffect(() => {
+    if (!celebration) return;
+    const timer = window.setTimeout(() => setCelebration(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [celebration]);
+
+  // An unlocked card opens the Loobricate page itself, over the map. The public
+  // map feed has only the card fields, so the page loads the full public record
+  // the way the profile does; if that fails the card fields still render.
+  const openLoobricatePage = useCallback(async (item: MapLoobricate) => {
+    try {
+      const res = await fetch(`/api/loobricates/${item.id}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Loobricate unavailable");
+      const doc = await res.json();
+      setOpenLoobricate({ ...doc, id: doc.id || doc._id || item.id });
+    } catch {
+      setOpenLoobricate({
+        id: item.id,
+        name: item.name,
+        type: item.type,
+        description: item.description,
+        image: item.image,
+        location: item.locationLabel,
+        joinPolicy: item.joinPolicy,
+      });
+    }
+  }, []);
+
+  // "Start a Loobricate" switches to the Loobrary and opens its new-place form.
+  // The shell handles the view change; the flag survives the mount so the
+  // Loobrary opens the form once it is on screen.
+  const startLoobricate = useCallback(() => {
+    try {
+      window.sessionStorage.setItem("loob:start-new-loobricate", "1");
+    } catch {
+      /* storage is optional */
+    }
+    window.dispatchEvent(new CustomEvent("loob:navigate", { detail: "Loobrary" }));
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("loob:new-loobricate"));
+    }, 350);
+  }, []);
 
   // Locate doubles as the iOS compass permission gesture.
   const handleLocateClick = () => {
@@ -1148,76 +1437,341 @@ export default function LoobCompanionMap() {
         </button>
       )}
 
-      {/* Bottom sheet: nearby companions (only once we know where you are) */}
+      {/* Loobricate landmarks: every saved place, near or far, locked or unlocked */}
+      {loc && landmarkViews.length > 0 ? (
+        <div className="loobmap-landmarks">
+          {landmarkViews.map((view) => {
+            const item = loobricates.find((l) => l.id === view.id);
+            if (!item) return null;
+            const unlocked = unlockedLoobricates.has(item.id);
+            const dist = haversine(loc.lat, loc.lng, item.latitude, item.longitude);
+            const typeLabel = loobricateTypeLabel(item.type);
+            const stateText = unlocked ? "Unlocked" : `Locked · ${formatDist(dist)} away`;
+            return (
+              <button
+                key={view.id}
+                type="button"
+                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
+                style={{ left: Math.round(view.x), top: Math.round(view.y) }}
+                data-loobricate-id={item.id}
+                data-unlocked={unlocked ? "true" : "false"}
+                onClick={() => {
+                  setSelectedLoobricateId(item.id);
+                  lookToward(item.latitude, item.longitude);
+                }}
+                aria-label={`${item.name}, ${typeLabel}, ${stateText}`}
+              >
+                <span className="loobmap-landmark__badge" aria-hidden="true">
+                  {item.image ? (
+                    <img src={item.image} alt="" className="loobmap-landmark__img" />
+                  ) : (
+                    <span className="loobmap-landmark__initial">
+                      {item.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="loobmap-landmark__state">
+                    {unlocked ? (
+                      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                        <path
+                          d="M5 12.5l4.5 4.5L19 7.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                        <path
+                          d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                        <rect x="5" y="10.5" width="14" height="9.5" rx="2.4" fill="currentColor" />
+                      </svg>
+                    )}
+                  </span>
+                </span>
+                <span className="loobmap-landmark__plate">
+                  <strong>{item.name}</strong>
+                  <small>
+                    <span className="loobmap-landmark__state-text">
+                      {unlocked ? "Unlocked" : "Locked"}
+                    </span>
+                    {" · "}
+                    {unlocked ? typeLabel : `${formatDist(dist)} away`}
+                  </small>
+                </span>
+                {view.edge ? (
+                  <span
+                    className="loobmap-landmark__arrow"
+                    style={{ transform: `rotate(${Math.round(view.arrowDeg)}deg)` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Bottom sheet: Loobricates around you, then at most one wild companion */}
       {loc ? (
         <div className="loobmap-hud loobmap-hud--bottom">
-          <div className="loobmap-nearby__head">
-            <span className="loobmap-nearby__title">Wild nearby</span>
-            <span className="loobmap-nearby__count">
-              {unlockedIds.size} of {CREATURES.length} in your circle
-            </span>
-          </div>
-          <div className="loobmap-nearby__list">
-            {nearby.map((s) => {
-              const unlocked = unlockedIds.has(s.companion.id);
-              const inReach = s.inRange && !unlocked;
-              return (
-                <div
-                  key={s.companion.id}
-                  className={`loobmap-nearby__item ${inReach ? "is-in-range" : ""} ${unlocked ? "is-unlocked" : ""}`}
-                  style={{ ["--accent" as string]: s.companion.accent }}
-                >
+          {selectedLoobricate ? (
+            <div
+              className="loobmap-card loobmap-loobricate-card"
+              role="dialog"
+              aria-label={selectedLoobricate.name}
+            >
+              <button
+                type="button"
+                className="loobmap-card__close"
+                onClick={() => setSelectedLoobricateId(null)}
+                aria-label="Close place card"
+              >
+                ×
+              </button>
+              <div className="loobmap-card__head">
+                {selectedLoobricate.image ? (
+                  <img
+                    src={selectedLoobricate.image}
+                    alt=""
+                    className="loobmap-card__img"
+                  />
+                ) : (
+                  <span className="loobmap-card__mark" aria-hidden="true">
+                    {selectedLoobricate.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="loobmap-card__titles">
+                  <strong className="loobmap-card__name">{selectedLoobricate.name}</strong>
+                  <small className="loobmap-card__type">
+                    {loobricateTypeLabel(selectedLoobricate.type)}
+                    {selectedLoobricate.locationLabel
+                      ? ` · ${selectedLoobricate.locationLabel}`
+                      : ""}
+                  </small>
+                </span>
+              </div>
+              <p className="loobmap-card__desc">
+                {selectedLoobricate.description ||
+                  "A place someone made for their people."}
+              </p>
+              <div className="loobmap-card__meta">
+                <span>
+                  {formatDist(
+                    haversine(
+                      loc.lat,
+                      loc.lng,
+                      selectedLoobricate.latitude,
+                      selectedLoobricate.longitude
+                    )
+                  )}{" "}
+                  from you
+                </span>
+                <span>
+                  {selectedLoobricate.joinPolicy === "invite"
+                    ? "Invite to join"
+                    : "Open to join"}
+                </span>
+              </div>
+              {unlockedLoobricates.has(selectedLoobricate.id) ? (
+                <>
+                  <div className="loobmap-card__done" role="status">
+                    <span aria-hidden="true">✓</span> Unlocked
+                  </div>
                   <button
                     type="button"
-                    className="loobmap-nearby__main"
-                    onClick={() => lookToward(s.lat, s.lng)}
-                    aria-label={`Turn toward ${s.companion.name} on the map`}
+                    className="loobmap-card__cta"
+                    onClick={() => void openLoobricatePage(selectedLoobricate)}
                   >
-                    <img src={s.companion.icon} alt="" />
-                    <span>
-                      <strong>{s.companion.name}</strong>
-                      <small>
-                        {unlocked
-                          ? `in your circle · ${formatDist(s.distanceM)} away`
-                          : inReach
-                          ? "within reach, unlock here"
-                          : `still wild · ${formatDist(s.distanceM)} away`}
-                      </small>
-                    </span>
+                    Open {selectedLoobricate.name}
                   </button>
+                  {celebration === selectedLoobricate.id ? (
+                    <div className="loobmap-celebrate" role="status" aria-live="polite">
+                      <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                      <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                      <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                      <span className="loobmap-celebrate__text">
+                        Unlocked! {selectedLoobricate.name} is yours to visit.
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : haversine(
+                  loc.lat,
+                  loc.lng,
+                  selectedLoobricate.latitude,
+                  selectedLoobricate.longitude
+                ) <= LOOBRICATE_UNLOCK_RADIUS_M ? (
+                <>
                   <button
                     type="button"
-                    className={`loobmap-nearby__invite ${!unlocked && !inReach ? "is-go" : ""}`}
-                    onClick={() => void handleNearbyAction(s)}
-                    aria-label={
-                      unlocked
-                        ? `Walk with ${s.companion.name}`
-                        : inReach
-                        ? `Unlock ${s.companion.name}`
-                        : `Show where ${s.companion.name} is, ${formatDist(s.distanceM)} away`
-                    }
-                    title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
+                    className="loobmap-card__cta"
+                    onClick={() => handleUnlockLoobricate(selectedLoobricate)}
                   >
-                    {unlocked ? "Walk" : inReach ? "Unlock" : "Show"}
+                    Unlock {selectedLoobricate.name}
                   </button>
+                  <small className="loobmap-card__hint">
+                    Locked keeps it on the map. Unlocking is just for you — joining still
+                    follows the place&apos;s own rules.
+                  </small>
+                </>
+              ) : (
+                <div className="loobmap-card__wait">
+                  Get within {LOOBRICATE_UNLOCK_RADIUS_M} m to unlock
                 </div>
-              );
-            })}
-          </div>
-          {locNote ? (
-            <div className="loobmap-nearby__note" role="status">
-              {locNote}
+              )}
             </div>
-          ) : null}
-          <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
-            {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
-          </span>
+          ) : (
+            <>
+              <div className="loobmap-nearby__head">
+                <span className="loobmap-nearby__title">Places around you</span>
+                <span className="loobmap-nearby__count">
+                  {loobricatesLoaded
+                    ? loobricates.length === 0
+                      ? "nothing saved yet"
+                      : `${loobricates.filter((l) => unlockedLoobricates.has(l.id)).length} of ${loobricates.length} unlocked`
+                    : "loading…"}
+                </span>
+              </div>
+              {loobricates.length === 0 ? (
+                <div className="loobmap-empty">
+                  <p>
+                    {loobricatesLoaded
+                      ? "No places on the map yet. Every Loobricate someone starts becomes a landmark here — yours could be the first light near you."
+                      : "Looking for places near you…"}
+                  </p>
+                  {loobricatesLoaded ? (
+                    <button type="button" className="loobmap-card__cta" onClick={startLoobricate}>
+                      Start a Loobricate
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="loobmap-nearby__list">
+                  {placesNearby.map((item) => {
+                    const unlocked = unlockedLoobricates.has(item.id);
+                    const dist = haversine(loc.lat, loc.lng, item.latitude, item.longitude);
+                    const close = dist <= LOOBRICATE_UNLOCK_RADIUS_M;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`loobmap-nearby__item loobmap-place ${unlocked ? "is-unlocked" : "is-locked"} ${close && !unlocked ? "is-in-range" : ""}`}
+                      >
+                        <button
+                          type="button"
+                          className="loobmap-nearby__main"
+                          onClick={() => {
+                            setSelectedLoobricateId(item.id);
+                            lookToward(item.latitude, item.longitude);
+                          }}
+                          aria-label={`Open ${item.name}, ${unlocked ? "unlocked" : "locked"}, ${formatDist(dist)} away`}
+                        >
+                          <span className="loobmap-place__mark" aria-hidden="true">
+                            {item.name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span>
+                            <strong>{item.name}</strong>
+                            <small>
+                              {loobricateTypeLabel(item.type)} ·{" "}
+                              {unlocked ? "unlocked" : `locked · ${formatDist(dist)} away`}
+                            </small>
+                          </span>
+                        </button>
+                        <span className="loobmap-place__badge">
+                          {unlocked ? "✓ Unlocked" : close ? "Tap to unlock" : "Locked"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="loobmap-nearby__head loobmap-nearby__head--wild">
+                <span className="loobmap-nearby__title">Wild nearby</span>
+                <span className="loobmap-nearby__count">
+                  {unlockedIds.size} of {CREATURES.length} in your circle
+                </span>
+              </div>
+              {nearby.length > 0 ? (
+                <div className="loobmap-nearby__list">
+                  {nearby.map((s) => {
+                    const unlocked = unlockedIds.has(s.companion.id);
+                    const inReach = s.inRange && !unlocked;
+                    return (
+                      <div
+                        key={s.companion.id}
+                        className={`loobmap-nearby__item ${inReach ? "is-in-range" : ""} ${unlocked ? "is-unlocked" : ""}`}
+                        style={{ ["--accent" as string]: s.companion.accent }}
+                      >
+                        <button
+                          type="button"
+                          className="loobmap-nearby__main"
+                          onClick={() => lookToward(s.lat, s.lng)}
+                          aria-label={`Turn toward ${s.companion.name} on the map`}
+                        >
+                          <img src={s.companion.icon} alt="" />
+                          <span>
+                            <strong>{s.companion.name}</strong>
+                            <small>
+                              {unlocked
+                                ? `in your circle · ${formatDist(s.distanceM)} away`
+                                : inReach
+                                ? "within reach, unlock here"
+                                : `still wild · ${formatDist(s.distanceM)} away`}
+                            </small>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`loobmap-nearby__invite ${!unlocked && !inReach ? "is-go" : ""}`}
+                          onClick={() => void handleNearbyAction(s)}
+                          aria-label={
+                            unlocked
+                              ? `Walk with ${s.companion.name}`
+                              : inReach
+                              ? `Unlock ${s.companion.name}`
+                              : `Show where ${s.companion.name} is, ${formatDist(s.distanceM)} away`
+                          }
+                          title={!unlocked && !inReach ? "See where they are and walk closer" : undefined}
+                        >
+                          {unlocked ? "Walk" : inReach ? "Unlock" : "Show"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="loobmap-wild-quiet">
+                  No wild companion out near you today. They stay rare — one might turn up
+                  another day.
+                </p>
+              )}
+              {locNote ? (
+                <div className="loobmap-nearby__note" role="status">
+                  {locNote}
+                </div>
+              ) : null}
+              <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
+                {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
+              </span>
+            </>
+          )}
         </div>
       ) : (
         <div className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
           <div className="loobmap-need-location" role="status">
             <strong>Turn on location to start exploring</strong>
-            <p>Loob only shows companions around where you really are. It never guesses a city.</p>
+            <p>
+              Loob uses your location only to show the places and companions actually near
+              you. It never guesses a city, and it asks your browser only after you tap
+              below.
+            </p>
             <button
               type="button"
               className="loobmap-need-location__btn"
@@ -1226,13 +1780,31 @@ export default function LoobCompanionMap() {
             >
               {locating ? "Finding you…" : "Use my location"}
             </button>
-            {locNote ? <small className="loobmap-need-location__note">{locNote}</small> : null}
+            {locating && slowLocate ? (
+              <small className="loobmap-need-location__note" role="status">
+                Still searching — a fix can take a moment indoors or in a tunnel.
+              </small>
+            ) : locNote ? (
+              <small className="loobmap-need-location__note">{locNote}</small>
+            ) : null}
             <span className="loobmap-credit">
               Map data © OpenStreetMap · OpenFreeMap · MapLibre
             </span>
           </div>
         </div>
       )}
+
+      {/* The Loobricate page for an unlocked landmark */}
+      {openLoobricate ? (
+        <div className="loobmap-page" role="dialog" aria-modal="true" aria-label={openLoobricate.name || "Loobricate"}>
+          <LoobricateProfile
+            loobricate={openLoobricate}
+            onClose={() => setOpenLoobricate(null)}
+            isMainView={false}
+            onUpdate={(updated) => setOpenLoobricate({ ...openLoobricate, ...updated, id: openLoobricate.id })}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -64,7 +64,7 @@ export const CREATURES: CompanionData[] = [
     accent: '#ffc857',
     traits: ['Organized', 'Efficient', 'Strategic'],
     level: 1,
-    unlockHint: 'Drafts the plan · roams nearby · unlock on the Map',
+    unlockHint: 'Drafts the plan · turns up on the Map now and then',
   },
   {
     id: 'harmoni',
@@ -79,7 +79,7 @@ export const CREATURES: CompanionData[] = [
     accent: '#ff9bb2',
     traits: ['Intuitive', 'Mindful', 'Supportive'],
     level: 1,
-    unlockHint: 'Reads the room · roams nearby · unlock on the Map',
+    unlockHint: 'Reads the room · turns up on the Map now and then',
   },
   {
     id: 'nexus',
@@ -96,7 +96,7 @@ export const CREATURES: CompanionData[] = [
     traits: ['Connected', 'Collaborative', 'Visionary'],
     level: 1,
     discoveryLocation: { lat: 52.51, lng: 13.38, radius: 100 },
-    unlockHint: 'Found in Berlin · unlock on the Map',
+    unlockHint: 'Joins the dots · turns up on the Map now and then',
   },
   {
     id: 'ash',
@@ -111,7 +111,7 @@ export const CREATURES: CompanionData[] = [
     accent: '#ff9a6b',
     traits: ['Warm', 'Community-minded', 'Resourceful'],
     level: 1,
-    unlockHint: 'Finds your people · roams nearby · unlock on the Map',
+    unlockHint: 'Finds your people · turns up on the Map now and then',
   },
   {
     id: 'scout',
@@ -127,7 +127,7 @@ export const CREATURES: CompanionData[] = [
     contextPath: '/contexts/scout',
     traits: ['Analytical', 'Resourceful', 'Grounded'],
     level: 1,
-    unlockHint: 'Finds resources · unlock on the Map',
+    unlockHint: 'Finds resources · turns up on the Map now and then',
   },
   {
     id: 'civis',
@@ -143,7 +143,7 @@ export const CREATURES: CompanionData[] = [
     contextPath: '/contexts/civis',
     traits: ['Deliberative', 'Fair-minded', 'Strategic'],
     level: 1,
-    unlockHint: 'Weighs group decisions · unlock on the Map',
+    unlockHint: 'Weighs group decisions · turns up on the Map now and then',
   },
 ];
 

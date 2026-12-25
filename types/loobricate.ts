@@ -29,6 +29,11 @@ export interface LoobricateData {
   updatedAt?: string;
   type?: string;
   joinPolicy?: 'open' | 'invite';
+  /** Free-text location label (neighbourhood, street, city). */
+  location?: string;
+  /** Saved pin — present only when the admin set a real spot for the Map. */
+  latitude?: number | null;
+  longitude?: number | null;
   address?: string;
   status?: string;
   profilePhoto?: string;
