@@ -111,6 +111,30 @@ describe('Header', () => {
     expect(screen.getByLabelText('Add menu')).toHaveClass('active');
   });
 
+  it('hides the tab highlight on the Add entry view too', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"AddEntry"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('is-hidden');
+    expect(pill.className).not.toMatch(/active-chat|active-discover/);
+    expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
+    expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
+    expect(screen.getByLabelText('Add menu')).toHaveClass('active');
+  });
+
+  it('keeps the tab highlight on the centre tabs', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"Map"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('active-discover');
+    expect(pill.className).not.toContain('is-hidden');
+    expect(screen.getByLabelText('Explore the map')).toHaveClass('active');
+  });
+
   it('opens the Loobrary from the "+" menu', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
