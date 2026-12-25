@@ -712,6 +712,14 @@ export function vouch(input: {
   return { ok: true, eventSeq: ev.seq };
 }
 
+/** Loan ids this agent has already vouched for (one vouch per loan per agent). */
+export function vouchedLoanIds(agentId: string): string[] {
+  return listEvents({ types: ['vouch.given'] })
+    .filter((e) => e.data?.fromAgentId === agentId)
+    .map((e) => e.data?.loanId)
+    .filter((id: unknown): id is string => typeof id === 'string');
+}
+
 // ---------------------------------------------------------------------------
 // Trust + nudges ("your Pokémon asks you...")
 // ---------------------------------------------------------------------------

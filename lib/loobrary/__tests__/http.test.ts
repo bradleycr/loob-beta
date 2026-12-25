@@ -525,6 +525,8 @@ describe('XP cannot be granted directly through any API path', () => {
     expect(outsider.body.code).toBe('not_counterparty');
 
     // Borrower vouches for lender -> lender +5 (25 base, no proof bonus, + 5 = 30).
+    const before = await req('GET', `/api/loobrary/loans?agentId=${b.id}`);
+    expect(before.body.vouchedLoanIds).toEqual([]);
     const vouch = await req('POST', '/api/loobrary/vouch', {
       fromAgentId: b.id,
       toAgentId: a.id,
@@ -551,5 +553,14 @@ describe('XP cannot be granted directly through any API path', () => {
     // Vouching does not grant XP to the voucher.
     const borrower = await req('GET', `/api/loobrary/agents/${b.id}`);
     expect(borrower.body.trust.xp).toBe(8);
+
+    // The loan list now flags the loan as vouched for the borrower only, so the
+    // UI can drop its Vouch button without guessing.
+    const after = await req('GET', `/api/loobrary/loans?agentId=${b.id}`);
+    expect(after.body.vouchedLoanIds).toContain(loanId);
+    const lenderSide = await req('GET', `/api/loobrary/loans?agentId=${a.id}`);
+    expect(lenderSide.body.vouchedLoanIds).toEqual([]);
+    const noAgent = await req('GET', '/api/loobrary/loans');
+    expect(noAgent.body.vouchedLoanIds).toEqual([]);
   });
 });
