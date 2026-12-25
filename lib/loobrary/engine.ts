@@ -307,6 +307,21 @@ export function listResources(
   });
 }
 
+/**
+ * How many resources sit on each community's shelf, keyed by community id.
+ * Counts every resource, not just the first page, so a shelf card and the
+ * shelf itself never disagree once the graph outgrows one page.
+ */
+export function countResourcesByCommunity(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const n of listNodes<Resource>('resource')) {
+    const cid = n.data.communityId;
+    if (!cid) continue;
+    counts[cid] = (counts[cid] || 0) + 1;
+  }
+  return counts;
+}
+
 export function getResource(id: string): Resource & { owner: Agent; ownerTrust: TrustSummary } {
   const n = getNode<Resource>(id);
   if (!n || n.kind !== 'resource') throw new LoobError(404, 'resource_not_found', `No resource ${id}`);

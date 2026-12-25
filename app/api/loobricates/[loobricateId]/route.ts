@@ -9,6 +9,9 @@ import {
   loobricatePublicView,
   type LoobricateViewer,
 } from '../../../../lib/loobrary/publicView';
+import { getLoobricate } from '../../../../lib/loobrary/loobricates';
+import { runWithBlobGraph } from '../../../../lib/loobrary/blob-store';
+import { LoobError } from '../../../../lib/loobrary/types';
 
 const astraDb = getDb();
 
@@ -42,12 +45,21 @@ export async function GET(
     }
 
     console.log('Fetching loobricate:', loobricateId);
-    const collection = await getCollection();
-    
-    const loobricate = await collection.findOne({
-      _id: loobricateId,
-      dataType: 'loobricate'
-    });
+    // Resolve the place to its graph community on the server: shared
+    // resources are stored against the community id, so the place page needs
+    // that id to look up what is on its shelf.
+    let resolved: Awaited<ReturnType<typeof getLoobricate>>;
+    try {
+      resolved = await runWithBlobGraph(() => getLoobricate(loobricateId));
+    } catch (error) {
+      if (error instanceof LoobError && error.status === 404) {
+        console.log('Loobricate not found:', loobricateId);
+        return NextResponse.json({ error: 'Loobricate not found' }, { status: 404 });
+      }
+      throw error;
+    }
+    const loobricate = resolved.loobricate;
+    const communityId = resolved.community?.id ?? null;
 
     if (!loobricate) {
       console.log('Loobricate not found:', loobricateId);
@@ -66,9 +78,10 @@ export async function GET(
     // place) get the public fields only: no email, member or admin ids.
     const seesPrivate =
       isLoobricateAdmin(loobricate, viewer) || isLoobricateMember(loobricate, viewer);
-    return NextResponse.json(
-      seesPrivate ? loobricatePrivateView(loobricate) : loobricatePublicView(loobricate, viewer)
-    );
+    const view = seesPrivate
+      ? loobricatePrivateView(loobricate)
+      : loobricatePublicView(loobricate, viewer);
+    return NextResponse.json({ ...view, communityId });
   } catch (error) {
     console.error('Error fetching loobricate:', error);
     return NextResponse.json(

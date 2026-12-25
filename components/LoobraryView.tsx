@@ -284,6 +284,8 @@ interface LoobricateLite {
   joinPolicy?: 'open' | 'invite';
   /** Count only: the public list never carries member ids. */
   memberCount?: number;
+  /** How many resources sit on this place's shelf, counted on the server. */
+  resourceCount?: number;
   /** About the signed-in viewer only (set by the server from the session). */
   viewerIsMember?: boolean;
 }
@@ -592,9 +594,34 @@ export const LoobraryView: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusResource?.id, focusResource?.nonce, loading]);
 
+  // "View shelf" on a place card shows that place's whole shelf, fetched by
+  // community id from the server: the same list the place page shows, and the
+  // same number the card's resource count comes from.
+  const [shelfResources, setShelfResources] = useState<ResourceLite[] | null>(null);
+  useEffect(() => {
+    if (communityFilter === 'all') {
+      setShelfResources(null);
+      return;
+    }
+    let cancelled = false;
+    api<{ resources: ResourceLite[] }>(
+      `/resources?communityId=${encodeURIComponent(communityFilter)}&limit=200`
+    )
+      .then((data) => {
+        if (!cancelled) setShelfResources(Array.isArray(data?.resources) ? data.resources : []);
+      })
+      .catch(() => {
+        if (!cancelled) setShelfResources(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [communityFilter, resources]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return resources.filter((r) => {
+    const source = communityFilter !== 'all' && shelfResources ? shelfResources : resources;
+    return source.filter((r) => {
       if (kindFilter !== 'all' && normalizeKind(r.kind) !== kindFilter) return false;
       if (communityFilter !== 'all' && r.communityId !== communityFilter) return false;
       if (tab === 'mine' && myAgent && r.ownerAgentId !== myAgent.id) return false;
@@ -604,7 +631,7 @@ export const LoobraryView: React.FC<{
       }
       return true;
     });
-  }, [resources, kindFilter, query, tab, myAgent, communityFilter]);
+  }, [resources, shelfResources, kindFilter, query, tab, myAgent, communityFilter]);
 
   const myCount = useMemo(
     () => (myAgent ? resources.filter((r) => r.ownerAgentId === myAgent.id).length : 0),
@@ -1562,7 +1589,13 @@ export const LoobraryView: React.FC<{
                   .sort((a, b) => Number(isMemberOf(b)) - Number(isMemberOf(a)))
                   .map((l) => {
                   const cid = loobricateCommunityId(l);
-                  const count = resources.filter((r) => r.communityId === cid).length;
+                  // The server counts the whole shelf; the loaded page of
+                  // resources is only a fallback, so the card and the shelf
+                  // itself always agree.
+                  const count =
+                    typeof l.resourceCount === 'number'
+                      ? l.resourceCount
+                      : resources.filter((r) => r.communityId === cid).length;
                   const memberCount = memberCountOf(l);
                   const member = isMemberOf(l);
                   const joining = busy === `join-${l.id}`;

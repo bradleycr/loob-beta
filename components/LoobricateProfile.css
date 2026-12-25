@@ -136,6 +136,7 @@
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
   background-color: #16161e;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
+  position: relative;
 }
 
 .profile-photo:hover {
@@ -144,6 +145,37 @@
 }
 
 .profile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Initials artwork sits under the avatar picture: it shows while the picture
+   is still loading and stays put if the picture fails to load, so the avatar
+   is never an empty dark box. */
+.profile-photo-monogram {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 74% 20%, rgba(255, 140, 140, 0.5), transparent 58%),
+    radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.07) 0 36%, transparent 37%),
+    linear-gradient(135deg, #321a1e 0%, #452326 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 2.4rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  user-select: none;
+}
+
+.profile-photo-img {
+  position: relative;
+  z-index: 1;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;

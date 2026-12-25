@@ -10,6 +10,8 @@ import {
 } from '../loobricates/[loobricateId]/route';
 import { getSessionCookie } from '../../../lib/auth';
 import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
+import * as loobricates from '../../../lib/loobrary/loobricates';
+import { LoobError } from '../../../lib/loobrary/types';
 
 jest.mock('../../../lib/auth', () => ({
   getSessionCookie: jest.fn(),
@@ -90,9 +92,13 @@ jest.mock('../../../lib/loobrary/blob-store', () => ({
   runWithBlobGraph: (fn: () => any) => fn(),
 }));
 
+// The graph layer is where a place is linked to its community; the route tests
+// stub it with the same rows, each linked to a `com-<id>` community.
 jest.mock('../../../lib/loobrary/loobricates', () => ({
   createLoobricate: jest.fn(),
   ensureLoobricateRowImage: async (_coll: any, row: any) => row,
+  listLoobricates: jest.fn(),
+  getLoobricate: jest.fn(),
 }));
 
 jest.mock('../../../lib/loobrary/curatedPlaces', () => ({
@@ -101,6 +107,16 @@ jest.mock('../../../lib/loobrary/curatedPlaces', () => ({
 
 const mockSession = getSessionCookie as jest.Mock;
 const mockCurated = ensureCuratedPlacesOnce as jest.Mock;
+const graphList = (loobricates.listLoobricates as unknown) as jest.Mock;
+const graphGet = (loobricates.getLoobricate as unknown) as jest.Mock;
+
+function rowWithCommunity(r: any) {
+  return {
+    ...r,
+    communityId: `com-${r._id}`,
+    community: { id: `com-${r._id}`, name: r.name, loobricateId: r._id, createdAt: r.createdAt },
+  };
+}
 
 const anonSession = (userId: string, pseudonym: string) => ({
   userId,
@@ -120,6 +136,15 @@ describe('Loobricate privacy for public callers', () => {
     mockSession.mockReset();
     mockSession.mockResolvedValue(null);
     mockCurated.mockClear();
+    graphList.mockImplementation(async () => ({
+      loobricates: rows.map(rowWithCommunity),
+      communities: rows.map((r) => rowWithCommunity(r).community),
+    }));
+    graphGet.mockImplementation(async (id: string) => {
+      const row = rows.map(rowWithCommunity).find((r) => r._id === id);
+      if (!row) throw new LoobError(404, 'loobricate_not_found', `No Loobricate "${id}" in the app store`);
+      return { loobricate: row, community: row.community };
+    });
   });
 
   describe('GET /api/loobricates (list)', () => {
@@ -175,6 +200,13 @@ describe('Loobricate privacy for public callers', () => {
       for (const key of PRIVATE_KEYS) expect(futura).not.toHaveProperty(key);
     });
 
+    it('carries the id of the community that holds each place\'s shelf', async () => {
+      const body = await bodyOf(await listLoobricates());
+      const futura = body.find((l: any) => l.id === 'loob-place-futura-house');
+      expect(futura.communityId).toBe('com-loob-place-futura-house');
+      expect(JSON.stringify(body)).not.toContain('loobricateId');
+    });
+
     it('runs the curated-places step before listing', async () => {
       await listLoobricates();
       expect(mockCurated).toHaveBeenCalled();
@@ -220,6 +252,12 @@ describe('Loobricate privacy for public callers', () => {
       const body = await bodyOf(res);
       expect(body.members).toEqual(['user-a', 'user-b']);
       expect(body.admins).toEqual(['user-a']);
+    });
+
+    it('tells the place page which community shelf to read', async () => {
+      const body = await bodyOf(await call('loob-place-futura-house'));
+      expect(body.communityId).toBe('com-loob-place-futura-house');
+      expect(body.name).toBe('Futura House');
     });
 
     it('404s for an unknown place', async () => {

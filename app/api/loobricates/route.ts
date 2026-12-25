@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionCookie } from '@/lib/auth';
-import { getDb } from '../../../lib/db/index';
-import { createLoobricate, ensureLoobricateRowImage } from '../../../lib/loobrary/loobricates';
+import { createLoobricate, listLoobricates } from '../../../lib/loobrary/loobricates';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
 import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
 import {
@@ -11,9 +10,6 @@ import {
   loobricatePublicView,
   type LoobricateViewer,
 } from '../../../lib/loobrary/publicView';
-
-// Initialize AstraDB
-const astraDb = getDb();
 
 async function currentViewer(): Promise<LoobricateViewer | null> {
   try {
@@ -35,27 +31,23 @@ export async function GET() {
       console.warn('[loobricates] curated places step failed:', seedError);
     }
 
-    const collection = await astraDb.collection('usersandloobricates');
-    
-    // Fetch all documents that are loobricates
-    const loobricates = await collection.find({
-      dataType: 'loobricate'
-    }).toArray();
+    // Every Loobricate gets a profile image (uploaded if present, otherwise
+    // generated and persisted once) and its graph community, so readers get
+    // the id a place's shelf is actually stored against.
+    const { loobricates: withImages } = await runWithBlobGraph(() => listLoobricates());
 
-    // Transform the data for the response; every Loobricate gets a profile image
-    // (uploaded if present, otherwise generated and persisted once).
-    const withImages = await Promise.all(
-      loobricates.map((l) => ensureLoobricateRowImage(collection, l))
-    );
     // Signed out (or signed in as someone who is not that Loobricate's admin):
     // public fields only. Private fields — email, member ids, admin ids — never
     // leave the server. Admins keep the full record they manage.
     const viewer = await currentViewer();
     const transformedLoobricates = withImages
       .filter((l) => canViewLoobricate(l, viewer))
-      .map((l) =>
-        isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l, viewer)
-      );
+      .map((l) => {
+        const view = isLoobricateAdmin(l, viewer)
+          ? loobricatePrivateView(l)
+          : loobricatePublicView(l, viewer);
+        return { ...view, communityId: l.communityId };
+      });
     
     return NextResponse.json(transformedLoobricates);
   } catch (error) {
