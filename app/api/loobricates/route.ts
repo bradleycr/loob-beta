@@ -54,7 +54,7 @@ export async function GET() {
     const transformedLoobricates = withImages
       .filter((l) => canViewLoobricate(l, viewer))
       .map((l) =>
-        isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l)
+        isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l, viewer)
       );
     
     return NextResponse.json(transformedLoobricates);

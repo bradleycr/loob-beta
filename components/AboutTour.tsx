@@ -116,6 +116,27 @@ function CheckMark() {
 }
 
 export default function AboutTour() {
+  // A signed-in visitor should not be told to sign in: the tour is then a
+  // aside from the app, so every call to action says "Back to Loob".
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      try {
+        if (typeof fetch !== 'function') return;
+        const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setSignedIn(Boolean(data?.user && !data.user.isAnonymous));
+      } catch {
+        /* stay with the signed-out copy */
+      }
+    };
+    void check();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [started, setStarted] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [starterId, setStarterId] = useState(STARTER_COMPANIONS[0]?.id || 'logis');
@@ -413,7 +434,9 @@ export default function AboutTour() {
           </a>
           <div className="about-top-actions">
             <span className="about-top-tagline">reducing friction</span>
-            <a className="about-top-signin" href="/?signin=1">Sign in</a>
+            <a className="about-top-signin" href={signedIn ? '/' : '/?signin=1'}>
+              {signedIn ? 'Back to Loob' : 'Sign in'}
+            </a>
           </div>
         </div>
       </header>
@@ -435,8 +458,8 @@ export default function AboutTour() {
                 <button type="button" className="about-btn about-btn-primary" onClick={startTour}>
                   Take the 60-second tour <ArrowRight />
                 </button>
-                <a className="about-btn about-btn-ghost" href="/?signin=1">
-                  Sign in with email
+                <a className="about-btn about-btn-ghost" href={signedIn ? '/' : '/?signin=1'}>
+                  {signedIn ? 'Back to Loob' : 'Sign in with email'}
                 </a>
               </div>
               <ul className="about-hero-facts">
@@ -546,8 +569,8 @@ export default function AboutTour() {
                     Next <ArrowRight />
                   </button>
                 ) : (
-                  <a className="about-btn about-btn-primary" href="/?signin=1">
-                    Join Loob <ArrowRight />
+                  <a className="about-btn about-btn-primary" href={signedIn ? '/' : '/?signin=1'}>
+                    {signedIn ? 'Back to Loob' : 'Join Loob'} <ArrowRight />
                   </a>
                 )}
               </div>
@@ -562,7 +585,9 @@ export default function AboutTour() {
 
       <footer className="about-footer">
         <span>Loob: reducing friction</span>
-        <a href="/?signin=1">Sign in with email</a>
+        <a href={signedIn ? '/' : '/?signin=1'}>
+          {signedIn ? 'Back to Loob' : 'Sign in with email'}
+        </a>
       </footer>
     </div>
   );

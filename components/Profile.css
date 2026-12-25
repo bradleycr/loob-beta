@@ -1912,3 +1912,22 @@ body.modal-open .loobricate-profile-container {
     font-size: 1.32rem;
   }
 }
+
+/* ============================================================
+   Round 2: every button on the profile meets the 44 px tap rule
+   (measured at 375 px: Edit name, Customize avatar, Manage Companions).
+   Source order beats the smaller sizes set earlier.
+   ============================================================ */
+.profile-avatar-edit,
+.profile-name-editor .profile-name-edit,
+.profile-name-edit {
+  min-height: 44px;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+
+.profile-section .companion-manager-button,
+.companion-manager-button,
+.profile-guest-signin {
+  min-height: 44px;
+}

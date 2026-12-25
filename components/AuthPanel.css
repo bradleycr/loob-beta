@@ -170,7 +170,9 @@
 }
 
 .authPanelDevLink {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* 44 px tap target */
   margin-top: 0.45rem;
   color: #f9a8d4;
   font-weight: 700;

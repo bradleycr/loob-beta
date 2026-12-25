@@ -64,6 +64,14 @@ export function urlForView(nextView: ViewType, loobricate?: any): string {
   return VIEW_PATHS[nextView] || "/";
 }
 
+/**
+ * The Map with a chosen place: /map?place=ID. This address is the one that
+ * survives a reload and can be shared; opening it selects that place.
+ */
+export function urlForMapPlace(placeId: string): string {
+  return `/map?place=${encodeURIComponent(String(placeId))}`;
+}
+
 /** True when this pathname (with no query) already opens `view`. */
 export function pathOpensView(pathname: string, view: ViewType): boolean {
   if (!pathname) return false;

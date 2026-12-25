@@ -3,7 +3,7 @@
 // A companion writes markdown links such as
 //   [Koma back room](/?view=Loobrary&resource=res_9)
 //   [Klub Koma](/?view=LoobricateProfile&loobricate=com_koma)
-//   [Show me on the map](/?view=Map&place=com_koma)
+//   [Show me on the map](/map?place=com_koma)
 // The chat panel turns a click on those into a custom event so the shell can
 // open the Loobricate, the listing or the map focus in one tap, without a page
 // reload. Only relative links are treated as in-app; anything else keeps
@@ -26,6 +26,12 @@ export function parseLoobHref(href: string | null | undefined): LoobOpenTarget |
   if (raw.startsWith('//')) return null;
   try {
     const url = new URL(raw, 'https://loob.local');
+    // `/map?place=ID` is the map's own address for a chosen place; the old
+    // `/?view=Map&place=ID` form still opens it too.
+    if (url.pathname === '/map') {
+      const placed = url.searchParams.get('place');
+      return placed ? { kind: 'map', id: placed } : null;
+    }
     if (url.pathname !== '/') return null;
     const view = url.searchParams.get('view');
     const loobricate = url.searchParams.get('loobricate');
@@ -43,7 +49,7 @@ export function parseLoobHref(href: string | null | undefined): LoobOpenTarget |
 export function hrefForTarget(target: LoobOpenTarget): string {
   if (target.kind === 'loobricate') return `/?view=LoobricateProfile&loobricate=${encodeURIComponent(target.id)}`;
   if (target.kind === 'resource') return `/?view=Loobrary&resource=${encodeURIComponent(target.id)}`;
-  return `/?view=Map&place=${encodeURIComponent(target.id)}`;
+  return `/map?place=${encodeURIComponent(target.id)}`;
 }
 
 /** Fire the in-app open event (no-op outside a browser). */

@@ -136,7 +136,7 @@
 .about-top-signin {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 44px; /* 44 px tap target */
   padding: 0 0.95rem;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;

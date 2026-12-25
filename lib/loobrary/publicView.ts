@@ -74,9 +74,30 @@ function coordinates(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** The fields anyone — signed in or not — may read. */
-export function loobricatePublicView(row: AnyRecord): AnyRecord {
+/**
+ * How many people are in this place. Count only: the public view never carries
+ * member or admin ids (or the legacy names some rows still hold).
+ */
+export function countLoobricatePeople(row: AnyRecord): number {
+  const keys = new Set<string>();
+  for (const list of [row?.members, row?.admins]) {
+    if (!Array.isArray(list)) continue;
+    for (const value of list) {
+      const key = String(value ?? '').trim();
+      if (key) keys.add(key);
+    }
+  }
+  return keys.size;
+}
+
+/**
+ * The fields anyone — signed in or not — may read. Pass the verified viewer to
+ * add `viewerIsMember`, a boolean about that one person only (so a place can
+ * say "You're in" without ever naming anyone).
+ */
+export function loobricatePublicView(row: AnyRecord, viewer?: LoobricateViewer | null): AnyRecord {
   const id = String(row?._id ?? row?.id ?? '');
+  const communityId = row?.communityId ?? row?.community?.id;
   return {
     id,
     name: row?.name || 'Unnamed Loobricate',
@@ -91,6 +112,11 @@ export function loobricatePublicView(row: AnyRecord): AnyRecord {
     latitude: coordinates(row?.latitude),
     longitude: coordinates(row?.longitude),
     ...(row?.website ? { website: String(row.website) } : {}),
+    ...(communityId ? { communityId: String(communityId) } : {}),
+    memberCount: countLoobricatePeople(row),
+    ...(viewer
+      ? { viewerIsMember: isLoobricateAdmin(row, viewer) || isLoobricateMember(row, viewer) }
+      : {}),
     unclaimed: isUnclaimed(row),
     dataType: 'loobricate',
     profilePhoto: row?.profilePhoto,
@@ -108,6 +134,7 @@ export function loobricatePrivateView(row: AnyRecord): AnyRecord {
     ...row,
     id,
     _id: id,
+    memberCount: countLoobricatePeople(row),
     unclaimed: isUnclaimed(row),
   };
 }

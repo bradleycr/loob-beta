@@ -67,7 +67,7 @@ export async function GET(
     const seesPrivate =
       isLoobricateAdmin(loobricate, viewer) || isLoobricateMember(loobricate, viewer);
     return NextResponse.json(
-      seesPrivate ? loobricatePrivateView(loobricate) : loobricatePublicView(loobricate)
+      seesPrivate ? loobricatePrivateView(loobricate) : loobricatePublicView(loobricate, viewer)
     );
   } catch (error) {
     console.error('Error fetching loobricate:', error);

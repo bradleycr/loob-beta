@@ -2,6 +2,7 @@ import {
   VIEW_ALIASES,
   VIEW_PATHS,
   pathOpensView,
+  urlForMapPlace,
   urlForView,
   viewFromPath,
 } from '../viewPaths';
@@ -44,5 +45,10 @@ describe('view paths', () => {
       '/?view=LoobricateProfile&loobricate=abc'
     );
     expect(urlForView('LoobricateProfile', null)).toBe('/');
+
+    // The map address for a chosen place survives reload and sharing.
+    expect(urlForMapPlace('loob_koma')).toBe('/map?place=loob_koma');
+    expect(urlForMapPlace('a b')).toBe('/map?place=a%20b');
+    expect(viewFromPath('/map')).toBe('Map');
   });
 });

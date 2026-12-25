@@ -20,6 +20,7 @@ import { LOOB_OPEN_EVENT, parseLoobHref, type LoobOpenTarget } from '@/lib/deepL
 import {
   ALLOWED_VIEWS,
   pathOpensView,
+  urlForMapPlace,
   urlForView,
   viewFromPath,
   type ViewType,
@@ -72,6 +73,9 @@ export const HomePage = () => {
   // One-tap targets from companion chat links: a map place to focus, a listing to show.
   const [focusPlace, setFocusPlace] = useState<{ id: string; nonce: number } | null>(null);
   const [focusResource, setFocusResource] = useState<{ id: string; nonce: number } | null>(null);
+  // The place chosen on the map. It lives in the address bar (/map?place=ID) so
+  // a reload or a shared link opens the same place.
+  const [mapPlaceId, setMapPlaceId] = useState<string | null>(null);
 
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -103,6 +107,7 @@ export const HomePage = () => {
   }, [isMobile]);
 
   const handleToggleView = (newView: ViewType) => {
+    if (newView !== "Map") setMapPlaceId(null);
     setView(newView);
     lastSharedViewRef.current = newView;
     setSharedView(newView);
@@ -142,6 +147,7 @@ export const HomePage = () => {
       handleToggleView("Loobrary");
       return;
     }
+    setMapPlaceId(target.id);
     setFocusPlace({ id: target.id, nonce: Date.now() });
     handleToggleView("Map");
   };
@@ -206,7 +212,10 @@ export const HomePage = () => {
       setView(opening);
       if (target.kind === "loobricate") void openLoobricateById(target.id);
       else if (target.kind === "resource") setFocusResource({ id: target.id, nonce: Date.now() });
-      else setFocusPlace({ id: target.id, nonce: Date.now() });
+      else {
+        setMapPlaceId(target.id);
+        setFocusPlace({ id: target.id, nonce: Date.now() });
+      }
       return;
     }
     const requested = requestedViewFromUrl();
@@ -235,18 +244,25 @@ export const HomePage = () => {
   // its URL while a Loobricate loads; every other change pushes a history entry.
   useEffect(() => {
     if (!view || typeof window === 'undefined') return;
-    const target = urlForView(view, activeLoobricate);
+    const target =
+      view === 'Map' && mapPlaceId ? urlForMapPlace(mapPlaceId) : urlForView(view, activeLoobricate);
     const current = window.location.pathname + window.location.search;
     if (current === target) {
       skipNextPushRef.current = false;
       return;
     }
-    if (current.includes('view=LoobricateProfile') && view === 'Map') return;
+    // A ?view=LoobricateProfile deep link keeps its URL only while the place is
+    // still loading. Once it is open, going to the map (or showing it there)
+    // updates the address like any other move.
+    if (current.includes('view=LoobricateProfile') && view === 'Map' && !activeLoobricate) return;
     // /map opens the Map and keeps its own address in the bar, the way /chat
     // and /profile keep theirs.
+    // A chosen place always gets its own /map?place=ID address, even from the
+    // bare home address, so a reload or a shared link reopens that place.
     if (
       window.location.pathname === current &&
-      pathOpensView(window.location.pathname, view)
+      pathOpensView(window.location.pathname, view) &&
+      !(view === 'Map' && mapPlaceId)
     ) {
       skipNextPushRef.current = false;
       return;
@@ -257,7 +273,7 @@ export const HomePage = () => {
     } else {
       window.history.pushState({ loobView: view }, '', target);
     }
-  }, [view, activeLoobricate]);
+  }, [view, activeLoobricate, mapPlaceId]);
 
   // Back and Forward move between views using the URL.
   useEffect(() => {
@@ -266,9 +282,11 @@ export const HomePage = () => {
       const href = window.location.pathname + window.location.search;
       const target = parseLoobHref(href);
       if (target) {
+        if (target.kind !== 'map') setMapPlaceId(null);
         openLoobTargetRef.current(target);
         return;
       }
+      setMapPlaceId(null);
       const requested = requestedViewFromUrl();
       if (requested) {
         lastSharedViewRef.current = requested;
@@ -284,6 +302,28 @@ export const HomePage = () => {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [setSharedView]);
+
+  // "Show on the map" from a place page: the map addresses that place too.
+  const showPlaceOnMap = (id: string) => {
+    setMapPlaceId(id);
+    setFocusPlace({ id, nonce: Date.now() });
+    handleToggleView("Map");
+  };
+
+  // Row 10: tapping a place on the map chooses it. The map keeps that choice in
+  // its own state and belongs to another card, so follow its landmark taps from
+  // here to keep the address bar (/map?place=ID) in step with the choice.
+  useEffect(() => {
+    if (view !== 'Map') return;
+    const onMapClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const landmark = target?.closest?.('[data-loobricate-id]') as HTMLElement | null;
+      const id = landmark?.getAttribute('data-loobricate-id');
+      if (id) setMapPlaceId(id);
+    };
+    document.addEventListener('click', onMapClick);
+    return () => document.removeEventListener('click', onMapClick);
+  }, [view]);
 
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
@@ -388,7 +428,8 @@ export const HomePage = () => {
                   (userId && activeLoobricate.admins?.includes(userId)))
               )}
               onUpdate={(updated) => setActiveLoobricate((prev: any) => ({ ...prev, ...updated }))}
-              onAddNew={() => {
+              onShowOnMap={showPlaceOnMap}
+              onAddToShelf={() => {
                 setAddEntryLoobricateId(activeLoobricate?.id || activeLoobricate?._id || "");
                 setView("AddEntry");
               }}

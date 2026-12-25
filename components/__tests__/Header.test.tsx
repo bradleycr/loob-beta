@@ -32,76 +32,81 @@ describe('Header', () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
-    
+
     expect(screen.getByRole('banner')).toBeInTheDocument();
   });
 
-  it('renders logo image', async () => {
-    await act(async () => {
-      renderWithProviders(<Header {...defaultProps} />);
-    });
-    
-    // Update to match the actual alt text in the component
-    const logo = screen.getByAltText('Loob');
-    expect(logo).toBeInTheDocument();
-  });
-
-  it('renders navigation buttons with proper accessibility labels', async () => {
-    await act(async () => {
-      renderWithProviders(<Header {...defaultProps} />);
-    });
-    
-    await waitFor(() => {
-      expect(screen.getByLabelText('Add menu')).toBeInTheDocument();
-      expect(screen.getByLabelText('NFC Reader')).toBeInTheDocument();
-      expect(screen.getByLabelText('Profile')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
-    });
-  });
-
-  it('draws the Chat tab with a shipped PNG icon, never the favicon', async () => {
+  it('puts three places in the middle bar: Explore, Chat and Loobrary', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
 
-    // The favicon.ico here is a PNG with the wrong extension, so next/image
-    // refused it and the tab showed a broken image with "Lo" alt text.
-    const slider = document.querySelector('.slider-container') as HTMLElement;
-    const img = slider.querySelector('.slider-button img') as HTMLImageElement;
-    expect(img).not.toBeNull();
-    const src = decodeURIComponent(img.getAttribute('src') || '');
-    expect(src).toContain('LoobLogo.png');
-    expect(src).not.toContain('favicon');
-  });
-
-  it('keeps the centre pill to Chat and Explore, with the Loobrary under "+"', async () => {
-    await act(async () => {
-      renderWithProviders(<Header {...defaultProps} />);
-    });
-
-    // Centre navigation has only the two main views now.
     const slider = document.querySelector('.slider-container') as HTMLElement;
     expect(slider).not.toBeNull();
     const sliderButtons = slider.querySelectorAll('.slider-button');
-    expect(sliderButtons).toHaveLength(2);
-
-    // The Loobrary tab is gone from the centre; it lives in the "+" menu.
+    expect(sliderButtons).toHaveLength(3);
     expect(screen.getByLabelText('Explore the map')).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Loobrary/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Chat')).toBeInTheDocument();
+    expect(screen.getByLabelText('Loobrary')).toBeInTheDocument();
+    // Labels under the icons give the three places their names.
+    expect(slider.querySelector('.slider-button__label')).not.toBeNull();
+  });
+
+  it('draws the Chat tab with a chat bubble, never the Loob logo', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    const chatTab = screen.getByLabelText('Chat');
+    const icons = chatTab.querySelectorAll('svg');
+    expect(icons.length).toBeGreaterThan(0);
+    // The brand mark is out of the Chat tab: no image at all.
+    expect(chatTab.querySelectorAll('img')).toHaveLength(0);
+    expect(document.querySelector('.slider-button img')).toBeNull();
+  });
+
+  it('renders the side buttons with proper accessibility labels', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Add menu')).toBeInTheDocument();
+      expect(screen.getByLabelText('Profile')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    });
+    // The QR/NFC scanner left the bar for the "+" menu.
+    expect(screen.queryByLabelText('NFC Reader')).not.toBeInTheDocument();
+  });
+
+  it('keeps the scanner in the "+" menu and lights the "+" on its views', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"NFCReader"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('is-hidden');
+    expect(screen.getByLabelText('Add menu')).toHaveClass('active');
 
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Add menu'));
     });
-
     expect(screen.getByRole('menuitem', { name: /Add an entry/i })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /Loobrary/i })).toBeInTheDocument();
+    const scan = screen.getByRole('menuitem', { name: /Scan a code or tag/i });
+    expect(scan).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Loobrary/i })).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(scan);
+    });
+    expect(mockToggleView).toHaveBeenCalledWith('NFCReader');
   });
 
-  it('calls toggleView when navigation buttons are clicked', async () => {
+  it('calls toggleView when "Add an entry" is chosen', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
-    
+
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Add menu'));
     });
@@ -109,60 +114,97 @@ describe('Header', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: /Add an entry/i }));
     });
-    
+
     expect(mockToggleView).toHaveBeenCalledWith('AddEntry');
   });
 
-  it('hides the tab highlight on views that are not a centre tab', async () => {
+  it('opens each of the three centre places from the bar', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} />);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Explore the map'));
+    });
+    expect(mockToggleView).toHaveBeenCalledWith('Map');
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Loobrary'));
+    });
+    expect(mockToggleView).toHaveBeenCalledWith('Loobrary');
+
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Chat'));
+    });
+    expect(mockToggleView).toHaveBeenCalledWith('Chat');
+  });
+
+  it('highlights Loobrary when you are there', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} activeView={"Loobrary"} />);
     });
 
     const pill = document.querySelector('.slider-pill') as HTMLElement;
-    expect(pill.className).toContain('is-hidden');
+    expect(pill.className).toContain('active-library');
+    expect(pill.className).not.toContain('is-hidden');
+    expect(screen.getByLabelText('Loobrary')).toHaveClass('active');
     expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
     expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
-    // ...and the "+" trigger carries the active state instead.
-    expect(screen.getByLabelText('Add menu')).toHaveClass('active');
   });
 
-  it('hides the tab highlight on the Add entry view too', async () => {
+  it('highlights Chat when you are in chat', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"Chat"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('active-chat');
+    expect(pill.className).not.toContain('is-hidden');
+    expect(screen.getByLabelText('Chat')).toHaveClass('active');
+  });
+
+  it('highlights Explore on the Map', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"Map"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('active-explore');
+    expect(pill.className).not.toContain('is-hidden');
+    expect(screen.getByLabelText('Explore the map')).toHaveClass('active');
+  });
+
+  it('keeps Explore highlighted on a place page', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} activeView={"LoobricateProfile"} />);
+    });
+
+    const pill = document.querySelector('.slider-pill') as HTMLElement;
+    expect(pill.className).toContain('active-explore');
+    expect(screen.getByLabelText('Explore the map')).toHaveClass('active');
+  });
+
+  it('hides the tab highlight on the Add entry view', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} activeView={"AddEntry"} />);
     });
 
     const pill = document.querySelector('.slider-pill') as HTMLElement;
     expect(pill.className).toContain('is-hidden');
-    expect(pill.className).not.toMatch(/active-chat|active-discover/);
+    expect(pill.className).not.toMatch(/active-chat|active-library|active-explore/);
     expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
     expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
+    expect(screen.getByLabelText('Loobrary')).not.toHaveClass('active');
     expect(screen.getByLabelText('Add menu')).toHaveClass('active');
   });
 
-  it('keeps the tab highlight on the centre tabs', async () => {
+  it('hides the tab highlight on Profile', async () => {
     await act(async () => {
-      renderWithProviders(<Header {...defaultProps} activeView={"Map"} />);
+      renderWithProviders(<Header {...defaultProps} activeView={"Profile"} />);
     });
 
     const pill = document.querySelector('.slider-pill') as HTMLElement;
-    expect(pill.className).toContain('active-discover');
-    expect(pill.className).not.toContain('is-hidden');
-    expect(screen.getByLabelText('Explore the map')).toHaveClass('active');
-  });
-
-  it('opens the Loobrary from the "+" menu', async () => {
-    await act(async () => {
-      renderWithProviders(<Header {...defaultProps} />);
-    });
-
-    await act(async () => {
-      fireEvent.click(screen.getByLabelText('Add menu'));
-    });
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: /Loobrary/i }));
-    });
-
-    expect(mockToggleView).toHaveBeenCalledWith('Loobrary');
+    expect(pill.className).toContain('is-hidden');
+    expect(screen.getByLabelText('Profile')).toHaveClass('active');
   });
 });
