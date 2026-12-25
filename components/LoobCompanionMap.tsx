@@ -1537,7 +1537,66 @@ export default function LoobCompanionMap({
       ) : null}
 
       {/* Bottom sheet: Loobricates around you, then at most one wild companion */}
-      {loc ? (
+      {/* "Show me on the map" with location off still lands on the place. */}
+      {!loc && focusPlace?.id && selectedLoobricate ? (
+        <div className="loobmap-hud loobmap-hud--bottom">
+          <div
+            className="loobmap-card loobmap-loobricate-card"
+            role="dialog"
+            aria-label={selectedLoobricate.name}
+          >
+            <button
+              type="button"
+              className="loobmap-card__close"
+              onClick={() => setSelectedLoobricateId(null)}
+              aria-label="Close place card"
+            >
+              ×
+            </button>
+            <div className="loobmap-card__head">
+              {selectedLoobricate.image ? (
+                <img
+                  src={selectedLoobricate.image}
+                  alt=""
+                  className="loobmap-card__img"
+                />
+              ) : (
+                <span className="loobmap-card__mark" aria-hidden="true">
+                  {selectedLoobricate.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="loobmap-card__titles">
+                <strong className="loobmap-card__name">{selectedLoobricate.name}</strong>
+                <small className="loobmap-card__type">
+                  {loobricateTypeLabel(selectedLoobricate.type)}
+                  {selectedLoobricate.locationLabel
+                    ? ` · ${selectedLoobricate.locationLabel}`
+                    : ""}
+                </small>
+              </span>
+            </div>
+            <p className="loobmap-card__desc">
+              {selectedLoobricate.description ||
+                "A place someone made for their people."}
+            </p>
+            <div className="loobmap-card__meta">
+              <span>Location off — distance hidden</span>
+              <span>
+                {selectedLoobricate.joinPolicy === "invite"
+                  ? "Invite to join"
+                  : "Open to join"}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="loobmap-card__cta"
+              onClick={() => void openLoobricatePage(selectedLoobricate)}
+            >
+              Open {selectedLoobricate.name}
+            </button>
+          </div>
+        </div>
+      ) : loc ? (
         <div className="loobmap-hud loobmap-hud--bottom">
           {selectedLoobricate ? (
             <div

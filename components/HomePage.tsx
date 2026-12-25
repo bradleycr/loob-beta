@@ -186,7 +186,11 @@ export const HomePage = () => {
   //   choosing the first companion keeps them there; returning people start there).
   useEffect(() => {
     if (view !== null) return;
-    const target = parseLoobHref(typeof window !== "undefined" ? window.location.href : null);
+    const target = parseLoobHref(
+      typeof window !== "undefined"
+        ? window.location.pathname + window.location.search
+        : null
+    );
     if (target) {
       // Links such as ?view=LoobricateProfile&loobricate=ID or ?view=Map&place=ID
       // open the real record. Start on the Map while a Loobricate loads (or the

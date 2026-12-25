@@ -111,7 +111,6 @@ const markdownComponents = {
           }}
         >
           {children}
-          <ArrowUpRight aria-hidden className="chat-md-link-icon" />
         </a>
       );
     }
