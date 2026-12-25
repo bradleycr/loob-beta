@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getDb } from '../../../../../lib/db/index';import { getToken } from 'next-auth/jwt'
+import { getDb } from '../../../../../lib/db/index';import { verifyAdminSession } from '../../auth/helpers'
 
 const astraDb = getDb()
 
+// Uses the same admin_session cookie as the other admin routes.
 async function verifyAdminAccess(request: NextRequest) {
-  const token = await getToken({ req: request })
-  if (!token || token.role !== 'admin') {
-    throw new Error('Unauthorized')
-  }
+  await verifyAdminSession(request)
 }
 
 export async function GET(

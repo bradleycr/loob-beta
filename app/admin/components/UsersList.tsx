@@ -1,5 +1,3 @@
-'use client';
-
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -134,15 +132,15 @@ export function UsersList() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-text-secondary">
                       <div>
-                        {user.discoveredCompanions.length} companions
+                        {user.discoveredCompanions?.length ?? 0} companions
                       </div>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                    {user.connectedLoobricates.length} loobricates
+                    {user.connectedLoobricates?.length ?? 0} loobricates
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                    {new Date(user.createdAt).toLocaleDateString()}
+                    {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unknown'}
                   </td>
                 </tr>
               ))}
@@ -155,9 +153,15 @@ export function UsersList() {
       <div className="flex justify-between items-center glass-effect px-4 py-3 rounded-lg">
         <div className="flex items-center space-x-2">
           <span className="text-sm text-text-secondary">
-            Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-            {pagination.total} users
+            {pagination.total === 0 ? (
+              'No users'
+            ) : (
+              <>
+                Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
+                {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
+                {pagination.total} users
+              </>
+            )}
           </span>
         </div>
         <div className="flex space-x-2">

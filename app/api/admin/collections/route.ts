@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '../../../../lib/db/index'
-import { getToken } from 'next-auth/jwt'
+import { verifyAdminSession } from '../auth/helpers'
 
 // Initialize AstraDB
 const astraDb = getDb()
 
-// Helper function to verify admin access
+// Admin routes share the admin_session cookie issued by /api/admin/auth.
+// (Previously checked a next-auth JWT that the app never issues, so every
+// collections request returned 401.)
 async function verifyAdminAccess(request: NextRequest) {
-  const token = await getToken({ req: request })
-  if (!token || token.role !== 'admin') {
-    throw new Error('Unauthorized')
-  }
+  await verifyAdminSession(request)
 }
 
 export async function GET(request: NextRequest) {

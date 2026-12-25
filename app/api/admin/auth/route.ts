@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getDb } from '../../../../lib/db/index';import bcrypt from 'bcryptjs'
+import { getDb } from '../../../../lib/db/index'
+import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
+import { ADMIN_SESSION_COOKIE, adminSessionCookieOptions, createAdminSessionToken } from './helpers'
 
 const astraDb = getDb()
 
@@ -19,10 +21,6 @@ async function getUsersCollection() {
   }
 }
 
-export async function GET() {
-  return NextResponse.json({ message: 'Not implemented' }, { status: 501 });
-}
-
 export async function POST(request: NextRequest) {
   try {
     const { username, password } = await request.json()
@@ -32,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     const usersCollection = await getUsersCollection()
-    
+
     // Find admin user
     const user = await usersCollection.findOne({
       pseudonym: username.trim(),
@@ -40,7 +38,7 @@ export async function POST(request: NextRequest) {
       isAdmin: true
     })
 
-    if (!user) {
+    if (!user || !user.password) {
       return handleError('Invalid credentials or not an admin user.', 401, 'invalid_credentials')
     }
 
@@ -50,15 +48,9 @@ export async function POST(request: NextRequest) {
       return handleError('Invalid credentials.', 401, 'invalid_credentials')
     }
 
-    // Set admin session cookie
+    // Set signed admin session cookie (see helpers.ts)
     const cookieStore = await cookies()
-    cookieStore.set('admin_session', user._id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 60 * 60 * 24, // 24 hours
-      path: '/'
-    })
+    cookieStore.set(ADMIN_SESSION_COOKIE, createAdminSessionToken(user._id), adminSessionCookieOptions())
 
     return NextResponse.json({
       success: true,
@@ -74,41 +66,3 @@ export async function POST(request: NextRequest) {
     return handleError('An error occurred during login.', 500, 'server_error')
   }
 }
-
-// Helper function to create initial admin (you can call this once to set up)
-export async function createInitialAdmin() {
-  try {
-    const astraDb = getDb()
-    const usersCollection = await astraDb.collection('usersandloobricates')
-    
-    // Check if admin already exists
-    const existingAdmin = await usersCollection.findOne({
-      pseudonym: 'admin',
-      dataType: 'userAccount',
-      isAdmin: true
-    })
-
-    if (existingAdmin) {
-      console.log('Admin user already exists')
-      return
-    }
-
-    // Create admin user
-    const hashedPassword = await bcrypt.hash('admin', 10)
-    await usersCollection.insertOne({
-      pseudonym: 'admin',
-      password: hashedPassword,
-      dataType: 'userAccount',
-      isAdmin: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      connectedLoobricates: [],
-      discoveredCompanions: ['base-loob']
-    })
-    
-    console.log('Initial admin created successfully')
-  } catch (error) {
-    console.error('Error creating initial admin:', error)
-    throw error
-  }
-} 
