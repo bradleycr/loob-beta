@@ -2,65 +2,8 @@
   "components/__tests__/AddEntry.test.tsx": [
     "TS2345 Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'."
   ],
-  "components/__tests__/AddVenueModal.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'AddVenueModalProps': onClose, onConfirm"
-  ],
-  "components/__tests__/AnalyseButton.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2741 Property 'onClick' is missing in type '{}' but required in type 'AnalyseButtonProps'."
-  ],
-  "components/__tests__/Carousel.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2741 Property 'children' is missing in type '{}' but required in type '{ children: any; }'."
-  ],
-  "components/__tests__/CompanionInfoModal.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'CompanionInfoModalProps': isOpen, onClose"
-  ],
-  "components/__tests__/CompanionManager.test.tsx": [
-    "TS2322 Type '() => void' is not assignable to type '(companion: Companion) => Promise<void>'."
-  ],
   "components/__tests__/DailyQuest.test.tsx": [
     "TS2540 Cannot assign to 'clipboard' because it is a read-only property."
-  ],
-  "components/__tests__/DatasetCapture.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/Footer.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/LLMTester.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2741 Property 'onClose' is missing in type '{}' but required in type 'Props'."
-  ],
-  "components/__tests__/LoobCache.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'LoobCacheProps': currentLocation, onLoobFound"
   ],
   "components/__tests__/LoobricateIntegration.test.tsx": [
     "TS2322 Type '{ dataType: \"loobricate\"; isLoobricate: true; role: \"member\"; id: string; name: string; description: string; addressLine1: string; city: string; adminUsername: string; tags: string[]; type: \"venue\"; ... 8 more ...; coverPhotoPath: null; }' is not assignable to type 'string | Loobricate'.",
@@ -72,128 +15,10 @@
     "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate",
     "TS2739 Type '{}' is missing the following properties from type 'ProfileProps': toggleView, setActiveLoobricate"
   ],
-  "components/__tests__/LoobricateProfile.test.tsx": [
-    "TS2322 Type '{ loobricate: { id: string; name: string; description: string; address: string; adminUsername: string; tags: string[]; type: string; members: never[]; admins: never[]; dataType: string; }; onClose: Mock<any, any, any>; }' is not assignable to type 'LoobricateProfileProps'."
-  ],
-  "components/__tests__/ModelTester.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/ModelTrainer.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/Navigation.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'NavigationProps': currentView, onViewChange"
-  ],
   "components/__tests__/OfferingProfile.test.tsx": [
     "TS2322 Type '{ offering: { id: string; title: string; description: string; price: number; location: string; offeringType: string; images: never[]; createdAt: string; _id: string; }; onClose: Mock<any, any, any>; }' is not assignable to type 'OfferingProfileProps'.",
     "TS2322 Type '{ offering: { id: string; title: string; description: string; price: number; location: string; offeringType: string; images: never[]; createdAt: string; _id: string; }; onClose: Mock<any, any, any>; }' is not assignable to type 'OfferingProfileProps'.",
     "TS2322 Type '{ offering: { id: string; title: string; description: string; price: number; location: string; offeringType: string; images: never[]; createdAt: string; _id: string; }; onClose: Mock<any, any, any>; }' is not assignable to type 'OfferingProfileProps'.",
     "TS2322 Type '{ offering: { id: string; title: string; description: string; price: number; location: string; offeringType: string; images: never[]; createdAt: string; _id: string; }; onClose: Mock<any, any, any>; }' is not assignable to type 'OfferingProfileProps'."
-  ],
-  "components/__tests__/ResourceUploadTooltip.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'ResourceUploadTooltipProps': isVisible, onClose, audioButtonRef"
-  ],
-  "components/__tests__/StickDashboard.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2741 Property 'onClose' is missing in type '{}' but required in type 'StickDashboardProps'."
-  ],
-  "components/__tests__/StickTracker.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/Toggle.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type '{ enabled: any; label: any; onChange: any; }': enabled, label, onChange"
-  ],
-  "components/__tests__/TorusSphereAll.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/TorusSphereWeek.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/TranscriptionComponent.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/VenueProfile.test.tsx": [
-    "TS2322 Type '{ offering: { _id: string; title: string; description: string; offeringType: string; createdAt: string; tags: string[]; }; onClose: Mock<any, any, any>; }' is not assignable to type 'VenueProfileProps'."
-  ],
-  "components/__tests__/VenueSelector.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'VenueSelectorProps': nodes, setActiveVenue, onClose"
-  ],
-  "components/__tests__/VenueSelectorModal.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2739 Type '{}' is missing the following properties from type 'VenueSelectorModalProps': nodes, currentLocation, onSetActiveVenue, onCreateNewVenue, onClose"
-  ],
-  "components/__tests__/VibeEntity.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/VideoFrameExtractor.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "components/__tests__/WebcamDetector.test.tsx": [
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'.",
-    "TS2300 Duplicate identifier 'renderWithProviders'."
-  ],
-  "mcp-client.ts": [
-    "TS2307 Cannot find module '@playwright/mcp' or its corresponding type declarations.",
-    "TS2552 Cannot find name 'message'. Did you mean 'onmessage'?",
-    "TS2552 Cannot find name 'message'. Did you mean 'onmessage'?"
-  ],
-  "mcp-server.ts": [
-    "TS2307 Cannot find module '@playwright/mcp' or its corresponding type declarations."
-  ],
-  "test-loob.ts": [
-    "TS2307 Cannot find module '@playwright/mcp' or its corresponding type declarations.",
-    "TS2552 Cannot find name 'message'. Did you mean 'onmessage'?",
-    "TS2552 Cannot find name 'message'. Did you mean 'onmessage'?"
-  ],
-  "test-mcp.ts": [
-    "TS2307 Cannot find module '@playwright/mcp' or its corresponding type declarations."
   ]
 }
