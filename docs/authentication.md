@@ -57,7 +57,12 @@ Call `POST /api/auth/logout` from the UI so the cookie is expired client-side.
 
 ## 3. Admin and operator routes
 
-`/api/admin/*` is a separate gate with its own admin cookie and bcrypt password check.
+`/api/admin/*` is a separate gate with its own `admin_session` cookie and bcrypt
+password check. The cookie is an HMAC-signed 24h token issued by
+`POST /api/admin/auth`; raw user ids and unsigned JSON cookies are rejected, and
+`POST /api/admin/logout` clears the cookie server-side. Seed or rotate the admin
+account with `ADMIN_PASSWORD` (at least 12 characters) via
+`npx tsx scripts/setup-admin.ts`; there is no default password.
 It is not linked from the public product and is not a substitute for user sessions.
 Operational mutation paths in the Loobrary graph use their own env keys:
 

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { 
   Database, 
   Users, 
@@ -21,6 +21,17 @@ const navigation = [
 
 export function AdminSidebar() {
   const pathname = usePathname()
+  const router = useRouter()
+
+  const handleLogout = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    try {
+      await fetch('/api/admin/logout', { method: 'POST' })
+    } finally {
+      router.push('/admin/login')
+      router.refresh()
+    }
+  }
 
   return (
     <div className="flex flex-col h-full w-64 bg-background-secondary border-r border-border-primary">
@@ -50,13 +61,14 @@ export function AdminSidebar() {
         </ul>
       </nav>
       <div className="p-4 border-t border-border-primary">
-        <Link
+        <a
           href="/admin/login"
+          onClick={handleLogout}
           className="flex items-center w-full px-4 py-2 text-sm text-red-400 rounded-lg hover:bg-background-soft transition-colors"
         >
           <LogOut className="w-5 h-5 mr-3" />
           Logout
-        </Link>
+        </a>
       </div>
     </div>
   )
