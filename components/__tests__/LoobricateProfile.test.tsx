@@ -251,4 +251,107 @@ describe('LoobricateProfile', () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(screen.queryByLabelText(/Admin Password/i)).not.toBeInTheDocument();
   });
+
+  it('gives the standalone page one header and marks it as the main view', () => {
+    const place = {
+      id: 'loob-2',
+      name: 'Koma Back Room',
+      description: 'A back room with a long table.',
+      members: [],
+      admins: [],
+      joinPolicy: 'open',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(
+      <LoobricateProfile loobricate={place} onClose={jest.fn()} isMainView />
+    );
+
+    expect(document.querySelector('.loobricate-profile-content.main-view')).toBeInTheDocument();
+    expect(screen.getByText('Place on the map')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Koma Back Room' })).toBeInTheDocument();
+    expect(screen.getByText('A back room with a long table.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Join Koma Back Room/i })
+    ).toHaveClass('place-btn-primary');
+  });
+
+  it('shows an empty shelf that says what could go there, with one action, to a member', async () => {
+    const place = {
+      id: 'loob-2',
+      name: 'Koma Back Room',
+      description: 'A back room.',
+      members: ['user-x'],
+      admins: [],
+      joinPolicy: 'open',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+    const onAddToShelf = jest.fn();
+
+    renderWithProviders(
+      <LoobricateProfile loobricate={place} onClose={jest.fn()} onAddToShelf={onAddToShelf} />,
+      {
+        userId: 'user-x',
+        pseudonym: 'Visitor',
+        isAnonymous: false,
+        connectedLoobricates: [],
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Nothing on the shelf yet')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/A long table, a spare projector, a skill someone can teach/i)
+    ).toBeInTheDocument();
+    const shelfButtons = screen.getAllByRole('button', { name: /Put something on the shelf/i });
+    expect(shelfButtons).toHaveLength(1);
+    fireEvent.click(shelfButtons[0]);
+    expect(onAddToShelf).toHaveBeenCalledTimes(1);
+  });
+
+  it('after joining, Show on the map leads, You\'re in is a small status, Leave is a quiet text action', () => {
+    const place = {
+      id: 'loob-2',
+      name: 'Koma Back Room',
+      description: 'A back room.',
+      members: ['user-x'],
+      admins: ['someone-else'],
+      joinPolicy: 'open',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+    const onShowOnMap = jest.fn();
+
+    renderWithProviders(
+      <LoobricateProfile
+        loobricate={place}
+        onClose={jest.fn()}
+        onShowOnMap={onShowOnMap}
+      />,
+      {
+        userId: 'user-x',
+        pseudonym: 'Visitor',
+        isAnonymous: false,
+        connectedLoobricates: [],
+      }
+    );
+
+    const show = screen.getByRole('button', { name: /Show on the map/i });
+    expect(show).toHaveClass('place-btn-primary');
+    const status = document.querySelector('.place-status');
+    expect(status).not.toBeNull();
+    expect(status).toContainElement(screen.getByTestId('place-youre-in'));
+    const leave = screen.getByRole('button', { name: /^Leave$/ });
+    expect(leave).toHaveClass('place-btn-text');
+    expect(leave).not.toHaveClass('place-btn-primary');
+  });
 });

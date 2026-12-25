@@ -422,6 +422,7 @@ export const HomePage = () => {
             <LoobricateProfile 
               loobricate={activeLoobricate}
               onClose={() => setView("Profile")}
+              isMainView
               isAdmin={Boolean(
                 activeLoobricate &&
                 (activeLoobricate.role === 'admin' ||

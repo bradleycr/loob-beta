@@ -379,8 +379,7 @@ export const StarterCompanionPicker: React.FC<StarterCompanionPickerProps> = ({
 
                 <footer className="starter-foot">
                   <p className="starter-foot-note">
-                    One starter now. Five more companions are still wild.
-                    <span className="starter-key-hint"> Use ← → to preview.</span>
+                    <span className="starter-key-hint">Use ← → to preview.</span>
                   </p>
                   <button
                     type="button"

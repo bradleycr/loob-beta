@@ -1970,11 +1970,85 @@
 }
 
 .place-shelf-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.place-shelf-empty-icon {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.92rem;
-  color: rgba(255, 255, 255, 0.65);
+  justify-content: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 14px;
+  background: linear-gradient(140deg, rgba(255, 147, 164, 0.26), rgba(255, 122, 89, 0.14));
+  color: #ffc9d5;
+  font-size: 1.1rem;
+}
+
+.place-shelf-empty-copy {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.place-shelf-empty-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.place-shelf-empty-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.place-shelf-empty .place-btn {
+  flex: 0 0 auto;
+  align-self: flex-end;
+}
+
+.place-shelf-loading {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.place-btn-soft {
+  background: rgba(255, 147, 164, 0.14);
+  border-color: rgba(255, 147, 164, 0.34);
+  color: #ffd9e1;
+}
+
+.place-btn-soft:hover:not(:disabled) {
+  background: rgba(255, 147, 164, 0.22);
+}
+
+.place-btn-text {
+  background: transparent;
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-weight: 600;
+}
+
+.place-btn-text:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.place-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .place-shelf-list {
@@ -2075,4 +2149,504 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+
+/* ---------------------------------------------------------------------------
+   Place page (main view): the unlocked place as a reward card.
+   Cover, picture and name read as one header; near-black surface with a soft
+   warm glow like the Loobrary; 18px cards; one scroll area (the app content).
+   --------------------------------------------------------------------------- */
+
+.loobricate-profile-content.main-view {
+  position: relative;
+  width: 100%;
+  height: auto !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+/* The page surface belongs to the one scrolling box, not to the page itself. */
+.app-content:has(.loobricate-profile-content.main-view) {
+  padding: 0 !important;
+  background:
+    radial-gradient(1100px 460px at 12% -8%, rgba(255, 147, 164, 0.12), transparent 62%),
+    radial-gradient(820px 380px at 102% 2%, rgba(255, 176, 122, 0.07), transparent 58%),
+    #0b0b0e;
+  color: var(--text-primary, #f5f5f7);
+}
+
+@media (max-width: 767px) {
+  /* The bottom nav has its own strip; drop the extra body padding so the
+     document never scrolls behind the place page. */
+  html:has(.loobricate-profile-content.main-view) body {
+    padding-bottom: 0 !important;
+  }
+
+  /* globals.css gives phone profile pages their own scroller and height. */
+  .loobricate-profile-content.main-view .loobricate-profile-container {
+    height: auto !important;
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+  }
+
+  .loobricate-profile-content.main-view .main-content.place-page {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+.loobricate-profile-content.main-view .loobricate-profile-container {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+/* ---------- Header: cover, picture and name read as one ---------- */
+
+.loobricate-profile-content.main-view .profile-header-section {
+  position: relative;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.loobricate-profile-content.main-view .profile-header {
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+}
+
+.loobricate-profile-content.main-view .cover-photo-section {
+  position: relative;
+  width: 100%;
+  height: clamp(124px, 30vw, 236px) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 0 24px 24px;
+  background: transparent !important;
+  overflow: visible;
+}
+
+.loobricate-profile-content.main-view .cover-photo-section img.cover-photo,
+.loobricate-profile-content.main-view .cover-photo-placeholder {
+  border-radius: 0 0 24px 24px !important;
+}
+
+.loobricate-profile-content.main-view .cover-photo-section:hover img.cover-photo {
+  transform: none;
+}
+
+.loobricate-profile-content.main-view .cover-photo-placeholder {
+  background:
+    radial-gradient(440px 220px at 78% 16%, rgba(255, 147, 164, 0.35), transparent 70%),
+    radial-gradient(460px 260px at 8% 104%, rgba(255, 122, 89, 0.24), transparent 72%),
+    linear-gradient(135deg, #241820 0%, #120f14 100%);
+  color: rgba(255, 214, 222, 0.55);
+}
+
+.loobricate-profile-content.main-view .cover-fallback-shade {
+  background: linear-gradient(180deg, rgba(11, 11, 14, 0.04) 0%, rgba(11, 11, 14, 0.46) 100%);
+}
+
+.loobricate-profile-content.main-view .profile-photo-wrapper {
+  position: absolute;
+  left: 18px;
+  bottom: 0;
+  margin: 0;
+  padding: 0;
+  transform: translateY(44%);
+  z-index: 3;
+}
+
+.loobricate-profile-content.main-view .profile-photo {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  border: 3px solid #0b0b0e;
+  background: #17131a;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 147, 164, 0.24);
+}
+
+.loobricate-profile-content.main-view .profile-photo-placeholder {
+  background: #17131a;
+  color: #ffb2ce;
+  font-size: 1.9rem;
+}
+
+.loobricate-profile-content.main-view .profile-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loobricate-profile-content.main-view .profile-photo-overlay,
+.loobricate-profile-content.main-view .cover-photo-overlay {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.loobricate-profile-content.main-view .profile-photo-wrapper:hover .profile-photo-overlay,
+.loobricate-profile-content.main-view .profile-photo-wrapper:focus-within .profile-photo-overlay,
+.loobricate-profile-content.main-view .cover-photo-section:hover .cover-photo-overlay,
+.loobricate-profile-content.main-view .cover-photo-section:focus-within .cover-photo-overlay {
+  opacity: 1;
+}
+
+/* ---------- Body ---------- */
+
+.loobricate-profile-content.main-view .main-content.place-page {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto !important;
+  padding: 2.35rem 18px 2.75rem !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.loobricate-profile-content.main-view .loobricate-header {
+  text-align: left;
+  margin: 0;
+  padding: 0;
+}
+
+.place-eyebrow {
+  display: none;
+}
+
+.loobricate-profile-content.main-view .place-eyebrow {
+  display: block;
+  margin: 0 0 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffb2ce;
+}
+
+.loobricate-profile-content.main-view .loobricate-header h1,
+.loobricate-profile-content.main-view .place-name {
+  display: block;
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.65rem, 5.2vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: place-name-shift 16s ease infinite;
+}
+
+.loobricate-profile-content.main-view .loobricate-header h1::after {
+  display: none;
+}
+
+@keyframes place-name-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.loobricate-profile-content.main-view .place-about {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.place-unclaimed {
+  margin: 0.55rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* ---------- Actions ---------- */
+
+.loobricate-profile-content.main-view .place-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0;
+}
+
+.loobricate-profile-content.main-view .place-btn {
+  border-radius: 9999px;
+  font-size: 0.92rem;
+}
+
+.loobricate-profile-content.main-view .place-btn-primary {
+  background: linear-gradient(-45deg, #ff7a59, #ff5f8f 36%, #ffb07a 70%, #ffd2bd);
+  background-size: 300% 300%;
+  border-color: transparent;
+  color: #1a1014;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(255, 95, 143, 0.22);
+  animation: place-btn-shift 12s ease infinite;
+}
+
+@keyframes place-btn-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.loobricate-profile-content.main-view .place-btn-quiet {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.loobricate-profile-content.main-view .place-btn-quiet:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 176, 122, 0.4);
+}
+
+.loobricate-profile-content.main-view .place-btn-text {
+  background: transparent;
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.loobricate-profile-content.main-view .place-btn-text:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.loobricate-profile-content.main-view .place-btn:focus-visible,
+.loobricate-profile-content.main-view .place-btn-text:focus-visible,
+.loobricate-profile-content.main-view .place-shelf-item:focus-visible,
+.loobricate-profile-content.main-view .place-feel summary:focus-visible {
+  outline: 2px solid #ffb07a;
+  outline-offset: 2px;
+}
+
+.loobricate-profile-content.main-view .place-status {
+  margin-left: auto;
+}
+
+.loobricate-profile-content.main-view .place-youre-in {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  background: rgba(97, 255, 174, 0.13);
+  border: 1px solid rgba(97, 255, 174, 0.4);
+  color: #a9ffd3;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.loobricate-profile-content.main-view .place-error {
+  margin: 0.5rem 0 0;
+  color: #ffb4b4;
+  font-size: 0.88rem;
+}
+
+.loobricate-profile-content.main-view .place-flash {
+  margin: 0.5rem 0 0;
+  color: #c9f2d5;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 640px) {
+  .loobricate-profile-content.main-view .place-actions {
+    align-items: stretch;
+  }
+
+  .loobricate-profile-content.main-view .place-actions .place-btn-primary {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .loobricate-profile-content.main-view .place-actions .place-btn-quiet {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .loobricate-profile-content.main-view .place-status {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    padding-top: 0.15rem;
+  }
+}
+
+/* ---------- Facts: one card, labels and values lined up ---------- */
+
+.loobricate-profile-content.main-view .place-facts {
+  display: block;
+  margin: 1.1rem 0 0;
+  padding: 0.15rem 0.95rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.loobricate-profile-content.main-view .place-fact {
+  display: grid;
+  grid-template-columns: 5.9rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.7rem;
+  padding: 0.72rem 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
+}
+
+.loobricate-profile-content.main-view .place-fact:last-child {
+  border-bottom: 0;
+}
+
+.loobricate-profile-content.main-view .place-fact dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.58);
+  white-space: nowrap;
+}
+
+.loobricate-profile-content.main-view .place-fact dt svg {
+  color: #ffb2ce;
+  opacity: 0.85;
+  flex: none;
+}
+
+.loobricate-profile-content.main-view .place-fact dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.loobricate-profile-content.main-view .place-fact a.info-link {
+  color: #ffd2bd;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 176, 122, 0.5);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.loobricate-profile-content.main-view .place-fact a.info-link:hover {
+  color: #fff;
+  text-decoration-color: rgba(255, 176, 122, 0.95);
+}
+
+/* ---------- Shelf ---------- */
+
+.loobricate-profile-content.main-view .place-shelf {
+  margin-top: 1.6rem;
+}
+
+.loobricate-profile-content.main-view .place-shelf-head {
+  margin-bottom: 0.7rem;
+}
+
+.loobricate-profile-content.main-view .place-shelf-head h2 {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.loobricate-profile-content.main-view .place-shelf-head h2 svg {
+  color: #ffb2ce;
+}
+
+.loobricate-profile-content.main-view .place-shelf-list {
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+.loobricate-profile-content.main-view .place-shelf-item {
+  gap: 0.3rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.loobricate-profile-content.main-view .place-shelf-item:hover,
+.loobricate-profile-content.main-view .place-shelf-item:focus-visible {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 147, 164, 0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  outline: none;
+}
+
+.loobricate-profile-content.main-view .place-shelf-kind {
+  color: #ffb2ce;
+}
+
+.loobricate-profile-content.main-view .place-shelf-owner {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.loobricate-profile-content.main-view .place-shelf-people {
+  margin-top: 0.7rem;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- Feel ---------- */
+
+.loobricate-profile-content.main-view .place-feel {
+  margin-top: 1.25rem;
+  padding: 0.2rem 1rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loobricate-profile-content.main-view .place-feel summary {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loobricate-profile-content.main-view .place-name,
+  .loobricate-profile-content.main-view .place-btn-primary {
+    animation: none;
+  }
+
+  .loobricate-profile-content.main-view .place-btn:hover:not(:disabled),
+  .loobricate-profile-content.main-view .place-shelf-item:hover {
+    transform: none;
+  }
 }

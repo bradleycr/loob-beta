@@ -1051,6 +1051,11 @@
     display: none;
   }
 
+  /* On a phone the hint is hidden, so the whole note would be an empty row. */
+  .starter-foot-note {
+    display: none;
+  }
+
   .starter-deck {
     gap: 8px;
     padding-top: 10px;

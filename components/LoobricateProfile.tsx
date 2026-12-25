@@ -355,7 +355,8 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
           /* mirror only; the server row is authoritative */
         }
       }
-      setFlash(action === 'add' ? `You're in.` : `You left ${currentLoobricate.name}.`);
+      // Joining shows the "You're in" status in place; only leaving needs a note.
+      setFlash(action === 'add' ? '' : `You left ${currentLoobricate.name}.`);
     } catch (err: any) {
       setError(err?.message || 'Could not update your membership');
     } finally {
@@ -396,68 +397,95 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
 
             <main className="main-content place-page">
               <div className="loobricate-header">
+                <p className="place-eyebrow">Place on the map</p>
                 <h1 className="place-name">{currentLoobricate.name}</h1>
                 {currentLoobricate.description ? (
                   <p className="place-about">{currentLoobricate.description}</p>
                 ) : null}
+                {currentLoobricate.unclaimed === true && (
+                  <p className="place-unclaimed">Added by Loob, not yet claimed</p>
+                )}
               </div>
 
               <div className="place-actions">
                 {isMember ? (
                   <>
-                    <span className="place-youre-in" data-testid="place-youre-in">
-                      You&rsquo;re in
-                    </span>
-                    {canLeave && (
+                    {onShowOnMap && loobricateId && (
+                      <button
+                        type="button"
+                        className="place-btn place-btn-primary"
+                        onClick={() => onShowOnMap(loobricateId)}
+                      >
+                        <FaMapMarkerAlt aria-hidden="true" /> Show on the map
+                      </button>
+                    )}
+                    {canManage && (
                       <button
                         type="button"
                         className="place-btn place-btn-quiet"
-                        onClick={() => changeMyMembership('remove')}
-                        disabled={membershipBusy}
+                        onClick={() => setActiveModal('admin')}
+                        data-testid="manage-loobricate-button"
                       >
-                        {membershipBusy ? 'Leaving…' : 'Leave'}
+                        <FaCog aria-hidden="true" /> Manage Loobricate
+                      </button>
+                    )}
+                    <span className="place-status">
+                      <span className="place-youre-in" data-testid="place-youre-in">
+                        You&rsquo;re in
+                      </span>
+                      {canLeave && (
+                        <button
+                          type="button"
+                          className="place-btn place-btn-text"
+                          onClick={() => changeMyMembership('remove')}
+                          disabled={membershipBusy}
+                        >
+                          {membershipBusy ? 'Leaving…' : 'Leave'}
+                        </button>
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="place-btn place-btn-primary"
+                      onClick={() => changeMyMembership('add')}
+                      disabled={membershipBusy || inviteOnly || !signedIn}
+                      title={
+                        inviteOnly
+                          ? 'An admin of this place has to add you first.'
+                          : !signedIn
+                            ? 'Sign in to join this place.'
+                            : undefined
+                      }
+                    >
+                      {membershipBusy
+                        ? 'Joining…'
+                        : inviteOnly
+                          ? 'Invite only'
+                          : `Join ${currentLoobricate.name}`}
+                    </button>
+                    {onShowOnMap && loobricateId && (
+                      <button
+                        type="button"
+                        className="place-btn place-btn-quiet"
+                        onClick={() => onShowOnMap(loobricateId)}
+                      >
+                        <FaMapMarkerAlt aria-hidden="true" /> Show on the map
+                      </button>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="place-btn place-btn-quiet"
+                        onClick={() => setActiveModal('admin')}
+                        data-testid="manage-loobricate-button"
+                      >
+                        <FaCog aria-hidden="true" /> Manage Loobricate
                       </button>
                     )}
                   </>
-                ) : (
-                  <button
-                    type="button"
-                    className="place-btn place-btn-primary"
-                    onClick={() => changeMyMembership('add')}
-                    disabled={membershipBusy || inviteOnly || !signedIn}
-                    title={
-                      inviteOnly
-                        ? 'An admin of this place has to add you first.'
-                        : !signedIn
-                          ? 'Sign in to join this place.'
-                          : undefined
-                    }
-                  >
-                    {membershipBusy
-                      ? 'Joining…'
-                      : inviteOnly
-                        ? 'Invite only'
-                        : `Join ${currentLoobricate.name}`}
-                  </button>
-                )}
-                {onShowOnMap && loobricateId && (
-                  <button
-                    type="button"
-                    className="place-btn place-btn-quiet"
-                    onClick={() => onShowOnMap(loobricateId)}
-                  >
-                    <FaMapMarkerAlt aria-hidden="true" /> Show on the map
-                  </button>
-                )}
-                {canManage && (
-                  <button
-                    type="button"
-                    className="place-btn place-btn-quiet"
-                    onClick={() => setActiveModal('admin')}
-                    data-testid="manage-loobricate-button"
-                  >
-                    <FaCog aria-hidden="true" /> Manage Loobricate
-                  </button>
                 )}
               </div>
 
@@ -471,9 +499,6 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   {flash}
                 </p>
               ) : null}
-              {currentLoobricate.unclaimed === true && (
-                <p className="info-note">Added by Loob, not yet claimed</p>
-              )}
 
               <dl className="place-facts">
                 <div className="place-fact">
@@ -520,7 +545,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   <h2 id="place-shelf-title">
                     <FaBookOpen aria-hidden="true" /> On the shelf
                   </h2>
-                  {isMember && addToShelf ? (
+                  {isMember && addToShelf && shelf.length > 0 ? (
                     <button
                       type="button"
                       className="place-btn place-btn-quiet"
@@ -532,11 +557,29 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                 </div>
 
                 {!shelfLoaded ? (
-                  <p className="place-shelf-empty">Looking at the shelf…</p>
+                  <p className="place-shelf-loading">Looking at the shelf…</p>
                 ) : shelf.length === 0 ? (
-                  <p className="place-shelf-empty">
-                    <FaBoxOpen aria-hidden="true" /> Nothing on the shelf yet.
-                  </p>
+                  <div className="place-shelf-empty">
+                    <span className="place-shelf-empty-icon" aria-hidden="true">
+                      <FaBoxOpen />
+                    </span>
+                    <div className="place-shelf-empty-copy">
+                      <p className="place-shelf-empty-title">Nothing on the shelf yet</p>
+                      <p className="place-shelf-empty-hint">
+                        A long table, a spare projector, a skill someone can teach. Anything
+                        people here could lend can live on this shelf.
+                      </p>
+                    </div>
+                    {isMember && addToShelf ? (
+                      <button
+                        type="button"
+                        className="place-btn place-btn-soft"
+                        onClick={addToShelf}
+                      >
+                        Put something on the shelf
+                      </button>
+                    ) : null}
+                  </div>
                 ) : (
                   <>
                     <ul className="place-shelf-list">
