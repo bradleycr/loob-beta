@@ -17,6 +17,13 @@ import StarterCompanionPicker from './StarterCompanionPicker';
 import { useGlobalState } from './GlobalStateContext';
 import type { Companion } from './GlobalStateContext';
 import { LOOB_OPEN_EVENT, parseLoobHref, type LoobOpenTarget } from '@/lib/deepLinks';
+import {
+  ALLOWED_VIEWS,
+  pathOpensView,
+  urlForView,
+  viewFromPath,
+  type ViewType,
+} from '@/lib/viewPaths';
 
 const CompanionMap = dynamic(() => import('./LoobCompanionMap'), {
   ssr: false,
@@ -25,39 +32,8 @@ const CompanionMap = dynamic(() => import('./LoobCompanionMap'), {
   ),
 });
 
-export type ViewType = "Chat" | "Map" | "Profile" | "NFCReader" | "AddEntry" | "LoobricateProfile" | "EditEntry" | "MemoryBank" | "Loobrary";
+export type { ViewType };
 
-const ALLOWED_VIEWS: ViewType[] = [
-  "Chat", "Map", "Profile", "NFCReader", "AddEntry",
-  "LoobricateProfile", "EditEntry", "MemoryBank", "Loobrary",
-];
-
-/** Each main view has its own URL so Back, Forward and reload work. */
-const VIEW_PATHS: Partial<Record<ViewType, string>> = {
-  Map: '/',
-  Chat: '/chat',
-  Profile: '/profile',
-  AddEntry: '/add',
-  Loobrary: '/loobrary',
-  NFCReader: '/scan',
-  MemoryBank: '/memory',
-  EditEntry: '/edit',
-};
-
-function viewFromPath(pathname: string): ViewType | null {
-  for (const key of Object.keys(VIEW_PATHS) as ViewType[]) {
-    if (VIEW_PATHS[key] === pathname) return key;
-  }
-  return null;
-}
-
-function urlForView(nextView: ViewType, loobricate?: any): string {
-  if (nextView === 'LoobricateProfile') {
-    const id = loobricate?.id || loobricate?._id;
-    return id ? `/?view=LoobricateProfile&loobricate=${encodeURIComponent(String(id))}` : '/';
-  }
-  return VIEW_PATHS[nextView] || '/';
-}
 
 /** A ?view= deep link (email, invite, unlock link) the person opened on purpose. */
 function requestedViewFromUrl(): ViewType | null {
@@ -266,6 +242,15 @@ export const HomePage = () => {
       return;
     }
     if (current.includes('view=LoobricateProfile') && view === 'Map') return;
+    // /map opens the Map and keeps its own address in the bar, the way /chat
+    // and /profile keep theirs.
+    if (
+      window.location.pathname === current &&
+      pathOpensView(window.location.pathname, view)
+    ) {
+      skipNextPushRef.current = false;
+      return;
+    }
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
       window.history.replaceState({ loobView: view }, '', target);

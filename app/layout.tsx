@@ -41,13 +41,11 @@ const pwaMetaTags = (
     <meta name="msapplication-tap-highlight" content="no" />
     <meta name="theme-color" content="#FF4D4D" />
           
-    <link rel="apple-touch-icon" href="/icons/icon-144x144.png" />
-    <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png" />
-    <link rel="apple-touch-icon" sizes="128x128" href="/icons/icon-128x128.png" />
-    
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png" />
+    {/* The page icon points at the logo PNG that ships in public, because the
+        /icons/* files these tags used to name were never added to the repo. */}
+    <link rel="apple-touch-icon" href="/LoobLogo.png" />
+
+    <link rel="icon" type="image/png" sizes="500x500" href="/LoobLogo.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="shortcut icon" href="/favicon.ico" />
           

@@ -39,6 +39,7 @@ import {
 import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
 import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
+import { framePlaces } from "@/lib/map/framing";
 import { LoobricateProfile } from "./LoobricateProfile";
 
 // No hard-coded fallback city and no cached start position: the map always
@@ -527,20 +528,67 @@ export default function LoobCompanionMap({
   }, [locating]);
 
   // Open on the saved places when there is no fix, unless a place was chosen.
+  // The camera is framed so the nearest saved places sit in the part of the map
+  // the header and the bottom panel leave visible, rather than under them.
   const homeAppliedRef = useRef(false);
   useEffect(() => {
     if (homeAppliedRef.current || locRef.current || loc) return;
     if (focusPlace?.id) return;
     const m = mapRef.current;
     if (!m || !mapReady || !savedPlaceView) return;
-    homeAppliedRef.current = true;
-    m.jumpTo({
-      center: [savedPlaceView.lng, savedPlaceView.lat],
-      zoom: 13.2,
-      pitch: 0,
-      bearing: 0,
-    });
-  }, [loc, mapReady, savedPlaceView, focusPlace?.id]);
+
+    const apply = () => {
+      if (homeAppliedRef.current || locRef.current) return;
+      const box = m.getContainer();
+      const width = box.clientWidth || 0;
+      const height = box.clientHeight || 0;
+      // The map can mount before it has a size; wait for the layout.
+      if (width < 60 || height < 60) return;
+      const host = box.parentElement;
+      const boxRect = box.getBoundingClientRect();
+      const bottomHud = host?.querySelector(".loobmap-hud--bottom");
+      const bottomRect = bottomHud?.getBoundingClientRect();
+      // The bottom panel sets how much map is visible, so wait for it too.
+      if (!bottomRect || bottomRect.height < 40) return;
+      homeAppliedRef.current = true;
+      let top = 96;
+      let bottom = 220;
+      if (host) {
+        const topHud = host.querySelector(".loobmap-hud--top");
+        if (topHud) {
+          const tr = topHud.getBoundingClientRect();
+          if (tr.height > 0) top = Math.max(top, Math.ceil(tr.bottom - boxRect.top) + 28);
+        }
+        bottom = Math.max(bottom, Math.ceil(boxRect.bottom - bottomRect.top) + 28);
+      }
+      const frame = framePlaces(loobricates, {
+        anchor: savedPlaceView,
+        viewport: { width, height },
+        insets: { top, right: 20, bottom, left: 20 },
+        maxPlaces: 6,
+        maxKm: 50,
+        minZoom: 11.5,
+        maxZoom: 15.6,
+      });
+      m.jumpTo({
+        center: frame ? [frame.lng, frame.lat] : [savedPlaceView.lng, savedPlaceView.lat],
+        zoom: frame ? frame.zoom : 13.2,
+        pitch: 0,
+        bearing: 0,
+      });
+    };
+
+    apply();
+    if (homeAppliedRef.current) return;
+    // Not laid out yet: try again on the next frames, on a resize and shortly
+    // after, then stop.
+    const timers = [120, 400, 900].map((ms) => window.setTimeout(apply, ms));
+    m.once("resize", apply);
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      m.off("resize", apply);
+    };
+  }, [loc, mapReady, savedPlaceView, focusPlace?.id, loobricates]);
 
   const compassHeadingRef = useRef<number | null>(null);
   const gpsHeadingRef = useRef<number | null>(null);
@@ -1288,7 +1336,10 @@ export default function LoobCompanionMap({
   const computeLandmarks = useCallback(() => {
     const m = mapRef.current;
     const here = locRef.current;
-    if (!m || !here || loobricates.length === 0) {
+    // Places are drawn with or without a location fix: without one there is no
+    // "you" to sort or aim by, so the saved order is kept and every place on
+    // screen is shown where it is.
+    if (!m || loobricates.length === 0) {
       setLandmarkViews((prev) => (prev.length === 0 ? prev : []));
       return;
     }
@@ -1304,31 +1355,54 @@ export default function LoobCompanionMap({
     const host = box.parentElement;
     const boxRect = box.getBoundingClientRect();
     let topClear = LANDMARK_PAD_TOP;
+    let topEdge = 0;
     const topHud = host?.querySelector(".loobmap-hud--top");
     if (topHud) {
       const tr = topHud.getBoundingClientRect();
       if (tr.height > 0) {
-        topClear = Math.max(topClear, Math.ceil(tr.bottom - boxRect.top) + 44);
+        topEdge = Math.max(0, Math.ceil(tr.bottom - boxRect.top));
+        topClear = Math.max(topClear, topEdge + 44);
       }
     }
     let bottomClear = LANDMARK_PAD_BOTTOM;
+    let bottomEdge = 0;
     const bottomHud = host?.querySelector(".loobmap-hud--bottom");
     if (bottomHud) {
       const br = bottomHud.getBoundingClientRect();
       if (br.height > 0) {
-        bottomClear = Math.max(bottomClear, Math.ceil(boxRect.bottom - br.top) + 44);
+        bottomEdge = Math.max(0, Math.ceil(boxRect.bottom - br.top));
+        bottomClear = Math.max(bottomClear, bottomEdge + 44);
       }
     }
-    const minY = Math.min(topClear, Math.max(h - 120, 0));
-    const maxY = Math.max(h - bottomClear, minY);
+    let minY = Math.min(topClear, Math.max(h - 120, 0));
+    let maxY = Math.max(h - bottomClear, minY);
+    // A plate is centred on its anchor, so half a plate has to fit either side.
+    // On a short screen the panel can leave a strip thinner than the usual
+    // clearances: use that strip as it is, so the places stay on screen and
+    // off the panel instead of piling up on one clamped row.
+    const freeTop = topEdge + 24;
+    const freeBottom = h - bottomEdge - 24;
+    if (freeBottom - freeTop < 56) {
+      if (freeBottom >= freeTop) {
+        const mid = (freeTop + freeBottom) / 2;
+        minY = Math.max(freeTop, mid - 28);
+        maxY = Math.min(freeBottom, mid + 28);
+        if (maxY < minY) maxY = minY;
+      } else {
+        minY = h / 2 - 28;
+        maxY = h / 2 + 28;
+      }
+    }
     const cx = w / 2;
     const cy = (minY + maxY) / 2;
     const mapBearing = m.getBearing();
-    const ordered = [...loobricates].sort(
-      (a, b) =>
-        haversine(here.lat, here.lng, a.latitude, a.longitude) -
-        haversine(here.lat, here.lng, b.latitude, b.longitude)
-    );
+    const ordered = here
+      ? [...loobricates].sort(
+          (a, b) =>
+            haversine(here.lat, here.lng, a.latitude, a.longitude) -
+            haversine(here.lat, here.lng, b.latitude, b.longitude)
+        )
+      : [...loobricates];
     const placed: LandmarkView[] = [];
     for (const item of ordered) {
       const p = m.project([item.longitude, item.latitude]);
@@ -1342,10 +1416,16 @@ export default function LoobCompanionMap({
         Math.abs(p.x) > w * 4 ||
         Math.abs(p.y) > h * 4;
       if (bogus) {
-        const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
-        const rel = ((b - mapBearing) * Math.PI) / 180;
-        screenX = cx + Math.sin(rel) * w;
-        screenY = cy - Math.cos(rel) * h;
+        if (here) {
+          const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
+          const rel = ((b - mapBearing) * Math.PI) / 180;
+          screenX = cx + Math.sin(rel) * w;
+          screenY = cy - Math.cos(rel) * h;
+        } else {
+          // No fix to aim from: park it in the middle of the safe area.
+          screenX = cx;
+          screenY = cy;
+        }
       }
       const inside = screenX >= minX && screenX <= maxX && screenY >= minY && screenY <= maxY;
       let x = screenX;
@@ -1391,7 +1471,9 @@ export default function LoobCompanionMap({
   useEffect(() => {
     if (!mapReady) return;
     computeLandmarks();
-  }, [computeLandmarks, mapReady, loc]);
+    // The card that replaces the bottom panel when a place is chosen changes
+    // the safe area, so the landmarks are placed again.
+  }, [computeLandmarks, mapReady, loc, selectedLoobricateId]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -1525,16 +1607,23 @@ export default function LoobCompanionMap({
         </button>
       )}
 
-      {/* Loobricate landmarks: every saved place, near or far, locked or unlocked */}
-      {loc && landmarkViews.length > 0 ? (
+      {/* Loobricate landmarks: every saved place, near or far, locked or unlocked.
+          They show without a location fix too; only the distance waits for one. */}
+      {landmarkViews.length > 0 ? (
         <div className="loobmap-landmarks">
           {landmarkViews.map((view) => {
             const item = loobricates.find((l) => l.id === view.id);
             if (!item) return null;
             const unlocked = unlockedLoobricates.has(item.id);
-            const dist = haversine(loc.lat, loc.lng, item.latitude, item.longitude);
+            const dist = loc
+              ? haversine(loc.lat, loc.lng, item.latitude, item.longitude)
+              : null;
             const typeLabel = loobricateTypeLabel(item.type);
-            const stateText = unlocked ? "Unlocked" : `Locked · ${formatDist(dist)} away`;
+            const stateText = unlocked
+              ? "Unlocked"
+              : dist === null
+                ? "Locked · turn on location to unlock"
+                : `Locked · ${formatDist(dist)} away`;
             return (
               <button
                 key={view.id}
@@ -1545,7 +1634,9 @@ export default function LoobCompanionMap({
                 data-unlocked={unlocked ? "true" : "false"}
                 onClick={() => {
                   setSelectedLoobricateId(item.id);
-                  lookToward(item.latitude, item.longitude);
+                  // Without a fix there is no explorer to keep centred: the
+                  // place is already on screen, so the card alone answers the tap.
+                  if (locRef.current) lookToward(item.latitude, item.longitude);
                 }}
                 aria-label={`${item.name}, ${typeLabel}, ${stateText}`}
               >
@@ -1587,10 +1678,13 @@ export default function LoobCompanionMap({
                   <strong>{item.name}</strong>
                   <small>
                     <span className="loobmap-landmark__state-text">
-                      {unlocked ? "Unlocked" : "Locked"}
+                      {unlocked ? "Unlocked" : dist === null ? "Turn on location" : "Locked"}
                     </span>
-                    {" · "}
-                    {unlocked ? typeLabel : `${formatDist(dist)} away`}
+                    {unlocked
+                      ? ` · ${typeLabel}`
+                      : dist === null
+                        ? null
+                        : ` · ${formatDist(dist)} away`}
                   </small>
                 </span>
                 {view.edge ? (
@@ -1607,8 +1701,9 @@ export default function LoobCompanionMap({
       ) : null}
 
       {/* Bottom sheet: Loobricates around you, then at most one wild companion */}
-      {/* "Show me on the map" with location off still lands on the place. */}
-      {!loc && focusPlace?.id && selectedLoobricate ? (
+      {/* With location off, tapping a place still opens its card; the card says
+          what waits for a fix instead of offering an Unlock it cannot do. */}
+      {!loc && selectedLoobricate ? (
         <div className="loobmap-hud loobmap-hud--bottom">
           <div
             className="loobmap-card loobmap-loobricate-card"
@@ -1657,9 +1752,20 @@ export default function LoobCompanionMap({
                   : "Open to join"}
               </span>
             </div>
+            <div className="loobmap-card__wait">
+              Turn on location to unlock
+            </div>
             <button
               type="button"
               className="loobmap-card__cta"
+              onClick={handleLocateClick}
+              disabled={locating}
+            >
+              {locating ? "Finding you…" : "Use my location"}
+            </button>
+            <button
+              type="button"
+              className="loobmap-card__ghost"
               onClick={() => void openLoobricatePage(selectedLoobricate)}
             >
               Open {selectedLoobricate.name}
@@ -1928,10 +2034,10 @@ export default function LoobCompanionMap({
       ) : (
         <div className="loobmap-hud loobmap-hud--bottom loobmap-hud--ask">
           <div className="loobmap-need-location" role="status">
-            <strong>Turn on location to start exploring</strong>
+            <strong>Look around now, or turn on location</strong>
             <p>
-              Loob shows the places and companions actually near you. It never guesses a
-              city.
+              Every saved place is on the map already, so you can look around now. Turn on
+              location to walk there, unlock places and meet companions.
             </p>
             <button
               type="button"
@@ -1951,8 +2057,8 @@ export default function LoobCompanionMap({
             <details className="loobmap-why">
               <summary>Why does Loob ask?</summary>
               <p>
-                It asks your browser only after you tap the button, and only to show the
-                places and companions near you.
+                It asks your browser only after you tap the button, and only to show how far
+                places are and to unlock them when you arrive. It never guesses a city.
               </p>
             </details>
             <span className="loobmap-credit">
