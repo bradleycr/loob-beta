@@ -574,7 +574,7 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
     }
 
     if (seg[0] === 'communities') {
-      if (seg.length === 1 && method === 'GET') return ok({ communities: engine.listCommunities() });
+      if (seg.length === 1 && method === 'GET') return ok({ communities: await loobricates.listLiveCommunities() });
       if (seg.length === 1 && method === 'POST') {
         return ok({ community: engine.registerCommunity(requireBody(req.body)) }, 201);
       }

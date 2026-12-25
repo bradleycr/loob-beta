@@ -1,4 +1,5 @@
 'use client';
+import { friendlyModelName } from '@/lib/modelLabel';
 
 import React, { useState, useEffect, useRef } from "react";
 import { useGlobalState } from "./GlobalStateContext";
@@ -189,6 +190,11 @@ export const Settings: React.FC<Props> = ({
     setSigningOut(true);
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
+      try {
+        window.sessionStorage.setItem('loob:signed-out', '1');
+      } catch {
+        /* ignore */
+      }
       clearUserState();
       onClose();
       window.location.href = '/';
@@ -360,7 +366,7 @@ export const Settings: React.FC<Props> = ({
                   <p className="settings-card-hint">Fixed for this deployment.</p>
                 </div>
               </div>
-              <div className="settings-model" data-testid="pinned-llm-model">{pinnedModel}</div>
+              <div className="settings-model" data-testid="pinned-llm-model">{friendlyModelName(pinnedModel)}</div>
               <p className="settings-card-copy">
                 This deployment runs chat on a fixed model, so model choice is set for you.
               </p>

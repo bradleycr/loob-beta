@@ -32,6 +32,8 @@ export interface UserSession {
   avatar?: AvatarConfig;
   /** ISO timestamp of account creation (null for anonymous/legacy accounts). */
   createdAt?: string | null;
+  /** True for Loob admin accounts. Only used to hide admin-only controls in the UI. */
+  isAdmin?: boolean;
 }
 
 /**
@@ -49,7 +51,8 @@ export function buildUserSession(userDoc: any): UserSession {
     discoveredCompanions: userDoc.discoveredCompanions || [],
     connectedLoobricates: userDoc.connectedLoobricates || [],
     avatar: normalizeAvatar(userDoc.avatar),
-    createdAt: userDoc.createdAt || null
+    createdAt: userDoc.createdAt || null,
+    isAdmin: userDoc.isAdmin === true
   };
 }
 

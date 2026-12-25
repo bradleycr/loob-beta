@@ -1905,3 +1905,25 @@
     background-size: 15px 15px, 100% 100%;
   }
 }
+
+/* Availability / lending terms fields shared with the Loobrary Share form */
+.add-entry-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.95rem;
+  color: #e8e4ff;
+  cursor: pointer;
+}
+
+.add-entry-checkbox input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: #ff8a94;
+}
+
+.explore-loobrary-btn {
+  margin-top: 12px;
+  min-height: 44px;
+}
