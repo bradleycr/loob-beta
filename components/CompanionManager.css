@@ -495,3 +495,30 @@
     transition: none !important;
   }
 }
+
+/* Locked companion explanation */
+.companion-manager-locked-card.is-explained {
+  border-color: var(--card-accent, #ff9494);
+  background: color-mix(in srgb, var(--card-accent, #ff9494) 10%, transparent);
+}
+.companion-manager-locked-help {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.companion-manager-locked-help-title {
+  margin: 0;
+  font-weight: 600;
+}
+.companion-manager-locked-help-hint,
+.companion-manager-locked-help-how {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  opacity: 0.85;
+}

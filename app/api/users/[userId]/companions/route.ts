@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionCookie } from '@/lib/auth';
 import { getCollection } from '@/lib/astradb';
+import { companionIdOf, decideCompanionUpdate } from '@/lib/companions/access';
 
 // Create a simple in-memory cache for companion update operations
 // to prevent duplicate API calls in quick succession
@@ -58,7 +59,8 @@ export async function POST(
     }
 
     // Create a cache key from userId and activeCompanion.id
-    const cacheKey = `${userId}-${activeCompanion.id}`;
+    const requestedActiveId = companionIdOf(activeCompanion) || '';
+    const cacheKey = `${userId}-${requestedActiveId}`;
     
     // Check if we've recently processed this same update
     const recentUpdate = recentUpdates.get(cacheKey);
@@ -92,18 +94,31 @@ export async function POST(
       );
     }
 
+    // Server-side rules: the first bond must be a starter, switching is only allowed
+    // among unlocked companions, and unlocked companions are never dropped.
+    const decision = decideCompanionUpdate(user, {
+      activeCompanionId: activeCompanion,
+      discoveredCompanions,
+    });
+    if (!decision.ok) {
+      return NextResponse.json(
+        { error: decision.error, code: decision.code },
+        { status: decision.status }
+      );
+    }
+
     // Log the data being saved for debugging
     console.log('Saving companion data:', {
       userId,
-      activeCompanionId: activeCompanion.id,
-      discoveredCompanionsCount: discoveredCompanions.length,
+      activeCompanionId: decision.activeCompanionId,
+      discoveredCompanionsCount: decision.discoveredCompanions.length,
     });
 
     // Prepare the update data
     const updateData = {
-      activeCompanion,
-      discoveredCompanions: Array.isArray(discoveredCompanions) ? discoveredCompanions : [],
-      hasChosenCompanion: hasChosenCompanion === true,
+      activeCompanion: { id: decision.activeCompanionId },
+      discoveredCompanions: decision.discoveredCompanions,
+      hasChosenCompanion: decision.hasChosenCompanion,
       updatedAt: new Date().toISOString()
     };
 

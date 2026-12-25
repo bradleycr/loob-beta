@@ -1,14 +1,23 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ArrowUp, Plus } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
+import type { Message } from "ai";
 import { ImmersiveAudioRecorder } from "./ImmersiveAudioRecorder";
-import CompanionManager, { Companion, defaultCompanions, baseLoobCompanion } from "./CompanionManager";
+import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
+import { getCompanionById, normalizeCompanionIds } from '@/lib/companions';
+import { companionIdOf } from '@/lib/companions/access';
+import {
+  clearConversation,
+  describeCompanionSwitch,
+  loadConversation,
+  saveConversation,
+} from '@/lib/companions/conversations';
 import useConfiguration from '../app/hooks/useConfiguration';
 import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
@@ -77,25 +86,12 @@ const FALLBACK_STARTER_PROMPTS = [
   "Add something to the Loobrary",
 ];
 
-const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean, pseudonym: string = '') => {
-  // Check if this is a returning user with localStorage
-  let isReturningUser = false;
-  
-  try {
-    isReturningUser = localStorage.getItem('loob_companion_selected') === 'true';
-  } catch (error) {
-    console.error("Error reading from localStorage:", error);
-    // Fallback to false if localStorage fails
-  }
-  
-  // Add debug logging
-  console.log("getIntroMessage called with:", { 
-    companion: activeCompanion?.id, 
-    isAnonymous, 
-    pseudonym, 
-    isReturningUser 
-  });
-  
+const getIntroMessage = (
+  activeCompanion: Companion | null,
+  isAnonymous: boolean,
+  pseudonym: string = '',
+  isReturningUser: boolean = false
+) => {
   // Use the pseudonym provided as prop, with empty string fallback
   const username = pseudonym || '';
   const userGreeting = username ? `Hey ${username}! ` : 'Hey! ';
@@ -147,30 +143,14 @@ const getIntroMessage = (activeCompanion: Companion | null, isAnonymous: boolean
 };
 
 // Helper function to find a companion by ID
-const findCompanionById = (id: string | null | Companion): Companion | null => {
-  // If already a companion object, return it directly
-  if (id && typeof id === 'object' && 'id' in id) {
-    return id as Companion;
-  }
-  
-  // Handle string ID cases
-  const stringId = id as string;
-  if (!stringId) return null;
-  
-  // Check if it's the base Loob
-  if (stringId === 'base-loob' || stringId === 'loob') {
-    return baseLoobCompanion;
-  }
-  
-  // Check in default companions
-  return defaultCompanions.find(c => c.id === stringId) || null;
-};
-
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { 
     activeLoobricate, 
     userId, 
-    activeCompanion: activeCompanionId, 
+    activeCompanion: activeCompanionValue, 
+    discoveredCompanions,
+    hasChosenCompanion,
+    isHydrated,
     setActiveCompanion, 
     isAnonymous, 
     pseudonym, 
@@ -186,21 +166,30 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       userId,
       pseudonym,
       isAnonymous,
-      activeCompanionId
+      activeCompanionId: companionIdOf(activeCompanionValue)
     });
-  }, [userId, pseudonym, isAnonymous, activeCompanionId]);
-  
-  // Resolve the companion object from the ID
-  const [resolvedCompanion, setResolvedCompanion] = useState<Companion | null>(
-    findCompanionById(activeCompanionId) || baseLoobCompanion // Default to baseLoobCompanion if none found
-  );
-  
-  // Update resolved companion when ID changes
-  useEffect(() => {
-    // Always provide a default companion (base Loob) if none is found
-    const foundCompanion = findCompanionById(activeCompanionId);
-    setResolvedCompanion(foundCompanion || baseLoobCompanion);
-  }, [activeCompanionId]);
+  }, [userId, pseudonym, isAnonymous, activeCompanionValue]);
+
+  // Everyone in your circle, plus whoever is walking with you.
+  const unlockedIds = useMemo(() => {
+    const ids = new Set(normalizeCompanionIds(discoveredCompanions));
+    const activeId = companionIdOf(activeCompanionValue);
+    if (activeId) ids.add(activeId);
+    return ids;
+  }, [discoveredCompanions, activeCompanionValue]);
+
+  // The one companion this chat talks to: the chosen companion, and only if they are
+  // unlocked. While state loads this is null and the UI shows a loading state — it
+  // never falls back to base Loob or to whoever else is on the roster.
+  const resolvedCompanion = useMemo<Companion | null>(() => {
+    if (!isHydrated) return null;
+    const activeId = companionIdOf(activeCompanionValue);
+    if (!activeId) return null;
+    const canonical = getCompanionById(activeId);
+    if (!canonical || canonical.isBaseCompanion) return null;
+    if (!unlockedIds.has(canonical.id)) return null;
+    return canonical as unknown as Companion;
+  }, [isHydrated, activeCompanionValue, unlockedIds]);
   
   const { llm, showThinking } = useConfiguration();
   const [showCompanionManager, setShowCompanionManager] = useState(false);
@@ -216,17 +205,6 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const [showEnhancedRecorder, setShowEnhancedRecorder] = useState(false);
   const [memoryCreated, setMemoryCreated] = useState<MemoryData | null>(null);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const needsDemoSelection = localStorage.getItem('loobNeedsCompanionSelection') === 'true';
-    if (needsDemoSelection) {
-      setShowCompanionManager(true);
-      setResolvedCompanion(null);
-      setShowIntroMessage(false);
-    }
-  }, []);
-  
   // Update the useChat implementation with proper types and configuration
   const { 
     append: originalAppend, 
@@ -246,7 +224,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       contextPath: resolvedCompanion?.contextPath,
       llm: llm
     },
-    id: resolvedCompanion?.id,
+    id: resolvedCompanion?.id ?? 'awaiting-companion',
     onError: (error) => {
       console.error('Chat error:', error);
     },
@@ -348,14 +326,67 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, [messages]);
 
-  // Clear messages when companion changes
+  // Each companion keeps its own conversation. On a switch the thread we are leaving is
+  // saved under that companion, and the new companion's thread (or a clean greeting)
+  // loads — so nothing is silently lost and no history bleeds across companions.
+  const storage = typeof window !== 'undefined' ? window.localStorage : null;
+  const conversationScope = isAnonymous || !userId ? 'guest' : String(userId);
+  const messagesRef = useRef<ExtendedChatMessage[]>([]);
+  messagesRef.current = messages;
+  const lastConversationRef = useRef<{ scope: string; companionId: string } | null>(null);
+  const pendingLoadedThreadRef = useRef<unknown[] | null>(null);
+  const hasHistoryForCompanionRef = useRef(false);
+  const [conversationNotice, setConversationNotice] = useState<{
+    headline: string;
+    detail: string;
+    greeting?: string | null;
+  } | null>(null);
+
   useEffect(() => {
-    if (resolvedCompanion?.id) {
-      console.log(`Companion changed to ${resolvedCompanion.id}, clearing messages`);
-      setMessages([]);
-      setShowIntroMessage(true);
+    const companionId = resolvedCompanion?.id ?? null;
+    const previous = lastConversationRef.current;
+
+    if (previous && (previous.companionId !== companionId || previous.scope !== conversationScope)) {
+      saveConversation(storage, previous.scope, previous.companionId, messagesRef.current);
     }
-  }, [resolvedCompanion?.id, setMessages]);
+    if (!companionId) return;
+    if (
+      previous &&
+      previous.companionId === companionId &&
+      previous.scope === conversationScope
+    ) {
+      return;
+    }
+
+    lastConversationRef.current = { scope: conversationScope, companionId };
+    const saved = loadConversation(storage, conversationScope, companionId);
+    hasHistoryForCompanionRef.current = saved.length > 0;
+    const loaded: Message[] = saved.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+    }));
+    pendingLoadedThreadRef.current = loaded;
+    setMessages(loaded);
+    setShowIntroMessage(true);
+  }, [resolvedCompanion?.id, conversationScope, storage, setMessages]);
+
+  // Keep the active companion's thread saved as it grows.
+  useEffect(() => {
+    if (!resolvedCompanion) return;
+    if (pendingLoadedThreadRef.current !== null) return;
+    const current = lastConversationRef.current;
+    if (!current) return;
+    if (current.companionId !== resolvedCompanion.id || current.scope !== conversationScope) return;
+    saveConversation(storage, current.scope, current.companionId, messages);
+  }, [messages, resolvedCompanion, conversationScope, storage]);
+
+  // Once the loaded thread is in place, normal persistence resumes.
+  useEffect(() => {
+    if (pendingLoadedThreadRef.current !== null && messages === pendingLoadedThreadRef.current) {
+      pendingLoadedThreadRef.current = null;
+    }
+  }, [messages]);
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
@@ -483,7 +514,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, [messages, resolvedCompanion]);
 
-  const inputDisabled = isProcessing || isRecording;
+  const inputDisabled = isProcessing || isRecording || !resolvedCompanion;
 
   const resetComposer = useCallback(() => {
     handleInputChange({ target: { value: "" } } as React.ChangeEvent<HTMLTextAreaElement>);
@@ -493,6 +524,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     e.preventDefault();
     if (!input.trim() || inputDisabled) return;
 
+    setConversationNotice(null);
     handleSubmit(e);
     resetComposer();
     setShowIntroMessage(false);
@@ -503,6 +535,7 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (!input.trim() || inputDisabled) return;
+      setConversationNotice(null);
       handleSubmit({ preventDefault: () => {} } as React.FormEvent<HTMLFormElement>);
       resetComposer();
       setShowIntroMessage(false);
@@ -511,7 +544,14 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   };
 
   const handleNewChat = () => {
+    // Starting a new chat only clears the conversation with the companion you are
+    // walking with; other companions keep their threads.
+    if (resolvedCompanion) {
+      clearConversation(storage, conversationScope, resolvedCompanion.id);
+    }
+    pendingLoadedThreadRef.current = null;
     setMessages([]);
+    setConversationNotice(null);
     setShowIntroMessage(true);
     resetComposer();
     setShowScrollButton(false);
@@ -585,6 +625,9 @@ ${insights.join('\n')}
   
   // Update the handlePrompt function to include knowledge graph context
   const handlePrompt = async (text: string) => {
+    // Never send a prompt while state is loading or no owned companion is chosen.
+    if (!resolvedCompanion) return;
+    setConversationNotice(null);
     setShowIntroMessage(false);
       
     // Copy current messages including the new user message
@@ -637,6 +680,8 @@ ${insights.join('\n')}
   };
 
   // Other surfaces can hand a companion prompt to chat through loob:chat-prompt.
+  // The prompt always goes to the companion currently walking with this person —
+  // handlePrompt drops it unless that companion is loaded and owned.
   promptHandlerRef.current = handlePrompt;
 
   useEffect(() => {
@@ -1437,62 +1482,106 @@ ${insights.join('\n')}
     };
   }, []);
 
-  // Add an effect to ensure intro message is shown when auth is ready
+  // Log when a companion chat is ready. No result is written to shared localStorage:
+  // the "returning" wording is derived from this companion's own saved thread.
   useEffect(() => {
-    // Check if we have a valid companion (either resolved from ID or default Loob)
     if (resolvedCompanion) {
       console.log("Chat initialized with companion:", {
         companionId: resolvedCompanion.id,
         companionName: resolvedCompanion.name,
-        isBaseCompanion: resolvedCompanion.isBaseCompanion,
         userId,
         isAnonymous: !!isAnonymous,
-        pseudonym: pseudonym || '(none)'
       });
-      
-      // Always show intro for a companion
-      setShowIntroMessage(true);
-      
-      // If this is the first time we have messages, log intro message details
-      if (messages.length === 0) {
-        console.log("Initializing chat with intro message");
-        // Always provide default values for falsy values
-        const normalizedPseudonym = pseudonym || '';
-        const normalizedIsAnonymous = !!isAnonymous; // Convert to boolean
-        
-        const introContent = getIntroMessage(resolvedCompanion, normalizedIsAnonymous, normalizedPseudonym);
-        console.log("Intro content:", introContent);
-        
-        // Mark user as returning for future visits if there's intro content
-        if (introContent && introContent.trim() !== '') {
-          try {
-            localStorage.setItem('loob_companion_selected', 'true');
-          } catch (error) {
-            console.error("Error setting localStorage for companion selection:", error);
-          }
-        }
-      }
-    } else {
-      console.warn("No companion resolved for chat initialization");
     }
-  }, [userId, resolvedCompanion, isAnonymous, pseudonym, messages.length]);
+  }, [userId, resolvedCompanion, isAnonymous]);
 
-  const companionName = (!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Loob' : resolvedCompanion.name;
-  const companionRole = resolvedCompanion?.role || ((!resolvedCompanion || resolvedCompanion.isBaseCompanion) ? 'Your guide' : 'Companion');
-  const companionAccent = resolvedCompanion?.accent || '#ff93a4';
+  // Switching to another unlocked companion: the current thread is saved (see the
+  // conversation effect), the new companion's thread loads, and the person is told
+  // exactly what happened.
+  const handleCompanionSelect = useCallback(
+    async (companion: Companion) => {
+      const previous = resolvedCompanion;
+      if (previous?.id === companion.id) {
+        setShowCompanionManager(false);
+        return;
+      }
+      try {
+        await setActiveCompanion(companion);
+        const savedHistory = loadConversation(storage, conversationScope, companion.id);
+        setConversationNotice({
+          ...describeCompanionSwitch({
+            fromName: previous?.name ?? null,
+            toName: companion.name,
+            restoredHistory: savedHistory.length > 0,
+          }),
+          greeting: savedHistory.length > 0
+            ? getIntroMessage(companion, !!isAnonymous, pseudonym || '', true)
+            : null,
+        });
+        setShowCompanionManager(false);
+      } catch (error) {
+        console.error('ChatModal: Error setting active companion:', error);
+      }
+    },
+    [resolvedCompanion, setActiveCompanion, storage, conversationScope, isAnonymous, pseudonym]
+  );
+
+  if (!isHydrated) {
+    return (
+      <div
+        className="chat-modal-container chat-redesign w-full h-full flex flex-col items-center justify-center"
+        data-testid="chat-loading"
+        role="status"
+        aria-live="polite"
+      >
+        <p className="chat-loading-text">Loading your companion…</p>
+      </div>
+    );
+  }
+
+  if (!resolvedCompanion) {
+    return (
+      <div
+        className="chat-modal-container chat-redesign w-full h-full flex flex-col items-center justify-center chat-empty-companion"
+        data-testid="chat-no-companion"
+      >
+        <p className="chat-loading-text">
+          {hasChosenCompanion
+            ? 'Your chosen companion is not unlocked yet. Pick one you own to chat.'
+            : 'Choose your first companion to start chatting.'}
+        </p>
+        <button
+          type="button"
+          className="chat-new-btn"
+          onClick={() => setShowCompanionManager(true)}
+        >
+          Choose a companion
+        </button>
+        <CompanionManager
+          isOpen={showCompanionManager}
+          onClose={() => setShowCompanionManager(false)}
+          onSelect={handleCompanionSelect}
+        />
+      </div>
+    );
+  }
+
+  const companionName = resolvedCompanion.name;
+  const companionRole = resolvedCompanion.role || 'Companion';
+  const companionAccent = resolvedCompanion.accent || '#ff93a4';
   const companionLite: ChatCompanionLite = {
-    id: resolvedCompanion?.id,
+    id: resolvedCompanion.id,
     name: companionName,
-    icon: (!resolvedCompanion || resolvedCompanion.isBaseCompanion || isAnonymous) ? '/LoobLogo.png' : resolvedCompanion.icon,
+    icon: isAnonymous ? '/LoobLogo.png' : resolvedCompanion.icon,
     accent: companionAccent,
     role: companionRole,
-    description: resolvedCompanion?.description,
-    traits: resolvedCompanion?.traits,
-    isBaseCompanion: !resolvedCompanion || resolvedCompanion.isBaseCompanion,
+    description: resolvedCompanion.description,
+    traits: resolvedCompanion.traits,
+    isBaseCompanion: !!resolvedCompanion.isBaseCompanion,
   };
-  const companionPromptSource = resolvedCompanion as (Companion & { prompts?: string[]; greeting?: string }) | null;
-  const starterPrompts = companionPromptSource?.prompts?.length ? companionPromptSource.prompts : FALLBACK_STARTER_PROMPTS;
-  const greeting = resolvedCompanion ? getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '') : '';
+  const companionPromptSource = resolvedCompanion as Companion & { prompts?: string[]; greeting?: string };
+  const starterPrompts = companionPromptSource.prompts?.length ? companionPromptSource.prompts : FALLBACK_STARTER_PROMPTS;
+  const greeting = getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '', hasHistoryForCompanionRef.current);
 
   return (
     <div
@@ -1541,6 +1630,19 @@ ${insights.join('\n')}
           data-testid="chat-messages-container"
         >
           <div className={`chat-thread ${messages.length === 0 && !isLoading ? 'is-empty' : ''}`}>
+            {conversationNotice && (
+              <div
+                className="chat-companion-notice"
+                role="status"
+                data-testid="companion-switch-notice"
+              >
+                <strong className="chat-companion-notice-headline">{conversationNotice.headline}</strong>
+                <span className="chat-companion-notice-detail">{conversationNotice.detail}</span>
+                {conversationNotice.greeting ? (
+                  <span className="chat-companion-notice-greeting">{conversationNotice.greeting}</span>
+                ) : null}
+              </div>
+            )}
             {messages.length === 0 && !isLoading && showIntroMessage && resolvedCompanion && (
               <ChatWelcome
                 companion={companionLite}
@@ -1672,30 +1774,7 @@ ${insights.join('\n')}
       <CompanionManager
         isOpen={showCompanionManager}
         onClose={() => setShowCompanionManager(false)}
-        onSelect={async (companion) => {
-          try {
-            console.log('ChatModal: Setting active companion:', companion.name);
-            
-            // Persist the companion data with proper error handling
-            await setActiveCompanion(companion);
-            
-            // Update local state too
-            setResolvedCompanion(companion);
-            
-            // Clear messages to start fresh with new companion
-            setMessages([]);
-            setShowIntroMessage(true);
-            localStorage.removeItem('loobNeedsCompanionSelection');
-            localStorage.setItem('loobDemoCompanionSelected', companion.id);
-            
-            // Hide the companion manager
-            setShowCompanionManager(false);
-            
-            console.log('ChatModal: Successfully set active companion:', companion.name);
-          } catch (error) {
-            console.error('ChatModal: Error setting active companion:', error);
-          }
-        }}
+        onSelect={handleCompanionSelect}
       />
 
       {/* Render the enhanced recorder when needed */}

@@ -6,6 +6,12 @@ import generateDocContext from './generateDocContext';
 import { parseAnalysis } from './utils';
 import { generateSystemPrompt } from '@/lib/companions/companionSystem';
 import { baseLoobCompanion, getCompanionById } from '@/lib/companions';
+import {
+  resolveAccountChatCompanion,
+  resolveGuestChatCompanion,
+} from '@/lib/companions/access';
+import { getCollection } from '@/lib/astradb';
+import { getSessionCookie } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { localEmbedding } from '../../../lib/embeddings';
 
@@ -735,15 +741,58 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // Ensure we have a valid userId
-    const effectiveUserId = userId || 'anonymous';
-    console.log(`Chat Request: ${companion?.id || 'generic'} | User: ${effectiveUserId}`);
-    
+    // Never trust the browser's companion id. For a signed-in account the account
+    // document decides who you are walking with and which companions are unlocked;
+    // guests may only pick a real roster companion (never the legacy base Loob).
+    const requestedCompanionId =
+      typeof companion === 'string' ? companion : companion?.id;
+    const session = await getSessionCookie().catch(() => null);
+    const signedInAccountId =
+      session && !session.isAnonymous && session.userId ? session.userId : null;
+
+    let chatCompanionId: string;
+    if (signedInAccountId) {
+      const users = await getCollection('usersandloobricates');
+      const account = await users.findOne({
+        _id: signedInAccountId,
+        dataType: 'userAccount',
+      });
+      if (!account) {
+        return NextResponse.json(
+          { error: 'Account not found', code: 'account_not_found' },
+          { status: 403 }
+        );
+      }
+      const access = resolveAccountChatCompanion(account, requestedCompanionId);
+      if (!access.ok) {
+        return NextResponse.json(
+          {
+            error: access.error,
+            code: access.code,
+            activeCompanion: access.activeCompanion ?? null,
+          },
+          { status: access.status }
+        );
+      }
+      chatCompanionId = access.companionId;
+    } else {
+      const access = resolveGuestChatCompanion(requestedCompanionId);
+      if (!access.ok) {
+        return NextResponse.json(
+          { error: access.error, code: access.code },
+          { status: access.status }
+        );
+      }
+      chatCompanionId = access.companionId;
+    }
+
+    // Store messages under the verified account, not a browser-supplied id.
+    const effectiveUserId = signedInAccountId || userId || 'anonymous';
+    console.log(`Chat Request: ${chatCompanionId} | User: ${effectiveUserId}`);
+
     // Resolve the companion canonically: stored prompts may be stale, so always use
     // the roster in lib/companions.ts for identity, craft and voice.
-    const canonicalCompanion = getCompanionById(
-      typeof companion === 'string' ? companion : companion?.id
-    ) || baseLoobCompanion;
+    const canonicalCompanion = getCompanionById(chatCompanionId) || baseLoobCompanion;
     console.log(`Companion: ${canonicalCompanion.id} (${canonicalCompanion.name})`);
 
     // Determine which model to use
