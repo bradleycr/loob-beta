@@ -244,6 +244,13 @@
   transition: color 0.3s ease;
 }
 
+/* The rose logo is almost the pill's own colour: on the active tab it turns
+   dark ink, matching the label beside it, so the icon reads clearly. */
+.slider-button.active img {
+  filter: brightness(0) saturate(100%);
+  opacity: 0.88;
+}
+
 /* Inactive button - light text */
 .slider-button:not(.active) {
   color: #fff; /* Light text for inactive button */
