@@ -189,9 +189,15 @@
   left: 50%;
 }
 
-/* On views reached from the "+" menu (Loobrary, Add entry) neither tab is active. */
+/* On views reached from the "+" menu (Loobrary, Add entry) neither tab is active.
+   Hiding must stop the pill *painting* — not just fade it: it still occupies its
+   centred slot over the Chat/Explore labels, and an opacity-only hide can leak
+   through iOS Safari's compositing of the header's backdrop-filter. */
 .slider-pill.is-hidden {
   opacity: 0;
+  visibility: hidden;
+  animation: none;
+  pointer-events: none;
 }
 
 .slider-container.is-detached .slider-button {
@@ -313,9 +319,15 @@
     margin-bottom: 0 !important;
   }
   
-  /* Mobile-specific styles for the header components */
+  /* Mobile-specific styles for the header components.
+     The side icon groups keep their natural width (two 40px tap targets each);
+     the centre pill takes whatever is left, capped at 180px. A fixed 180px pill
+     centred itself over the NFC / Profile buttons on 320–375px phones. */
   .mobile-slider-container {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
     max-width: 180px !important;
+    margin: 0 0.35rem !important;
     padding: 0.3rem !important;
   }
 
@@ -343,9 +355,15 @@
   
   .mobile-left-icons,
   .mobile-right-icons {
+    flex: 0 0 auto !important;
     gap: 0.3rem !important;
     display: flex !important;
     align-items: center !important;
+  }
+
+  /* Keep the two tab buttons inside the (now narrower) pill. */
+  .mobile-slider-container .slider-button {
+    min-width: 0;
   }
   
   /* Make icons slightly smaller on mobile */
