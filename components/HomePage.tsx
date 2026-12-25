@@ -257,9 +257,12 @@ export const HomePage = () => {
     if (current.includes('view=LoobricateProfile') && view === 'Map' && !activeLoobricate) return;
     // /map opens the Map and keeps its own address in the bar, the way /chat
     // and /profile keep theirs.
+    // A chosen place always gets its own /map?place=ID address, even from the
+    // bare home address, so a reload or a shared link reopens that place.
     if (
       window.location.pathname === current &&
-      pathOpensView(window.location.pathname, view)
+      pathOpensView(window.location.pathname, view) &&
+      !(view === 'Map' && mapPlaceId)
     ) {
       skipNextPushRef.current = false;
       return;

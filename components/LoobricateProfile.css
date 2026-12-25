@@ -2069,3 +2069,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Round 2: the website link on the place page meets the 44 px tap rule. */
+.place-fact a.info-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
