@@ -224,7 +224,10 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     () => circleIds.map((id) => getCompanionById(id)).filter((c): c is (typeof CREATURES)[number] => !!c),
     [circleIds]
   );
-  const walkingCompanion = user.activeCompanion ? getCompanionById(user.activeCompanion) : null;
+  const walkingCompanion = useMemo(() => {
+    const chosen = user.activeCompanion ? getCompanionById(user.activeCompanion) : undefined;
+    return chosen && !chosen.isBaseCompanion ? chosen : null;
+  }, [user.activeCompanion]);
 
   // Add this new state for SendOmiUpdate modal
   const [showOmiUpdateModal, setShowOmiUpdateModal] = useState(false);
@@ -899,7 +902,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 </div>
               ) : (
                 <div className="text-sm text-gray-300">
-                  No companion yet. Pick one in Chat.
+                  No companion yet. Choose one in Chat.
                 </div>
               )}
             </div>

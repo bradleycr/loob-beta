@@ -91,6 +91,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
 
   const [mounted, setMounted] = useState(false);
   const [selected, setSelected] = useState<Companion | null>(null);
+  const [lockedHelpId, setLockedHelpId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,6 +125,7 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
   useEffect(() => {
     if (!isOpen) return;
     setSelected(activeCreature ?? unlocked[0] ?? null);
+    setLockedHelpId(null);
     setError(null);
     setSaving(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,30 +295,65 @@ export default function CompanionManager({ isOpen, onClose, onSelect }: Companio
               </div>
 
               <div className="companion-manager-locked-grid">
-                {locked.map((companion) => (
-                  <button
-                    key={companion.id}
-                    type="button"
-                    className="companion-manager-locked-card"
-                    onClick={handleFindOnMap}
-                    aria-label={`Find ${companion.name} on the Map`}
-                    data-locked-id={companion.id}
-                  >
-                    <span className="companion-manager-locked-art" aria-hidden="true">
-                      <CompanionIcon icon={companion.icon} name={companion.name} />
-                    </span>
-                    <span className="companion-manager-locked-copy">
-                      <span className="companion-manager-locked-name">{companion.name}</span>
-                      <span className="companion-manager-locked-hint">
-                        {companion.unlockHint || 'Still wild, find on the Map'}
+                {locked.map((companion) => {
+                  const helpOpen = lockedHelpId === companion.id;
+                  return (
+                    <button
+                      key={companion.id}
+                      type="button"
+                      className={`companion-manager-locked-card ${helpOpen ? 'is-explained' : ''}`}
+                      onClick={() => setLockedHelpId(helpOpen ? null : companion.id)}
+                      aria-expanded={helpOpen}
+                      aria-label={`Find ${companion.name} on the Map`}
+                      data-locked-id={companion.id}
+                    >
+                      <span className="companion-manager-locked-art" aria-hidden="true">
+                        <CompanionIcon icon={companion.icon} name={companion.name} />
                       </span>
-                    </span>
-                    <span className="companion-manager-locked-go" aria-hidden="true">
-                      Map →
-                    </span>
-                  </button>
-                ))}
+                      <span className="companion-manager-locked-copy">
+                        <span className="companion-manager-locked-name">{companion.name}</span>
+                        <span className="companion-manager-locked-hint">
+                          {companion.unlockHint || 'Still wild, find on the Map'}
+                        </span>
+                      </span>
+                      <span className="companion-manager-locked-go" aria-hidden="true">
+                        {helpOpen ? 'Tap again to close' : 'How to find →'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+
+              {(() => {
+                const explained = locked.find((c) => c.id === lockedHelpId);
+                if (!explained) return null;
+                return (
+                  <div
+                    className="companion-manager-locked-help"
+                    role="status"
+                    data-testid="locked-companion-help"
+                  >
+                    <p className="companion-manager-locked-help-title">
+                      {explained.name} is still wild — you cannot chat with them yet.
+                    </p>
+                    <p className="companion-manager-locked-help-hint">
+                      {explained.unlockHint || 'Find them on the Map to unlock them.'}
+                    </p>
+                    <p className="companion-manager-locked-help-how">
+                      Open the Map and get close to {explained.name}. Once you are near, they
+                      unlock and join your circle — then you can pick them here.
+                    </p>
+                    <button
+                      type="button"
+                      className="companion-manager-btn companion-manager-btn--primary"
+                      onClick={handleFindOnMap}
+                      data-testid="locked-companion-open-map"
+                    >
+                      Find {explained.name} on the Map
+                    </button>
+                  </div>
+                );
+              })()}
 
               <p className="companion-manager-tip">
                 Get close to a wild companion on the Map to unlock them. Once they’re in your

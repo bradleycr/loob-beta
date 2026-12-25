@@ -2924,3 +2924,36 @@ body.in-chat-view {
     display: none !important;
   }
 }
+
+/* Companion loading / empty states and the switch notice */
+.chat-loading-text {
+  padding: 24px;
+  text-align: center;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+.chat-empty-companion {
+  gap: 12px;
+}
+.chat-companion-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.chat-companion-notice-headline {
+  font-weight: 600;
+}
+.chat-companion-notice-detail,
+.chat-companion-notice-greeting {
+  opacity: 0.9;
+}
+.chat-companion-notice-greeting {
+  font-style: italic;
+}

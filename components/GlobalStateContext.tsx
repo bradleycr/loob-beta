@@ -106,6 +106,11 @@ export interface GlobalState extends User {
   user: User;
   setUser: (user: User) => void;
   manualInit: () => void;
+  /**
+   * True once stored state and the session cookie have both been resolved. Until then
+   * UIs must show a loading state instead of guessing a companion or a view.
+   */
+  isHydrated: boolean;
 }
 
 export const GlobalStateContext = createContext<GlobalState | undefined>(undefined);
@@ -278,7 +283,8 @@ export const GlobalStateProvider: React.FC<{
     avatar: normalizeAvatar(initialState?.avatar),
     omiUid: initialState?.omiUid ?? undefined,
   });
-  const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Profile');
+  const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Map');
+  const [isHydrated, setIsHydrated] = useState(false);
   const lastProcessedStateRef = useRef<string>('');
   const isDev = process.env.NODE_ENV === 'development';
   const initializationAttemptedRef = useRef(false);
@@ -291,6 +297,8 @@ export const GlobalStateProvider: React.FC<{
   const initializeStateFromStorage = useCallback(() => {
     if (initializationAttemptedRef.current) return;
     initializationAttemptedRef.current = true;
+    // A caller that seeded an initial user (tests, server snapshots) owns the state.
+    if (initialState?.userId) return;
     
     if (isDev) {
       console.log('[GlobalStateContext] Lazy initialization triggered');
@@ -388,13 +396,89 @@ export const GlobalStateProvider: React.FC<{
     }
   }, [isDev]);
 
+  // When a guest becomes an account, move their bond and unlocks onto the account once.
+  // Resolves the state fields to apply, or null when there is nothing to carry over.
+  const carryOverGuestCompanion = useCallback(
+    async (accountUserId: string): Promise<Partial<User> | null> => {
+      if (typeof window === 'undefined') return null;
+      let raw: string | null = null;
+      try {
+        raw = localStorage.getItem('anonymousUserState');
+      } catch {
+        return null;
+      }
+      if (!raw) return null;
+      let parsed: { activeCompanion?: unknown; discoveredCompanions?: unknown } = {};
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return null;
+      }
+      const guestActive = resolveCompanionId(parsed.activeCompanion);
+      const canonical = guestActive ? getCompanionById(guestActive) : undefined;
+      if (!canonical || canonical.isBaseCompanion) return null;
+
+      const guestUnlocked = Array.from(
+        new Set([canonical.id, ...normalizeCompanionIds(parsed.discoveredCompanions)])
+      ).filter((id) => {
+        const companion = getCompanionById(id);
+        return !!companion && !companion.isBaseCompanion;
+      });
+
+      try {
+        const response = await fetch(
+          `/api/users/${encodeURIComponent(accountUserId)}/companions`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              activeCompanion: { id: canonical.id },
+              discoveredCompanions: guestUnlocked,
+              hasChosenCompanion: true,
+            }),
+          }
+        );
+        if (!response.ok) return null;
+
+        // The guest record has served its purpose as a companion record; keep any avatar.
+        try {
+          const leftover = { ...(JSON.parse(raw) as Record<string, unknown>) };
+          delete leftover.activeCompanion;
+          delete leftover.discoveredCompanions;
+          delete leftover.hasChosenCompanion;
+          if (Object.keys(leftover).length > 0) {
+            localStorage.setItem('anonymousUserState', JSON.stringify(leftover));
+          } else {
+            localStorage.removeItem('anonymousUserState');
+          }
+        } catch {
+          // Ignore storage cleanup failure; the account record is already saved.
+        }
+
+        return {
+          activeCompanion: canonical.id,
+          discoveredCompanions: guestUnlocked,
+          hasChosenCompanion: true,
+        };
+      } catch {
+        // Keep the guest record so the carry-over can be retried on the next load.
+        return null;
+      }
+    },
+    []
+  );
+
   // Restore the session from the httpOnly cookie on every load. The UI used to trust only
   // localStorage, so a valid session could still look signed out after a reload.
+  // This also finishes hydration, so UIs know when it is safe to pick a companion or view.
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/auth/session', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+    initializeStateFromStorage();
+
+    const loadSession = async () => {
+      try {
+        const r = await fetch('/api/auth/session', { cache: 'no-store' });
+        const data = r.ok ? await r.json() : null;
         const user = data?.user;
         if (
           cancelled ||
@@ -403,11 +487,28 @@ export const GlobalStateProvider: React.FC<{
           (user.isAnonymous && !FEATURES.guestAccess) ||
           String(user.userId).startsWith('anon-')
         ) return;
+
+        const nextActive = resolveCompanionId(user.activeCompanion);
+        const nextDiscovered = normalizeCompanionIds(user.discoveredCompanions);
+        if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
+
+        // A guest who just became an account brings their companion and unlocks along.
+        // Only when the account itself has no companion yet — never overwrite one.
+        let carried: Partial<User> | null = null;
+        if (!nextActive && !user.hasChosenCompanion) {
+          carried = await carryOverGuestCompanion(String(user.userId));
+        }
+        if (cancelled) return;
+
+        const carriedActive = carried ? resolveCompanionId(carried.activeCompanion) : null;
+        const carriedDiscovered = carried
+          ? normalizeCompanionIds(carried.discoveredCompanions)
+          : [];
+        const finalActive = carriedActive ?? nextActive;
+        const finalDiscovered = carriedActive ? carriedDiscovered : nextDiscovered;
+
         setUserStateData(prev => {
           const sameUser = !!prev.userId && String(prev.userId) === String(user.userId);
-          const nextActive = resolveCompanionId(user.activeCompanion);
-          const nextDiscovered = normalizeCompanionIds(user.discoveredCompanions);
-          if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
           // The server session is authoritative. Never inherit another account's
           // companion or Loobricate state from localStorage when the account changes.
           return {
@@ -418,10 +519,11 @@ export const GlobalStateProvider: React.FC<{
             phone: user.phone || '',
             isAnonymous: false,
             connectedLoobricates: user.connectedLoobricates || [],
-            activeCompanion: nextActive,
+            activeCompanion: finalActive,
             activeLoobricate: sameUser ? prev.activeLoobricate ?? null : null,
-            hasChosenCompanion: !!user.hasChosenCompanion || !!nextActive,
-            discoveredCompanions: nextDiscovered,
+            hasChosenCompanion:
+              !!carriedActive || !!user.hasChosenCompanion || !!finalActive,
+            discoveredCompanions: finalDiscovered,
             avatar: normalizeAvatar(user.avatar),
             omiUid: sameUser ? prev.omiUid : undefined,
             createdAt: user.createdAt ?? (sameUser ? prev.createdAt ?? null : null),
@@ -429,12 +531,43 @@ export const GlobalStateProvider: React.FC<{
             transcription: sameUser ? prev.transcription ?? null : null,
           };
         });
+      } catch {
+        // Offline or session endpoint unavailable: keep whatever localStorage restored.
+      } finally {
+        if (!cancelled) setIsHydrated(true);
+      }
+    };
+
+    void loadSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [initializeStateFromStorage, carryOverGuestCompanion]);
+
+  // A guest can also become an account without a page reload (magic-link sign-in on
+  // the same tab), so carry the bond over whenever a signed-in account has none yet.
+  useEffect(() => {
+    if (!isHydrated) return;
+    const uid = userState.userId;
+    if (!uid || userState.isAnonymous || uid.startsWith(ANONYMOUS_PREFIX)) return;
+    if (resolveCompanionId(userState.activeCompanion) || userState.hasChosenCompanion) return;
+    let cancelled = false;
+    carryOverGuestCompanion(uid)
+      .then((carried) => {
+        if (!cancelled && carried) setUserStateData(prev => ({ ...prev, ...carried }));
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [
+    isHydrated,
+    userState.userId,
+    userState.isAnonymous,
+    userState.activeCompanion,
+    userState.hasChosenCompanion,
+    carryOverGuestCompanion,
+  ]);
 
   // Expose the initialization function to components
   const manualInit = useCallback(() => {
@@ -896,7 +1029,8 @@ export const GlobalStateProvider: React.FC<{
     user: userState,
     setUser: setUserState,
     // Add the manual init function
-    manualInit
+    manualInit,
+    isHydrated
   };
 
   return (

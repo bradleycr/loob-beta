@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ModalProvider } from './ModalContext';
 import { Header } from './Header';
 import { Footer } from './Footer';
@@ -26,9 +26,40 @@ const CompanionMap = dynamic(() => import('./LoobCompanionMap'), {
 
 export type ViewType = "Chat" | "Map" | "Profile" | "NFCReader" | "AddEntry" | "LoobricateProfile" | "EditEntry" | "MemoryBank" | "Loobrary";
 
+const ALLOWED_VIEWS: ViewType[] = [
+  "Chat", "Map", "Profile", "NFCReader", "AddEntry",
+  "LoobricateProfile", "EditEntry", "MemoryBank", "Loobrary",
+];
+
+/** A ?view= deep link (email, invite, unlock link) the person opened on purpose. */
+function requestedViewFromUrl(): ViewType | null {
+  try {
+    const requested = new URLSearchParams(window.location.search).get('view');
+    if (requested && ALLOWED_VIEWS.includes(requested as ViewType)) {
+      return requested as ViewType;
+    }
+  } catch {
+    /* ignore malformed URLs */
+  }
+  return null;
+}
+
 export const HomePage = () => {
-  const { activeCompanion, hasChosenCompanion, setActiveCompanion, userId, pseudonym } = useGlobalState();
-  const [view, setView] = useState<ViewType>("Chat");
+  const {
+    activeCompanion,
+    hasChosenCompanion,
+    setActiveCompanion,
+    userId,
+    pseudonym,
+    isHydrated,
+    view: sharedView,
+    setView: setSharedView,
+  } = useGlobalState();
+  // null means "not decided yet": we wait for hydration and the ?view= deep link
+  // before showing a screen, so a returning person never blinks onto the wrong one.
+  const [view, setView] = useState<ViewType | null>(null);
+  const deepLinkRef = useRef<ViewType | null>(null);
+  const lastSharedViewRef = useRef<ViewType>(sharedView);
   const [configureOpen, setConfigureOpen] = useState(false);
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
   const [addEntryLoobricateId, setAddEntryLoobricateId] = useState<string>("");
@@ -65,40 +96,55 @@ export const HomePage = () => {
 
   const handleToggleView = (newView: ViewType) => {
     setView(newView);
+    lastSharedViewRef.current = newView;
+    setSharedView(newView);
   };
+
+  // Keep the shell in step when another component changes the shared view
+  // (CompanionManager asks for the Map, for example).
+  useEffect(() => {
+    if (sharedView && sharedView !== lastSharedViewRef.current) {
+      lastSharedViewRef.current = sharedView;
+      setView(sharedView);
+    }
+  }, [sharedView]);
 
   // Allow child views to ask the shell for a view change (e.g. "Back to Loob" from the
   // Add page's sign-in modal) without threading callbacks through every component.
   useEffect(() => {
-    const allowedViews: ViewType[] = [
-      "Chat", "Map", "Profile", "NFCReader", "AddEntry",
-      "LoobricateProfile", "EditEntry", "MemoryBank", "Loobrary",
-    ];
     const onNavigate = (event: Event) => {
       const requested = (event as CustomEvent<string>).detail;
-      if (allowedViews.includes(requested as ViewType)) {
-        setView(requested as ViewType);
+      if (ALLOWED_VIEWS.includes(requested as ViewType)) {
+        const next = requested as ViewType;
+        lastSharedViewRef.current = next;
+        setSharedView(next);
+        setView(next);
       }
     };
     window.addEventListener('loob:navigate', onNavigate);
     return () => window.removeEventListener('loob:navigate', onNavigate);
   }, []);
 
-  // Deep link from a "your agent needs a nod" email: /?view=Loobrary&negotiation=...
+  // Pick the opening screen once hydration is done:
+  // - a ?view= deep link (email, invite, unlock link) wins and is never overridden;
+  // - otherwise everyone lands on the Map (new people see the picker over it, and
+  //   choosing the first companion keeps them there; returning people start there).
   useEffect(() => {
-    try {
-      const requested = new URLSearchParams(window.location.search).get('view');
-      const allowed: ViewType[] = [
-        "Chat", "Map", "Profile", "NFCReader", "AddEntry",
-        "LoobricateProfile", "EditEntry", "MemoryBank", "Loobrary",
-      ];
-      if (requested && allowed.includes(requested as ViewType)) {
-        setView(requested as ViewType);
-      }
-    } catch {
-      /* ignore malformed URLs */
+    if (view !== null) return;
+    const requested = requestedViewFromUrl();
+    if (requested) {
+      deepLinkRef.current = requested;
+      lastSharedViewRef.current = requested;
+      setSharedView(requested);
+      setView(requested);
+      return;
     }
-  }, []);
+    if (isHydrated) {
+      lastSharedViewRef.current = "Map";
+      setSharedView("Map");
+      setView("Map");
+    }
+  }, [isHydrated, view, setSharedView]);
 
   // Add a function to navigate to the LoobricateProfile view with a specific loobricate
   const navigateToLoobricate = (loobricate: any) => {
@@ -137,12 +183,29 @@ export const HomePage = () => {
 
   // Set data attribute for the current view
   useEffect(() => {
-    document.body.setAttribute('data-current-view', view);
+    if (view) document.body.setAttribute('data-current-view', view);
   }, [view]);
 
   // A new person (guest or account holder) makes the first bond exactly once.
   // Everything else on the roster stays wild until unlocked on the Map.
-  const needsFirstBond = !hasChosenCompanion && !activeCompanion;
+  const needsFirstBond = isHydrated && !hasChosenCompanion && !activeCompanion;
+
+  // Nothing is shown until we know who is here and which screen to open, so nobody
+  // sees the picker again or the wrong companion while state is still loading.
+  if (!isHydrated || view === null) {
+    return (
+      <ModalProvider>
+        <div
+          className="app-container flex flex-col min-h-screen items-center justify-center"
+          data-testid="loob-loading"
+          role="status"
+          aria-live="polite"
+        >
+          <p className="text-sm opacity-70 p-8">Loading Loob…</p>
+        </div>
+      </ModalProvider>
+    );
+  }
 
   return (
     <ModalProvider>
@@ -153,6 +216,11 @@ export const HomePage = () => {
           onClose={() => {}}
           onSelect={async (companion) => {
             await setActiveCompanion(companion as unknown as Companion);
+          }}
+          onEnter={() => {
+            // Land on the Map after the first bond, unless they opened a specific
+            // screen on purpose (?view= deep link) — never yank them off it.
+            if (!deepLinkRef.current) setView("Map");
           }}
         />
       ) : null}
