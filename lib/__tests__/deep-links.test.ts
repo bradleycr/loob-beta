@@ -7,6 +7,14 @@ describe('parseLoobHref', () => {
     expect(parseLoobHref('/?view=Map&place=loob_koma')).toEqual({ kind: 'map', id: 'loob_koma' });
   });
 
+  it('reads the map address for a chosen place, /map?place=ID', () => {
+    expect(parseLoobHref('/map?place=loob_koma')).toEqual({ kind: 'map', id: 'loob_koma' });
+    expect(parseLoobHref('/map?place=loob%20koma&utm=x')).toEqual({ kind: 'map', id: 'loob koma' });
+    expect(parseLoobHref('/map')).toBeNull();
+    expect(parseLoobHref('/map?place=')).toBeNull();
+    expect(hrefForTarget({ kind: 'map', id: 'loob_koma' })).toBe('/map?place=loob_koma');
+  });
+
   it('decodes encoded ids and ignores extra parameters', () => {
     expect(parseLoobHref('/?view=Loobrary&resource=res_hall&utm=x')).toEqual({ kind: 'resource', id: 'res_hall' });
     expect(parseLoobHref('/?view=LoobricateProfile&loobricate=loob%20koma')).toEqual({ kind: 'loobricate', id: 'loob koma' });

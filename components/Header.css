@@ -40,8 +40,8 @@
   align-items: center;
   justify-content: center;
   padding: 0.5rem;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
+  min-width: 2.75rem; /* 44 px tap target */
+  min-height: 2.75rem;
   border-radius: 50%;
   cursor: pointer;
   transition: background 0.3s ease, transform 0.2s ease;
@@ -160,7 +160,8 @@
   position: absolute;
   top: 0.25rem;
   height: calc(100% - 0.5rem);
-  width: calc(50% - 0.25rem);
+  /* Three places share the bar: Explore, Chat, Loobrary. */
+  width: calc((100% - 0.5rem) / 3);
   border-radius: 9999px;
   z-index: 0;
   transition: all 0.3s ease;
@@ -181,12 +182,16 @@
   }
 }
 
-.slider-pill.active-chat {
+.slider-pill.active-explore {
   left: 0.25rem;
 }
 
-.slider-pill.active-discover {
-  left: 50%;
+.slider-pill.active-chat {
+  left: calc((100% - 0.5rem) / 3 + 0.25rem);
+}
+
+.slider-pill.active-library {
+  left: calc(2 * (100% - 0.5rem) / 3 + 0.25rem);
 }
 
 /* On views reached from the "+" menu (Loobrary, Add entry) neither tab is active.
@@ -220,11 +225,25 @@
   color: white;
   cursor: pointer;
   line-height: 2rem;
-  width: 50%;
+  flex: 1 1 0;
+  width: 33.3333%;
+  min-width: 0;
+  min-height: 2.75rem; /* 44 px tap target */
   text-align: center;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.slider-button__icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+}
+
+.slider-button__label {
+  margin-left: 0.35rem;
+  white-space: nowrap;
 }
 
 /* Add specific constraints for the logo image */
@@ -331,12 +350,13 @@
      the centre pill takes whatever is left, capped at 180px. A fixed 180px pill
      centred itself over the NFC / Profile buttons on 320–375px phones. */
   .mobile-slider-container {
-    flex: 1 1 0% !important;
+    flex: 1 1 auto !important;
     min-width: 0 !important;
     max-width: 180px !important;
     margin: 0 0.35rem !important;
-    padding: 0.3rem !important;
+    padding: 0.15rem !important;
   }
+
 
   /* The header sits at the bottom on mobile, so the "+" menu opens upward. */
   .header-add-menu {
@@ -347,17 +367,21 @@
   
   /* Mobile specific pill adjustments */
   .mobile-slider-container .slider-pill {
-    top: 0.3rem !important;
-    height: calc(100% - 0.6rem) !important;
-    width: calc(50% - 0.3rem) !important;
+    top: 0.15rem !important;
+    height: calc(100% - 0.3rem) !important;
+    width: calc((100% - 0.3rem) / 3) !important;
   }
-  
+
+  .mobile-slider-container .slider-pill.active-explore {
+    left: 0.15rem !important;
+  }
+
   .mobile-slider-container .slider-pill.active-chat {
-    left: 0.3rem !important;
+    left: calc((100% - 0.3rem) / 3 + 0.15rem) !important;
   }
-  
-  .mobile-slider-container .slider-pill.active-discover {
-    left: 50% !important;
+
+  .mobile-slider-container .slider-pill.active-library {
+    left: calc(2 * (100% - 0.3rem) / 3 + 0.15rem) !important;
   }
   
   .mobile-left-icons,
@@ -368,14 +392,24 @@
     align-items: center !important;
   }
 
-  /* Keep the two tab buttons inside the (now narrower) pill. */
+  /* Three tab buttons share the pill; each stays at the 44 px tap floor. */
   .mobile-slider-container .slider-button {
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: 2.75rem;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
+  }
+
+  .mobile-slider-container .slider-button__label {
+    font-size: 0.58rem;
+    letter-spacing: 0;
   }
   
-  /* Make icons slightly smaller on mobile */
+  /* Make icons slightly smaller on mobile without shrinking the tap target */
   .header-container .icon-button {
     padding: 0.3rem !important;
+    min-width: 2.75rem !important;
+    min-height: 2.75rem !important;
   }
   
   /* Adjust slider buttons for mobile */

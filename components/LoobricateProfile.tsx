@@ -1,72 +1,99 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './LoobricateProfile.css';
 import { VibeEntity } from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
 import type { Loobricate } from './GlobalStateContext';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
-import { FaCog, FaUserCircle, FaTimes, FaImage, FaCamera, FaMapMarkerAlt, FaUser, FaPlus } from 'react-icons/fa';
+import {
+  FaCog,
+  FaUserCircle,
+  FaCamera,
+  FaMapMarkerAlt,
+  FaBookOpen,
+  FaUsers,
+  FaGlobe,
+  FaBoxOpen,
+} from 'react-icons/fa';
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
-import { VenueProfile as OfferingProfile } from './VenueProfile';
-import { Offering } from '../types/offering';
-import { ListingsCards } from './ListingsCards';
-import { Listing } from './ListingCard';
+import { dispatchLoobOpen } from '@/lib/deepLinks';
 
-// Sub-components for better organization
-const ProfileHeader = ({ 
-  currentLoobricate, 
-  isAdmin, 
-  onPhotoUpload, 
-  isUploading
-}: { 
-  currentLoobricate: LoobricateData;
-  isAdmin: boolean;
-  onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'cover') => void;
-  isUploading: boolean;
-}) => {
-  const profileInputRef = React.useRef<HTMLInputElement>(null);
-  const coverInputRef = React.useRef<HTMLInputElement>(null);
-  const monogram = (currentLoobricate.name || 'Loob')
+// The place page is what a person gets for unlocking a place on the map, so it
+// reads like a reward card: who and what this place is, where it is, how many
+// people are in, what is on its shelf, and one clear way in.
+
+const KIND_LABEL: Record<string, string> = {
+  space: 'Space',
+  item: 'Thing',
+  skill: 'Skill',
+  service: 'Skill',
+};
+
+interface ShelfItem {
+  id: string;
+  title: string;
+  kind?: string;
+  description?: string;
+  owner?: { name?: string };
+  houseGear?: boolean;
+}
+
+function monogramOf(name: string): string {
+  return (name || 'Loob')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
+}
 
-  const handleProfilePhotoClick = () => profileInputRef.current?.click();
-  const handleCoverPhotoClick = () => coverInputRef.current?.click();
+const ProfileHeader = ({
+  currentLoobricate,
+  canManage,
+  onPhotoUpload,
+  isUploading,
+}: {
+  currentLoobricate: LoobricateData;
+  canManage: boolean;
+  onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'cover') => void;
+  isUploading: boolean;
+}) => {
+  const profileInputRef = React.useRef<HTMLInputElement>(null);
+  const coverInputRef = React.useRef<HTMLInputElement>(null);
+  const monogram = monogramOf(currentLoobricate.name);
 
   return (
     <div className="profile-header">
       <div className="cover-photo-section">
         {currentLoobricate.coverPhoto ? (
-          <img 
-            src={currentLoobricate.coverPhoto} 
+          <img
+            src={currentLoobricate.coverPhoto}
             alt={`${currentLoobricate.name} cover`}
             className="cover-photo"
           />
         ) : (
           <div className="cover-photo-placeholder cover-photo-fallback" aria-hidden="true">
             {currentLoobricate.profilePhoto ? (
-              <img
-                src={currentLoobricate.profilePhoto}
-                alt=""
-                className="cover-fallback-img"
-              />
+              <img src={currentLoobricate.profilePhoto} alt="" className="cover-fallback-img" />
             ) : (
               <span className="cover-fallback-mark">{monogram}</span>
             )}
             <span className="cover-fallback-shade" />
           </div>
         )}
-        {isAdmin && (
+        {canManage && (
           <>
-            <div className="cover-photo-overlay" onClick={handleCoverPhotoClick}>
-              <button className="edit-photo-button">
+            <div className="cover-photo-overlay">
+              <button
+                type="button"
+                className="edit-photo-button"
+                onClick={() => coverInputRef.current?.click()}
+                disabled={isUploading}
+              >
                 <FaCamera />
-                {isUploading ? 'Uploading...' : 'Edit'}
+                {isUploading ? 'Uploading...' : 'Change cover'}
               </button>
             </div>
             <input
@@ -78,27 +105,32 @@ const ProfileHeader = ({
             />
           </>
         )}
-        
+
         <div className="profile-photo-wrapper">
           <div className="profile-photo">
             {currentLoobricate.profilePhoto ? (
-              <img 
-                src={currentLoobricate.profilePhoto} 
-                alt={`${currentLoobricate.name} profile`}
+              <img
+                src={currentLoobricate.profilePhoto}
+                alt={`${currentLoobricate.name} picture`}
                 className="profile-photo-img"
                 loading="lazy"
               />
             ) : (
-              <div className="profile-photo-placeholder">
+              <div className="profile-photo-placeholder" aria-label={`${currentLoobricate.name} picture`}>
                 <FaUserCircle />
               </div>
             )}
-            {isAdmin && (
+            {canManage && (
               <>
-                <div className="profile-photo-overlay" onClick={handleProfilePhotoClick}>
-                  <button className="edit-photo-button">
+                <div className="profile-photo-overlay">
+                  <button
+                    type="button"
+                    className="edit-photo-button"
+                    onClick={() => profileInputRef.current?.click()}
+                    disabled={isUploading}
+                  >
                     <FaCamera />
-                    {isUploading ? 'Uploading...' : 'Edit'}
+                    {isUploading ? 'Uploading...' : 'Change picture'}
                   </button>
                 </div>
                 <input
@@ -117,157 +149,121 @@ const ProfileHeader = ({
   );
 };
 
-const VibeSection = ({ 
-  currentLoobricate,
-  showVibeComparison,
-  onToggleComparison 
-}: { 
-  currentLoobricate: LoobricateData;
-  showVibeComparison: boolean;
-  onToggleComparison: () => void;
-}) => (
-  <div className="vibe-section">
-    <div className="visualization-section">
-      <div className={`vibe-display ${showVibeComparison ? 'comparison-mode' : ''}`}>
-        <div className="vibe-entity-wrapper">
-          <VibeEntity entityId={currentLoobricate.id} />
-          <div className="vibe-label">Community Vibe</div>
-        </div>
-        {showVibeComparison && (
-          <div className="vibe-entity-wrapper">
-            <VibeEntity entityId={`user-${currentLoobricate.id}`} />
-            <div className="vibe-label">Your Vibe</div>
-          </div>
-        )}
-      </div>
-      <button 
-        className="compare-button"
-        onClick={onToggleComparison}
-      >
-        {showVibeComparison ? 'Hide Comparison' : 'Compare Your Vibe'}
-      </button>
-    </div>
-  </div>
-);
-
-const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => {
-  // Public responses deliberately omit the member list, so the stat only shows
-  // when the viewer is allowed to see it.
-  const memberCount = Array.isArray(currentLoobricate.members)
-    ? currentLoobricate.members.length
-    : null;
-  const website = typeof currentLoobricate.website === 'string' ? currentLoobricate.website.trim() : '';
-  const safeWebsite = /^https?:\/\//i.test(website) ? website : '';
-  const websiteLabel = website
-    .replace(/^https?:\/\/(www\.)?/i, '')
-    .replace(/\/$/, '');
+const PeopleLine = ({ count }: { count: number }) => {
+  if (!count) return <span>No one has joined yet</span>;
   return (
-  <div className="info-section">
-    <div className="info-grid">
-      {memberCount !== null && (
-        <div className="info-item">
-          <span className="info-label">Members</span>
-          <span className="info-value">{memberCount}</span>
-        </div>
-      )}
-
-      {currentLoobricate.tags && currentLoobricate.tags.length > 0 && (
-        <div className="info-item">
-          <span className="info-label">Tags</span>
-          <div className="tags-display">
-            {currentLoobricate.tags.map((tag, index) => (
-              <span key={`${tag}-${index}`} className="tag">{tag}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {currentLoobricate.addressLine1 && (
-        <div className="info-item">
-          <span className="info-label">Location</span>
-          <p className="location">
-            {currentLoobricate.addressLine1}
-            {currentLoobricate.city && <>, {currentLoobricate.city}</>}
-          </p>
-        </div>
-      )}
-
-      {website && (
-        <div className="info-item">
-          <span className="info-label">Website</span>
-          {safeWebsite ? (
-            <a
-              className="info-link location"
-              href={safeWebsite}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {websiteLabel}
-            </a>
-          ) : (
-            <p className="location">{websiteLabel}</p>
-          )}
-        </div>
-      )}
-    </div>
-
-    {currentLoobricate.unclaimed === true && (
-      <p className="info-note">Added by Loob, not yet claimed</p>
-    )}
-  </div>
+    <span>
+      {count === 1 ? '1 person is in' : `${count} people are in`}
+    </span>
   );
 };
-
-interface VibeData {
-  id: string;
-  state: any; // Replace with proper vibe state type
-}
 
 interface LoobricateProfileProps {
   loobricate: Loobricate | LoobricateData;
   onClose: () => void;
   isAdmin?: boolean;
   onUpdate?: (updatedLoobricate: LoobricateData) => void;
-  isMainView?: boolean; // Add this prop to determine if it's a main view
-  onAddNew?: () => void; // Opens the real add-entry flow scoped to this community
+  isMainView?: boolean;
+  /** Opens the add flow scoped to this place ("Put something on the shelf"). */
+  onAddToShelf?: () => void;
+  /** Older name for onAddToShelf, kept so existing callers still work. */
+  onAddNew?: () => void;
+  /** Opens the map with this place chosen (/map?place=ID). */
+  onShowOnMap?: (id: string) => void;
 }
 
 export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   loobricate,
-  onClose,
   isAdmin = false,
   onUpdate,
-  isMainView = false, // Default to false for backward compatibility
-  onAddNew
+  isMainView = false,
+  onAddToShelf,
+  onAddNew,
+  onShowOnMap,
 }) => {
   const [activeModal, setActiveModal] = useState<string | null>(null);
-  const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(loobricate as LoobricateData);
+  const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(
+    loobricate as LoobricateData
+  );
   const [showVibeComparison, setShowVibeComparison] = useState(false);
   const [error, setError] = useState('');
+  const [flash, setFlash] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const [isLoobricateLoading, setIsLoobricateLoading] = useState(false);
-  const [selectedOffering, setSelectedOffering] = useState<Offering | null>(null);
-  const profileInputRef = useRef<HTMLInputElement>(null);
-  const coverInputRef = useRef<HTMLInputElement>(null);
-  
-  // Admin rights follow the signed-in Loob account: there is no separate admin
-  // username/password. A creator is an admin via admins[], and the server also
-  // sends role:'admin' on their connected Loobricates.
-  const { userId, pseudonym, isAnonymous, connectedLoobricates } = useGlobalState();
-  const loobricateId = currentLoobricate.id || (currentLoobricate as any)._id || '';
+  const [membershipBusy, setMembershipBusy] = useState(false);
+  const [joinedHere, setJoinedHere] = useState(false);
+  const [shelf, setShelf] = useState<ShelfItem[]>([]);
+  const [shelfLoaded, setShelfLoaded] = useState(false);
+
+  const gs = useGlobalState();
+  const { userId, isAnonymous, connectedLoobricates } = gs;
+  const loobricateId = String(currentLoobricate.id || (currentLoobricate as any)._id || '');
+  const mirror = (gs.connectedLoobricates || []).find(
+    (item: any) => typeof item !== 'string' && item.id === loobricateId
+  ) as any;
+  const communityId = String(
+    (currentLoobricate as any).communityId ||
+      (currentLoobricate as any).community?.id ||
+      mirror?.communityId ||
+      loobricateId
+  );
   const connected = (connectedLoobricates || []).find(
-    (item): item is Loobricate =>
-      typeof item !== 'string' && item.id === loobricateId
+    (item): item is Loobricate => typeof item !== 'string' && item.id === loobricateId
   );
-  const adminKeys = [userId].filter(Boolean) as string[];
-  const canManage = !isAnonymous && Boolean(
-    isAdmin ||
-    connected?.role === 'admin' ||
-    adminKeys.some((key) => (currentLoobricate.admins || []).includes(key))
-  );
+  const adminIds = (currentLoobricate.admins || []).map(String);
+  const memberIds = [
+    ...((currentLoobricate.members || []) as any[]).map(String),
+    ...adminIds,
+  ];
+  const canManage =
+    !isAnonymous &&
+    Boolean(isAdmin || connected?.role === 'admin' || (userId && adminIds.includes(userId)));
+  const isMember =
+    joinedHere ||
+    Boolean(
+      (userId && memberIds.includes(userId)) ||
+        (connected && (connected.role === 'admin' || connected.role === 'member')) ||
+        (currentLoobricate as any).viewerIsMember
+    );
+  const canLeave = isMember && !canManage && Boolean(userId) && !isAnonymous;
+  const inviteOnly = (currentLoobricate as any).joinPolicy === 'invite';
+  const signedIn = Boolean(userId) && !isAnonymous;
+  const addToShelf = onAddToShelf || onAddNew;
+
+  const peopleCount =
+    typeof (currentLoobricate as any).memberCount === 'number'
+      ? Number((currentLoobricate as any).memberCount)
+      : new Set(memberIds).size;
+
+  // Load what is on this place's shelf.
+  useEffect(() => {
+    let cancelled = false;
+    setShelfLoaded(false);
+    if (!communityId) {
+      setShelf([]);
+      setShelfLoaded(true);
+      return;
+    }
+    fetch(`/api/loobrary/resources?communityId=${encodeURIComponent(communityId)}&limit=50`, {
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : { resources: [] }))
+      .then((data) => {
+        if (cancelled) return;
+        setShelf(Array.isArray(data?.resources) ? data.resources : []);
+        setShelfLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setShelf([]);
+        setShelfLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId]);
+
   const handleUpdate = (updatedLoobricate: LoobricateData) => {
-    // The admin panel already persisted the change to the proper plural API
-    // route. Keep the profile in sync with the saved record — do not PUT again.
+    // The admin panel already persisted the change; keep the page in sync.
     const normalized: LoobricateData = {
       ...currentLoobricate,
       ...updatedLoobricate,
@@ -285,115 +281,102 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     try {
       if (!file.type.startsWith('image/')) {
         setError('Please upload an image file');
         return;
       }
-
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      if (file.size > 5 * 1024 * 1024) {
         setError('Image size should be less than 5MB');
         return;
       }
-
       setIsUploading(true);
       setError('');
-
       const { url, path } = await uploadImage(
         file,
         'entry-photos',
         type === 'profile' ? 'profiles' : 'covers',
         userId
       );
-
-      const updateField = type === 'profile' ? {
-        profilePhoto: url,
-        profilePhotoPath: path
-      } : {
-        coverPhoto: url,
-        coverPhotoPath: path
-      };
-
-      const response = await fetch(`/api/loobricates/${loobricate.id}`, {
+      const updateField =
+        type === 'profile'
+          ? { profilePhoto: url, profilePhotoPath: path }
+          : { coverPhoto: url, coverPhotoPath: path };
+      const response = await fetch(`/api/loobricates/${loobricateId}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updateField),
       });
-
-      if (!response.ok) {
-        throw new Error(`Failed to update ${type} photo`);
-      }
-
-      const updatedLoobricate = await response.json();
-      setCurrentLoobricate(updatedLoobricate);
-      if (onUpdate) {
-        onUpdate(updatedLoobricate);
-      }
-    } catch (error) {
-      console.error('Error uploading photo:', error);
-      setError(error instanceof Error ? error.message : `Failed to upload ${type} photo`);
+      if (!response.ok) throw new Error(`Failed to update ${type} photo`);
+      const updated = await response.json();
+      setCurrentLoobricate(updated);
+      if (onUpdate) onUpdate(updated);
+    } catch (err) {
+      console.error('Error uploading photo:', err);
+      setError(err instanceof Error ? err.message : `Failed to upload ${type} photo`);
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleProfilePhotoClick = () => {
-    if (isAdmin && !isUploading) {
-      profileInputRef.current?.click();
+  // Membership changes use the verified session (account id only).
+  const changeMyMembership = async (action: 'add' | 'remove') => {
+    if (!signedIn) {
+      setError('Sign in to join this place.');
+      return;
+    }
+    setMembershipBusy(true);
+    setError('');
+    setFlash('');
+    try {
+      const res = await fetch(`/api/loobricates/${encodeURIComponent(loobricateId)}/members`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+      const members: string[] = Array.isArray(data.members) ? data.members : [];
+      const admins: string[] = Array.isArray(data.admins) ? data.admins : [];
+      const next = {
+        ...currentLoobricate,
+        members,
+        admins,
+        memberCount: new Set([...members, ...admins]).size,
+        viewerIsMember: action === 'add',
+      } as any;
+      setCurrentLoobricate(next);
+      setJoinedHere(action === 'add');
+      if (onUpdate) onUpdate(next);
+      if (Array.isArray(data.connectedLoobricates)) {
+        try {
+          gs.setConnectedLoobricates?.(data.connectedLoobricates as any);
+        } catch {
+          /* mirror only; the server row is authoritative */
+        }
+      }
+      setFlash(action === 'add' ? `You're in.` : `You left ${currentLoobricate.name}.`);
+    } catch (err: any) {
+      setError(err?.message || 'Could not update your membership');
+    } finally {
+      setMembershipBusy(false);
     }
   };
 
-  const handleCoverPhotoClick = () => {
-    if (isAdmin && !isUploading) {
-      coverInputRef.current?.click();
-    }
-  };
-
-  // Handle listing click to show offering details
-  const handleListingClick = (listing: Listing) => {
-    // Create an Offering object from the Listing
-    const offering: Offering = {
-      _id: listing.id,
-      title: listing.title,
-      description: listing.description,
-      offeringType: listing.type ? listing.type.toLowerCase() as 'venue' | 'gear' | 'talent' : 'gear',
-      createdAt: listing.metadata.createdAt,
-      // Handle the location property safely
-      location: undefined, // Default to undefined
-      images: listing.photos.gallery || [],
-      contact: {
-        whatsapp: undefined,
-        telegram: undefined
-      }
-    };
-    
-    // If the listing has location data, add it to the offering
-    if ('location' in listing && listing.location) {
-      const loc = listing.location;
-      if (typeof loc === 'object' && 'address' in loc) {
-        offering.location = {
-          address: loc.address || '',
-          coordinates: [
-            typeof loc.lon === 'number' ? loc.lon : 0,
-            typeof loc.lat === 'number' ? loc.lat : 0
-          ]
-        };
-      }
-    }
-    
-    setSelectedOffering(offering);
-  };
+  const website =
+    typeof currentLoobricate.website === 'string' ? currentLoobricate.website.trim() : '';
+  const safeWebsite = /^https?:\/\//i.test(website) ? website : '';
+  const websiteLabel = website.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+  const addressLine = [currentLoobricate.addressLine1, currentLoobricate.city]
+    .filter(Boolean)
+    .join(', ');
+  const peopleOnShelf = Array.from(
+    new Set(shelf.map((item) => item.owner?.name).filter(Boolean) as string[])
+  );
 
   return (
     <div className="loobricate-profile" data-testid="loobricate-profile">
-      {isLoobricateLoading ? (
-        <div className="loading-overlay">
-          <div className="loading-spinner"></div>
-        </div>
-      ) : activeModal === 'admin' ? (
+      {activeModal === 'admin' ? (
         <LoobricateAdminPanel
           loobricateId={currentLoobricate.id}
           onClose={() => setActiveModal(null)}
@@ -401,78 +384,217 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
         />
       ) : (
         <div className={`loobricate-profile-content ${isMainView ? 'main-view' : ''}`}>
-          {!isMainView && (
-            <button 
-              className="close-button" 
-              onClick={onClose}
-              aria-label="Close profile"
-            >
-              <FaTimes />
-            </button>
-          )}
-
-          {canManage && (
-            <button
-              className="loobricate-manage-button"
-              onClick={() => setActiveModal('admin')}
-              data-testid="manage-loobricate-button"
-            >
-              <FaCog /> Manage Loobricate
-            </button>
-          )}
-
           <div className="loobricate-profile-container">
             <div className="profile-header-section">
-              <ProfileHeader 
+              <ProfileHeader
                 currentLoobricate={currentLoobricate}
-                isAdmin={canManage}
+                canManage={canManage}
                 onPhotoUpload={handlePhotoUpload}
                 isUploading={isUploading}
               />
             </div>
 
-            <main className="main-content">
+            <main className="main-content place-page">
               <div className="loobricate-header">
-                <h1 className="text-2xl md:text-3xl font-bold mb-2">
-                  {currentLoobricate.name}
-                </h1>
-                <p className="text-gray-400">
-                  {currentLoobricate.description}
-                </p>
+                <h1 className="place-name">{currentLoobricate.name}</h1>
+                {currentLoobricate.description ? (
+                  <p className="place-about">{currentLoobricate.description}</p>
+                ) : null}
               </div>
 
-              {/* Rest of the content sections */}
-              <div className="space-y-8 mt-8">
-                <InfoSection currentLoobricate={currentLoobricate} />
-                <VibeSection 
-                  currentLoobricate={currentLoobricate}
-                  showVibeComparison={showVibeComparison}
-                  onToggleComparison={() => setShowVibeComparison(!showVibeComparison)}
-                />
-                
-                {/* Use the new ListingsCards component */}
-                <ListingsCards 
-                  fetchUrl={`/api/listings?loobricateId=${currentLoobricate.id}`}
-                  title={`${currentLoobricate.name} Listings`}
-                  onListingClick={handleListingClick}
-                  emptyStateMessage={`This community doesn't have any active listings at the moment.`}
-                  defaultViewMode="grid"
-                  defaultItemsPerPage={6}
-                  showAddNew={Boolean(onAddNew)}
-                  onAddNew={onAddNew}
-                />
+              <div className="place-actions">
+                {isMember ? (
+                  <>
+                    <span className="place-youre-in" data-testid="place-youre-in">
+                      You&rsquo;re in
+                    </span>
+                    {canLeave && (
+                      <button
+                        type="button"
+                        className="place-btn place-btn-quiet"
+                        onClick={() => changeMyMembership('remove')}
+                        disabled={membershipBusy}
+                      >
+                        {membershipBusy ? 'Leaving…' : 'Leave'}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="place-btn place-btn-primary"
+                    onClick={() => changeMyMembership('add')}
+                    disabled={membershipBusy || inviteOnly || !signedIn}
+                    title={
+                      inviteOnly
+                        ? 'An admin of this place has to add you first.'
+                        : !signedIn
+                          ? 'Sign in to join this place.'
+                          : undefined
+                    }
+                  >
+                    {membershipBusy
+                      ? 'Joining…'
+                      : inviteOnly
+                        ? 'Invite only'
+                        : `Join ${currentLoobricate.name}`}
+                  </button>
+                )}
+                {onShowOnMap && loobricateId && (
+                  <button
+                    type="button"
+                    className="place-btn place-btn-quiet"
+                    onClick={() => onShowOnMap(loobricateId)}
+                  >
+                    <FaMapMarkerAlt aria-hidden="true" /> Show on the map
+                  </button>
+                )}
+                {canManage && (
+                  <button
+                    type="button"
+                    className="place-btn place-btn-quiet"
+                    onClick={() => setActiveModal('admin')}
+                    data-testid="manage-loobricate-button"
+                  >
+                    <FaCog aria-hidden="true" /> Manage Loobricate
+                  </button>
+                )}
               </div>
+
+              {error ? (
+                <p className="place-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              {flash ? (
+                <p className="place-flash" role="status">
+                  {flash}
+                </p>
+              ) : null}
+              {currentLoobricate.unclaimed === true && (
+                <p className="info-note">Added by Loob, not yet claimed</p>
+              )}
+
+              <dl className="place-facts">
+                <div className="place-fact">
+                  <dt>
+                    <FaUsers aria-hidden="true" /> Who is in
+                  </dt>
+                  <dd>
+                    <PeopleLine count={peopleCount} />
+                  </dd>
+                </div>
+                {addressLine ? (
+                  <div className="place-fact">
+                    <dt>
+                      <FaMapMarkerAlt aria-hidden="true" /> Address
+                    </dt>
+                    <dd>{addressLine}</dd>
+                  </div>
+                ) : null}
+                {website ? (
+                  <div className="place-fact">
+                    <dt>
+                      <FaGlobe aria-hidden="true" /> Website
+                    </dt>
+                    <dd>
+                      {safeWebsite ? (
+                        <a
+                          className="info-link"
+                          href={safeWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {websiteLabel}
+                        </a>
+                      ) : (
+                        websiteLabel
+                      )}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              <section className="place-shelf" aria-labelledby="place-shelf-title">
+                <div className="place-shelf-head">
+                  <h2 id="place-shelf-title">
+                    <FaBookOpen aria-hidden="true" /> On the shelf
+                  </h2>
+                  {isMember && addToShelf ? (
+                    <button
+                      type="button"
+                      className="place-btn place-btn-quiet"
+                      onClick={addToShelf}
+                    >
+                      Put something on the shelf
+                    </button>
+                  ) : null}
+                </div>
+
+                {!shelfLoaded ? (
+                  <p className="place-shelf-empty">Looking at the shelf…</p>
+                ) : shelf.length === 0 ? (
+                  <p className="place-shelf-empty">
+                    <FaBoxOpen aria-hidden="true" /> Nothing on the shelf yet.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="place-shelf-list">
+                      {shelf.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="place-shelf-item"
+                            onClick={() => dispatchLoobOpen({ kind: 'resource', id: item.id })}
+                          >
+                            <span className="place-shelf-kind">
+                              {KIND_LABEL[String(item.kind || '').toLowerCase()] || 'Thing'}
+                            </span>
+                            <span className="place-shelf-title">{item.title}</span>
+                            {item.owner?.name ? (
+                              <span className="place-shelf-owner">From {item.owner.name}</span>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {peopleOnShelf.length > 0 ? (
+                      <p className="place-shelf-people">
+                        People with things on the shelf: {peopleOnShelf.join(', ')}
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </section>
+
+              {isMember ? (
+                <details className="place-feel">
+                  <summary>How this place feels</summary>
+                  <div className={`vibe-display ${showVibeComparison ? 'comparison-mode' : ''}`}>
+                    <div className="vibe-entity-wrapper">
+                      <VibeEntity entityId={currentLoobricate.id} />
+                      <div className="vibe-label">This place</div>
+                    </div>
+                    {showVibeComparison && (
+                      <div className="vibe-entity-wrapper">
+                        <VibeEntity entityId={`user-${currentLoobricate.id}`} />
+                        <div className="vibe-label">You</div>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="compare-button"
+                    onClick={() => setShowVibeComparison((open) => !open)}
+                  >
+                    {showVibeComparison ? 'Hide' : 'Compare with you'}
+                  </button>
+                </details>
+              ) : null}
             </main>
           </div>
         </div>
       )}
-
-      {selectedOffering && (
-        <OfferingProfile 
-          offering={selectedOffering} 
-          onClose={() => setSelectedOffering(null)} 
-        />
-      )}
     </div>
   );
-}; 
+};

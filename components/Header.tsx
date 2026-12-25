@@ -8,10 +8,10 @@ import {
   QrCodeIcon,
   PlusCircleIcon,
   ArrowLeftIcon,
-  RectangleStackIcon,
+  ChatBubbleLeftIcon,
+  BookOpenIcon,
 } from "@heroicons/react/24/outline";
 import "./Header.css";
-import Image from 'next/image';
 import { Settings } from './Settings';
 import { ViewType } from './HomePage';
 
@@ -35,7 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
 
-  // The "+" button opens a small menu: add an entry or browse the Loobrary.
+  // The "+" button opens a small menu: add an entry or scan a code or tag.
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -91,21 +91,33 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isAddMenuOpen]);
   
   // The pill follows the view that is actually open, so a jump from a chat link
-  // (which does not go through this header) still highlights Map.
-  const handleMainViewToggle = (view: "Chat" | "Map") => {
+  // (which does not go through this header) still highlights the right tab.
+  const handleMainViewToggle = (view: "Map" | "Chat" | "Loobrary") => {
     toggleView(view);
   };
 
-  const handleAddMenuSelect = (view: "AddEntry" | "Loobrary") => {
+  const handleAddMenuSelect = (view: "AddEntry" | "NFCReader") => {
     setIsAddMenuOpen(false);
     toggleView(view);
   };
 
-  const isAddMenuActive = activeView === "AddEntry" || activeView === "Loobrary";
-  // Views that belong to one of the two centre tabs. Anything else (Loobrary,
-  // AddEntry, NFC, ...) is not a tab, so the pill should not pretend one is active.
+  // Views that belong to the "+" menu: add an entry, or scan a code or tag.
+  const isAddMenuActive = activeView === "AddEntry" || activeView === "NFCReader";
+  // Views that belong to one of the three centre tabs. Anything else
+  // (AddEntry, NFCReader, Profile, ...) is not a tab, so the pill stays hidden.
   const isMainView =
-    activeView === "Chat" || activeView === "Map" || activeView === "LoobricateProfile";
+    activeView === "Map" ||
+    activeView === "LoobricateProfile" ||
+    activeView === "Chat" ||
+    activeView === "Loobrary";
+  const pillClass = !isMainView
+    ? "is-hidden"
+    : activeView === "Chat"
+      ? "active-chat"
+      : activeView === "Loobrary"
+        ? "active-library"
+        : "active-explore";
+  const onExplore = activeView === "Map" || activeView === "LoobricateProfile";
   
   return (
     <>
@@ -123,74 +135,60 @@ export const Header: React.FC<HeaderProps> = ({
               <ArrowLeftIcon className="h-6 w-6" />
             </button>
           ) : (
-            <>
-              {/* "+" menu: add to the Loobrary or browse it */}
-              <div className="header-add" ref={addMenuRef}>
-                <button
-                  className={`icon-button ${
-                    isAddMenuActive || isAddMenuOpen ? "active" : ""
-                  }`}
-                  onClick={() => setIsAddMenuOpen((open) => !open)}
-                  aria-label="Add menu"
-                  title="Add to the Loobrary or browse it"
-                  aria-haspopup="menu"
-                  aria-expanded={isAddMenuOpen}
-                  aria-controls="header-add-menu"
-                >
-                  <PlusCircleIcon className="h-6 w-6" />
-                </button>
-
-                {isAddMenuOpen && (
-                  <div
-                    className="header-add-menu"
-                    id="header-add-menu"
-                    role="menu"
-                    aria-label="Add menu"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`header-add-menu__item ${
-                        activeView === "AddEntry" ? "is-active" : ""
-                      }`}
-                      onClick={() => handleAddMenuSelect("AddEntry")}
-                    >
-                      <PlusCircleIcon className="header-add-menu__icon" aria-hidden="true" />
-                      <span className="header-add-menu__text">
-                        <strong>Add an entry</strong>
-                        <small>Lend gear or a skill</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`header-add-menu__item ${
-                        activeView === "Loobrary" ? "is-active" : ""
-                      }`}
-                      onClick={() => handleAddMenuSelect("Loobrary")}
-                    >
-                      <RectangleStackIcon className="header-add-menu__icon" aria-hidden="true" />
-                      <span className="header-add-menu__text">
-                        <strong>Loobrary</strong>
-                        <small>Browse what the village shares</small>
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* NFC Reader Icon */}
+            /* "+" menu: add an entry, or scan a QR code / NFC tag */
+            <div className="header-add" ref={addMenuRef}>
               <button
                 className={`icon-button ${
-                  activeView === "NFCReader" ? "active" : ""
+                  isAddMenuActive || isAddMenuOpen ? "active" : ""
                 }`}
-                onClick={() => toggleView("NFCReader")}
-                aria-label="NFC Reader"
-                title="Scan an NFC tag"
+                onClick={() => setIsAddMenuOpen((open) => !open)}
+                aria-label="Add menu"
+                title="Add an entry or scan a code"
+                aria-haspopup="menu"
+                aria-expanded={isAddMenuOpen}
+                aria-controls="header-add-menu"
               >
-                <QrCodeIcon className="h-6 w-6" />
+                <PlusCircleIcon className="h-6 w-6" />
               </button>
-            </>
+
+              {isAddMenuOpen && (
+                <div
+                  className="header-add-menu"
+                  id="header-add-menu"
+                  role="menu"
+                  aria-label="Add menu"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`header-add-menu__item ${
+                      activeView === "AddEntry" ? "is-active" : ""
+                    }`}
+                    onClick={() => handleAddMenuSelect("AddEntry")}
+                  >
+                    <PlusCircleIcon className="header-add-menu__icon" aria-hidden="true" />
+                    <span className="header-add-menu__text">
+                      <strong>Add an entry</strong>
+                      <small>Share gear, a space or a skill</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`header-add-menu__item ${
+                      activeView === "NFCReader" ? "is-active" : ""
+                    }`}
+                    onClick={() => handleAddMenuSelect("NFCReader")}
+                  >
+                    <QrCodeIcon className="header-add-menu__icon" aria-hidden="true" />
+                    <span className="header-add-menu__text">
+                      <strong>Scan a code or tag</strong>
+                      <small>QR code or NFC sticker</small>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -199,49 +197,36 @@ export const Header: React.FC<HeaderProps> = ({
             isMainView ? '' : 'is-detached'
           }`}
         >
-          <div
-            className={`slider-pill ${
-              isMainView
-                ? activeView === "Chat"
-                  ? "active-chat"
-                  : "active-discover"
-                : "is-hidden"
-            }`}
-          ></div>
+          <div className={`slider-pill ${pillClass}`}></div>
+
           <button
-            className={`slider-button ${
-              activeView === "Chat" ? "active" : ""
-            }`}
+            className={`slider-button ${onExplore ? "active" : ""}`}
+            onClick={() => handleMainViewToggle("Map")}
+            aria-label="Explore the map"
+            aria-current={onExplore ? "page" : undefined}
+          >
+            <MapIcon className="h-6 w-6 slider-button__icon" aria-hidden="true" />
+            {!isMobile && <span className="slider-button__label">Explore</span>}
+          </button>
+
+          <button
+            className={`slider-button ${activeView === "Chat" ? "active" : ""}`}
             aria-label="Chat"
             aria-current={activeView === "Chat" ? "page" : undefined}
             onClick={() => handleMainViewToggle("Chat")}
           >
-            {/* A real PNG from public, so the tab icon renders at every size.
-                (/favicon.ico is a PNG with an .ico name and next/image refused it.) */}
-            <Image
-              src="/LoobLogo.png"
-              alt="Loob"
-              width={40}
-              height={40}
-              className="mr-1"
-            />
-            {!isMobile && <span className="ml-1">Chat</span>}
+            <ChatBubbleLeftIcon className="h-6 w-6 slider-button__icon" aria-hidden="true" />
+            {!isMobile && <span className="slider-button__label">Chat</span>}
           </button>
 
           <button
-            className={`slider-button ${
-              activeView === "Map" || activeView === "LoobricateProfile" ? "active" : ""
-            }`}
-            onClick={() => handleMainViewToggle("Map")}
-            aria-label="Explore the map"
-            aria-current={
-              activeView === "Map" || activeView === "LoobricateProfile"
-                ? "page"
-                : undefined
-            }
+            className={`slider-button ${activeView === "Loobrary" ? "active" : ""}`}
+            aria-label="Loobrary"
+            aria-current={activeView === "Loobrary" ? "page" : undefined}
+            onClick={() => handleMainViewToggle("Loobrary")}
           >
-            {!isMobile && <span className="mr-1">Explore</span>}
-            <MapIcon className="h-6 w-6 ml-1" />
+            <BookOpenIcon className="h-6 w-6 slider-button__icon" aria-hidden="true" />
+            {!isMobile && <span className="slider-button__label">Loobrary</span>}
           </button>
         </div>
 

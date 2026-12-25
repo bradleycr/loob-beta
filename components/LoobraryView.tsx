@@ -212,6 +212,8 @@ const AVAILABILITY_LABEL: Record<string, string> = {
   unavailable: 'Unavailable',
 };
 
+import { pendingLoanCardStatus } from '@/lib/loobrary/loanStatus';
+
 const API = '/api/loobrary';
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -280,6 +282,10 @@ interface LoobricateLite {
   communityId?: string;
   community?: { id: string; name: string } | null;
   joinPolicy?: 'open' | 'invite';
+  /** Count only: the public list never carries member ids. */
+  memberCount?: number;
+  /** About the signed-in viewer only (set by the server from the session). */
+  viewerIsMember?: boolean;
 }
 
 function loobricateCommunityId(l: LoobricateLite): string {
@@ -616,8 +622,17 @@ export const LoobraryView: React.FC<{
 
   const agentName = (id: string) => agents[id]?.name || 'someone';
   const isMemberOf = (l: LoobricateLite) =>
-    !!ownerId &&
-    ((l.members || []).includes(ownerId) || (l.admins || []).includes(ownerId));
+    Boolean(
+      (ownerId && ((l.members || []).includes(ownerId) || (l.admins || []).includes(ownerId))) ||
+        l.viewerIsMember
+    );
+  const memberCountOf = (l: LoobricateLite) =>
+    typeof l.memberCount === 'number'
+      ? l.memberCount
+      : new Set([...(l.members || []), ...(l.admins || [])]).size;
+  // The server decides membership by the verified session account; Leave is
+  // only offered to a signed-in person.
+  const canLeave = Boolean(gs.userId && !gs.isAnonymous);
 
   // -------------------------------------------------------------------------
   // Actions
@@ -712,6 +727,36 @@ export const LoobraryView: React.FC<{
       await refresh(myAgent);
     } catch (e: any) {
       setError(e?.message || 'Could not join that Loobricate');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const leaveExistingLoobricate = async (l: LoobricateLite) => {
+    if (!ownerId) return;
+    try {
+      setBusy(`join-${l.id}`);
+      setError(null);
+      const res = await fetch(`/api/loobricates/${encodeURIComponent(l.id)}/members`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: ownerId, action: 'remove' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+      try {
+        gs.setConnectedLoobricates?.(
+          (gs.connectedLoobricates || []).filter((c: any) =>
+            typeof c === 'string' ? c !== l.id : c.id !== l.id
+          ) as any
+        );
+      } catch {
+        /* mirror only; the server row is authoritative */
+      }
+      setFlash(`You left “${l.name}”.`);
+      await refresh(myAgent);
+    } catch (e: any) {
+      setError(e?.message || 'Could not leave that Loobricate');
     } finally {
       setBusy(null);
     }
@@ -1098,6 +1143,21 @@ export const LoobraryView: React.FC<{
     const neg = negotiationForLoan(loan.id);
     const mySide = mySideFor(neg);
     const needsMe = Boolean(neg && neg.status === 'awaiting_confirmation' && mySide && !hasConfirmed(neg, mySide));
+    // While the deal waits for confirmations, say who has confirmed and who
+    // it is waiting for instead of a flat "Requested".
+    const pending = pendingLoanCardStatus({
+      loanStatus: loan.status,
+      counterpart,
+      isLender: Boolean(isLender),
+      negotiation: neg
+        ? {
+            status: neg.status,
+            borrowerConfirmed: neg.borrowerConfirmed,
+            lenderConfirmed: neg.lenderConfirmed,
+          }
+        : null,
+    });
+    const statusText = pending ? pending.label : STATUS_LABEL[loan.status] || loan.status;
     // While the agents' proposed deal is waiting for confirmation, the chat is
     // the single place to accept/decline it — no duplicate loan buttons.
     const acts =
@@ -1121,7 +1181,8 @@ export const LoobraryView: React.FC<{
             {isLender ? 'You lend to ' : 'You borrow from '}
             <strong>{counterpart}</strong>
             {' · '}
-            {STATUS_LABEL[loan.status] || loan.status}
+            {statusText}
+            {pending?.waiting ? <> · {pending.waiting}</> : null}
             {vouchedLoanIds.includes(loan.id) ? ' · Vouched' : ''}
             {' · '}
             {timeAgo(loan.updatedAt || loan.createdAt)}
@@ -1502,7 +1563,7 @@ export const LoobraryView: React.FC<{
                   .map((l) => {
                   const cid = loobricateCommunityId(l);
                   const count = resources.filter((r) => r.communityId === cid).length;
-                  const memberCount = (l.members || []).length || (l.admins || []).length;
+                  const memberCount = memberCountOf(l);
                   const member = isMemberOf(l);
                   const joining = busy === `join-${l.id}`;
                   return (
@@ -1519,7 +1580,7 @@ export const LoobraryView: React.FC<{
                           <h3 className="loobrary-community-name">
                             {l.name}
                             {member ? (
-                              <span className="loobrary-community-badge">Joined</span>
+                              <span className="loobrary-community-badge">You&rsquo;re in</span>
                             ) : null}
                           </h3>
                           {l.address ? <p className="loobrary-community-sub">{l.address}</p> : null}
@@ -1546,6 +1607,16 @@ export const LoobraryView: React.FC<{
                             }
                           >
                             {joining ? 'Joining…' : l.joinPolicy === 'invite' ? 'Invite only' : 'Join'}
+                          </button>
+                        ) : canLeave ? (
+                          <button
+                            type="button"
+                            className="loobrary-btn loobrary-btn-ghost"
+                            onClick={() => leaveExistingLoobricate(l)}
+                            disabled={joining}
+                            title="Leave this Loobricate"
+                          >
+                            {joining ? 'Leaving…' : 'Leave'}
                           </button>
                         ) : null}
                         <button

@@ -533,6 +533,16 @@
   transform: translateY(-3px);
 }
 
+/* One plain sentence under the wordmark: what Loob is for. */
+.loginLede {
+  margin: 0.45rem 0 0;
+  max-width: 26rem;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.86);
+}
+
 /* Sign-up reuses the login shell so it scrolls and matches the header. */
 .signUpScreenWrap .loginHeader {
   margin-bottom: 0.55rem;
@@ -731,6 +741,11 @@
   .loginScreen .loginTagline {
     font-size: 0.83rem;
     transform: none;
+  }
+
+  .loginLede {
+    font-size: 0.9rem;
+    padding: 0 0.75rem;
   }
 
   .loginScreen .authPanelForm {

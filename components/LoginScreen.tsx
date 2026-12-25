@@ -91,6 +91,9 @@ export const LoginScreen: React.FC<{
           <p className="tagline loginTagline">
             reducing friction
           </p>
+          <p className="loginLede">
+            Pick a companion, explore the places around you, and share what you have with your community.
+          </p>
         </div>
 
         <div className="loginAuthWrap">

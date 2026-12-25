@@ -58,10 +58,10 @@ describe('Header phone layout (component/Header.css)', () => {
     expect(left).toMatch(/flex:\s*0\s+0\s+auto/);
   });
 
-  it('lets the two tab buttons shrink inside the narrower pill', () => {
-    expect(ruleBody(mobile, '.mobile-slider-container .slider-button')).toMatch(
-      /min-width:\s*0/
-    );
+  it('shares the pill between the three tab buttons, each at the 44 px tap floor', () => {
+    const body = ruleBody(mobile, '.mobile-slider-container .slider-button');
+    expect(body).toMatch(/flex:\s*1\s+1\s+0/);
+    expect(body).toMatch(/min-width:\s*(2\.75rem|44px)/);
   });
 
   it('fully hides the pill on views that are not a centre tab', () => {

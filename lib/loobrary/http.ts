@@ -141,7 +141,7 @@ function viewerFromHeaders(headers: Record<string, string | undefined>): { userI
 /** Admins get the row; everyone else gets the public fields only, plus the community link. */
 function viewForViewer(row: Record<string, any>, viewer: { userId: string } | null): Record<string, any> {
   if (isLoobricateAdmin(row, viewer)) return row;
-  const pub = loobricatePublicView(row);
+  const pub = loobricatePublicView(row, viewer);
   return {
     ...pub,
     communityId: row.communityId ?? row.community?.id,

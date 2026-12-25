@@ -136,4 +136,25 @@ describe('AboutTour', () => {
       }
     }
   });
+
+
+  it('stops telling a signed-in visitor to sign in: the calls to action say Back to Loob', async () => {
+    const previous = global.fetch;
+    (global as any).fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ user: { id: 'acct-1', email: 'qa@example.com', isAnonymous: false } }),
+      })
+    );
+    try {
+      render(<AboutTour />);
+      const back = await screen.findAllByRole('link', { name: /back to loob/i });
+      expect(back.length).toBeGreaterThan(0);
+      for (const link of back) expect(link).toHaveAttribute('href', '/');
+      expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
+      expect(screen.queryByRole('link', { name: /join loob/i })).toBeNull();
+    } finally {
+      (global as any).fetch = previous;
+    }
+  });
 });
