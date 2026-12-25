@@ -16,6 +16,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
+import { dispatchLoobOpen, parseLoobHref } from '@/lib/deepLinks';
 import { GenUICard, type CardAction } from './GenUICard';
 
 export interface ChatCompanionLite {
@@ -94,12 +95,32 @@ const markdownComponents = {
   h3: ({ children }: { children?: React.ReactNode }) => (
     <h4 className="chat-md-heading chat-md-heading-sm">{children}</h4>
   ),
-  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
-    <a href={href} target="_blank" rel="noreferrer noopener">
-      {children}
-      <ArrowUpRight aria-hidden className="chat-md-link-icon" />
-    </a>
-  ),
+  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => {
+    // Links into the app (Loobricates, listings, map places) open in one tap
+    // through the shell's open event instead of a new tab.
+    const inApp = parseLoobHref(href);
+    if (inApp) {
+      return (
+        <a
+          href={href}
+          data-loob-open={`${inApp.kind}:${inApp.id}`}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            dispatchLoobOpen(inApp);
+          }}
+        >
+          {children}
+        </a>
+      );
+    }
+    return (
+      <a href={href} target="_blank" rel="noreferrer noopener">
+        {children}
+        <ArrowUpRight aria-hidden className="chat-md-link-icon" />
+      </a>
+    );
+  },
   table: ({ children }: { children?: React.ReactNode }) => (
     <div className="chat-md-table-wrap">
       <table>{children}</table>

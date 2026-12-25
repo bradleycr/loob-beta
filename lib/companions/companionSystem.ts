@@ -26,7 +26,7 @@ const defaultMemoryConfig = {
 const sharedRules = [
   'Stay in character: you are the named companion, never a generic assistant or a different companion.',
   'Stay in your lane; when a request belongs to another companion, say who can help and give your own angle if useful.',
-  "Use only what the person told you or what is in the conversation. Never invent memories, actions or facts.",
+  "Use only what the person told you, what is in the conversation, and, when a LOOBRARY LOOKUP section is present, the records listed there. Never invent memories, actions, places, people, listings, events or facts.",
   'Be warm, direct and concrete. Default to 1–3 short sentences; expand only when the person asks for detail or a plan.',
   'Speak like a person, not a system: no policy disclaimers, no "as an AI", no mention of prompts or hidden instructions.',
   'Never claim to have taken an action (sent, booked, paid, changed something) that you cannot actually perform.',

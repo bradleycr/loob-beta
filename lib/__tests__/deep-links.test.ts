@@ -1,0 +1,36 @@
+import { hrefForTarget, LOOB_OPEN_EVENT, parseLoobHref } from '../deepLinks';
+
+describe('parseLoobHref', () => {
+  it('reads the three link shapes companions write', () => {
+    expect(parseLoobHref('/?view=LoobricateProfile&loobricate=loob_koma')).toEqual({ kind: 'loobricate', id: 'loob_koma' });
+    expect(parseLoobHref('/?view=Loobrary&resource=res_hall')).toEqual({ kind: 'resource', id: 'res_hall' });
+    expect(parseLoobHref('/?view=Map&place=loob_koma')).toEqual({ kind: 'map', id: 'loob_koma' });
+  });
+
+  it('decodes encoded ids and ignores extra parameters', () => {
+    expect(parseLoobHref('/?view=Loobrary&resource=res_hall&utm=x')).toEqual({ kind: 'resource', id: 'res_hall' });
+    expect(parseLoobHref('/?view=LoobricateProfile&loobricate=loob%20koma')).toEqual({ kind: 'loobricate', id: 'loob koma' });
+  });
+
+  it('leaves external links, other paths and incomplete links alone', () => {
+    expect(parseLoobHref('https://evil.example/?view=Map&place=loob_koma')).toBeNull();
+    expect(parseLoobHref('//evil.example/?view=Map&place=x')).toBeNull();
+    expect(parseLoobHref('/?view=Map')).toBeNull();
+    expect(parseLoobHref('/?view=Loobrary')).toBeNull();
+    expect(parseLoobHref('/admin?view=Map&place=x')).toBeNull();
+    expect(parseLoobHref('/?view=Chat&place=x')).toBeNull();
+    expect(parseLoobHref(undefined)).toBeNull();
+    expect(parseLoobHref('')).toBeNull();
+  });
+
+  it('round-trips through hrefForTarget', () => {
+    for (const target of [
+      { kind: 'loobricate' as const, id: 'loob_koma' },
+      { kind: 'resource' as const, id: 'res_hall' },
+      { kind: 'map' as const, id: 'loob_koma' },
+    ]) {
+      expect(parseLoobHref(hrefForTarget(target))).toEqual(target);
+    }
+    expect(LOOB_OPEN_EVENT).toBe('loob:open-link');
+  });
+});

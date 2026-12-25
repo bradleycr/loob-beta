@@ -12,6 +12,11 @@ import {
 } from '@/lib/companions/access';
 import { getCollection } from '@/lib/astradb';
 import { getSessionCookie } from '@/lib/auth';
+import {
+  buildCompanionLoobraryContext,
+  queryFromMessages,
+  viewerFromSession,
+} from '@/lib/loobrary/companionLoobrary';
 import { NextRequest, NextResponse } from 'next/server';
 import { localEmbedding } from '../../../lib/embeddings';
 
@@ -811,11 +816,26 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     console.log(`Using model: ${selectedModel}`);
 
+    // Loobrary grounding: who is asking comes from the verified session only
+    // (viewerFromSession ignores any userId in the request body). Retrieval is
+    // bounded by a short budget and never throws, so a slow or broken Loobrary
+    // cannot hold up the first words.
+    let loobraryContext: Awaited<ReturnType<typeof buildCompanionLoobraryContext>> | null = null;
+    try {
+      loobraryContext = await buildCompanionLoobraryContext({
+        query: queryFromMessages(messages),
+        viewer: viewerFromSession(session, signedInAccountId),
+      });
+    } catch (loobraryError: any) {
+      console.warn('[chat] Loobrary context unavailable:', loobraryError?.message || loobraryError);
+    }
+
     const conversationMessages = [
       {
         role: 'system',
         content: generateSystemPrompt(canonicalCompanion),
       },
+      ...(loobraryContext?.prompt ? [{ role: 'system', content: loobraryContext.prompt }] : []),
       ...messages.filter(
         (m: any) => m && m.role !== 'system' && typeof m.content === 'string'
       ),
