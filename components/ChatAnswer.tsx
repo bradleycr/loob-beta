@@ -15,7 +15,6 @@ import {
   ChevronDown,
   Copy,
 } from 'lucide-react';
-import { CompanionIcon } from './CompanionIcon';
 import { dispatchLoobOpen, parseLoobHref } from '@/lib/deepLinks';
 import { GenUICard, type CardAction } from './GenUICard';
 
@@ -147,22 +146,13 @@ export function ChatWelcome({
 
   return (
     <section className="chat-welcome" data-testid="chat-welcome">
-      <div className="chat-welcome-avatar">
-        <div className="chat-welcome-avatar-inner">
-          <CompanionIcon
-            icon={companion.icon || '/LoobLogo.png'}
-            name={name}
-            className="chat-welcome-avatar-img"
-          />
-        </div>
-      </div>
-
       <div className="chat-welcome-message">
         <h1 className="chat-welcome-title">{greeting}</h1>
-        {companion.description ? (
-          <p className="chat-welcome-description">{companion.description}</p>
-        ) : null}
       </div>
+
+      {companion.description ? (
+        <p className="chat-welcome-bio">{companion.description}</p>
+      ) : null}
 
       {prompts.length > 0 ? (
         <div className="chat-welcome-deck">
@@ -274,14 +264,6 @@ export function ChatAnswer({
       className="chat-turn is-assistant"
       data-testid="assistant-message"
     >
-      <div className="chat-turn-avatar">
-        <CompanionIcon
-          icon={companion.icon || '/LoobLogo.png'}
-          name={name}
-          className="chat-turn-avatar-img"
-        />
-      </div>
-
       <div className="chat-turn-content">
         <header className="chat-turn-meta">
           <span className="chat-turn-name">{name}</span>
@@ -434,13 +416,6 @@ export function ChatTyping({
       aria-label={`${name} is typing`}
       data-testid="chat-typing"
     >
-      <div className="chat-turn-avatar">
-        <CompanionIcon
-          icon={companion.icon || '/LoobLogo.png'}
-          name={name}
-          className="chat-turn-avatar-img"
-        />
-      </div>
       <div className="chat-turn-content">
         <div className="chat-typing-bubble">
           <span className="chat-typing-label">{name} is {label.toLowerCase()}</span>

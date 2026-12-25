@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState, useCallback } from "react";
 import { ArrowUp, Mic, Plus, Square } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
@@ -14,10 +14,24 @@ import { getCompanionById, normalizeCompanionIds } from '@/lib/companions';
 import { companionIdOf } from '@/lib/companions/access';
 import {
   clearConversation,
-  describeCompanionSwitch,
   loadConversation,
   saveConversation,
 } from '@/lib/companions/conversations';
+import {
+  composeThreadPayload,
+  createMessageId,
+  initialThreadSyncState,
+  liveMatchesLoaded,
+  planPendingAfterLoad,
+  resolveThreadScope,
+  threadDisplay,
+  threadKey,
+  threadSignature,
+  threadSyncReducer,
+  toThreadMessages,
+  type SwitchContext,
+  type ThreadMessage,
+} from '@/lib/chat/threadSync';
 import useConfiguration from '../app/hooks/useConfiguration';
 import { ResourceUploadModal } from './ResourceUploadModal';
 import { parseResourceDescription, inferOfferingType } from '../lib/services/resourceParser';
@@ -142,16 +156,6 @@ const getIntroMessage = (
   }
 };
 
-// Signature of a thread, used to avoid posting the same conversation twice.
-function threadSignature(list: Array<{ id?: string; role?: string; content?: string }>): string {
-  const parts: string[] = [];
-  for (const m of list) {
-    if (!m || typeof m.content !== 'string' || m.content.trim().length === 0) continue;
-    parts.push(`${m.role}:${m.id}:${m.content.length}`);
-  }
-  return parts.join('|');
-}
-
 // Helper function to find a companion by ID
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { 
@@ -218,6 +222,8 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   // A failed send keeps the message on screen with a visible error and a retry.
   const [chatError, setChatError] = useState<{ text: string | null } | null>(null);
   const lastSentRef = useRef<string>('');
+  // The id the failed question was saved under, so a retry never saves it twice.
+  const lastSentIdRef = useRef<string>('');
 
   // Composer dictation: record, transcribe, drop the words in the box to check.
   const [dictationState, setDictationState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
@@ -232,9 +238,9 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     messages: originalMessages, 
     input, 
     handleInputChange, 
-    handleSubmit, 
     isLoading, 
     setMessages,
+    reload: reloadReply,
     error
   } = useChat({
     api: '/api/chat',
@@ -248,17 +254,19 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     id: resolvedCompanion?.id ?? 'awaiting-companion',
     onError: (error) => {
       console.error('Chat error:', error);
-      // The chat library drops the message that failed. Put it back so the
-      // person sees what they said and can try again, and keep a visible note
-      // instead of silently returning to the greeting.
+      // The chat library drops the message that failed. Put it back - with the id
+      // it was sent under - so the person sees what they said and can try again
+      // without the question being saved twice.
       const failedText = lastSentRef.current;
       setChatError({ text: failedText || null });
       setShowIntroMessage(false);
       if (failedText) {
+        const failedId = lastSentIdRef.current || `failed-${Date.now()}`;
+        lastSentIdRef.current = failedId;
         setMessages((prev) => {
           const last = prev[prev.length - 1];
           if (last && last.role === 'user' && last.content === failedText) return prev;
-          return [...prev, { id: `failed-${Date.now()}`, role: 'user', content: failedText }];
+          return [...prev, { id: failedId, role: 'user', content: failedText }];
         });
       }
     },
@@ -271,9 +279,10 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   });
   
   // Create a typed wrapper for append function
-  const append = useCallback((message: ExtendedChatMessage) => {
-    originalAppend(message);
-  }, [originalAppend]);
+  const append = useCallback(
+    (message: ExtendedChatMessage) => originalAppend(message as unknown as Message),
+    [originalAppend]
+  );
   
   // Cast messages to our extended type
   const messages = originalMessages as ExtendedChatMessage[];
@@ -360,154 +369,186 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, [messages]);
 
-  // Each companion keeps its own conversation. On a switch the thread we are leaving is
-  // saved under that companion, and the new companion's thread (or a clean greeting)
-  // loads — so nothing is silently lost and no history bleeds across companions.
+  // Each companion keeps its own thread. Signed-in people's thread lives on the
+  // server and is never stored in or read from browser storage; guests keep theirs
+  // in localStorage under the guest scope only. The sync rules live in
+  // lib/chat/threadSync.ts (tested in __tests__/lib/threadSync.test.ts).
   const storage = typeof window !== 'undefined' ? window.localStorage : null;
-  const conversationScope = isAnonymous || !userId ? 'guest' : String(userId);
   const messagesRef = useRef<ExtendedChatMessage[]>([]);
   messagesRef.current = messages;
-  const lastConversationRef = useRef<{ scope: string; companionId: string } | null>(null);
-  const pendingLoadedThreadRef = useRef<unknown[] | null>(null);
-  const hasHistoryForCompanionRef = useRef(false);
-  const [conversationNotice, setConversationNotice] = useState<{
-    headline: string;
-    detail: string;
-    greeting?: string | null;
+  const threadScope = useMemo(
+    () => resolveThreadScope(!isAnonymous && !!userId, userId),
+    [isAnonymous, userId]
+  );
+  const threadCompanionId = resolvedCompanion?.id ?? null;
+  const threadCompanionName = resolvedCompanion?.name ?? null;
+  const currentThreadKey = threadCompanionId
+    ? threadKey(threadScope.scope, String(threadCompanionId))
+    : null;
+  const [threadState, dispatchThread] = useReducer(threadSyncReducer, initialThreadSyncState);
+  const threadStateRef = useRef(threadState);
+  threadStateRef.current = threadState;
+  const [threadReloadToken, setThreadReloadToken] = useState(0);
+  const [pendingFollowUps, setPendingFollowUps] = useState<{
+    key: string;
+    reload: boolean;
+    messages: ThreadMessage[];
   } | null>(null);
-
-  useEffect(() => {
-    const companionId = resolvedCompanion?.id ?? null;
-    const previous = lastConversationRef.current;
-
-    if (previous && (previous.companionId !== companionId || previous.scope !== conversationScope)) {
-      saveConversation(storage, previous.scope, previous.companionId, messagesRef.current);
-    }
-    if (!companionId) return;
-    if (
-      previous &&
-      previous.companionId === companionId &&
-      previous.scope === conversationScope
-    ) {
-      return;
-    }
-
-    lastConversationRef.current = { scope: conversationScope, companionId };
-    const saved = loadConversation(storage, conversationScope, companionId);
-    hasHistoryForCompanionRef.current = saved.length > 0;
-    const loaded: Message[] = saved.map((m) => ({
-      id: m.id,
-      role: m.role,
-      content: m.content,
-    }));
-    pendingLoadedThreadRef.current = loaded;
-    setMessages(loaded);
-    setShowIntroMessage(true);
-  }, [resolvedCompanion?.id, conversationScope, storage, setMessages]);
-
-  // Keep the active companion's thread saved as it grows.
-  useEffect(() => {
-    if (!resolvedCompanion) return;
-    if (pendingLoadedThreadRef.current !== null) return;
-    const current = lastConversationRef.current;
-    if (!current) return;
-    if (current.companionId !== resolvedCompanion.id || current.scope !== conversationScope) return;
-    saveConversation(storage, current.scope, current.companionId, messages);
-  }, [messages, resolvedCompanion, conversationScope, storage]);
-
-  // Once the loaded thread is in place, normal persistence resumes.
-  useEffect(() => {
-    if (pendingLoadedThreadRef.current !== null && messages === pendingLoadedThreadRef.current) {
-      pendingLoadedThreadRef.current = null;
-    }
-  }, [messages]);
-
-  // Signed-in accounts keep one thread per companion on the server, keyed to the
-  // server session: it survives a reload, a new browser and a new sign-in. Guests
-  // stay local only. A different account on this browser never sees this thread
-  // because the server only answers the session that owns it.
-  const serverScope = !isAnonymous && userId ? String(userId) : null;
-  const serverLoadedRef = useRef<string | null>(null);
+  const previousThreadRef = useRef<{
+    key: string | null;
+    companionId: string | null;
+    companionName: string | null;
+    scope: string | null;
+  }>({ key: null, companionId: null, companionName: null, scope: null });
   const serverSyncedRef = useRef<{ key: string; signature: string }>({ key: '', signature: '' });
+  const appendRef = useRef(append);
+  appendRef.current = append;
+  const reloadRef = useRef(reloadReply);
+  reloadRef.current = reloadReply;
 
+  // What the thread area shows: a loading state until this companion's thread is
+  // in, then the thread itself. Never the previous companion's or account's rows.
+  const thread = threadDisplay(threadState, currentThreadKey, messages, {
+    isLoading: Boolean(isLoading),
+    hasError: chatError !== null,
+  });
+
+  // Put a loaded thread into the chat library. Anything the person sent while it
+  // was loading is sent right after; a question the server already holds at the
+  // end is not sent again - only its reply is requested.
+  const applyLoadedThread = useCallback(
+    (key: string, loadedMessages: ThreadMessage[]) => {
+      const pending =
+        threadStateRef.current.key === key ? threadStateRef.current.pending : [];
+      const plan = planPendingAfterLoad(loadedMessages, pending);
+      const mapped = loadedMessages.map((m) => ({
+        id: m.id,
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })) as Message[];
+      serverSyncedRef.current = { key, signature: threadSignature(mapped) };
+      setMessages(mapped);
+      setShowIntroMessage(true);
+      dispatchThread({ type: 'loaded', key, messages: loadedMessages });
+      if (plan.reload || plan.toAppend.length > 0) {
+        setPendingFollowUps({
+          key,
+          reload: plan.reload,
+          messages: plan.reload
+            ? [loadedMessages[loadedMessages.length - 1]]
+            : plan.toAppend,
+        });
+      } else {
+        dispatchThread({ type: 'releasePending', key });
+      }
+    },
+    [setMessages]
+  );
+
+  // This runs on every companion and account change - there is no one-time
+  // "already loaded" flag, so a switch, a sign-out and sign-in, or a new browser
+  // all fetch the account's saved thread again. Guests read localStorage (guest
+  // scope) and never the server.
   useEffect(() => {
-    if (!resolvedCompanion || !serverScope) return;
-    const companionId = resolvedCompanion.id;
-    const key = `${serverScope}::${companionId}`;
-    if (serverLoadedRef.current === key) return;
-    serverLoadedRef.current = key;
+    if (!currentThreadKey || !threadCompanionId || !threadCompanionName) return;
+    const key = currentThreadKey;
+    const companionId = String(threadCompanionId);
+    const scope = threadScope.scope;
+    const signedIn = threadScope.signedIn;
+    const previous = previousThreadRef.current;
+    const sameKey = previous.key === key;
+    const isSwitch =
+      !!previous.key && !sameKey && previous.scope === scope && previous.companionId !== companionId;
+    const switchContext: SwitchContext | null = sameKey
+      ? threadStateRef.current.switchContext
+      : isSwitch
+        ? {
+            fromName: previous.companionName,
+            toName: threadCompanionName,
+            isSwitch: true,
+            returningGreeting: resolvedCompanion
+              ? getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '', true)
+              : null,
+          }
+        : null;
+    previousThreadRef.current = {
+      key,
+      companionId,
+      companionName: threadCompanionName,
+      scope,
+    };
+    dispatchThread({
+      type: 'load',
+      key,
+      scope,
+      companionId,
+      switchContext,
+      reload: threadReloadToken > 0,
+    });
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/chat/history?companion=${encodeURIComponent(companionId)}`, {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!res.ok || cancelled) return;
-        const data = await res.json().catch(() => null);
-        if (cancelled || !data || data.signedIn === false) return;
-        const serverMessages: Array<{ id: string; role: 'user' | 'assistant'; content: string }> =
-          Array.isArray(data.messages) ? data.messages : [];
-        if (serverMessages.length > 0) {
-          const loaded: Message[] = serverMessages.map((m) => ({
-            id: m.id,
-            role: m.role,
-            content: m.content,
-          }));
-          pendingLoadedThreadRef.current = loaded;
-          hasHistoryForCompanionRef.current = true;
-          serverSyncedRef.current = { key, signature: threadSignature(loaded) };
-          setMessages(loaded);
-          setShowIntroMessage(true);
-          return;
-        }
-        // Server has nothing yet: carry this browser's thread up on first sign-in.
-        const local = loadConversation(storage, conversationScope, companionId);
-        if (local.length > 0) {
-          const posted = await fetch('/api/chat/history', {
-            method: 'POST',
+        let loaded: ThreadMessage[] = [];
+        if (signedIn) {
+          const res = await fetch(`/api/chat/history?companion=${encodeURIComponent(companionId)}`, {
             credentials: 'include',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ companion: companionId, messages: local }),
+            cache: 'no-store',
           });
-          if (posted.ok) {
-            serverSyncedRef.current = { key, signature: threadSignature(local) };
-          }
+          if (!res.ok) throw new Error(`History load failed (${res.status})`);
+          const data = await res.json().catch(() => null);
+          if (!data) throw new Error('History load failed');
+          // Signed out (or the session just ended): this is a guest view, not a
+          // load failure. Show the guest thread for this companion.
+          loaded =
+            data.signedIn === false
+              ? toThreadMessages(loadConversation(storage, 'guest', companionId))
+              : toThreadMessages(data.messages);
+        } else {
+          loaded = toThreadMessages(loadConversation(storage, 'guest', companionId));
         }
+        if (cancelled) return;
+        await applyLoadedThread(key, loaded);
       } catch (error) {
-        // Offline or a server hiccup: the browser thread stays on screen.
-        console.warn('Chat history load failed, keeping the local thread', error);
+        if (cancelled) return;
+        console.warn('Chat history load failed', error);
+        setPendingFollowUps(null);
+        dispatchThread({
+          type: 'failed',
+          key,
+          error: `Could not load your chat with ${threadCompanionName}. Check your connection and try again.`,
+        });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [resolvedCompanion?.id, serverScope, conversationScope, storage, setMessages]);
+    // Only the thread key and an explicit reload should re-run the load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentThreadKey, threadReloadToken, applyLoadedThread]);
 
-  // Push the signed-in thread to the server as it grows (debounced).
+  // Guests: keep the active companion's thread in this browser as it grows.
   useEffect(() => {
-    if (!resolvedCompanion || !serverScope) return;
-    if (pendingLoadedThreadRef.current !== null || isLoading) return;
-    const current = lastConversationRef.current;
-    if (!current) return;
-    if (current.companionId !== resolvedCompanion.id || current.scope !== conversationScope) return;
-    const outgoing = messages
-      .filter(
-        (m) =>
-          (m.role === 'user' || m.role === 'assistant') &&
-          typeof m.content === 'string' &&
-          m.content.trim().length > 0
-      )
-      .map((m, index) => ({
-        id: typeof m.id === 'string' && m.id ? m.id : `${m.role}-${index}`,
-        role: m.role,
-        content: m.content,
-      }));
+    if (threadScope.signedIn || !threadCompanionId || !currentThreadKey) return;
+    if (thread.status !== 'ready') return;
+    saveConversation(storage, 'guest', String(threadCompanionId), composeThreadPayload(messages));
+  }, [messages, thread.status, threadScope.signedIn, threadCompanionId, currentThreadKey, storage]);
+
+  // Signed-in accounts: push the thread to the server as it grows (debounced).
+  // Browser storage is never written for a signed-in thread.
+  useEffect(() => {
+    if (!threadScope.signedIn || !threadCompanionId || !currentThreadKey) return;
+    if (thread.status !== 'ready' || isLoading) return;
+    const outgoing = composeThreadPayload(messages);
     if (outgoing.length === 0) return;
-    const key = `${serverScope}::${resolvedCompanion.id}`;
     const signature = threadSignature(outgoing);
-    if (serverSyncedRef.current.key === key && serverSyncedRef.current.signature === signature) return;
-    const companionId = resolvedCompanion.id;
+    if (
+      serverSyncedRef.current.key === currentThreadKey &&
+      serverSyncedRef.current.signature === signature
+    ) {
+      return;
+    }
+    const key = currentThreadKey;
+    const companionId = String(threadCompanionId);
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch('/api/chat/history', {
@@ -522,7 +563,46 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [messages, resolvedCompanion, serverScope, conversationScope, isLoading]);
+  }, [
+    messages,
+    thread.status,
+    isLoading,
+    threadScope.signedIn,
+    threadCompanionId,
+    currentThreadKey,
+  ]);
+
+  // Anything sent while the thread was loading is released here, once the loaded
+  // thread is the live thread (so the request carries the full history and the
+  // library's message ref is current).
+  useEffect(() => {
+    if (!pendingFollowUps) return;
+    if (pendingFollowUps.key !== currentThreadKey) return;
+    if (!liveMatchesLoaded(messages, threadState.loaded)) return;
+    const job = pendingFollowUps;
+    setPendingFollowUps(null);
+    (async () => {
+      for (const next of job.messages) {
+        lastSentRef.current = next.content;
+        lastSentIdRef.current = next.id;
+        try {
+          if (job.reload) {
+            await reloadRef.current?.();
+          } else {
+            await appendRef.current({
+              role: 'user',
+              content: next.content,
+              id: next.id,
+            } as ExtendedChatMessage);
+          }
+        } catch (error) {
+          console.warn('Chat: could not send a message queued while loading', error);
+        }
+      }
+      dispatchThread({ type: 'releasePending', key: job.key });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, pendingFollowUps, currentThreadKey, threadState.loaded]);
 
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
@@ -650,22 +730,79 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, [messages, resolvedCompanion]);
 
-  const inputDisabled = isProcessing || isRecording || !resolvedCompanion;
+  const inputDisabled =
+    isProcessing || isRecording || !resolvedCompanion || thread.status === 'error';
 
   const resetComposer = useCallback(() => {
     handleInputChange({ target: { value: "" } } as React.ChangeEvent<HTMLTextAreaElement>);
   }, [handleInputChange]);
 
+  // While the thread is loading, a signed-in question is saved to the account at
+  // once (same id the chat library will use) so a reload cannot lose it and a
+  // retry can never save it twice.
+  const persistUserMessage = useCallback(
+    (companion: string, message: ThreadMessage) => {
+      if (!threadScope.signedIn) return;
+      fetch('/api/chat/history', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ companion, messages: [message] }),
+      }).catch((error) => {
+        console.warn('Chat question could not be saved yet', error);
+      });
+    },
+    [threadScope.signedIn]
+  );
+
+  // The one way a question is sent: from the composer, a starter prompt or voice.
+  // Sent while the thread is loading, it is shown at once and sent for real the
+  // moment the loaded thread is in - never dropped, never saved twice.
+  const sendUserMessage = useCallback(
+    (raw: string): boolean => {
+      const text = raw.trim();
+      if (!text || !resolvedCompanion || !currentThreadKey) return false;
+      if (isProcessing || isRecording || thread.status === 'error') return false;
+      const companionId = String(resolvedCompanion.id);
+      const message: ThreadMessage = { id: createMessageId('user'), role: 'user', content: text };
+      lastSentRef.current = text;
+      lastSentIdRef.current = message.id;
+      setShowIntroMessage(false);
+      setChatError(null);
+      if (thread.notice) dispatchThread({ type: 'dismissNotice' });
+      if (thread.status !== 'ready') {
+        dispatchThread({ type: 'queue', key: currentThreadKey, message });
+        if (threadScope.signedIn) {
+          persistUserMessage(companionId, message);
+        } else {
+          const stored = loadConversation(storage, 'guest', companionId);
+          saveConversation(storage, 'guest', companionId, [...stored, message]);
+        }
+        return true;
+      }
+      persistUserMessage(companionId, message);
+      void append({ role: 'user', content: text, id: message.id });
+      return true;
+    },
+    [
+      resolvedCompanion,
+      currentThreadKey,
+      isProcessing,
+      isRecording,
+      thread.status,
+      thread.notice,
+      threadScope.signedIn,
+      persistUserMessage,
+      append,
+      storage,
+    ]
+  );
+
   const handleSend = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!input.trim() || inputDisabled) return;
-
-    setConversationNotice(null);
-    setChatError(null);
-    lastSentRef.current = input.trim();
-    handleSubmit(e);
+    if (!sendUserMessage(input)) return;
     resetComposer();
-    setShowIntroMessage(false);
     setTimeout(scrollToBottom, 100);
   };
 
@@ -673,21 +810,20 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (!input.trim() || inputDisabled) return;
-      setConversationNotice(null);
-      setChatError(null);
-      lastSentRef.current = input.trim();
-      handleSubmit({ preventDefault: () => {} } as React.FormEvent<HTMLFormElement>);
+      if (!sendUserMessage(input)) return;
       resetComposer();
-      setShowIntroMessage(false);
       setTimeout(scrollToBottom, 100);
     }
   };
 
-  // Try the failed message again: drop the error note and resend the same words.
+  // Try the failed message again: drop the error note and resend the same words
+  // under the same id, so the account never holds the question twice.
   const retryLastSend = () => {
     const text = chatError?.text?.trim();
     setChatError(null);
-    if (!text || inputDisabled || !resolvedCompanion) return;
+    if (!text || isProcessing || isRecording || !resolvedCompanion) return;
+    const failedId = lastSentIdRef.current || createMessageId('user');
+    lastSentIdRef.current = failedId;
     setMessages((prev) => {
       const last = prev[prev.length - 1];
       if (last && last.role === 'user' && last.content === text) return prev.slice(0, -1);
@@ -695,10 +831,27 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     });
     window.setTimeout(() => {
       lastSentRef.current = text;
-      append({ role: 'user', content: text });
+      void append({ role: 'user', content: text, id: failedId });
       setShowIntroMessage(false);
       setTimeout(scrollToBottom, 100);
     }, 0);
+  };
+
+  // After a reload mid-reply: ask for the answer to the question that is already
+  // on screen. The question is not sent or saved again - only its reply.
+  const retryInterruptedReply = () => {
+    if (isLoading || !resolvedCompanion) return;
+    const interrupted = thread.interrupted;
+    if (!interrupted) return;
+    setChatError(null);
+    lastSentRef.current = interrupted.content;
+    lastSentIdRef.current = interrupted.id || '';
+    void reloadReply();
+    setTimeout(scrollToBottom, 100);
+  };
+
+  const retryThreadLoad = () => {
+    setThreadReloadToken((token) => token + 1);
   };
 
   const handleMicClick = () => {
@@ -789,22 +942,22 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const handleNewChat = () => {
     // Starting a new chat only clears the conversation with the companion you are
     // walking with; other companions keep their threads.
-    if (resolvedCompanion) {
-      clearConversation(storage, conversationScope, resolvedCompanion.id);
-      if (serverScope) {
-        const companionId = resolvedCompanion.id;
-        serverSyncedRef.current = { key: `${serverScope}::${companionId}`, signature: '' };
+    if (resolvedCompanion && currentThreadKey) {
+      const companionId = String(resolvedCompanion.id);
+      clearConversation(storage, 'guest', companionId);
+      if (threadScope.signedIn) {
+        serverSyncedRef.current = { key: currentThreadKey, signature: '' };
         fetch(`/api/chat/history?companion=${encodeURIComponent(companionId)}`, {
           method: 'DELETE',
           credentials: 'include',
         }).catch(() => {
-          // The local thread is already cleared; the server copy is retried on the next exchange.
+          // The screen is already cleared; the next exchange rewrites the thread.
         });
       }
+      setPendingFollowUps(null);
+      dispatchThread({ type: 'newChat', key: currentThreadKey });
     }
-    pendingLoadedThreadRef.current = null;
     setMessages([]);
-    setConversationNotice(null);
     setShowIntroMessage(true);
     resetComposer();
     setShowScrollButton(false);
@@ -876,62 +1029,13 @@ ${insights.join('\n')}
     }
   };
   
-  // Update the handlePrompt function to include knowledge graph context
+  // A starter prompt, a suggestion inside a reply, or a prompt handed over by
+  // another surface (loob:chat-prompt). It goes through the same send path as the
+  // composer, so it also survives the thread still loading.
   const handlePrompt = async (text: string) => {
-    // Never send a prompt while state is loading or no owned companion is chosen.
     if (!resolvedCompanion) return;
-    setConversationNotice(null);
-    setChatError(null);
-    lastSentRef.current = text;
-    setShowIntroMessage(false);
-      
-    // Copy current messages including the new user message
-    const updatedMessages = [...messages, { role: 'user', content: text, id: Date.now().toString() }];
-
-    // Add the user's message
-    append({
-      role: 'user',
-      content: text,
-    });
-
+    if (!sendUserMessage(text)) return;
     setTimeout(scrollToBottom, 100);
-
-    try {
-      // Get contextual memories from knowledge graph
-      let memoryContext = '';
-      let insightsContext = '';
-      
-      if (isKgReady) {
-        memoryContext = await getContextualMemories(text);
-        insightsContext = await generateMemoryInsights(text);
-      }
-      
-      // Add contextual information to the prompt if available
-      let messagesWithContext = [...updatedMessages];
-      
-      if (memoryContext) {
-        // Add memory context to the system message instead of the user prompt
-        // This keeps the original user message clean
-        const systemMessageWithContext = {
-          role: 'system' as const,
-          content: `${memoryContext}\n\n${insightsContext}\n\nPlease use this contextual information when relevant to your response.`,
-          id: `system-context-${Date.now()}`
-        };
-        
-        // Add the system message with context before the user message
-        messagesWithContext.splice(-1, 0, systemMessageWithContext);
-      }
-      
-      // Continue with the original API call logic using messagesWithContext
-      // You may need to modify your existing API call to use messagesWithContext
-    } catch (error) {
-      console.error("Error in chat:", error);
-      if (error instanceof Error) {
-        // Handle error appropriately based on your existing error handling
-        console.error("Chat error:", error.message);
-      }
-      setIsProcessing(false);
-    }
   };
 
   // Other surfaces can hand a companion prompt to chat through loob:chat-prompt.
@@ -1750,9 +1854,9 @@ ${insights.join('\n')}
     }
   }, [userId, resolvedCompanion, isAnonymous]);
 
-  // Switching to another unlocked companion: the current thread is saved (see the
-  // conversation effect), the new companion's thread loads, and the person is told
-  // exactly what happened.
+  // Switching to another unlocked companion: the thread effect above fetches the
+  // new companion's saved thread (or the guest copy), the notice is set from what
+  // actually loaded, and the person is told exactly what happened.
   const handleCompanionSelect = useCallback(
     async (companion: Companion) => {
       const previous = resolvedCompanion;
@@ -1762,23 +1866,12 @@ ${insights.join('\n')}
       }
       try {
         await setActiveCompanion(companion);
-        const savedHistory = loadConversation(storage, conversationScope, companion.id);
-        setConversationNotice({
-          ...describeCompanionSwitch({
-            fromName: previous?.name ?? null,
-            toName: companion.name,
-            restoredHistory: savedHistory.length > 0,
-          }),
-          greeting: savedHistory.length > 0
-            ? getIntroMessage(companion, !!isAnonymous, pseudonym || '', true)
-            : null,
-        });
         setShowCompanionManager(false);
       } catch (error) {
         console.error('ChatModal: Error setting active companion:', error);
       }
     },
-    [resolvedCompanion, setActiveCompanion, storage, conversationScope, isAnonymous, pseudonym]
+    [resolvedCompanion, setActiveCompanion]
   );
 
   if (!isHydrated) {
@@ -1836,7 +1929,14 @@ ${insights.join('\n')}
   };
   const companionPromptSource = resolvedCompanion as Companion & { prompts?: string[]; greeting?: string };
   const starterPrompts = companionPromptSource.prompts?.length ? companionPromptSource.prompts : FALLBACK_STARTER_PROMPTS;
-  const greeting = getIntroMessage(resolvedCompanion, !!isAnonymous, pseudonym || '', hasHistoryForCompanionRef.current);
+  const greeting = getIntroMessage(
+    resolvedCompanion,
+    !!isAnonymous,
+    pseudonym || '',
+    thread.messages.length > 0
+  );
+  const threadEmpty =
+    thread.status === 'ready' && thread.messages.length === 0 && thread.pending.length === 0;
 
   return (
     <div
@@ -1884,21 +1984,49 @@ ${insights.join('\n')}
           tabIndex={-1}
           data-testid="chat-messages-container"
         >
-          <div className={`chat-thread ${messages.length === 0 && !isLoading ? 'is-empty' : ''}`}>
-            {conversationNotice && (
+          <div className={`chat-thread ${threadEmpty && !isLoading ? 'is-empty' : ''}`}>
+            {thread.notice && (
               <div
                 className="chat-companion-notice"
                 role="status"
                 data-testid="companion-switch-notice"
               >
-                <strong className="chat-companion-notice-headline">{conversationNotice.headline}</strong>
-                <span className="chat-companion-notice-detail">{conversationNotice.detail}</span>
-                {conversationNotice.greeting ? (
-                  <span className="chat-companion-notice-greeting">{conversationNotice.greeting}</span>
+                <strong className="chat-companion-notice-headline">{thread.notice.headline}</strong>
+                <span className="chat-companion-notice-detail">{thread.notice.detail}</span>
+                {thread.notice.greeting ? (
+                  <span className="chat-companion-notice-greeting">{thread.notice.greeting}</span>
                 ) : null}
               </div>
             )}
-            {messages.length === 0 && !isLoading && showIntroMessage && resolvedCompanion && (
+            {thread.status === 'loading' && (
+              <div
+                className="chat-thread-status"
+                role="status"
+                aria-live="polite"
+                data-testid="chat-thread-loading"
+              >
+                <span className="chat-thread-status-dots" aria-hidden>
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span>Loading your chat…</span>
+              </div>
+            )}
+            {thread.status === 'error' && (
+              <div className="chat-thread-status is-error" role="alert" data-testid="chat-thread-error">
+                <span>{thread.error}</span>
+                <button
+                  type="button"
+                  className="chat-thread-retry"
+                  onClick={retryThreadLoad}
+                  data-testid="chat-thread-retry"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+            {threadEmpty && !isLoading && showIntroMessage && resolvedCompanion && (
               <ChatWelcome
                 companion={companionLite}
                 greeting={greeting}
@@ -1906,7 +2034,7 @@ ${insights.join('\n')}
                 onPrompt={handlePrompt}
               />
             )}
-            {messages.map((message, index) => {
+            {thread.messages.map((message, index) => {
               const key = message.id || `${message.role}-${index}`;
               if (message.role === 'user') {
                 return (
@@ -1922,12 +2050,35 @@ ${insights.join('\n')}
                   key={key}
                   message={message}
                   companion={companionLite}
-                  isLast={index === messages.length - 1 && !isLoading}
+                  isLast={index === thread.messages.length - 1 && !isLoading}
                   showReasoning={showThinking}
                   onPrompt={handlePrompt}
                 />
               );
             })}
+            {thread.pending.map((message) => (
+              <ChatUserBubble
+                key={message.id}
+                message={{ ...message, role: 'user' }}
+                userName={pseudonym || (isAnonymous ? 'Guest' : 'You')}
+              />
+            ))}
+            {thread.interrupted && (
+              <div className="chat-interrupted" role="status" data-testid="chat-interrupted">
+                <span className="chat-interrupted-text">
+                  This reply was interrupted before {companionName} finished.
+                </span>
+                <button
+                  type="button"
+                  className="chat-interrupted-retry"
+                  onClick={retryInterruptedReply}
+                  aria-label="Retry this reply"
+                  data-testid="chat-interrupted-retry"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             {isProcessing && isRecording && (
               <div className="chat-voice-status" role="status">
                 Processing your voice message…

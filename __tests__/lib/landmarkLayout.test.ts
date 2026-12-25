@@ -4,6 +4,8 @@ import {
   fitLandmark,
   landmarkArrowLeft,
   landmarkHalfSize,
+  isOutsideViewport,
+  overlapsAvatar,
 } from "../../lib/map/landmarkLayout";
 
 describe("landmark label bounds", () => {
@@ -74,5 +76,55 @@ describe("landmarkArrowLeft", () => {
 
   it("leaves room for the arrow at a clamped edge", () => {
     expect(LANDMARK_ARROW_FIT).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe("isOutsideViewport", () => {
+  const vw = 375;
+  const vh = 780;
+
+  it("keeps on-screen places inside, including the edges", () => {
+    expect(isOutsideViewport(0, 0, vw, vh)).toBe(false);
+    expect(isOutsideViewport(200, 400, vw, vh)).toBe(false);
+    expect(isOutsideViewport(vw, vh, vw, vh)).toBe(false);
+  });
+
+  it("marks anything past an edge as outside", () => {
+    expect(isOutsideViewport(-1, 400, vw, vh)).toBe(true);
+    expect(isOutsideViewport(400, 400, vw, vh)).toBe(true);
+    expect(isOutsideViewport(100, -30, vw, vh)).toBe(true);
+    expect(isOutsideViewport(100, 900, vw, vh)).toBe(true);
+  });
+
+  it("treats wildly off-map projections as outside", () => {
+    expect(isOutsideViewport(-3600, 1663, vw, vh)).toBe(true);
+  });
+});
+
+describe("overlapsAvatar", () => {
+  const avatar = { x: 187, y: 340 };
+  // realistic 375 label: 150x44, 191x52 (half sizes)
+  const halfW = 76;
+  const halfH = 22;
+
+  it("rejects a label that sits on the explorer and companion", () => {
+    expect(overlapsAvatar(187, 340, halfW, halfH, avatar)).toBe(true);
+    expect(overlapsAvatar(190, 300, halfW, halfH, avatar)).toBe(true);
+  });
+
+  it("allows a label clear above the avatar zone", () => {
+    expect(overlapsAvatar(187, 200, halfW, halfH, avatar)).toBe(false);
+  });
+
+  it("allows a label clear below the avatar zone", () => {
+    expect(overlapsAvatar(187, 404, halfW, halfH, avatar)).toBe(false);
+  });
+
+  it("allows a label well to the side even at avatar height", () => {
+    expect(overlapsAvatar(20, 340, halfW, halfH, avatar)).toBe(false);
+  });
+
+  it("is false when there is no avatar (no location yet)", () => {
+    expect(overlapsAvatar(187, 340, halfW, halfH, null)).toBe(false);
   });
 });

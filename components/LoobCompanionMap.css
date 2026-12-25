@@ -83,6 +83,34 @@
   bottom: max(9.6rem, calc(var(--loobmap-bottom-hud, 0px) + 1.25rem));
 }
 
+/* One small, always-visible map credit line. Kept clear of the bottom HUD and
+   the zoom stack, and it never stretches across the map. */
+.loobmap-mapcredit {
+  position: absolute;
+  left: 0.55rem;
+  bottom: max(9.6rem, calc(var(--loobmap-bottom-hud, 0px) + 1.25rem));
+  z-index: 4;
+  max-width: calc(100% - 76px);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(10, 12, 22, 0.62);
+  color: #939bb3;
+  font-size: 0.56rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+.loobmap-mapcredit:hover,
+.loobmap-mapcredit:focus-visible {
+  color: #cdd4e8;
+  text-decoration: underline;
+  outline: none;
+}
+
 /* ---- HUD ---- */
 
 .loobmap-hud {
@@ -1543,4 +1571,56 @@
   font-size: 0.7rem;
   line-height: 1.4;
   color: #8b93ad;
+}
+
+/* ---- Nothing within 25 km: warm, honest, with a way forward ---- */
+
+.loobmap-faraway {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.15rem 0.65rem;
+}
+
+.loobmap-faraway p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #d6dbec;
+}
+
+.loobmap-faraway .loobmap-faraway__hello {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f4f6ff;
+}
+
+.loobmap-faraway strong {
+  font-weight: 600;
+  color: #f4f6ff;
+}
+
+.loobmap-faraway__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+.loobmap-faraway__near {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6e9f7;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.loobmap-faraway__near:hover,
+.loobmap-faraway__near:focus-visible {
+  border-color: rgba(255, 122, 168, 0.7);
+  outline: none;
 }

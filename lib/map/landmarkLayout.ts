@@ -73,3 +73,45 @@ export function fitLandmark(input: LandmarkFitInput): LandmarkFit {
   const hiY = maxY;
   return { lo, hi, loY, hiY, ex: (lo + hi) / 2, ey: (loY + hiY) / 2 };
 }
+
+/**
+ * True when a projected place sits outside the map viewport itself, which is
+ * the only case that earns a direction arrow. A place inside the viewport but
+ * under the HUD is still visible on screen, so its label is merely nudged
+ * into the free strip without an arrow.
+ */
+export function isOutsideViewport(x: number, y: number, vw: number, vh: number): boolean {
+  return !(x >= 0 && x <= vw && y >= 0 && y <= vh);
+}
+
+/** Half-width of the explorer/companion marker cluster that a label must not cover. */
+export const LANDMARK_AVATAR_HALF_W = 48;
+/** How far the avatars reach above their anchor point (the plate sits above it). */
+export const LANDMARK_AVATAR_HEIGHT = 104;
+/** How far the avatars reach below their anchor point. */
+export const LANDMARK_AVATAR_DROP = 10;
+
+export interface AvatarZone {
+  x: number;
+  y: number;
+}
+
+/**
+ * True when a label box (centred at cx,cy with halfW/halfH) would sit on top of
+ * the explorer and companion markers anchored at the explorer's own point.
+ * A label that would cover them is pushed up or aside instead.
+ */
+export function overlapsAvatar(
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  avatar: AvatarZone | null
+): boolean {
+  if (!avatar) return false;
+  return (
+    Math.abs(cx - avatar.x) < halfW + LANDMARK_AVATAR_HALF_W &&
+    cy + halfH > avatar.y - LANDMARK_AVATAR_HEIGHT &&
+    cy - halfH < avatar.y + LANDMARK_AVATAR_DROP
+  );
+}
