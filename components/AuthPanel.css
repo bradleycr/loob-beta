@@ -463,3 +463,54 @@
   outline: 2px solid rgba(249, 168, 212, 0.9);
   outline-offset: 2px;
 }
+
+/* Six-digit fallback for email links opened in a webview. */
+.authPanelCodeForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.15rem;
+}
+.authPanelCodeRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.authPanel .authPanelCodeInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.28em;
+  text-align: center;
+  padding: 0 0.6rem;
+}
+.authPanelCodeBtn {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 0.95rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 147, 164, 0.55);
+  background: rgba(255, 147, 164, 0.16);
+  color: #ffd9df;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.authPanelCodeBtn:hover:not(:disabled) {
+  background: rgba(255, 147, 164, 0.26);
+}
+.authPanelCodeBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 380px) {
+  .authPanelCodeRow {
+    flex-direction: column;
+  }
+  .authPanelCodeBtn {
+    width: 100%;
+  }
+}

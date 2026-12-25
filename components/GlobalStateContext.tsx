@@ -404,20 +404,29 @@ export const GlobalStateProvider: React.FC<{
           String(user.userId).startsWith('anon-')
         ) return;
         setUserStateData(prev => {
+          const sameUser = !!prev.userId && String(prev.userId) === String(user.userId);
           const nextActive = resolveCompanionId(user.activeCompanion);
           const nextDiscovered = normalizeCompanionIds(user.discoveredCompanions);
           if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
+          // The server session is authoritative. Never inherit another account's
+          // companion or Loobricate state from localStorage when the account changes.
           return {
             ...prev,
-            ...user,
-            activeCompanion: nextActive ?? resolveCompanionId(prev.activeCompanion),
-            discoveredCompanions: nextDiscovered.length ? nextDiscovered : prev.discoveredCompanions,
-            hasChosenCompanion: !!user.hasChosenCompanion || !!nextActive || !!prev.hasChosenCompanion,
-            connectedLoobricates:
-              prev.connectedLoobricates && prev.connectedLoobricates.length
-                ? prev.connectedLoobricates
-                : (user.connectedLoobricates || []),
-            avatar: user.avatar ? normalizeAvatar(user.avatar) : prev.avatar,
+            userId: user.userId,
+            pseudonym: user.pseudonym || 'Explorer',
+            email: user.email || '',
+            phone: user.phone || '',
+            isAnonymous: false,
+            connectedLoobricates: user.connectedLoobricates || [],
+            activeCompanion: nextActive,
+            activeLoobricate: sameUser ? prev.activeLoobricate ?? null : null,
+            hasChosenCompanion: !!user.hasChosenCompanion || !!nextActive,
+            discoveredCompanions: nextDiscovered,
+            avatar: normalizeAvatar(user.avatar),
+            omiUid: sameUser ? prev.omiUid : undefined,
+            createdAt: user.createdAt ?? (sameUser ? prev.createdAt ?? null : null),
+            isProcessing: sameUser ? prev.isProcessing ?? false : false,
+            transcription: sameUser ? prev.transcription ?? null : null,
           };
         });
       })
@@ -499,24 +508,47 @@ export const GlobalStateProvider: React.FC<{
     
     setUserStateData(prev => {
       const resolved = typeof newState === 'function' ? newState(prev) : newState;
+      // A different account must start from a clean identity: merging would carry
+      // the previous account's companion, circle and Loobricates across.
+      const switchingUser =
+        !!resolved.userId && !!prev.userId && String(resolved.userId) !== String(prev.userId);
+      const base = switchingUser
+        ? {
+            userId: '',
+            pseudonym: '',
+            email: '',
+            phone: '',
+            isAnonymous: true,
+            connectedLoobricates: [],
+            activeCompanion: null,
+            activeLoobricate: null,
+            hasChosenCompanion: false,
+            discoveredCompanions: [],
+            avatar: { ...DEFAULT_AVATAR },
+            omiUid: undefined,
+            createdAt: null,
+            isProcessing: false,
+            transcription: null,
+          }
+        : prev;
       // Companion state can arrive as a legacy object or a bare id — store the id.
       const nextActive = resolveCompanionId(resolved.activeCompanion);
       const nextDiscovered = normalizeCompanionIds(
-        resolved.discoveredCompanions ?? prev.discoveredCompanions
+        resolved.discoveredCompanions ?? base.discoveredCompanions
       );
       if (nextActive && !nextDiscovered.includes(nextActive)) nextDiscovered.push(nextActive);
       // Create updated state with all fields
       const updated = { 
-        ...prev, 
+        ...base, 
         ...resolved,
         // Ensure all required fields are present
-        connectedLoobricates: resolved.connectedLoobricates || prev.connectedLoobricates || [],
-        discoveredCompanions: nextDiscovered.length ? nextDiscovered : normalizeCompanionIds(prev.discoveredCompanions),
-        activeCompanion: nextActive ?? resolveCompanionId(prev.activeCompanion) ?? null,
-        hasChosenCompanion: (resolved.hasChosenCompanion ?? prev.hasChosenCompanion ?? false) || !!nextActive,
-        avatar: resolved.avatar !== undefined ? normalizeAvatar(resolved.avatar) : prev.avatar,
-        isProcessing: resolved.isProcessing ?? prev.isProcessing ?? false,
-        transcription: resolved.transcription ?? prev.transcription ?? null
+        connectedLoobricates: resolved.connectedLoobricates || base.connectedLoobricates || [],
+        discoveredCompanions: nextDiscovered.length ? nextDiscovered : normalizeCompanionIds(base.discoveredCompanions),
+        activeCompanion: nextActive ?? resolveCompanionId(base.activeCompanion) ?? null,
+        hasChosenCompanion: (resolved.hasChosenCompanion ?? base.hasChosenCompanion ?? false) || !!nextActive,
+        avatar: resolved.avatar !== undefined ? normalizeAvatar(resolved.avatar) : base.avatar,
+        isProcessing: resolved.isProcessing ?? base.isProcessing ?? false,
+        transcription: resolved.transcription ?? base.transcription ?? null
       };
       
       // Handle isAnonymous flag properly

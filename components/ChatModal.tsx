@@ -301,116 +301,43 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, []);
 
-  // Now place the viewport handling effect after scrollToBottom is defined
+  // Track the visual viewport so the mobile composer always sits above the
+  // keyboard and the app's bottom navigation. Modern browsers expose the real
+  // visible height on visualViewport; fall back to innerHeight.
   useEffect(() => {
-    // Function to update CSS variables for viewport height
+    const root = document.documentElement;
+
     const updateViewportHeight = () => {
-      // Set a CSS variable for viewport height that works across devices
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
+      const vv = window.visualViewport;
+      const visibleHeight = Math.max(1, Math.round(vv?.height || window.innerHeight));
+      const visibleTop = Math.max(0, Math.round(vv?.offsetTop || 0));
+      const keyboardOpen = window.innerHeight - visibleHeight > 120;
+      root.style.setProperty('--visible-height', `${visibleHeight}px`);
+      root.style.setProperty('--visible-top', `${visibleTop}px`);
+      root.style.setProperty('--vh', `${visibleHeight * 0.01}px`);
+      document.body.classList.toggle('chat-keyboard-open', keyboardOpen);
     };
 
-    // Function to handle virtual keyboard visibility
-    const handleVisualViewportResize = () => {
-      // When virtual keyboard appears, adjust the container height
-      const visibleHeight = window.visualViewport?.height || window.innerHeight;
-      document.documentElement.style.setProperty('--visible-height', `${visibleHeight}px`);
-      
-      // Calculate keyboard height (if visible)
-      const keyboardHeight = window.innerHeight - visibleHeight;
-      const isKeyboardVisible = keyboardHeight > 100; // Threshold to detect keyboard
-      
-      // Apply the adjustment to the chat container
-      const container = document.querySelector('.chat-modal-container');
-      if (container) {
-        container.setAttribute('style', `height: ${visibleHeight}px; overflow: hidden;`);
-      }
-      
-      // Adjust the message container to make room for input
-      const messagesContainer = document.querySelector('.native-scroll-container');
-      if (messagesContainer && isKeyboardVisible) {
-        // When keyboard is visible, ensure messages have proper bottom margin
-        messagesContainer.setAttribute('style', `max-height: calc(${visibleHeight}px - 100px);`);
-      } else if (messagesContainer) {
-        messagesContainer.setAttribute('style', '');
-      }
-      
-      // Handle prompt suggestions visibility when keyboard is visible
-      const promptContainer = document.querySelector('.prompt-suggestions-container');
-      if (promptContainer) {
-        if (isKeyboardVisible && visibleHeight < 500) {
-          // Hide prompt suggestions when keyboard is visible and space is limited
-          promptContainer.setAttribute('style', 'display: none;');
-        } else {
-          promptContainer.setAttribute('style', '');
-        }
-      }
-      
-      // Ensure input container stays visible and properly positioned above keyboard
-      const inputContainer = document.querySelector('.chatbot-input-container');
-      if (inputContainer) {
-        if (isKeyboardVisible) {
-          inputContainer.setAttribute('style', 
-            `position: sticky; bottom: 0; z-index: 50; backdrop-filter: blur(8px); 
-             border-top: 1px solid rgba(255, 255, 255, 0.05);`);
-        } else {
-          inputContainer.setAttribute('style', '');
-        }
-      }
-      
-      // Ensure mobile controls wrapper stays properly positioned
-      const controlsWrapper = document.querySelector('.mobile-controls-wrapper');
-      if (controlsWrapper) {
-        if (isKeyboardVisible) {
-          controlsWrapper.setAttribute('style', 
-            `position: sticky; bottom: 0; left: 0; right: 0; z-index: 40; 
-             padding-top: ${isKeyboardVisible && visibleHeight < 500 ? '0.25rem' : '0.5rem'};`);
-        } else {
-          controlsWrapper.setAttribute('style', '');
-        }
-      }
-      
-      // Adjust the audio button size on smaller screens
-      const audioButton = document.querySelector('.audio-recorder-button-inline');
-      if (audioButton && isKeyboardVisible && visibleHeight < 400) {
-        audioButton.setAttribute('style', 'transform: scale(0.9);');
-      } else if (audioButton) {
-        audioButton.setAttribute('style', '');
-      }
-      
-      // Scroll to bottom with a slight delay to ensure layout is complete
-      setTimeout(scrollToBottom, 150);
-    };
-
-    // Initial call
     updateViewportHeight();
-
-    // Add event listeners
     window.addEventListener('resize', updateViewportHeight);
     window.addEventListener('orientationchange', updateViewportHeight);
-    window.visualViewport?.addEventListener('resize', handleVisualViewportResize);
+    window.visualViewport?.addEventListener('resize', updateViewportHeight);
+    window.visualViewport?.addEventListener('scroll', updateViewportHeight);
 
-    // Add classes to prevent unwanted scrolling
     document.body.classList.add('in-chat-view');
-    
     const appLayout = document.querySelector('.app-layout');
-    if (appLayout) {
-      appLayout.classList.add('chat-active');
-    }
+    if (appLayout) appLayout.classList.add('chat-active');
 
-    // Clean up function
     return () => {
       document.body.classList.remove('in-chat-view');
-      
-      if (appLayout) {
-        appLayout.classList.remove('chat-active');
-      }
-      
+      document.body.classList.remove('chat-keyboard-open');
+      if (appLayout) appLayout.classList.remove('chat-active');
       window.removeEventListener('resize', updateViewportHeight);
       window.removeEventListener('orientationchange', updateViewportHeight);
-      window.visualViewport?.removeEventListener('resize', handleVisualViewportResize);
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
+      window.visualViewport?.removeEventListener('scroll', updateViewportHeight);
     };
-  }, [scrollToBottom]);
+  }, []);
 
   // Additional effect to ensure proper focus management for screen readers
   useEffect(() => {

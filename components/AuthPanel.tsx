@@ -30,11 +30,44 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   const resetSentState = () => {
     setSent(false);
     setNotice(null);
     setDevLink(null);
+    setCode('');
+    setCodeError(null);
+  };
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCodeError(null);
+    const address = email.trim().toLowerCase();
+    if (!/^\d{6}$/.test(code)) {
+      setCodeError('Enter the 6-digit code from the email.');
+      return;
+    }
+    setCodeBusy(true);
+    try {
+      const response = await fetch('/api/auth/magic-link/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: address, code }),
+      });
+      const data = await response.json().catch(() => ({} as any));
+      if (!response.ok) {
+        setCodeError(data?.error || 'That code did not work. Try again.');
+        setCodeBusy(false);
+        return;
+      }
+      window.location.assign('/');
+    } catch {
+      setCodeError('Could not sign in. Check your connection and try again.');
+      setCodeBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -126,13 +159,53 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
         )}
 
         <button type="submit" className="authPanelPrimaryBtn" disabled={busy || sent}>
-          {busy ? 'Sending link…' : sent ? 'Link sent, check your inbox' : 'Email me a sign-in link'}
+          {busy ? 'Sending link…' : sent ? 'Email sent, check your inbox' : 'Email me a sign-in link'}
         </button>
 
         <p className="authPanelHint">
-          No password needed. Opening the link signs you in, or creates your account if you&apos;re new.
+          No password needed. Open the link, or enter the code here, and you stay signed in for 30 days.
         </p>
       </form>
+
+        {sent && (
+          <form className="authPanelCodeForm" onSubmit={handleCodeSubmit} noValidate>
+            <label className="authPanelLabel" htmlFor={`${uid}-code`}>
+              Sign-in code
+            </label>
+            <div className="authPanelCodeRow">
+              <input
+                id={`${uid}-code`}
+                className="authPanelInput authPanelCodeInput"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={6}
+                placeholder="000000"
+                aria-label="Sign-in code"
+                aria-invalid={Boolean(codeError) || undefined}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (codeError) setCodeError(null);
+                }}
+                disabled={codeBusy}
+              />
+              <button type="submit" className="authPanelCodeBtn" disabled={codeBusy || code.length !== 6}>
+                {codeBusy ? 'Signing in…' : 'Sign in with code'}
+              </button>
+            </div>
+            {codeError && (
+              <p className="authPanelError" role="alert">
+                {codeError}
+              </p>
+            )}
+            <p className="authPanelHint">
+              Enter the code from the email in the browser where you want to stay signed in for 30 days.
+            </p>
+          </form>
+        )}
+
     </div>
   );
 }

@@ -83,8 +83,20 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
     setIsRecording(false);
     setIsProcessing(true);
     setError(null);
+    const mime = (audioBlob.type || '').split(';')[0].trim().toLowerCase();
+    const extension =
+      mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')
+        ? 'm4a'
+        : mime.includes('wav')
+          ? 'wav'
+          : mime.includes('ogg')
+            ? 'ogg'
+            : mime.includes('mpeg') || mime.includes('mp3')
+              ? 'mp3'
+              : 'webm';
     const formData = new FormData();
-    formData.append("audio", audioBlob, "audio.webm");
+    formData.append("audio", audioBlob, `audio.${extension}`);
+    if (mime) formData.append("mimeType", mime);
 
     try {
       const response = await fetch("/api/transcribe", {
@@ -92,11 +104,21 @@ export const CreateMemory: React.FC<CreateMemoryProps> = ({ onClose, onDumpCompl
         body: formData,
       });
 
-      if (!response.ok) throw new Error(`Server responded with ${response.status}`);
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || `Server responded with ${response.status}`);
+      }
+      if (!data?.transcription || typeof data.transcription !== 'string') {
+        throw new Error('No transcription returned');
+      }
       setDumpText(data.transcription);
-    } catch {
-      setError("Failed to transcribe audio. Please try again.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      setError(
+        message && message !== 'Failed to fetch'
+          ? `Could not transcribe that recording. ${message}`
+          : "Failed to transcribe audio. Please try again."
+      );
     } finally {
       setIsProcessing(false);
     }

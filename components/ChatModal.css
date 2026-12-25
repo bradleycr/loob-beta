@@ -2863,3 +2863,54 @@ body.in-chat-view {
     transition: none;
   }
 }
+
+/* ============================================================
+   Mobile chat viewport: keep the composer above the keyboard and
+   above the app's bottom navigation. The shell fills the real
+   visible height (set from visualViewport in ChatModal.tsx).
+   ============================================================ */
+@media (max-width: 768px) {
+  .chat-modal-container.chat-redesign {
+    position: fixed;
+    top: var(--visible-top, 0px);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: 100%;
+    height: var(--visible-height, 100dvh);
+    max-height: var(--visible-height, 100dvh);
+    padding: 0 0 calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+
+  .chat-redesign .chat-shell {
+    height: 100%;
+    max-height: 100%;
+    padding: 0;
+  }
+
+  .chat-redesign .chatbot-input-container.chat-composer-dock {
+    padding: 0.45rem 0.75rem 0.55rem;
+  }
+
+  .chat-redesign .chat-composer-hint {
+    display: none;
+  }
+
+  .chat-redesign .native-scroll-container.chat-scroll-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    height: auto;
+    margin-bottom: 0;
+    padding-bottom: 0.65rem;
+  }
+
+  body.chat-keyboard-open .chat-modal-container.chat-redesign {
+    padding-bottom: 0;
+  }
+
+  body.chat-keyboard-open .header-container {
+    display: none !important;
+  }
+}

@@ -47,6 +47,9 @@ export async function GET(request: NextRequest) {
         $unset: {
           magicTokenHash: '',
           magicTokenExpiresAt: '',
+          magicCodeHash: '',
+          magicCodeExpiresAt: '',
+          magicCodeAttempts: '',
           password: '',
           resetToken: '',
           resetTokenExpiry: '',

@@ -251,6 +251,8 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
 
   // Create a ref for the address input
   const addressInputRef = useRef<HTMLInputElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   // Update the isDisabled check to be more reliable
   const isDisabled = !userId || (typeof userId === 'string' && userId.startsWith('anon-'));
@@ -512,6 +514,31 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       ...prev, 
       offeringType: type.toLowerCase() === 'location' ? 'venue' : type.toLowerCase() 
     }));
+    // On mobile the type picker collapses, so show the form immediately.
+    window.requestAnimationFrame(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      const isCompact = typeof window.matchMedia === 'function'
+        && window.matchMedia('(max-width: 767px)').matches;
+      if (isCompact) {
+        if (typeof container.scrollTo === 'function') container.scrollTo({ top: 0 });
+        else container.scrollTop = 0;
+      } else {
+        formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  };
+
+  const clearSelectedType = () => {
+    setSelectedType('');
+    setError('');
+    setFieldErrors({});
+    window.requestAnimationFrame(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      if (typeof container.scrollTo === 'function') container.scrollTo({ top: 0 });
+      else container.scrollTop = 0;
+    });
   };
 
   // Address selection handler (AddressInput is defined at module level below so
@@ -1149,9 +1176,15 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
   };
 
   return (
-    <div className="add-entry-container relative min-h-[600px]">
+    <div ref={containerRef} className={`add-entry-container relative min-h-[600px] ${selectedType ? 'has-selection' : ''}`}>
       {isDisabled && renderAuthOverlay()}
-      <div className={`transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
+      <div className={`add-entry-content transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
+        {selectedType && (
+          <div className="add-entry-selected-bar">
+            <span>New {selectedType === 'Location' ? 'Space' : selectedType === 'Talent' ? 'Skill' : selectedType}</span>
+            <button type="button" onClick={clearSelectedType}>Change type</button>
+          </div>
+        )}
         <div className="entry-type-sections">
           <div
             className={`loobricate-section entry-type-card ${selectedType === 'Loobricate' ? 'selected' : ''}`}
@@ -1223,7 +1256,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
                     ? 'Add Skill'
                     : `Add ${selectedType}`}
             </h2>
-            <div className="form-container">
+            <div ref={formRef} className="form-container">
               {renderFormFields()}
               {!(selectedType !== 'Loobricate' && loobricateChoices.length === 0) && (
                 <button className="btn-fleshy w-full" onClick={handleSubmit} disabled={isSubmitting}>

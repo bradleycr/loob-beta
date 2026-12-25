@@ -21,6 +21,7 @@ import { SendOmiUpdate } from './SendOmiUpdate';
 import { FEATURES } from '@/lib/featureFlags';
 import CompanionManager from './CompanionManager';
 import AvatarCustomizer from './AvatarCustomizer';
+import ProfileNameEditor from './ProfileNameEditor';
 import AvatarFigure from './AvatarFigure';
 import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
 import { DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
@@ -854,6 +855,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   ? 'Your circle stays on this device until you sign in.'
                   : `Loobricating since ${getUserJoinDate()}`}
               </p>
+              <ProfileNameEditor />
               <div className="profile-identity-actions">
                 <button
                   type="button"

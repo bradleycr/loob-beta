@@ -57,6 +57,17 @@ export function shouldAutoLocate(): boolean {
   return !window.matchMedia("(pointer: coarse)").matches;
 }
 
+/** True when the browser has already granted location for this origin. */
+export async function hasGrantedLocationPermission(): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) return false;
+  try {
+    const status = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+    return status.state === "granted";
+  } catch {
+    return false;
+  }
+}
+
 export function failureToGeoIssue(error: GeolocationPositionError): GeoFailure {
   if (error?.code === 1) return "denied";
   if (error?.code === 2) return "unavailable";
@@ -111,8 +122,13 @@ type FlowCallbacks = {
   onLocatingChange: (locating: boolean) => void;
 };
 
-const REQUEST_TIMEOUT_MS = 15000;
-const SAFETY_TIMEOUT_MS = 12000;
+// First fix is intentionally coarse: cell/Wi-Fi location resolves in about a
+// second on phones. GPS refinement happens in the follow watch. If the quick
+// fix times out we retry with high accuracy before giving up.
+const REQUEST_TIMEOUT_MS = 12000;
+const SAFETY_TIMEOUT_MS = 15000;
+const FALLBACK_TIMEOUT_MS = 15000;
+const FALLBACK_SAFETY_MS = 18000;
 const WATCH_TIMEOUT_MS = 30000;
 
 export class GeolocationFlow {
@@ -135,36 +151,73 @@ export class GeolocationFlow {
     this.clearSafety();
     this.callbacks.onLocatingChange(true);
 
-    let settled = false;
+    // A late fix is still useful after a timeout message, so track acceptance
+    // separately from whether a failure has already been shown.
+    let accepted = false;
+    let failureShown = false;
+    let requestSeq = 0;
     const finish = (issue?: GeoFailure) => {
-      if (this.disposed || attempt !== this.attempt || settled) return;
-      settled = true;
+      if (this.disposed || attempt !== this.attempt || accepted || failureShown) return;
+      failureShown = true;
       this.clearSafety();
       this.callbacks.onLocatingChange(false);
       if (issue) this.callbacks.onFailure(issue);
     };
 
-    // A permission prompt can stay on screen without ever resolving. Stop
-    // spinning after this long; a late real fix is still accepted below.
-    this.safetyTimer = setTimeout(() => finish("timeout"), SAFETY_TIMEOUT_MS);
+    const request = (options: PositionOptions, allowFallback: boolean) => {
+      if (this.disposed || attempt !== this.attempt || accepted) return;
+      const requestId = ++requestSeq;
+      this.clearSafety();
+      // Safety net for a prompt the browser never resolves. It must be longer
+      // than the browser timeout so a normal slow fix isn't reported as failed.
+      this.safetyTimer = setTimeout(() => {
+        if (this.disposed || attempt !== this.attempt || accepted) return;
+        if (allowFallback && !failureShown) requestHighAccuracy();
+        else finish("timeout");
+      }, allowFallback ? SAFETY_TIMEOUT_MS : FALLBACK_SAFETY_MS);
 
-    try {
-      this.geolocation.getCurrentPosition(
-        (position) => {
-          if (this.disposed || attempt !== this.attempt) return;
-          // A late fix after the safety message is good news: use it.
-          settled = true;
-          this.clearSafety();
-          this.callbacks.onLocatingChange(false);
-          this.callbacks.onPosition(position);
-          this.startWatch();
-        },
-        (error) => finish(failureToGeoIssue(error)),
-        { enableHighAccuracy: true, timeout: REQUEST_TIMEOUT_MS, maximumAge: 0 }
+      try {
+        this.geolocation.getCurrentPosition(
+          (position) => {
+            if (this.disposed || attempt !== this.attempt || accepted) return;
+            // A late fix after the safety message is good news: use it.
+            accepted = true;
+            failureShown = true;
+            this.clearSafety();
+            this.callbacks.onLocatingChange(false);
+            this.callbacks.onPosition(position);
+            this.startWatch();
+          },
+          (error) => {
+            if (this.disposed || attempt !== this.attempt || accepted || failureShown) return;
+            if (requestId !== requestSeq) return; // a newer attempt superseded this one
+            const issue = failureToGeoIssue(error);
+            if (allowFallback && (issue === "timeout" || issue === "unavailable")) {
+              this.callbacks.onLocatingChange(true);
+              requestHighAccuracy();
+              return;
+            }
+            finish(issue);
+          },
+          options
+        );
+      } catch {
+        finish("unsupported");
+      }
+    };
+
+    const requestHighAccuracy = () => {
+      request(
+        { enableHighAccuracy: true, timeout: FALLBACK_TIMEOUT_MS, maximumAge: 0 },
+        false
       );
-    } catch {
-      finish("unsupported");
-    }
+    };
+
+    // Fast coarse fix first (Wi-Fi/cell); this is what makes mobile Chrome feel instant.
+    request(
+      { enableHighAccuracy: false, timeout: REQUEST_TIMEOUT_MS, maximumAge: 60000 },
+      true
+    );
   }
 
   get watching(): boolean {
@@ -208,7 +261,7 @@ export class GeolocationFlow {
             this.callbacks.onFailure("denied");
           }
         },
-        { enableHighAccuracy: false, maximumAge: 10000, timeout: WATCH_TIMEOUT_MS }
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: WATCH_TIMEOUT_MS }
       );
     } catch {
       // Following the explorer is optional; one-shot Locate still works.

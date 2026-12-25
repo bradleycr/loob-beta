@@ -244,13 +244,21 @@ const cleanEmailName = (username: string) => {
 
 export const magicLinkEmailTemplate = (
   username: string,
-  signInUrl: string
+  signInUrl: string,
+  signInCode?: string
 ) => {
   const { origin } = new URL(signInUrl);
   const safeUsername = escapeHtml(cleanEmailName(username));
   const safeSignInUrl = escapeHtml(signInUrl);
   const safeOrigin = escapeHtml(origin);
   const safeLogoUrl = escapeHtml(`${origin}/LoobLogo.png`);
+  const safeCode = signInCode ? escapeHtml(signInCode) : '';
+  const codeHtml = safeCode
+    ? `<div style="margin-top:18px;padding:14px 16px;border-radius:12px;background-color:#191919;border:1px solid #2A2A2A;">
+                <p style="margin:0 0 6px;mso-line-height-rule:exactly;font-family:${EMAIL_FONT_STACK};font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#A1A1AA;">Or enter this code on the sign-in screen</p>
+                <p style="margin:0;mso-line-height-rule:exactly;font-family:${EMAIL_MONO_STACK};font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.24em;color:#FFFFFF;">${safeCode}</p>
+              </div>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -311,6 +319,7 @@ export const magicLinkEmailTemplate = (
             <td class="email-pad" style="padding:28px 40px 0 40px;font-family:${EMAIL_FONT_STACK};">
               <a href="${safeSignInUrl}" class="email-button" style="display:inline-block;mso-padding-alt:15px 28px;padding:15px 28px;background-color:#FF93A4;border-radius:999px;font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:20px;font-weight:800;color:#141414;text-decoration:none;text-align:center;">Sign in to Loob</a>
               <p style="margin:14px 0 0;mso-line-height-rule:exactly;font-size:13px;line-height:20px;color:#A1A1AA;">This link works once and expires in 15 minutes.</p>
+              ${codeHtml}
             </td>
           </tr>
 
@@ -354,15 +363,21 @@ export const magicLinkEmailTemplate = (
 </html>`;
 };
 
-export const magicLinkEmailText = (username: string, signInUrl: string) =>
+export const magicLinkEmailText = (username: string, signInUrl: string, signInCode?: string) =>
   [
     `Hi ${cleanEmailName(username)},`,
     '',
     "Use this link to sign in to Loob. No password needed. If you're new here, the same link creates your account.",
     '',
     signInUrl,
+    ...(signInCode
+      ? [
+          '',
+          `Or open Loob in the browser you use and enter this code on the sign-in screen: ${signInCode}`,
+        ]
+      : []),
     '',
-    'This link works once and expires in 15 minutes.',
+    'This link works once and expires in 15 minutes. The code expires with it.',
     '',
     "Didn't request this email? You can safely ignore it. Nothing on your account will change.",
     '',
