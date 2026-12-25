@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCollection } from '@/lib/astradb';
+import { getSessionCookie } from '@/lib/auth';
 import { resolveUserConnections } from '@/lib/loobrary/connections';
 
 export const dynamic = 'force-dynamic';
@@ -25,17 +26,28 @@ export async function GET(
       // Get the collection directly - this will create a connection if needed
       const libraryCollection = await getCollection('usersandloobricates');
       
-      // Find user data by id, falling back to pseudonym for legacy links.
+      // This record carries email and phone, so only the signed-in account may
+      // read it, and only its own: the account id in the path must be the one
+      // from the verified session (a display name is never accepted here).
+      const session = await getSessionCookie();
+      if (!session || session.isAnonymous || !session.userId) {
+        return NextResponse.json(
+          { error: 'Authentication required', code: 'not_authenticated' },
+          { status: 401 }
+        );
+      }
+      if (String(session.userId) !== String(decodeURIComponent(userId))) {
+        return NextResponse.json(
+          { error: 'You can only read your own account' },
+          { status: 403 }
+        );
+      }
+
+      // Find user data by verified account id.
       let userData = await libraryCollection.findOne({
-        _id: userId,
+        _id: session.userId,
         dataType: 'userAccount'
       });
-      if (!userData) {
-        userData = await libraryCollection.findOne({
-          pseudonym: decodeURIComponent(userId),
-          dataType: 'userAccount'
-        });
-      }
 
       if (!userData) {
         return NextResponse.json(

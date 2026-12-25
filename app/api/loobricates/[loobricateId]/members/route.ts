@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionCookie } from '@/lib/auth';
 import { getDb } from '../../../../../lib/db/index';
 import { changeMembership, MembershipError } from '../../../../../lib/loobrary/connections';
+import {
+  isInviteOnly,
+  isLoobricateAdmin,
+  isLoobricateMember,
+} from '../../../../../lib/loobrary/publicView';
 
 const astraDb = getDb();
 
@@ -29,33 +34,43 @@ export async function PUT(
       );
     }
 
-    const { userId, username, action } = await request.json();
+    const { userId, action } = await request.json();
 
-    if ((!userId && !username) || !action) {
+    if (!userId || !action) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: 'Missing required fields: userId and action' },
         { status: 400 }
       );
     }
 
-    if (userId && userId !== session.userId) {
+    // Identity comes from the verified session only. A display name is never
+    // accepted as proof of who is asking.
+    const libraryCollection = await getLibraryCollection();
+    const row = await libraryCollection.findOne({
+      _id: loobricateId,
+      dataType: 'loobricate',
+    });
+    const viewer = { userId: session.userId };
+    const isAdmin = isLoobricateAdmin(row, viewer);
+    const isSelf = String(userId) === String(session.userId);
+
+    if (!isSelf && !isAdmin) {
       return NextResponse.json(
         { error: 'You can only change your own membership' },
         { status: 403 }
       );
     }
-    if (!userId && username !== session.pseudonym) {
+    if (action === 'add' && !isAdmin && isInviteOnly(row) && !isLoobricateMember(row, viewer)) {
       return NextResponse.json(
-        { error: 'You can only change your own membership' },
+        { error: 'This Loobricate is invite only. Ask an admin to add you.', code: 'invite_only' },
         { status: 403 }
       );
     }
 
-    const libraryCollection = await getLibraryCollection();
     const result = await changeMembership(
       libraryCollection,
       loobricateId,
-      { userId, username },
+      { userId: String(userId) },
       action
     );
 

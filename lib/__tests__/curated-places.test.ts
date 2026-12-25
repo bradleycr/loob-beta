@@ -206,3 +206,41 @@ test('ensureCuratedPlacesOnce does the work once per process', async () => {
   expect((await rows())).toHaveLength(2);
   expect((engine.registerCommunity as jest.Mock).mock.calls).toHaveLength(2);
 });
+
+test('ensureCuratedPlacesOnce forgets a run where an insert failed, and retries on the next request', async () => {
+  const register = engine.registerCommunity as jest.Mock;
+  const healthy = register.getMockImplementation()!;
+  register.mockImplementation(() => {
+    throw new Error('engine unavailable');
+  });
+
+  const first = await ensureCuratedPlacesOnce();
+  // createLoobricate got as far as the row, then failed: nothing was marked
+  // handled. Drop the half-made rows so the retry has to insert from scratch.
+  expect(first.failed.sort()).toEqual([
+    'loob-place-foresight-berlin-node',
+    'loob-place-futura-house',
+  ]);
+  expect(first.inserted).toEqual([]);
+  const db = getDb() as any;
+  const coll = await db.collection('usersandloobricates');
+  for (const row of await rows()) await coll.deleteOne({ _id: row._id });
+  expect(await ledger()).toEqual([]);
+  register.mockImplementation(healthy);
+
+  // The memo was dropped, so the next request does the work again instead of
+  // replaying the failed result for the life of the process.
+  const second = await ensureCuratedPlacesOnce();
+  expect(second.failed).toEqual([]);
+  expect(second.inserted.sort()).toEqual([
+    'loob-place-foresight-berlin-node',
+    'loob-place-futura-house',
+  ]);
+  expect((await rows()).map((r) => r._id).sort()).toEqual([
+    'loob-place-foresight-berlin-node',
+    'loob-place-futura-house',
+  ]);
+
+  // Once a run succeeded, it is memoised as before.
+  expect(await ensureCuratedPlacesOnce()).toBe(second);
+});

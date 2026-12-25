@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astraDb } from "../../../lib/astradb";
 import type { Collection } from "../../../lib/db";
+import { getSessionCookie } from "../../../lib/auth";
 import { resolveUserConnections } from "../../../lib/loobrary/connections";
 
 // Helper to get the legacy "library" collection
@@ -83,8 +84,26 @@ const transformDiscovery = (doc: any) => ({
 
 export async function GET(request: NextRequest) {
   try {
+    // Identity comes from the verified session only, and only for the signed-in
+    // account's own profile: it carries email, phone and personal entries. A
+    // display name (or any other id) in the query string is not proof of who is
+    // asking, so it is never used to look a person up.
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: "Authentication required", code: "not_authenticated" },
+        { status: 401 }
+      );
+    }
     const { searchParams } = new URL(request.url);
-    const uid = searchParams.get("uid"); // e.g. /api/profile?uid=<userId>
+    const requested = searchParams.get("uid"); // e.g. /api/profile?uid=<userId>
+    if (requested && requested !== session.userId) {
+      return NextResponse.json(
+        { error: "You can only read your own profile" },
+        { status: 403 }
+      );
+    }
+    const uid = session.userId;
 
     if (!uid) {
       return NextResponse.json(
@@ -120,12 +139,6 @@ export async function GET(request: NextRequest) {
     if (!userAccount) {
       userAccount = await library.findOne({
         _id: uid,
-        dataType: "userAccount",
-      });
-    }
-    if (!userAccount) {
-      userAccount = await users.findOne({
-        pseudonym: uid,
         dataType: "userAccount",
       });
     }

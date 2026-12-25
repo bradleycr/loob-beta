@@ -259,7 +259,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
     (item): item is Loobricate =>
       typeof item !== 'string' && item.id === loobricateId
   );
-  const adminKeys = [userId, pseudonym].filter(Boolean) as string[];
+  const adminKeys = [userId].filter(Boolean) as string[];
   const canManage = !isAnonymous && Boolean(
     isAdmin ||
     connected?.role === 'admin' ||

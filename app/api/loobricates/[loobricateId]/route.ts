@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db/index';
 import { getSessionCookie } from '../../../../lib/auth';
 import {
+  canViewLoobricate,
   isLoobricateAdmin,
   isLoobricateMember,
   loobricatePrivateView,
@@ -15,7 +16,7 @@ async function currentViewer(): Promise<LoobricateViewer | null> {
   try {
     const session = await getSessionCookie();
     if (!session || session.isAnonymous) return null;
-    return { userId: session.userId, pseudonym: session.pseudonym };
+    return { userId: session.userId };
   } catch {
     return null;
   }
@@ -53,9 +54,16 @@ export async function GET(
       return NextResponse.json({ error: 'Loobricate not found' }, { status: 404 });
     }
 
+    // Invite-only places do not exist for anyone who is not their admin or
+    // member (by verified account id): 404, so their name and address are not
+    // revealed either.
+    const viewer = await currentViewer();
+    if (!canViewLoobricate(loobricate, viewer)) {
+      return NextResponse.json({ error: 'Loobricate not found' }, { status: 404 });
+    }
+
     // Signed-out visitors (and people who are neither admin nor member of this
     // place) get the public fields only: no email, member or admin ids.
-    const viewer = await currentViewer();
     const seesPrivate =
       isLoobricateAdmin(loobricate, viewer) || isLoobricateMember(loobricate, viewer);
     return NextResponse.json(
@@ -91,6 +99,21 @@ export async function PUT(
       return NextResponse.json(
         { error: 'Loobricate not found' },
         { status: 404 }
+      );
+    }
+
+    // Only this place's admins (verified account id) may edit it.
+    const viewer = await currentViewer();
+    if (!viewer?.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+    if (!isLoobricateAdmin(existing, viewer)) {
+      return NextResponse.json(
+        { error: 'Only an admin of this Loobricate can edit it', code: 'not_admin' },
+        { status: 403 }
       );
     }
 
@@ -201,8 +224,33 @@ export async function PATCH(
       return NextResponse.json({ error: 'Loobricate ID is required' }, { status: 400 });
     }
 
+    const viewer = await currentViewer();
+    if (!viewer?.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
     const collection = await getCollection();
     const updates = await request.json();
+
+    const existing = await collection.findOne({
+      _id: loobricateId,
+      dataType: 'loobricate'
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'Loobricate not found' },
+        { status: 404 }
+      );
+    }
+    if (!isLoobricateAdmin(existing, viewer)) {
+      return NextResponse.json(
+        { error: 'Only an admin of this Loobricate can edit it', code: 'not_admin' },
+        { status: 403 }
+      );
+    }
 
     // For PATCH, we only update the specific fields provided
     const allowedUpdates = {

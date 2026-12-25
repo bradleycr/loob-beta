@@ -49,9 +49,8 @@ const FIELD_MAX = 150;
 // ---------------------------------------------------------------------------
 
 export interface CompanionViewer {
-  /** Verified signed-in account id, or null for guests. */
+  /** Verified signed-in account id, or null for guests. The only identity. */
   userId: string | null;
-  pseudonym: string | null;
   /** Loobricates this person is connected to (session), if signed in. */
   connectedLoobricateIds: string[];
   isGuest: boolean;
@@ -80,19 +79,13 @@ export function viewerFromSession(
   signedInAccountId: string | null
 ): CompanionViewer {
   if (!signedInAccountId) {
-    return { userId: null, pseudonym: null, connectedLoobricateIds: [], isGuest: true };
+    return { userId: null, connectedLoobricateIds: [], isGuest: true };
   }
   return {
-    userId: signedInAccountId,
-    pseudonym: session?.pseudonym ? String(session.pseudonym) : null,
+    userId: String(signedInAccountId),
     connectedLoobricateIds: sessionLoobricateIds(session?.connectedLoobricates),
     isGuest: false,
   };
-}
-
-function viewerKeys(viewer: CompanionViewer): string[] {
-  const keys = [viewer.pseudonym].filter(Boolean).map((k) => String(k).toLowerCase());
-  return keys;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,10 +358,12 @@ function loobricateVisible(item: StoredLoobricate, viewer: CompanionViewer): boo
   const gated = item.joinPolicy === 'invite' || item.isPrivate;
   if (!gated) return true;
   if (!viewer.userId) return false;
-  // Admins and members store account ids (or pseudonyms for legacy rows).
-  const allowed = [...item.admins, ...item.members].map((k) => k.toLowerCase());
-  if (allowed.includes(viewer.userId.toLowerCase())) return true;
-  return viewerKeys(viewer).some((k) => allowed.includes(k));
+  // Access is by verified account id only. Rows that list display names
+  // (legacy data) match nobody: a name can be chosen by anyone.
+  const wanted = String(viewer.userId).trim();
+  if (!wanted) return false;
+  const allowed = [...item.admins, ...item.members].map((k) => String(k).trim());
+  return allowed.includes(wanted);
 }
 
 function ownerMatch(ownerId: string | null, viewer: CompanionViewer): boolean {

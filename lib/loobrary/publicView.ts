@@ -5,17 +5,24 @@
 // email, member ids, admin ids and the legacy admin username. Everyone else
 // gets the public view — the same facts the Map draws, plus the street address
 // and website the place page shows.
+//
+// Access is decided by the verified account id ONLY. A display name is chosen
+// by the account owner and can be changed at any time, so it is never proof of
+// anything: rows that list names (legacy data) match nobody until an operator
+// rewrites them to account ids.
 
 export interface LoobricateViewer {
+  /** Verified account id from the server session. Nothing else identifies a person. */
   userId?: string | null;
-  pseudonym?: string | null;
 }
 
 type AnyRecord = Record<string, any>;
 
 function viewerKeys(viewer: LoobricateViewer | null | undefined): string[] {
-  if (!viewer) return [];
-  return [...new Set([viewer.userId, viewer.pseudonym].filter(Boolean).map(String))];
+  const id = viewer?.userId;
+  if (id === null || id === undefined) return [];
+  const key = String(id).trim();
+  return key ? [key] : [];
 }
 
 function listHasAnyKey(list: unknown, keys: string[]): boolean {
@@ -23,12 +30,26 @@ function listHasAnyKey(list: unknown, keys: string[]): boolean {
   return list.some((value) => keys.includes(String(value)));
 }
 
-export function isLoobricateAdmin(row: AnyRecord, viewer?: LoobricateViewer | null): boolean {
+export function isLoobricateAdmin(row: AnyRecord | null | undefined, viewer?: LoobricateViewer | null): boolean {
   return listHasAnyKey(row?.admins, viewerKeys(viewer));
 }
 
-export function isLoobricateMember(row: AnyRecord, viewer?: LoobricateViewer | null): boolean {
+export function isLoobricateMember(row: AnyRecord | null | undefined, viewer?: LoobricateViewer | null): boolean {
   return listHasAnyKey(row?.members, viewerKeys(viewer));
+}
+
+/** Invite-only places are visible only to their admins and members. */
+export function isInviteOnly(row: AnyRecord | null | undefined): boolean {
+  return row?.joinPolicy === 'invite';
+}
+
+/**
+ * May this viewer see the place at all? Open places are public; invite-only
+ * places are visible only to their admins and members (by account id).
+ */
+export function canViewLoobricate(row: AnyRecord | null | undefined, viewer?: LoobricateViewer | null): boolean {
+  if (!isInviteOnly(row)) return true;
+  return isLoobricateAdmin(row, viewer) || isLoobricateMember(row, viewer);
 }
 
 /** A place Loob added itself (curated), not one a person created. */

@@ -1,18 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db/index';
+import { getSessionCookie } from '../../../../lib/auth';
 
 const astraDb = getDb();
 
 export async function POST(request: NextRequest) {
   try {
-    const { username } = await request.json();
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous || !session.userId) {
+      return NextResponse.json(
+        { error: 'Authentication required', code: 'not_authenticated' },
+        { status: 401 }
+      );
+    }
+
+    const { username, userId: bodyUserId } = await request.json();
     const collection = await astraDb.collection('usersandloobricates');
 
-    // Find user by pseudonym
-    const user = await collection.findOne({
-      pseudonym: username,
-      dataType: 'userAccount'
-    });
+    // Account ids only. This used to look people up by display name and write
+    // to their document; a display name is user-chosen, so it is not an
+    // identity. Callers now pass the account id.
+    const wanted = String(bodyUserId || username || '').trim();
+    const user = wanted
+      ? await collection.findOne({ _id: wanted as any, dataType: 'userAccount' })
+      : null;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });

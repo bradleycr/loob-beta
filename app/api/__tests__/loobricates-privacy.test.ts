@@ -3,7 +3,11 @@
 // keeps the full record on the list route, and admins/members keep it on the
 // single-place route.
 import { GET as listLoobricates } from '../loobricates/route';
-import { GET as getLoobricate } from '../loobricates/[loobricateId]/route';
+import {
+  GET as getLoobricate,
+  PATCH as patchLoobricate,
+  PUT as putLoobricate,
+} from '../loobricates/[loobricateId]/route';
 import { getSessionCookie } from '../../../lib/auth';
 import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
 
@@ -52,6 +56,24 @@ const rows: any[] = [
     isLoobricate: true,
     createdAt: '2026-12-25T00:00:00.000Z',
   },
+  {
+    // Invite-only: only its admin (user-a) may know it exists.
+    _id: 'loob-secret-studio',
+    name: 'Studio Hinterhof',
+    description: 'A backyard studio behind the courtyard.',
+    type: 'venue',
+    addressLine1: 'Hinterhof 3',
+    city: '10999 Berlin',
+    email: 'studio@example.com',
+    adminUsername: 'Ada',
+    members: ['user-a'],
+    admins: ['user-a'],
+    tags: [],
+    joinPolicy: 'invite',
+    dataType: 'loobricate',
+    isLoobricate: true,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  },
 ];
 
 jest.mock('../../../lib/db/index', () => ({
@@ -59,7 +81,7 @@ jest.mock('../../../lib/db/index', () => ({
     collection: async () => ({
       find: () => ({ toArray: async () => rows.map((r) => ({ ...r })) }),
       findOne: async (filter: any) => rows.find((r) => r._id === filter._id && r.dataType === filter.dataType) || null,
-      updateOne: async () => ({ modifiedCount: 1 }),
+      updateOne: async () => ({ matchedCount: 1, modifiedCount: 1 }),
     }),
   }),
 }));
@@ -203,6 +225,71 @@ describe('Loobricate privacy for public callers', () => {
     it('404s for an unknown place', async () => {
       const res = await call('does-not-exist');
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe('access decided by account id, not by display name', () => {
+    const call = (id: string) =>
+      getLoobricate(new Request(`http://localhost/api/loobricates/${id}`), {
+        params: Promise.resolve({ loobricateId: id }),
+      });
+
+    const edit = (method: 'PATCH' | 'PUT', id: string, body: any) =>
+      (method === 'PATCH' ? patchLoobricate : putLoobricate)(
+        new Request(`http://localhost/api/loobricates/${id}`, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }) as any,
+        { params: Promise.resolve({ loobricateId: id }) },
+      );
+
+    it('does not show an invite-only place to someone who renamed themselves to the admin name', async () => {
+      mockSession.mockResolvedValue(anonSession('user-mallory', 'Ada'));
+
+      const list = await bodyOf(await listLoobricates());
+      expect(list.map((l: any) => l.id)).not.toContain('loob-secret-studio');
+      for (const item of list) {
+        for (const key of PRIVATE_KEYS) expect(item).not.toHaveProperty(key);
+      }
+      expect(JSON.stringify(list)).not.toContain('@example.com');
+
+      // Detail and edit routes refuse the same caller.
+      expect((await call('loob-secret-studio')).status).toBe(404);
+      expect((await edit('PATCH', 'loob-secret-studio', { name: 'Hijacked' })).status).toBe(403);
+      expect((await edit('PUT', 'loob-secret-studio', { name: 'Hijacked' })).status).toBe(403);
+      expect((await edit('PATCH', 'loob-2', { name: 'Hijacked' })).status).toBe(403);
+    });
+
+    it('hides an invite-only place from a member-only account and from a signed-out caller', async () => {
+      // user-b is a member (not admin) of loob-2 and nothing of loob-secret-studio.
+      mockSession.mockResolvedValue(anonSession('user-b', 'Ada'));
+      expect((await call('loob-secret-studio')).status).toBe(404);
+      mockSession.mockResolvedValue(null);
+      const list = await bodyOf(await listLoobricates());
+      expect(list.map((l: any) => l.id)).not.toContain('loob-secret-studio');
+      expect(JSON.stringify(list)).not.toContain('Studio Hinterhof');
+    });
+
+    it('still lets the real admin (by account id) see and edit', async () => {
+      mockSession.mockResolvedValue(anonSession('user-a', 'Ada Renamed'));
+      const list = await bodyOf(await listLoobricates());
+      const secret = list.find((l: any) => l.id === 'loob-secret-studio');
+      expect(secret).toBeTruthy();
+      expect(secret.email).toBe('studio@example.com');
+
+      const res = await call('loob-secret-studio');
+      expect(res.status).toBe(200);
+      expect((await bodyOf(res)).admins).toEqual(['user-a']);
+
+      const patched = await edit('PATCH', 'loob-secret-studio', { description: 'Now with a kiln.' });
+      expect(patched.status).toBe(200);
+    });
+
+    it('refuses edits from a signed-out caller', async () => {
+      mockSession.mockResolvedValue(null);
+      expect((await edit('PATCH', 'loob-2', { name: 'Hijacked' })).status).toBe(401);
+      expect((await edit('PUT', 'loob-2', { name: 'Hijacked' })).status).toBe(401);
     });
   });
 });

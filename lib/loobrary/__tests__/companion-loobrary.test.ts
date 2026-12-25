@@ -115,9 +115,9 @@ function corpus(): StoredCorpus {
   return buildStoredCorpus({ loobricateRows, communities, resources, agents, entryDocs });
 }
 
-const userA: CompanionViewer = { userId: 'user_a', pseudonym: 'ada', connectedLoobricateIds: ['loob_koma'], isGuest: false };
-const userB: CompanionViewer = { userId: 'user_b', pseudonym: 'bo', connectedLoobricateIds: [], isGuest: false };
-const guest: CompanionViewer = { userId: null, pseudonym: null, connectedLoobricateIds: [], isGuest: true };
+const userA: CompanionViewer = { userId: 'user_a', connectedLoobricateIds: ['loob_koma'], isGuest: false };
+const userB: CompanionViewer = { userId: 'user_b', connectedLoobricateIds: [], isGuest: false };
+const guest: CompanionViewer = { userId: null, connectedLoobricateIds: [], isGuest: true };
 
 const ALL = 'I want to host a small dinner for 12, where and with what? Gear, drill, kiln, studio, secret, surprise party, draft wedding budget';
 
@@ -133,7 +133,7 @@ afterEach(() => {
 describe('viewerFromSession', () => {
   it('treats a request without a verified session as a guest, whatever the body says', () => {
     const viewer = viewerFromSession(null, null);
-    expect(viewer).toEqual({ userId: null, pseudonym: null, connectedLoobricateIds: [], isGuest: true });
+    expect(viewer).toEqual({ userId: null, connectedLoobricateIds: [], isGuest: true });
   });
 
   it('uses the verified account id and session loobricates for signed-in people', () => {
@@ -194,6 +194,39 @@ describe('visibleCorpus privacy', () => {
     expect(v.resources.map((r) => r.id)).not.toContain('res_b_private');
     expect(v.resources.map((r) => r.id)).not.toContain('res_secret_kiln');
     expect(v.events.map((e) => e.id)).not.toContain('ev_b_private');
+  });
+
+  it('decides invite-only access by account id, never by display name', () => {
+    const withSecret = (patch: Record<string, any>) => {
+      const base = corpus();
+      return {
+        ...base,
+        loobricates: base.loobricates.map((l: any) =>
+          l.id === 'loob_secret' || l._id === 'loob_secret' ? { ...l, ...patch } : l,
+        ),
+      };
+    };
+
+    // Mallory renamed her account to the admin's display name 'ada'.
+    const renamedSession = {
+      userId: 'user_mallory', pseudonym: 'ada', email: 'm@example.com', phone: '', isAnonymous: false,
+      hasChosenCompanion: true, activeCompanion: 'harmoni', discoveredCompanions: [], connectedLoobricates: [],
+    } as unknown as UserSession;
+    const mallory = viewerFromSession(renamedSession, 'user_mallory');
+    const malloryView = visibleCorpus(corpus(), mallory);
+    expect(malloryView.loobricates.map((l: any) => l.id ?? l._id)).not.toContain('loob_secret');
+    expect(malloryView.resources.map((r) => r.id)).not.toContain('res_secret_kiln');
+
+    // A legacy row that still lists the display name as admin grants nobody
+    // access — not even the real admin, who is restored by id.
+    const legacy = withSecret({ admins: ['ada'], members: [] });
+    expect(visibleCorpus(legacy, userA).loobricates.map((l: any) => l.id ?? l._id)).not.toContain('loob_secret');
+    expect(visibleCorpus(legacy, mallory).loobricates.map((l: any) => l.id ?? l._id)).not.toContain('loob_secret');
+
+    // The real admin (by id) and a member listed by id still see it.
+    expect(visibleCorpus(corpus(), userA).loobricates.map((l: any) => l.id ?? l._id)).toContain('loob_secret');
+    const member = { userId: 'user_x', connectedLoobricateIds: [], isGuest: false };
+    expect(visibleCorpus(withSecret({ admins: ['user_a'], members: ['user_x'] }), member).loobricates.map((l: any) => l.id ?? l._id)).toContain('loob_secret');
   });
 
   it('drops admin/member lists and owner ids from the visible projection', () => {

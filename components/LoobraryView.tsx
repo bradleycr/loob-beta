@@ -347,7 +347,7 @@ export const LoobraryView: React.FC<{
   const shareTargetId = formCommunityId || (communityFilter !== 'all' ? communityFilter : '');
   const shareTarget = loobricates.find((l) => loobricateCommunityId(l) === shareTargetId);
   const canMarkHouseGear = Boolean(
-    shareTarget && (shareTarget.admins || []).some((a) => a === userId || a === pseudonym)
+    shareTarget && Boolean(userId) && (shareTarget.admins || []).some((a) => a === userId)
   );
 
   const handleSharePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
