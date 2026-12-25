@@ -1762,3 +1762,153 @@ body.modal-open .loobricate-profile-container {
   overflow-y: hidden !important;
   overscroll-behavior: none;
 }
+
+/* ============================================================
+   Phone Profile header — tidy identity block, equal quiet buttons
+   ============================================================ */
+
+/* Both identity buttons share one quiet ghost-pill weight */
+.profile-avatar-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5f5f7;
+  box-shadow: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.1;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.profile-avatar-edit .profile-section-icon,
+.profile-avatar-edit:hover .profile-section-icon {
+  color: currentColor;
+}
+.profile-avatar-edit:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 147, 164, 0.45);
+  color: #fff;
+  transform: none;
+}
+
+.profile-name-editor .profile-name-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5f5f7;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.1;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.profile-name-editor .profile-name-edit:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 147, 164, 0.45);
+  color: #fff;
+}
+.profile-name-editor .profile-name-edit:focus-visible {
+  outline: 2px solid #ffc857;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .profile-header.profile-header {
+    padding: 0.85rem 0.9rem 0.9rem;
+  }
+  .profile-identity.profile-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.85rem;
+    row-gap: 0.1rem;
+    align-items: center;
+  }
+  /* Let the copy's children sit directly in the grid so the actions can span the full width */
+  .profile-identity-copy {
+    display: contents;
+  }
+  .profile-identity .profile-identity-avatar {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: start;
+    width: 84px;
+    height: 100px;
+    padding: 4px 3px 3px;
+    border-radius: 18px;
+  }
+  .profile-identity-avatar .avatar-figure {
+    width: 58px !important;
+    height: 82px !important;
+  }
+  .profile-identity .profile-identity-companion {
+    right: 2px;
+    bottom: 4px;
+    width: 28px;
+    height: 28px;
+  }
+  .profile-identity-copy .profile-eyebrow {
+    grid-column: 2;
+    align-self: end;
+    font-size: 0.62rem;
+  }
+  .profile-identity-copy .profile-pseudonym {
+    grid-column: 2;
+    margin: 0.1rem 0 0;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+  .profile-identity-copy .profile-subtitle {
+    grid-column: 2;
+    align-self: start;
+    margin: 0.15rem 0 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+  .profile-identity-copy .profile-name-editor,
+  .profile-identity-copy .profile-identity-actions {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    width: 100%;
+  }
+  .profile-identity-copy .profile-name-editor {
+    margin-top: 0.55rem;
+  }
+  .profile-identity-copy .profile-name-line {
+    justify-content: space-between;
+    gap: 0.4rem 0.6rem;
+  }
+  .profile-identity-copy .profile-identity-actions.profile-identity-actions {
+    margin-top: 0.45rem;
+    gap: 0.5rem;
+  }
+  .profile-name-editor .profile-name-edit,
+  .profile-avatar-edit {
+    min-height: 34px;
+    padding: 0 0.85rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .profile-identity .profile-identity-avatar {
+    width: 74px;
+    height: 92px;
+  }
+  .profile-identity-avatar .avatar-figure {
+    width: 50px !important;
+    height: 72px !important;
+  }
+  .profile-identity-copy .profile-pseudonym {
+    font-size: 1.32rem;
+  }
+}
