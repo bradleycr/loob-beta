@@ -38,6 +38,7 @@ import {
 } from "@/lib/map/loobricates";
 import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
 import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
+import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { LoobricateProfile } from "./LoobricateProfile";
 
 // No hard-coded fallback city and no cached start position: the map always
@@ -46,6 +47,8 @@ import { LoobricateProfile } from "./LoobricateProfile";
 // for any other reason), so it must never decide where the map opens.
 const WORLD_CENTER: [number, number] = [15, 25];
 const WORLD_ZOOM = 1.6;
+// After this long without a fix, the HUD stops claiming to be finding you.
+const LOCATE_WATCHDOG_MS = 12000;
 
 // OpenFreeMap hosts free, keyless vector tiles of OpenStreetMap data.
 const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
@@ -449,6 +452,10 @@ export default function LoobCompanionMap({
     };
   }, []);
 
+  // A view with no live location still needs somewhere to stand: the first
+  // saved place is the fallback centre, so the map always draws real streets.
+  const savedPlaceView = useMemo(() => fallbackMapCentre(loobricates), [loobricates]);
+
   // Who you are for today's wild-companion roll: the account, or a stable
   // per-device guest key kept in localStorage.
   useEffect(() => {
@@ -481,6 +488,9 @@ export default function LoobCompanionMap({
   const geoEnvRef = useRef<GeoEnvironment | null>(null);
   const [locating, setLocating] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
+  // "Places around you" starts as a one-line bar so the map stays visible;
+  // tapping the bar opens the list.
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [inviteNote, setInviteNote] = useState<string | null>(null);
   // Which way you are facing: compass heading (deg from north) or the HUD label.
@@ -496,6 +506,41 @@ export default function LoobCompanionMap({
     const timer = window.setTimeout(() => setSlowLocate(true), 6000);
     return () => window.clearTimeout(timer);
   }, [locating]);
+
+  // The HUD must never say "Finding you…" forever. If the browser prompt was
+  // ignored or the fix never arrives, drop back to the explanation card with
+  // the timeout copy; a late fix still lands and flips the HUD to "You are here".
+  useEffect(() => {
+    if (!locating) return;
+    const timer = window.setTimeout(() => {
+      setLocating(false);
+      setLocNote(
+        (prev) =>
+          prev ??
+          locationFailureMessage(
+            "timeout",
+            geoEnvRef.current ?? currentGeoEnvironment()
+          )
+      );
+    }, LOCATE_WATCHDOG_MS);
+    return () => window.clearTimeout(timer);
+  }, [locating]);
+
+  // Open on the saved places when there is no fix, unless a place was chosen.
+  const homeAppliedRef = useRef(false);
+  useEffect(() => {
+    if (homeAppliedRef.current || locRef.current || loc) return;
+    if (focusPlace?.id) return;
+    const m = mapRef.current;
+    if (!m || !mapReady || !savedPlaceView) return;
+    homeAppliedRef.current = true;
+    m.jumpTo({
+      center: [savedPlaceView.lng, savedPlaceView.lat],
+      zoom: 13.2,
+      pitch: 0,
+      bearing: 0,
+    });
+  }, [loc, mapReady, savedPlaceView, focusPlace?.id]);
 
   const compassHeadingRef = useRef<number | null>(null);
   const gpsHeadingRef = useRef<number | null>(null);
@@ -1181,9 +1226,13 @@ export default function LoobCompanionMap({
     if (!item) return;
     setSelectedLoobricateId(item.id);
     const m = mapRef.current;
-    if (!m || !mapReady) return;
-    if (locRef.current) lookToward(item.latitude, item.longitude);
-    else m.jumpTo({ center: [item.longitude, item.latitude], zoom: 14.5 });
+    if (!m) return;
+    const point = validPoint(item.longitude, item.latitude);
+    // Saved coordinates can arrive as strings; a bad number would park the
+    // camera on an empty ocean tile, so ignore it rather than go black.
+    if (!point) return;
+    if (locRef.current) lookToward(point.lat, point.lng);
+    else m.jumpTo({ center: [point.lng, point.lat], zoom: 14.5, pitch: 0, bearing: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusPlace?.id, focusPlace?.nonce, loobricatesLoaded, mapReady]);
 
@@ -1247,10 +1296,31 @@ export default function LoobCompanionMap({
     const w = box.clientWidth || 0;
     const h = box.clientHeight || 0;
     if (!w || !h) return;
-    const minX = LANDMARK_PAD_X;
-    const maxX = Math.max(w - LANDMARK_PAD_X, minX);
-    const minY = LANDMARK_PAD_TOP;
-    const maxY = Math.max(h - LANDMARK_PAD_BOTTOM, minY);
+    const minX = Math.round(Math.max(56, Math.min(92, w * 0.24)));
+    const maxX = Math.max(w - minX, minX);
+    // Keep a landmark clear of the two fixed HUD stacks: measure them rather
+    // than trusting fixed numbers, since the phone headers and the bottom
+    // sheet change height with the content and the viewport.
+    const host = box.parentElement;
+    const boxRect = box.getBoundingClientRect();
+    let topClear = LANDMARK_PAD_TOP;
+    const topHud = host?.querySelector(".loobmap-hud--top");
+    if (topHud) {
+      const tr = topHud.getBoundingClientRect();
+      if (tr.height > 0) {
+        topClear = Math.max(topClear, Math.ceil(tr.bottom - boxRect.top) + 44);
+      }
+    }
+    let bottomClear = LANDMARK_PAD_BOTTOM;
+    const bottomHud = host?.querySelector(".loobmap-hud--bottom");
+    if (bottomHud) {
+      const br = bottomHud.getBoundingClientRect();
+      if (br.height > 0) {
+        bottomClear = Math.max(bottomClear, Math.ceil(boxRect.bottom - br.top) + 44);
+      }
+    }
+    const minY = Math.min(topClear, Math.max(h - 120, 0));
+    const maxY = Math.max(h - bottomClear, minY);
     const cx = w / 2;
     const cy = (minY + maxY) / 2;
     const mapBearing = m.getBearing();
@@ -1705,8 +1775,18 @@ export default function LoobCompanionMap({
               )}
             </div>
           ) : (
-            <>
-              <div className="loobmap-nearby__head">
+            <div className={`loobmap-sheet ${sheetOpen ? "is-open" : ""}`}>
+              <button
+                type="button"
+                className="loobmap-sheet__toggle"
+                aria-expanded={sheetOpen}
+                aria-label={
+                  sheetOpen
+                    ? "Hide places around you"
+                    : "Show places around you"
+                }
+                onClick={() => setSheetOpen((open) => !open)}
+              >
                 <span className="loobmap-nearby__title">Places around you</span>
                 <span className="loobmap-nearby__count">
                   {loobricatesLoaded
@@ -1715,7 +1795,10 @@ export default function LoobCompanionMap({
                       : `${loobricates.filter((l) => unlockedLoobricates.has(l.id)).length} of ${loobricates.length} unlocked`
                     : "loading…"}
                 </span>
-              </div>
+                <span className="loobmap-sheet__chev" aria-hidden="true" />
+              </button>
+              {sheetOpen ? (
+                <div className="loobmap-sheet__body">
               {loobricates.length === 0 ? (
                 <div className="loobmap-empty">
                   <p>
@@ -1834,10 +1917,12 @@ export default function LoobCompanionMap({
                   {locNote}
                 </div>
               ) : null}
+                </div>
+              ) : null}
               <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
                 {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
               </span>
-            </>
+            </div>
           )}
         </div>
       ) : (
@@ -1845,9 +1930,8 @@ export default function LoobCompanionMap({
           <div className="loobmap-need-location" role="status">
             <strong>Turn on location to start exploring</strong>
             <p>
-              Loob uses your location only to show the places and companions actually near
-              you. It never guesses a city, and it asks your browser only after you tap
-              below.
+              Loob shows the places and companions actually near you. It never guesses a
+              city.
             </p>
             <button
               type="button"
@@ -1864,6 +1948,13 @@ export default function LoobCompanionMap({
             ) : locNote ? (
               <small className="loobmap-need-location__note">{locNote}</small>
             ) : null}
+            <details className="loobmap-why">
+              <summary>Why does Loob ask?</summary>
+              <p>
+                It asks your browser only after you tap the button, and only to show the
+                places and companions near you.
+              </p>
+            </details>
             <span className="loobmap-credit">
               Map data © OpenStreetMap · OpenFreeMap · MapLibre
             </span>

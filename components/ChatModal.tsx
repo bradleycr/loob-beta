@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ArrowUp, Plus } from 'lucide-react';
+import { ArrowUp, Mic, Plus, Square } from 'lucide-react';
 import { CompanionIcon } from './CompanionIcon';
 import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
@@ -142,6 +142,16 @@ const getIntroMessage = (
   }
 };
 
+// Signature of a thread, used to avoid posting the same conversation twice.
+function threadSignature(list: Array<{ id?: string; role?: string; content?: string }>): string {
+  const parts: string[] = [];
+  for (const m of list) {
+    if (!m || typeof m.content !== 'string' || m.content.trim().length === 0) continue;
+    parts.push(`${m.role}:${m.id}:${m.content.length}`);
+  }
+  return parts.join('|');
+}
+
 // Helper function to find a companion by ID
 export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const { 
@@ -205,6 +215,17 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const [showEnhancedRecorder, setShowEnhancedRecorder] = useState(false);
   const [memoryCreated, setMemoryCreated] = useState<MemoryData | null>(null);
 
+  // A failed send keeps the message on screen with a visible error and a retry.
+  const [chatError, setChatError] = useState<{ text: string | null } | null>(null);
+  const lastSentRef = useRef<string>('');
+
+  // Composer dictation: record, transcribe, drop the words in the box to check.
+  const [dictationState, setDictationState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [dictationError, setDictationError] = useState<string | null>(null);
+  const dictationRecorderRef = useRef<MediaRecorder | null>(null);
+  const dictationChunksRef = useRef<Blob[]>([]);
+  const dictationStreamRef = useRef<MediaStream | null>(null);
+
   // Update the useChat implementation with proper types and configuration
   const { 
     append: originalAppend, 
@@ -227,6 +248,19 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     id: resolvedCompanion?.id ?? 'awaiting-companion',
     onError: (error) => {
       console.error('Chat error:', error);
+      // The chat library drops the message that failed. Put it back so the
+      // person sees what they said and can try again, and keep a visible note
+      // instead of silently returning to the greeting.
+      const failedText = lastSentRef.current;
+      setChatError({ text: failedText || null });
+      setShowIntroMessage(false);
+      if (failedText) {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.role === 'user' && last.content === failedText) return prev;
+          return [...prev, { id: `failed-${Date.now()}`, role: 'user', content: failedText }];
+        });
+      }
     },
     onFinish: (message) => {
       console.log('Chat finished:', message);
@@ -388,6 +422,108 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, [messages]);
 
+  // Signed-in accounts keep one thread per companion on the server, keyed to the
+  // server session: it survives a reload, a new browser and a new sign-in. Guests
+  // stay local only. A different account on this browser never sees this thread
+  // because the server only answers the session that owns it.
+  const serverScope = !isAnonymous && userId ? String(userId) : null;
+  const serverLoadedRef = useRef<string | null>(null);
+  const serverSyncedRef = useRef<{ key: string; signature: string }>({ key: '', signature: '' });
+
+  useEffect(() => {
+    if (!resolvedCompanion || !serverScope) return;
+    const companionId = resolvedCompanion.id;
+    const key = `${serverScope}::${companionId}`;
+    if (serverLoadedRef.current === key) return;
+    serverLoadedRef.current = key;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/chat/history?companion=${encodeURIComponent(companionId)}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json().catch(() => null);
+        if (cancelled || !data || data.signedIn === false) return;
+        const serverMessages: Array<{ id: string; role: 'user' | 'assistant'; content: string }> =
+          Array.isArray(data.messages) ? data.messages : [];
+        if (serverMessages.length > 0) {
+          const loaded: Message[] = serverMessages.map((m) => ({
+            id: m.id,
+            role: m.role,
+            content: m.content,
+          }));
+          pendingLoadedThreadRef.current = loaded;
+          hasHistoryForCompanionRef.current = true;
+          serverSyncedRef.current = { key, signature: threadSignature(loaded) };
+          setMessages(loaded);
+          setShowIntroMessage(true);
+          return;
+        }
+        // Server has nothing yet: carry this browser's thread up on first sign-in.
+        const local = loadConversation(storage, conversationScope, companionId);
+        if (local.length > 0) {
+          const posted = await fetch('/api/chat/history', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ companion: companionId, messages: local }),
+          });
+          if (posted.ok) {
+            serverSyncedRef.current = { key, signature: threadSignature(local) };
+          }
+        }
+      } catch (error) {
+        // Offline or a server hiccup: the browser thread stays on screen.
+        console.warn('Chat history load failed, keeping the local thread', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedCompanion?.id, serverScope, conversationScope, storage, setMessages]);
+
+  // Push the signed-in thread to the server as it grows (debounced).
+  useEffect(() => {
+    if (!resolvedCompanion || !serverScope) return;
+    if (pendingLoadedThreadRef.current !== null || isLoading) return;
+    const current = lastConversationRef.current;
+    if (!current) return;
+    if (current.companionId !== resolvedCompanion.id || current.scope !== conversationScope) return;
+    const outgoing = messages
+      .filter(
+        (m) =>
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' &&
+          m.content.trim().length > 0
+      )
+      .map((m, index) => ({
+        id: typeof m.id === 'string' && m.id ? m.id : `${m.role}-${index}`,
+        role: m.role,
+        content: m.content,
+      }));
+    if (outgoing.length === 0) return;
+    const key = `${serverScope}::${resolvedCompanion.id}`;
+    const signature = threadSignature(outgoing);
+    if (serverSyncedRef.current.key === key && serverSyncedRef.current.signature === signature) return;
+    const companionId = resolvedCompanion.id;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/chat/history', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ companion: companionId, messages: outgoing }),
+        });
+        if (res.ok) serverSyncedRef.current = { key, signature };
+      } catch (error) {
+        console.warn('Chat history save failed', error);
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [messages, resolvedCompanion, serverScope, conversationScope, isLoading]);
+
   // Update vibe entity when messages change and we have a selected loobricate
   useEffect(() => {
     // Temporarily disabled vibe entity updates
@@ -525,6 +661,8 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     if (!input.trim() || inputDisabled) return;
 
     setConversationNotice(null);
+    setChatError(null);
+    lastSentRef.current = input.trim();
     handleSubmit(e);
     resetComposer();
     setShowIntroMessage(false);
@@ -536,10 +674,115 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       e.preventDefault();
       if (!input.trim() || inputDisabled) return;
       setConversationNotice(null);
+      setChatError(null);
+      lastSentRef.current = input.trim();
       handleSubmit({ preventDefault: () => {} } as React.FormEvent<HTMLFormElement>);
       resetComposer();
       setShowIntroMessage(false);
       setTimeout(scrollToBottom, 100);
+    }
+  };
+
+  // Try the failed message again: drop the error note and resend the same words.
+  const retryLastSend = () => {
+    const text = chatError?.text?.trim();
+    setChatError(null);
+    if (!text || inputDisabled || !resolvedCompanion) return;
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.role === 'user' && last.content === text) return prev.slice(0, -1);
+      return prev;
+    });
+    window.setTimeout(() => {
+      lastSentRef.current = text;
+      append({ role: 'user', content: text });
+      setShowIntroMessage(false);
+      setTimeout(scrollToBottom, 100);
+    }, 0);
+  };
+
+  const handleMicClick = () => {
+    if (dictationState === 'recording') stopDictation();
+    else if (dictationState === 'idle') void startDictation();
+  };
+
+  const stopDictationStream = () => {
+    dictationStreamRef.current?.getTracks().forEach((track) => track.stop());
+    dictationStreamRef.current = null;
+  };
+
+  const startDictation = async () => {
+    setDictationError(null);
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setDictationError('This browser cannot record audio. Type your message instead.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      dictationStreamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      dictationChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) dictationChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stopDictationStream();
+        const blob = new Blob(dictationChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        dictationChunksRef.current = [];
+        void transcribeDictation(blob);
+      };
+      dictationRecorderRef.current = recorder;
+      recorder.start();
+      setDictationState('recording');
+    } catch (error: any) {
+      stopDictationStream();
+      setDictationState('idle');
+      const name = error?.name || '';
+      if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+        setDictationError(
+          'Microphone access is off. Allow the microphone for this site in your browser, then try again.'
+        );
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setDictationError('No microphone found. Plug one in, or type your message instead.');
+      } else {
+        setDictationError('Could not start recording. Try again, or type your message instead.');
+      }
+    }
+  };
+
+  const stopDictation = () => {
+    const recorder = dictationRecorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      setDictationState('transcribing');
+      recorder.stop();
+    }
+  };
+
+  const transcribeDictation = async (blob: Blob) => {
+    try {
+      setDictationState('transcribing');
+      const form = new FormData();
+      form.append('audio', blob, 'dictation.webm');
+      const res = await fetch('/api/transcribe', { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`Transcription failed with ${res.status}`);
+      const data = await res.json().catch(() => null);
+      const text = typeof data?.transcription === 'string' ? data.transcription.trim() : '';
+      if (!text) {
+        setDictationError('I could not hear any words. Try again, or type your message.');
+        return;
+      }
+      const next = input.trim() ? `${input.trim()} ${text}` : text;
+      handleInputChange({ target: { value: next } } as React.ChangeEvent<HTMLTextAreaElement>);
+      window.setTimeout(() => composerRef.current?.focus(), 0);
+    } catch (error) {
+      console.error('Dictation failed', error);
+      setDictationError('Could not turn that into text. Try again, or type your message.');
+    } finally {
+      setDictationState('idle');
     }
   };
 
@@ -548,6 +791,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     // walking with; other companions keep their threads.
     if (resolvedCompanion) {
       clearConversation(storage, conversationScope, resolvedCompanion.id);
+      if (serverScope) {
+        const companionId = resolvedCompanion.id;
+        serverSyncedRef.current = { key: `${serverScope}::${companionId}`, signature: '' };
+        fetch(`/api/chat/history?companion=${encodeURIComponent(companionId)}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        }).catch(() => {
+          // The local thread is already cleared; the server copy is retried on the next exchange.
+        });
+      }
     }
     pendingLoadedThreadRef.current = null;
     setMessages([]);
@@ -628,6 +881,8 @@ ${insights.join('\n')}
     // Never send a prompt while state is loading or no owned companion is chosen.
     if (!resolvedCompanion) return;
     setConversationNotice(null);
+    setChatError(null);
+    lastSentRef.current = text;
     setShowIntroMessage(false);
       
     // Copy current messages including the new user message
@@ -1684,6 +1939,38 @@ ${insights.join('\n')}
 
         <div className="mobile-controls-wrapper chat-composer-wrap">
           <div className="chatbot-input-container chat-composer-dock">
+            {chatError && (
+              <div className="chat-error-banner" role="alert" data-testid="chat-error">
+                <span className="chat-error-text">
+                  {chatError.text
+                    ? `${companionName} did not get that message. Check your connection and try again.`
+                    : `${companionName} did not reply. Check your connection and try again.`}
+                </span>
+                {chatError.text && (
+                  <button type="button" className="chat-error-retry" onClick={retryLastSend}>
+                    Try again
+                  </button>
+                )}
+              </div>
+            )}
+            {dictationError && (
+              <div className="chat-error-banner" role="alert" data-testid="dictation-error">
+                <span className="chat-error-text">{dictationError}</span>
+                <button
+                  type="button"
+                  className="chat-error-dismiss"
+                  aria-label="Dismiss microphone message"
+                  onClick={() => setDictationError(null)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            {dictationState === 'transcribing' && (
+              <div className="chat-dictation-status" role="status" data-testid="dictation-status">
+                Turning your voice into words…
+              </div>
+            )}
             <form className="chat-composer chat-composer-shell" onSubmit={handleSend}>
               <textarea
                 ref={composerRef}
@@ -1700,13 +1987,30 @@ ${insights.join('\n')}
                     ? 'Processing…'
                     : isRecording
                       ? 'Recording…'
-                      : `Message ${companionName}…`
+                      : dictationState === 'recording'
+                        ? 'Listening…'
+                        : `Message ${companionName}…`
                 }
                 aria-label={`Message ${companionName}`}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck="false"
               />
+              <button
+                type="button"
+                onClick={handleMicClick}
+                disabled={inputDisabled || dictationState === 'transcribing'}
+                className={`chat-mic-btn ${dictationState === 'recording' ? 'is-recording' : ''}`}
+                aria-label={dictationState === 'recording' ? 'Stop recording' : 'Record a voice message'}
+                aria-pressed={dictationState === 'recording'}
+                data-testid="chat-mic-btn"
+              >
+                {dictationState === 'recording' ? (
+                  <Square className="chat-mic-icon" aria-hidden />
+                ) : (
+                  <Mic className="chat-mic-icon" aria-hidden />
+                )}
+              </button>
               <button
                 type="submit"
                 disabled={!input.trim() || inputDisabled}

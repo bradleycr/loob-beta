@@ -1024,6 +1024,14 @@
   border: 1px dashed rgba(255, 255, 255, 0.3);
 }
 
+/* Phones: a narrower plate so the pill fits inside the map without clipping
+   at 320 px, and so it stays clear of the edge controls. */
+@media (max-width: 420px) {
+  .loobmap-landmark__plate {
+    max-width: 92px;
+  }
+}
+
 .loobmap-landmark.is-unlocked .loobmap-landmark__plate {
   border: 1px solid rgba(97, 255, 174, 0.55);
 }
@@ -1355,4 +1363,72 @@
   .loobmap-celebrate__spark {
     animation: none;
   }
+}
+
+/* ---- Nearby sheet, collapsed to one bar so the map stays the first view ---- */
+
+.loobmap-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.loobmap-sheet__toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 1.9rem;
+  padding: 0.25rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loobmap-sheet__toggle:focus-visible {
+  outline: 2px solid rgba(255, 180, 198, 0.7);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.loobmap-sheet__chev {
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.2rem;
+  border-right: 2px solid #9ba3bd;
+  border-bottom: 2px solid #9ba3bd;
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+}
+
+.loobmap-sheet.is-open .loobmap-sheet__chev {
+  transform: rotate(-135deg);
+}
+
+.loobmap-sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.loobmap-why {
+  font-size: 0.7rem;
+  color: #8b93ad;
+}
+
+.loobmap-why summary {
+  cursor: pointer;
+}
+
+.loobmap-why p {
+  margin: 0.3rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: #8b93ad;
 }

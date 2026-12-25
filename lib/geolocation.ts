@@ -13,7 +13,17 @@ export type GeoEnvironment = {
   standalone: boolean;
   secure: boolean;
   hasGeolocation: boolean;
+  /** The host the person is actually on, e.g. localhost:3155 or loob.vercel.app. */
+  host?: string;
 };
+
+const FALLBACK_SITE_HOST = "loob.vercel.app";
+
+/** Name the site the person is looking at, not a hardcoded production host. */
+export function siteHost(env: Pick<GeoEnvironment, "host">): string {
+  const host = typeof env.host === "string" ? env.host.trim() : "";
+  return host || FALLBACK_SITE_HOST;
+}
 
 export function currentGeoEnvironment(): GeoEnvironment {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
@@ -35,6 +45,7 @@ export function currentGeoEnvironment(): GeoEnvironment {
         window.matchMedia("(display-mode: standalone)").matches),
     secure: window.isSecureContext !== false,
     hasGeolocation: "geolocation" in nav,
+    host: window.location?.host || "",
   };
 }
 
@@ -75,18 +86,19 @@ export function failureToGeoIssue(error: GeolocationPositionError): GeoFailure {
 }
 
 export function locationFailureMessage(issue: GeoFailure, env: GeoEnvironment): string {
+  const site = siteHost(env);
   if (!env.secure) {
-    return "Location needs a secure connection, so open https://loob.vercel.app and try again.";
+    return `Location needs a secure connection, so open https://${site} and try again.`;
   }
   if (!env.hasGeolocation || issue === "unsupported") {
-    return "This browser can't share location, so open loob.vercel.app in Safari or Chrome.";
+    return `This browser can't share location, so open ${site} in Safari or Chrome.`;
   }
   const ios = isIosDevice(env);
   const inApp = isInAppBrowser(env);
 
   if (issue === "denied") {
     if (inApp) {
-      return "Open loob.vercel.app in Safari or Chrome, allow location, then try again.";
+      return `Open ${site} in Safari or Chrome, allow location, then try again.`;
     }
     if (ios) {
       if (/CriOS|FxiOS|EdgiOS/i.test(env.userAgent)) {
@@ -96,7 +108,7 @@ export function locationFailureMessage(issue: GeoFailure, env: GeoEnvironment): 
         ? "iPhone is blocking location for this app, so open Settings → Privacy & Security → Location Services → Safari Websites, choose While Using, and reopen Loob."
         : "Allow Safari location in Settings → Privacy & Security → Location Services → Safari Websites → While Using, then try again.";
     }
-    return "Allow location for loob.vercel.app in your browser settings, then try again.";
+    return `Allow location for ${site} in your browser settings, then try again.`;
   }
 
   if (issue === "unavailable") {
@@ -105,7 +117,7 @@ export function locationFailureMessage(issue: GeoFailure, env: GeoEnvironment): 
 
   // Timeout, including a prompt that the browser never showed.
   if (inApp) {
-    return "Open loob.vercel.app in Safari or Chrome, allow location, then try again.";
+    return `Open ${site} in Safari or Chrome, allow location, then try again.`;
   }
   if (ios && env.standalone) {
     return "If the prompt hasn't appeared, allow Safari Websites in Location Services, then reopen Loob.";

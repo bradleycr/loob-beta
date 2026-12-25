@@ -163,7 +163,7 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
         </button>
 
         <p className="authPanelHint">
-          No password needed. Open the link, or enter the code here, and you stay signed in for 30 days.
+          No password needed. Open the link in the email and you stay signed in for 30 days.
         </p>
       </form>
 

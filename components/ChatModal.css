@@ -2283,10 +2283,14 @@ body.in-chat-view {
 .chat-redesign .chat-md-table-wrap {
   margin: 0.6rem 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
+/* Tables keep a readable label column and scroll sideways instead of
+   squeezing words down to a couple of letters on a phone. */
 .chat-redesign .chat-md table {
   width: 100%;
+  min-width: 22rem;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -2297,6 +2301,9 @@ body.in-chat-view {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   text-align: left;
   vertical-align: top;
+  white-space: normal;
+  overflow-wrap: break-word;
+  min-width: 6.5rem;
 }
 
 .chat-redesign .chat-md th {
@@ -2956,4 +2963,167 @@ body.in-chat-view {
 }
 .chat-companion-notice-greeting {
   font-style: italic;
+}
+
+/* ---------- Composer mic, error line, hit areas ---------- */
+
+.chat-redesign .chat-mic-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.chat-redesign .chat-mic-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 147, 164, 0.5);
+  color: #ffffff;
+}
+
+.chat-redesign .chat-mic-btn:focus-visible {
+  outline: 2px solid rgba(255, 180, 198, 0.7);
+  outline-offset: 2px;
+}
+
+.chat-redesign .chat-mic-btn:disabled {
+  color: rgba(255, 255, 255, 0.3);
+  cursor: default;
+}
+
+.chat-redesign .chat-mic-btn.is-recording {
+  background: rgba(255, 147, 164, 0.22);
+  border-color: rgba(255, 147, 164, 0.7);
+  color: #ffd9e2;
+}
+
+.chat-redesign .chat-mic-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.chat-redesign .chat-error-banner,
+.chat-redesign .chat-dictation-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto 0.5rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.chat-redesign .chat-error-banner {
+  border: 1px solid rgba(255, 147, 164, 0.45);
+  background: rgba(255, 147, 164, 0.12);
+  color: #ffe1e8;
+}
+
+.chat-redesign .chat-dictation-status {
+  justify-content: flex-start;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.chat-redesign .chat-error-retry,
+.chat-redesign .chat-error-dismiss {
+  flex-shrink: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-redesign .chat-error-dismiss {
+  width: 36px;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.chat-redesign .chat-error-retry:hover,
+.chat-redesign .chat-error-dismiss:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Comfortable hit areas for the chat controls that were under 44 px. */
+.chat-redesign .chat-prompt-card {
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+}
+
+.chat-redesign .chat-disclosure-btn {
+  min-height: 44px;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chat-redesign .chat-read-toggle {
+  min-height: 44px;
+  padding: 0.5rem 0.35rem;
+  margin-top: 0.1rem;
+  margin-left: -0.35rem;
+}
+
+.chat-redesign .chat-action-btn {
+  min-height: 44px;
+  padding: 0 0.5rem;
+  gap: 0.3rem;
+}
+
+@media (max-width: 480px) {
+  .chat-redesign .chat-mic-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .chat-redesign .chat-error-retry,
+  .chat-redesign .chat-error-dismiss {
+    min-height: 44px;
+  }
+
+  .chat-redesign .chat-error-dismiss {
+    width: 44px;
+  }
+}
+
+/* Remaining chat hit areas under 44 px on a phone (walkthrough row 11). */
+.chat-companion-btn {
+  min-height: 44px;
+}
+
+.chat-starters .prompt-suggestion-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chat-redesign .chat-identity-trigger,
+.chat-redesign .chat-identity-change {
+  min-height: 44px;
 }

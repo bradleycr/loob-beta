@@ -1,6 +1,7 @@
 import {
   GeolocationFlow,
   locationFailureMessage,
+  siteHost,
   type GeoEnvironment,
   type GeoFailure,
 } from "../geolocation";
@@ -222,4 +223,17 @@ describe("locationFailureMessage", () => {
       expect(message).not.toMatch(/undefined/);
     }
   );
+
+  it("names the site the person is actually on, not always production", () => {
+    const desktop = "Mozilla/5.0 (Windows NT 10.0) Chrome/130.0.0.0";
+    expect(locationFailureMessage("denied", env({ userAgent: desktop, host: "localhost:3155" }))).toBe(
+      "Allow location for localhost:3155 in your browser settings, then try again."
+    );
+    expect(locationFailureMessage("denied", env({ userAgent: desktop }))).toBe(
+      "Allow location for loob.vercel.app in your browser settings, then try again."
+    );
+    expect(siteHost({ host: "  " })).toBe("loob.vercel.app");
+    expect(siteHost({ host: "loob.example.com" })).toBe("loob.example.com");
+    expect(siteHost({})).toBe("loob.vercel.app");
+  });
 });
