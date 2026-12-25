@@ -17,6 +17,14 @@ import type { Companion } from "./GlobalStateContext";
 import AvatarFigure from "./AvatarFigure";
 import { normalizeAvatar, avatarFigureMarkup } from "@/lib/avatar";
 import {
+  GeolocationFlow,
+  currentGeoEnvironment,
+  locationFailureMessage,
+  shouldAutoLocate,
+  type GeoEnvironment,
+  type GeoFailure,
+} from "@/lib/geolocation";
+import {
   CREATURES,
   baseLoobCompanion,
   isStarterCompanion,
@@ -374,7 +382,8 @@ export default function LoobCompanionMap() {
   const anchorSetRef = useRef(false);
   const locRef = useRef<UserLocation | null>(loc);
   locRef.current = loc;
-  const watchIdRef = useRef<number | null>(null);
+  const geoFlowRef = useRef<GeolocationFlow | null>(null);
+  const geoEnvRef = useRef<GeoEnvironment | null>(null);
   const [locating, setLocating] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -394,8 +403,8 @@ export default function LoobCompanionMap() {
   const camera = useMemo(() => {
     const isShort = typeof window !== "undefined" && window.innerHeight < 560;
     return isShort
-      ? { zoom: 17.5, pitch: 46, bearing: -16 }
-      : { zoom: 17.5, pitch: 58, bearing: -20 };
+      ? { zoom: 18.2, pitch: 46, bearing: -16 }
+      : { zoom: 18.2, pitch: 58, bearing: -20 };
   }, []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -436,14 +445,8 @@ export default function LoobCompanionMap() {
     }
   }, []);
 
-  const locate = useCallback(() => {
-    const settleWithoutFix = (message: string) => {
-      setLocating(false);
-      // No cached fallback: never present an old city as your current area.
-      setLocNote(message);
-    };
-
-    const applyPosition = (pos: GeolocationPosition) => {
+  const applyPosition = useCallback(
+    (pos: GeolocationPosition) => {
       const next: UserLocation = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
@@ -481,72 +484,52 @@ export default function LoobCompanionMap() {
           m.jumpTo({ center: [next.lng, next.lat] });
         }
       }
-    };
+    },
+    [camera, applyHeading]
+  );
 
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      settleWithoutFix("This browser has no geolocation. Enable location to see who's nearby.");
+  const noteLocationFailure = useCallback((issue: GeoFailure) => {
+    const env = geoEnvRef.current ?? currentGeoEnvironment();
+    geoEnvRef.current = env;
+    setLocNote(locationFailureMessage(issue, env));
+  }, []);
+
+  const locate = useCallback(() => {
+    setLocNote(null);
+    const env = currentGeoEnvironment();
+    geoEnvRef.current = env;
+    if (!env.secure) {
+      setLocating(false);
+      setLocNote(locationFailureMessage("insecure", env));
       return;
     }
-    setLocating(true);
-    let settled = false;
-    // Some browsers leave a geolocation request hanging on a permission prompt.
-    // Never strand the Map on "Locating…": after a short wait, keep any last
-    // known real position and otherwise ask for location.
-    const safetyTimer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      settleWithoutFix("No location yet. Turn on location to see who's nearby.");
-    }, 9000);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        settled = true;
-        window.clearTimeout(safetyTimer);
-        applyPosition(pos);
-        setLocating(false);
-        setLocNote(null);
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(safetyTimer);
-        settleWithoutFix("Location off. Turn on location to see who's nearby.");
-      },
-      // Always take a fresh fix for the opening camera: a browser-cached
-      // position from minutes ago can be a different neighbourhood or city.
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 }
-    );
-
-    // Keep following you while the Map is open so "walk closer" is real.
-    if (watchIdRef.current == null && typeof navigator.geolocation.watchPosition === "function") {
-      try {
-        watchIdRef.current = navigator.geolocation.watchPosition(
-          (pos) => applyPosition(pos),
-          () => {
-            // Permission or signal changes: keep the last known position.
-          },
-          { enableHighAccuracy: false, maximumAge: 15000, timeout: 20000 }
-        );
-      } catch {
-        // watchPosition is optional; tapping Locate still works.
-      }
+    if (!env.hasGeolocation) {
+      setLocating(false);
+      setLocNote(locationFailureMessage("unsupported", env));
+      return;
     }
-  }, [camera, applyHeading]);
+    if (!geoFlowRef.current) {
+      geoFlowRef.current = new GeolocationFlow(navigator.geolocation, {
+        onPosition: (pos) => {
+          setLocNote(null);
+          applyPosition(pos);
+        },
+        onFailure: noteLocationFailure,
+        onLocatingChange: setLocating,
+      });
+    }
+    geoFlowRef.current.locate();
+  }, [applyPosition, noteLocationFailure]);
 
-  // Ask once for the real position on mount.
+  // Ask once on desktop. Touch-first browsers wait for the Use my location tap,
+  // which avoids an automatic permission prompt before the visitor is ready.
   useEffect(() => {
-    locate();
+    if (shouldAutoLocate()) locate();
     return () => {
-      if (watchIdRef.current != null && typeof navigator !== "undefined" && navigator.geolocation) {
-        try {
-          navigator.geolocation.clearWatch(watchIdRef.current);
-        } catch {
-          // ignore
-        }
-      }
-      watchIdRef.current = null;
+      geoFlowRef.current?.dispose();
+      geoFlowRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [locate]);
 
   // Compass (device orientation). Android/desktop can subscribe straight away;
   // iOS 13+ only grants motion access from a user gesture, so the Locate
@@ -1116,7 +1099,7 @@ export default function LoobCompanionMap() {
           </span>
           <span className={`loobmap-chip__pulse ${loc ? "is-live" : ""}`} />
           <span className="loobmap-chip__text">
-            <strong>{locating ? "Finding you…" : loc ? "You are here" : "Location off"}</strong>
+            <strong>{locating ? "Finding you…" : loc ? "You are here" : locNote ? "Location needed" : "Turn on location"}</strong>
             <small>
               {loc
                 ? facing
@@ -1124,7 +1107,7 @@ export default function LoobCompanionMap() {
                   : "Live GPS"
                 : locating
                   ? "Checking your location…"
-                  : locNote ?? "Turn on location to explore"}
+                  : locNote ?? "Tap Use my location to start"}
             </small>
           </span>
         </div>
@@ -1207,6 +1190,11 @@ export default function LoobCompanionMap() {
               );
             })}
           </div>
+          {locNote ? (
+            <div className="loobmap-nearby__note" role="status">
+              {locNote}
+            </div>
+          ) : null}
           <span className={`loobmap-credit ${inviteNote ? "is-note" : ""}`} role="status">
             {inviteNote ?? "Map data © OpenStreetMap · OpenFreeMap · MapLibre"}
           </span>

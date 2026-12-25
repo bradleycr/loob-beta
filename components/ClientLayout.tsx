@@ -11,11 +11,32 @@ import Script from 'next/script';
 
 // PWA Service Worker Registration
 const registerServiceWorker = () => {
-  if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.hostname !== 'localhost') {
-    window.addEventListener('load', function() {
-      navigator.serviceWorker.register('/sw.js');
-    });
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    window.location.hostname === 'localhost'
+  ) {
+    return;
   }
+
+  const register = () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((registration) => {
+        // Check for a new deploy now and whenever the app returns to the
+        // foreground, so a phone does not stay on yesterday's build.
+        void registration.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            void registration.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {});
+  };
+
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
 };
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
