@@ -45,8 +45,18 @@ describe('LoobricateProfile', () => {
       memberCount: 2,
       dataType: 'loobricate',
     } as any;
+    // A place opened from a payload that only carries the place id: the
+    // page asks the server which community holds its shelf.
+    const shelfUrls: string[] = [];
     (global.fetch as jest.Mock).mockImplementation((url: string) => {
+      if (String(url) === '/api/loobricates/loob-2') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: 'loob-2', name: 'Koma Back Room', communityId: 'com-koma' }),
+        });
+      }
       if (String(url).startsWith('/api/loobrary/resources')) {
+        shelfUrls.push(String(url));
         return Promise.resolve({
           ok: true,
           json: () =>
@@ -56,6 +66,7 @@ describe('LoobricateProfile', () => {
                   id: 'res-1',
                   title: 'Long table',
                   kind: 'space',
+                  communityId: 'com-koma',
                   owner: { name: 'Tobi' },
                 },
               ],
@@ -86,6 +97,9 @@ describe('LoobricateProfile', () => {
     });
     expect(screen.getByText('From Tobi')).toBeInTheDocument();
     expect(screen.getByText(/People with things on the shelf: Tobi/)).toBeInTheDocument();
+    // The shelf is read against the community the server resolved, not the place id.
+    expect(shelfUrls.some((u) => u.includes('communityId=com-koma'))).toBe(true);
+    expect(shelfUrls.some((u) => u.includes('communityId=loob-2'))).toBe(false);
 
     for (const jargon of [/Add New Listing/i, /Community Vibe/i, /Compare Your Vibe/i, /Listings/]) {
       expect(screen.queryByText(jargon)).not.toBeInTheDocument();
@@ -353,5 +367,41 @@ describe('LoobricateProfile', () => {
     const leave = screen.getByRole('button', { name: /^Leave$/ });
     expect(leave).toHaveClass('place-btn-text');
     expect(leave).not.toHaveClass('place-btn-primary');
+  });
+
+  it('paints the initials artwork under the picture, and keeps it if the image fails', () => {
+    const place = {
+      id: 'loob-2',
+      name: 'Koma Back Room',
+      description: 'A back room.',
+      members: [],
+      admins: [],
+      joinPolicy: 'open',
+      profilePhoto: '/api/images/loob-images/loobricates/koma.svg',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(<LoobricateProfile loobricate={place} onClose={jest.fn()} />, {
+      userId: 'user-x',
+      pseudonym: 'Visitor',
+      isAnonymous: false,
+      connectedLoobricates: [],
+    });
+
+    const img = screen.getByAltText('Koma Back Room picture');
+    expect(img).toHaveAttribute('src', place.profilePhoto);
+    expect(img).not.toHaveAttribute('loading', 'lazy');
+    const artwork = document.querySelector('.profile-photo-monogram');
+    expect(artwork).not.toBeNull();
+    expect(artwork).toHaveTextContent('KB');
+
+    // The picture fails: the image is dropped and the initials artwork stays.
+    fireEvent.error(img);
+    expect(screen.queryByAltText('Koma Back Room picture')).not.toBeInTheDocument();
+    expect(document.querySelector('.profile-photo-monogram')).toHaveTextContent('KB');
+    expect(screen.getByText('Koma Back Room picture')).toHaveClass('sr-only');
   });
 });

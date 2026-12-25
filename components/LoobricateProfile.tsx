@@ -8,7 +8,6 @@ import type { Loobricate } from './GlobalStateContext';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import {
   FaCog,
-  FaUserCircle,
   FaCamera,
   FaMapMarkerAlt,
   FaBookOpen,
@@ -63,20 +62,35 @@ const ProfileHeader = ({
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
   const monogram = monogramOf(currentLoobricate.name);
+  // A picture that is still loading, or whose URL fails, must never leave the
+  // avatar as an empty dark box. The initials artwork sits underneath every
+  // image and simply stays visible when the image cannot paint.
+  const [failedProfileUrl, setFailedProfileUrl] = useState('');
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
+  const profilePhoto = currentLoobricate.profilePhoto || '';
+  const coverPhoto = currentLoobricate.coverPhoto || '';
+  const showProfilePhoto = Boolean(profilePhoto) && failedProfileUrl !== profilePhoto;
+  const showCoverPhoto = Boolean(coverPhoto) && failedCoverUrl !== coverPhoto;
 
   return (
     <div className="profile-header">
       <div className="cover-photo-section">
-        {currentLoobricate.coverPhoto ? (
+        {showCoverPhoto ? (
           <img
-            src={currentLoobricate.coverPhoto}
+            src={coverPhoto}
             alt={`${currentLoobricate.name} cover`}
             className="cover-photo"
+            onError={() => setFailedCoverUrl(coverPhoto)}
           />
         ) : (
           <div className="cover-photo-placeholder cover-photo-fallback" aria-hidden="true">
-            {currentLoobricate.profilePhoto ? (
-              <img src={currentLoobricate.profilePhoto} alt="" className="cover-fallback-img" />
+            {showProfilePhoto ? (
+              <img
+                src={profilePhoto}
+                alt=""
+                className="cover-fallback-img"
+                onError={() => setFailedProfileUrl(profilePhoto)}
+              />
             ) : (
               <span className="cover-fallback-mark">{monogram}</span>
             )}
@@ -108,17 +122,21 @@ const ProfileHeader = ({
 
         <div className="profile-photo-wrapper">
           <div className="profile-photo">
-            {currentLoobricate.profilePhoto ? (
+            <div className="profile-photo-monogram" aria-hidden="true">
+              <span>{monogram}</span>
+            </div>
+            {showProfilePhoto && (
               <img
-                src={currentLoobricate.profilePhoto}
+                key={profilePhoto}
+                src={profilePhoto}
                 alt={`${currentLoobricate.name} picture`}
                 className="profile-photo-img"
-                loading="lazy"
+                decoding="async"
+                onError={() => setFailedProfileUrl(profilePhoto)}
               />
-            ) : (
-              <div className="profile-photo-placeholder" aria-label={`${currentLoobricate.name} picture`}>
-                <FaUserCircle />
-              </div>
+            )}
+            {!showProfilePhoto && (
+              <span className="sr-only">{`${currentLoobricate.name} picture`}</span>
             )}
             {canManage && (
               <>
@@ -200,12 +218,14 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const mirror = (gs.connectedLoobricates || []).find(
     (item: any) => typeof item !== 'string' && item.id === loobricateId
   ) as any;
-  const communityId = String(
+  const communityIdFromProps = String(
     (currentLoobricate as any).communityId ||
       (currentLoobricate as any).community?.id ||
       mirror?.communityId ||
-      loobricateId
+      ''
   );
+  const [resolvedCommunityId, setResolvedCommunityId] = useState('');
+  const communityId = communityIdFromProps || resolvedCommunityId;
   const connected = (connectedLoobricates || []).find(
     (item): item is Loobricate => typeof item !== 'string' && item.id === loobricateId
   );
@@ -234,7 +254,39 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       ? Number((currentLoobricate as any).memberCount)
       : new Set(memberIds).size;
 
-  // Load what is on this place's shelf.
+  // A place's shelf lives on its graph community, not on the place id. Callers
+  // that only pass the place (the profile modal, older saved payloads) get the
+  // community id from the server, which is where the link is kept.
+  useEffect(() => {
+    setResolvedCommunityId('');
+    if (communityIdFromProps || !loobricateId) return;
+    let cancelled = false;
+    fetch(`/api/loobricates/${encodeURIComponent(loobricateId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((doc) => {
+        if (cancelled || !doc) return;
+        if (doc.communityId || doc.community?.id) {
+          setResolvedCommunityId(String(doc.communityId || doc.community.id));
+        }
+        // The same answer carries the generated picture for places that were
+        // opened from a payload without one.
+        setCurrentLoobricate((prev) => {
+          const next: any = { ...prev };
+          if (!next.communityId && (doc.communityId || doc.community?.id)) {
+            next.communityId = String(doc.communityId || doc.community.id);
+          }
+          if (!next.profilePhoto && doc.profilePhoto) next.profilePhoto = doc.profilePhoto;
+          if (!next.coverPhoto && doc.coverPhoto) next.coverPhoto = doc.coverPhoto;
+          return next as LoobricateData;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loobricateId, communityIdFromProps]);
+
+  // Load what is on this place's shelf, by community id.
   useEffect(() => {
     let cancelled = false;
     setShelfLoaded(false);
@@ -243,7 +295,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       setShelfLoaded(true);
       return;
     }
-    fetch(`/api/loobrary/resources?communityId=${encodeURIComponent(communityId)}&limit=50`, {
+    fetch(`/api/loobrary/resources?communityId=${encodeURIComponent(communityId)}&limit=200`, {
       cache: 'no-store',
     })
       .then((res) => (res.ok ? res.json() : { resources: [] }))

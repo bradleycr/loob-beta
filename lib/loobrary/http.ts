@@ -140,11 +140,12 @@ function viewerFromHeaders(headers: Record<string, string | undefined>): { userI
 
 /** Admins get the row; everyone else gets the public fields only, plus the community link. */
 function viewForViewer(row: Record<string, any>, viewer: { userId: string } | null): Record<string, any> {
-  if (isLoobricateAdmin(row, viewer)) return row;
+  const communityId = row.communityId ?? row.community?.id;
+  if (isLoobricateAdmin(row, viewer)) return { ...row, communityId, community: row.community };
   const pub = loobricatePublicView(row, viewer);
   return {
     ...pub,
-    communityId: row.communityId ?? row.community?.id,
+    communityId,
     community: row.community,
   };
 }
@@ -545,8 +546,12 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
             if (cid) hiddenCommunityIds.add(String(cid));
           }
         }
+        const counts = engine.countResourcesByCommunity();
         return ok({
-          loobricates: visible,
+          loobricates: visible.map((l) => ({
+            ...l,
+            resourceCount: counts[String(l.communityId ?? l.community?.id ?? '')] || 0,
+          })),
           communities: all.communities.filter(
             (c) => !hiddenCommunityIds.has(String(c.id)) && !hiddenCommunityIds.has(String((c as any).loobricateId ?? ''))
           ),
