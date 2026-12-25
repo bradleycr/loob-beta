@@ -149,14 +149,22 @@ let once: Promise<EnsureCuratedPlacesResult> | null = null;
 /**
  * Per-process memo for the public read paths: the first request does the work,
  * concurrent callers share the same promise, and failures are retried on the
- * next request instead of being cached.
+ * next request instead of being cached. A place whose insert failed is a
+ * failure too — the run itself swallows per-place errors into `failed`, so the
+ * memo is dropped whenever anything failed, not only when the run threw.
  */
 export function ensureCuratedPlacesOnce(): Promise<EnsureCuratedPlacesResult> {
   if (!once) {
-    once = ensureCuratedPlaces().catch((error) => {
-      once = null;
-      throw error;
-    });
+    const current = ensureCuratedPlaces()
+      .then((result) => {
+        if (result.failed.length > 0 && once === current) once = null;
+        return result;
+      })
+      .catch((error) => {
+        if (once === current) once = null;
+        throw error;
+      });
+    once = current;
   }
   return once;
 }

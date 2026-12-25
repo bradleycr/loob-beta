@@ -8,8 +8,14 @@ import { changeMembership } from '../../../lib/loobrary/connections';
 jest.mock('../../../lib/auth', () => ({
   getSessionCookie: jest.fn(),
 }));
+const mockRow: { current: any } = { current: null };
 jest.mock('../../../lib/db/index', () => ({
-  getDb: () => ({ collection: async () => ({ find: () => ({ toArray: async () => [] }) }) }),
+  getDb: () => ({
+    collection: async () => ({
+      find: () => ({ toArray: async () => [] }),
+      findOne: async () => mockRow.current,
+    }),
+  }),
 }));
 jest.mock('../../../lib/loobrary/blob-store', () => ({
   runWithBlobGraph: (fn: () => any) => fn(),
@@ -64,6 +70,15 @@ describe('Loobricate creation and membership are account-scoped', () => {
       loobricate: { _id: 'loob-1', name: 'Kiez Werkstatt', ownerId: 'user-a', members: ['user-a'], admins: ['user-a'] },
       community: { id: 'community-1' },
     });
+    mockRow.current = {
+      _id: 'loob-1',
+      dataType: 'loobricate',
+      name: 'Kiez Werkstatt',
+      joinPolicy: 'open',
+      ownerId: 'user-a',
+      admins: ['user-a'],
+      members: ['user-a'],
+    };
     mockChangeMembership.mockReset();
     mockChangeMembership.mockResolvedValue({
       members: ['user-a'],
@@ -115,7 +130,8 @@ describe('Loobricate creation and membership are account-scoped', () => {
     expect(mockChangeMembership).not.toHaveBeenCalled();
   });
 
-  it('refuses membership changes for another user', async () => {
+  it('refuses membership changes for another user when the caller is not an admin', async () => {
+    mockRow.current = { ...mockRow.current, admins: ['user-c'], members: ['user-c'] };
     const res = await changeMembershipRoute(
       put('http://localhost/api/loobricates/loob-1/members', {
         userId: 'user-b',
@@ -139,7 +155,62 @@ describe('Loobricate creation and membership are account-scoped', () => {
     expect(mockChangeMembership).toHaveBeenCalledWith(
       expect.anything(),
       'loob-1',
-      { userId: 'user-a', username: undefined },
+      { userId: 'user-a' },
+      'add',
+    );
+  });
+
+  it('ignores a username claim and requires an account id', async () => {
+    const res = await changeMembershipRoute(
+      put('http://localhost/api/loobricates/loob-1/members', {
+        username: 'Ada',
+        action: 'add',
+      }),
+      { params: Promise.resolve({ loobricateId: 'loob-1' }) },
+    );
+    expect(res.status).toBe(400);
+    expect(mockChangeMembership).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invite-only place to someone who renamed themselves to an admin name', async () => {
+    // Mallory changed her display name to 'Ada'. The invite-only place lists the
+    // real admin by account id, so the name buys her nothing.
+    mockRow.current = {
+      _id: 'loob-1',
+      dataType: 'loobricate',
+      name: 'Studio Hinterhof',
+      joinPolicy: 'invite',
+      ownerId: 'user-a',
+      admins: ['user-a'],
+      members: ['user-a', 'user-c'],
+    };
+    mockSession.mockResolvedValue({ ...sessionA, userId: 'user-b', pseudonym: 'Ada' });
+
+    const res = await changeMembershipRoute(
+      put('http://localhost/api/loobricates/loob-1/members', {
+        userId: 'user-b',
+        action: 'add',
+      }),
+      { params: Promise.resolve({ loobricateId: 'loob-1' }) },
+    );
+    expect(res.status).toBe(403);
+    expect(mockChangeMembership).not.toHaveBeenCalled();
+  });
+
+  it('lets a real admin (by account id) add another member', async () => {
+    mockRow.current = { ...mockRow.current, admins: ['user-a'] };
+    const res = await changeMembershipRoute(
+      put('http://localhost/api/loobricates/loob-1/members', {
+        userId: 'user-b',
+        action: 'add',
+      }),
+      { params: Promise.resolve({ loobricateId: 'loob-1' }) },
+    );
+    expect(res.status).toBe(200);
+    expect(mockChangeMembership).toHaveBeenCalledWith(
+      expect.anything(),
+      'loob-1',
+      { userId: 'user-b' },
       'add',
     );
   });

@@ -31,9 +31,13 @@ export function connectionRole(entry: unknown): ConnectionRole | undefined {
   return undefined;
 }
 
+/**
+ * The account ids that identify `user` in membership lists. Only ids: a
+ * pseudonym or display name is user-chosen and never proves identity.
+ */
 export function identityKeys(user: any): string[] {
   if (!user) return [];
-  return [...new Set([user._id, user.id, user.pseudonym].filter(Boolean).map(String))];
+  return [...new Set([user._id, user.id].filter(Boolean).map(String))];
 }
 
 export function isMemberKey(list: unknown, key: string): boolean {
@@ -146,9 +150,10 @@ export async function changeMembership(
   if (!user) throw new MembershipError('User not found', 404);
 
   const keys = identityKeys(user);
-  // Membership lists historically store pseudonyms and the admin panel renders
-  // them directly, so prefer the pseudonym while still deduping every identity.
-  const key = user.pseudonym || keys[0];
+  // Membership lists store account ids only. Rows that still hold names are
+  // legacy data: they grant nothing and are replaced by the id on the next write.
+  const key = keys[0];
+  if (!key) throw new MembershipError('User has no account id', 400);
   let members: string[] = Array.isArray(loobricate.members)
     ? loobricate.members.map(String)
     : [];

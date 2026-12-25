@@ -1,11 +1,19 @@
 import { GET } from '../mapData/route';
 import { getCollection } from '@/lib/astradb';
+import { getSessionCookie } from '@/lib/auth';
 
 jest.mock('@/lib/astradb', () => ({
   getCollection: jest.fn(),
 }));
+jest.mock('@/lib/loobrary/curatedPlaces', () => ({
+  ensureCuratedPlacesOnce: jest.fn(async () => ({ added: [], skipped: [], failed: [] })),
+}));
+jest.mock('@/lib/auth', () => ({
+  getSessionCookie: jest.fn(),
+}));
 
 const mockGetCollection = getCollection as jest.Mock;
+const mockSession = getSessionCookie as jest.Mock;
 
 const secretDoc = {
   _id: 'loob-1',
@@ -69,17 +77,20 @@ function mockDocs(docs: any[]) {
 describe('GET /api/mapData', () => {
   beforeEach(() => {
     mockGetCollection.mockReset();
+    mockSession.mockReset();
+    mockSession.mockResolvedValue(null);
   });
 
-  it('returns only Loobricates with a real location, and only public fields', async () => {
+  it('returns only placed open Loobricates to signed-out visitors, public fields only', async () => {
     mockDocs([secretDoc, placedDoc, unplacedDoc, userEntryDoc]);
     const res = await GET(new Request('http://localhost/api/mapData'));
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const body = await res.json();
 
-    expect(body.loobricates).toHaveLength(2);
-    expect(body.loobricates.map((l: any) => l.id)).toEqual(['loob-1', 'loob-2']);
+    // The invite-only place is not on a signed-out map at all.
+    expect(body.loobricates).toHaveLength(1);
+    expect(body.loobricates.map((l: any) => l.id)).toEqual(['loob-1']);
     expect(body).not.toHaveProperty('entries');
     expect(body.loobricates[0]).toEqual({
       id: 'loob-1',
@@ -92,6 +103,14 @@ describe('GET /api/mapData', () => {
       locationLabel: 'Kottbusser Damm',
       joinPolicy: 'open',
     });
+  });
+
+  it('shows an invite-only place to its admin or member by account id, and to nobody else', async () => {
+    mockDocs([secretDoc, placedDoc]);
+    // The real admin (admin id user-c).
+    mockSession.mockResolvedValue({ userId: 'user-c', pseudonym: 'Ada', isAnonymous: false });
+    let body = await (await GET(new Request('http://localhost/api/mapData'))).json();
+    expect(body.loobricates.map((l: any) => l.id)).toEqual(['loob-1', 'loob-2']);
     expect(body.loobricates[1]).toMatchObject({
       id: 'loob-2',
       type: 'gear',
@@ -100,6 +119,12 @@ describe('GET /api/mapData', () => {
       longitude: 13.418,
       image: 'https://example.com/gear.jpg',
     });
+
+    // Someone who renamed themselves to the admin's display name 'Ada'.
+    mockSession.mockResolvedValue({ userId: 'user-mallory', pseudonym: 'Ada', isAnonymous: false });
+    body = await (await GET(new Request('http://localhost/api/mapData'))).json();
+    expect(body.loobricates.map((l: any) => l.id)).toEqual(['loob-1']);
+    expect(JSON.stringify(body)).not.toContain('Kreuzberg Gear Library');
   });
 
   it('never leaks emails, admins, members or private entries', async () => {

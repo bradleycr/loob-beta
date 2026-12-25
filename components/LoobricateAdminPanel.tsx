@@ -29,8 +29,11 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   onViewProfile
 }) => {
   const { userId, pseudonym, isAnonymous } = useGlobalState();
+  // Member lists hold account ids; remember display names we saw in search
+  // so the list stays readable without ever treating a name as identity.
+  const [knownNames, setKnownNames] = useState<Record<string, string>>({});
   const labelForUser = (value: string) =>
-    value === userId && pseudonym ? pseudonym : value;
+    value === userId && pseudonym ? pseudonym : knownNames[value] || value;
   const [loobricate, setLoobricate] = useState<LoobricateData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
@@ -86,7 +89,7 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         // Filter out users that are already members or admins
         const existingUsers = new Set([...users.members, ...users.admins]);
         setUserSuggestions(
-          data.users.filter((user: UserSuggestion) => !existingUsers.has(user.pseudonym))
+          data.users.filter((user: UserSuggestion) => !existingUsers.has(user.id))
         );
       } else {
         console.error('Failed to fetch user suggestions:', data.error);
@@ -125,10 +128,12 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         throw new Error('Failed to update user connections');
       }
 
-      // Update local state
+      // Update local state with the account id the server stored, and keep the
+      // display name for rendering only.
+      setKnownNames(prev => ({ ...prev, [user.id]: user.pseudonym }));
       setUsers(prev => ({
         ...prev,
-        members: [...prev.members, user.pseudonym]
+        members: prev.members.includes(user.id) ? prev.members : [...prev.members, user.id]
       }));
       
       setNewUser('');
@@ -618,7 +623,7 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
                     <ul>
                       {users.admins.map(admin => {
                         const label = labelForUser(admin);
-                        const isSelf = admin === userId || admin === pseudonym;
+                        const isSelf = admin === userId;
                         return (
                           <li key={admin}>
                             {label}

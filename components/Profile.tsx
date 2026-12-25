@@ -1298,8 +1298,7 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               onClose={handleModalClose}
               isAdmin={
                 selectedLoobricate.role === 'admin' ||
-                Boolean(user.userId && selectedLoobricate.admins?.includes(user.userId)) ||
-                Boolean(user.pseudonym && selectedLoobricate.admins?.includes(user.pseudonym))
+                Boolean(user.userId && selectedLoobricate.admins?.includes(user.userId))
               }
               onUpdate={handleLoobricateUpdate}
             />

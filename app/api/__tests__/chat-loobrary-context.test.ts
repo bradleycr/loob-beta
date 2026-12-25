@@ -119,7 +119,7 @@ describe('POST /api/chat Loobrary grounding', () => {
     expect(res.status).toBe(200);
     expect(buildContextMock).toHaveBeenCalledTimes(1);
     const arg = buildContextMock.mock.calls[0][0];
-    expect(arg.viewer).toMatchObject({ userId: 'user_a', pseudonym: 'ada', isGuest: false });
+    expect(arg.viewer).toMatchObject({ userId: 'user_a', isGuest: false });
     expect(arg.query).toContain('host a small dinner for 12');
 
     const sent = createCompletionMock.mock.calls[0][0].messages;
@@ -157,7 +157,7 @@ describe('POST /api/chat Loobrary grounding', () => {
     );
     expect(res.status).toBe(200);
     const arg = buildContextMock.mock.calls[0][0];
-    expect(arg.viewer).toEqual({ userId: null, pseudonym: null, connectedLoobricateIds: [], isGuest: true });
+    expect(arg.viewer).toEqual({ userId: null, connectedLoobricateIds: [], isGuest: true });
     expect(resolveGuestMock).toHaveBeenCalledWith('harmoni');
   });
 

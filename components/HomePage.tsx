@@ -320,8 +320,7 @@ export const HomePage = () => {
               isAdmin={Boolean(
                 activeLoobricate &&
                 (activeLoobricate.role === 'admin' ||
-                  (userId && activeLoobricate.admins?.includes(userId)) ||
-                  (pseudonym && activeLoobricate.admins?.includes(pseudonym)))
+                  (userId && activeLoobricate.admins?.includes(userId)))
               )}
               onUpdate={(updated) => setActiveLoobricate((prev: any) => ({ ...prev, ...updated }))}
               onAddNew={() => {

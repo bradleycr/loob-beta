@@ -23,6 +23,12 @@ import {
 } from './unlock';
 import { LoobError, type LoanAction, type ResourceKind } from './types';
 import * as loobricates from './loobricates';
+import { readSessionToken, SESSION_COOKIE_NAME } from '../sessionToken';
+import {
+  canViewLoobricate,
+  isLoobricateAdmin,
+  loobricatePublicView,
+} from './publicView';
 import {
   ensureListedResourcePhotos,
   ensureResourcePhotos,
@@ -109,6 +115,51 @@ function requireBody(body: any): any {
   return body;
 }
 
+
+/** The verified account id from the session cookie, or null. Display names are never identity. */
+function viewerFromHeaders(headers: Record<string, string | undefined>): { userId: string } | null {
+  const cookieHeader = headers['cookie'] || headers['Cookie'] || '';
+  let raw: string | null = null;
+  for (const part of cookieHeader.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === SESSION_COOKIE_NAME) {
+      raw = decodeURIComponent(rest.join('='));
+      break;
+    }
+  }
+  if (!raw) return null;
+  try {
+    const parsed = readSessionToken<{ userId?: string; isAnonymous?: boolean }>(raw);
+    const session = parsed?.session;
+    if (!session || session.isAnonymous || !session.userId) return null;
+    return { userId: String(session.userId) };
+  } catch {
+    return null;
+  }
+}
+
+/** Admins get the row; everyone else gets the public fields only, plus the community link. */
+function viewForViewer(row: Record<string, any>, viewer: { userId: string } | null): Record<string, any> {
+  if (isLoobricateAdmin(row, viewer)) return row;
+  const pub = loobricatePublicView(row);
+  return {
+    ...pub,
+    communityId: row.communityId ?? row.community?.id,
+    community: row.community,
+  };
+}
+
+async function hiddenInviteCommunityIds(viewer: { userId: string } | null): Promise<Set<string>> {
+  const all = await loobricates.listLoobricates();
+  const hidden = new Set<string>();
+  for (const row of all.loobricates) {
+    if (canViewLoobricate(row, viewer)) continue;
+    const cid = row.communityId ?? row.community?.id;
+    if (cid) hidden.add(String(cid));
+  }
+  return hidden;
+}
+
 export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
   const { method, segments, query, headers } = req;
   const seg = segments.filter((s) => s !== '');
@@ -162,7 +213,13 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
             offset: qInt(query.get('offset')),
           })
         );
-        return ok({ resources });
+        // Resources that belong to an invite-only Loobricate are visible only to
+        // its admins and members (by verified account id, like the place itself).
+        const hidden = await hiddenInviteCommunityIds(viewerFromHeaders(headers));
+        const visibleResources = hidden.size
+          ? resources.filter((r: any) => !r.communityId || !hidden.has(String(r.communityId)))
+          : resources;
+        return ok({ resources: visibleResources });
       }
       if (seg.length === 1 && method === 'POST') {
         const body = requireBody(req.body);
@@ -476,13 +533,35 @@ export async function routeLoobrary(req: RouteRequest): Promise<RouteResult> {
     // --- communities --------------------------------------------------------
     if (seg[0] === 'loobricates') {
       if (seg.length === 1 && method === 'GET') {
-        return ok(await loobricates.listLoobricates());
+        const viewer = viewerFromHeaders(headers);
+        const all = await loobricates.listLoobricates();
+        const hiddenCommunityIds = new Set<string>();
+        const visible: Record<string, any>[] = [];
+        for (const row of all.loobricates) {
+          if (canViewLoobricate(row, viewer)) {
+            visible.push(viewForViewer(row, viewer));
+          } else {
+            const cid = row.communityId ?? row.community?.id;
+            if (cid) hiddenCommunityIds.add(String(cid));
+          }
+        }
+        return ok({
+          loobricates: visible,
+          communities: all.communities.filter(
+            (c) => !hiddenCommunityIds.has(String(c.id)) && !hiddenCommunityIds.has(String((c as any).loobricateId ?? ''))
+          ),
+        });
       }
       if (seg.length === 1 && method === 'POST') {
         return ok(await loobricates.createLoobricate(requireBody(req.body)), 201);
       }
       if (seg.length === 2 && method === 'GET') {
-        return ok(await loobricates.getLoobricate(seg[1]));
+        const viewer = viewerFromHeaders(headers);
+        const result = await loobricates.getLoobricate(seg[1]);
+        if (!canViewLoobricate(result.loobricate, viewer)) {
+          throw new LoobError(404, 'loobricate_not_found', `No Loobricate "${seg[1]}" in the app store`);
+        }
+        return ok({ ...result, loobricate: viewForViewer(result.loobricate, viewer) });
       }
       if (seg.length === 3 && seg[2] === 'join' && method === 'POST') {
         const body = req.body && typeof req.body === 'object' ? req.body : {};

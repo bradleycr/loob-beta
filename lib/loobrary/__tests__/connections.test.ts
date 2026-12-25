@@ -5,6 +5,7 @@ import {
   identityKeys,
   MembershipError,
   resolveUserConnections,
+  roleForKeys,
 } from '../connections';
 
 type Doc = Record<string, any>;
@@ -55,7 +56,7 @@ function seed() {
       name: 'The Workshop',
       type: 'venue',
       members: [],
-      admins: ['ada'],
+      admins: ['user-1'],
     },
   ]);
 }
@@ -68,12 +69,10 @@ describe('connection helpers', () => {
     expect(connectionId(null)).toBe('');
   });
 
-  it('dedupes identity keys across id and pseudonym', () => {
-    expect(identityKeys({ _id: 'user-1', pseudonym: 'ada' })).toEqual(['user-1', 'ada']);
-    expect(identityKeys({ _id: 'user-1', id: 'user-1', pseudonym: 'ada' })).toEqual([
-      'user-1',
-      'ada',
-    ]);
+  it('uses account ids only, never the pseudonym', () => {
+    expect(identityKeys({ _id: 'user-1', pseudonym: 'ada' })).toEqual(['user-1']);
+    expect(identityKeys({ _id: 'user-1', id: 'user-1', pseudonym: 'ada' })).toEqual(['user-1']);
+    expect(identityKeys({ id: 'user-2', pseudonym: 'ada' })).toEqual(['user-2']);
   });
 });
 
@@ -82,7 +81,7 @@ describe('changeMembership', () => {
     const collection = seed();
     const result = await changeMembership(collection, 'loob-1', { username: 'ada' }, 'add');
 
-    expect(result.members).toEqual(['ada']);
+    expect(result.members).toEqual(['user-1']);
     expect(result.connectedLoobricates).toEqual([
       { id: 'loob-1', name: 'The Workshop', type: 'venue', role: 'admin' },
     ]);
@@ -93,7 +92,22 @@ describe('changeMembership', () => {
   it('does not demote an existing admin when they are added', async () => {
     const collection = seed();
     const result = await changeMembership(collection, 'loob-1', { userId: 'user-1' }, 'add');
-    expect(result.admins).toContain('ada');
+    expect(result.admins).toContain('user-1');
+  });
+
+  it('stores the account id even when the row still lists a legacy pseudonym', async () => {
+    const collection = seed();
+    await collection.updateOne({ _id: 'loob-1' }, { $set: { admins: ['ada'] } });
+    const user = { _id: 'user-1', pseudonym: 'ada' };
+
+    // A legacy name in admins grants nothing: the write stores the id and the
+    // role comes from ids only.
+    const result = await changeMembership(collection, 'loob-1', { userId: 'user-1' }, 'add');
+    expect(result.members).toEqual(['user-1']);
+    expect(result.connectedLoobricates).toEqual([
+      { id: 'loob-1', name: 'The Workshop', type: 'venue', role: 'member' },
+    ]);
+    expect(roleForKeys(result.members, result.admins, identityKeys(user))).toBe('member');
   });
 
   it('removes both membership and stored connection', async () => {
@@ -101,9 +115,7 @@ describe('changeMembership', () => {
     await changeMembership(collection, 'loob-1', { userId: 'user-1' }, 'add');
     const result = await changeMembership(collection, 'loob-1', { userId: 'user-1' }, 'remove');
 
-    expect(result.members).not.toContain('ada');
     expect(result.members).not.toContain('user-1');
-    expect(result.admins).not.toContain('ada');
     expect(result.connectedLoobricates).toEqual([]);
   });
 

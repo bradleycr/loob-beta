@@ -5,6 +5,7 @@ import { createLoobricate, ensureLoobricateRowImage } from '../../../lib/loobrar
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
 import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
 import {
+  canViewLoobricate,
   isLoobricateAdmin,
   loobricatePrivateView,
   loobricatePublicView,
@@ -18,7 +19,7 @@ async function currentViewer(): Promise<LoobricateViewer | null> {
   try {
     const session = await getSessionCookie();
     if (!session || session.isAnonymous) return null;
-    return { userId: session.userId, pseudonym: session.pseudonym };
+    return { userId: session.userId };
   } catch {
     return null;
   }
@@ -50,9 +51,11 @@ export async function GET() {
     // public fields only. Private fields — email, member ids, admin ids — never
     // leave the server. Admins keep the full record they manage.
     const viewer = await currentViewer();
-    const transformedLoobricates = withImages.map((l) =>
-      isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l)
-    );
+    const transformedLoobricates = withImages
+      .filter((l) => canViewLoobricate(l, viewer))
+      .map((l) =>
+        isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l)
+      );
     
     return NextResponse.json(transformedLoobricates);
   } catch (error) {
