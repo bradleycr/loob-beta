@@ -5,8 +5,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import { 
   Database, 
   Users, 
-  MessageSquare, 
-  Settings,
   LogOut,
   Map
 } from 'lucide-react'
@@ -15,8 +13,6 @@ const navigation = [
   { name: 'Collections', href: '/admin', icon: Database },
   { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'Loobricates', href: '/admin/loobricates', icon: Map },
-  { name: 'Messages', href: '/admin/messages', icon: MessageSquare },
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
 ]
 
 export function AdminSidebar() {
