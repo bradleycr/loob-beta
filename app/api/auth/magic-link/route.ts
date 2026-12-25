@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { getRequestOrigin } from '@/lib/auth';
 import {
@@ -107,11 +107,23 @@ export async function POST(request: NextRequest) {
     }
 
     const token = randomBytes(32).toString('hex');
+    // Short code for the browser you are actually using. Email clients often open
+    // links in an in-app webview whose cookies never reach Safari or Chrome.
+    const code = String(randomInt(0, 1000000)).padStart(6, '0');
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MINUTES * 60 * 1000).toISOString();
 
     await collection.updateOne(
       { _id: user._id },
-      { $set: { magicTokenHash: hashToken(token), magicTokenExpiresAt: expiresAt, updatedAt: new Date().toISOString() } }
+      {
+        $set: {
+          magicTokenHash: hashToken(token),
+          magicTokenExpiresAt: expiresAt,
+          magicCodeHash: hashToken(code),
+          magicCodeExpiresAt: expiresAt,
+          magicCodeAttempts: 0,
+          updatedAt: new Date().toISOString(),
+        },
+      }
     );
 
     const origin = getRequestOrigin(request);
@@ -123,8 +135,8 @@ export async function POST(request: NextRequest) {
       await sendEmail({
         to: email,
         subject: MAGIC_LINK_EMAIL_SUBJECT,
-        html: magicLinkEmailTemplate(username, signInUrl),
-        text: magicLinkEmailText(username, signInUrl),
+        html: magicLinkEmailTemplate(username, signInUrl, code),
+        text: magicLinkEmailText(username, signInUrl, code),
       });
     } catch (err) {
       console.error('[magic-link] email delivery failed:', err);
@@ -140,12 +152,13 @@ export async function POST(request: NextRequest) {
 
     const response: Record<string, any> = {
       success: true,
-      message: `Check your inbox. We sent a sign-in link to ${email}.`,
+      message: `Check your inbox. We sent a sign-in link and code to ${email}.`,
       delivery,
     };
     if (process.env.NODE_ENV !== 'production') {
       // Dev convenience only: lets local tests / QA complete the flow without inbox access.
       response.devLink = signInUrl;
+      response.devCode = code;
     }
     return NextResponse.json(response);
   } catch (error) {

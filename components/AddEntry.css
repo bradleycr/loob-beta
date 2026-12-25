@@ -1604,3 +1604,98 @@
 .add-entry-auth-backlink {
   font-weight: 600;
 }
+
+/* ============================================================
+   Mobile Add flow: full height between the top edge and the
+   bottom nav, compact type cards, and the form replaces the
+   picker as soon as a type is chosen.
+   ============================================================ */
+.add-entry-selected-bar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .add-entry-container {
+    position: fixed;
+    top: 0;
+    bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px));
+    left: 0;
+    right: 0;
+    height: auto !important;
+    max-height: none;
+    padding: calc(0.85rem + env(safe-area-inset-top, 0px)) 0.85rem 1.25rem !important;
+    align-items: stretch;
+    z-index: 40;
+  }
+
+  .add-entry-container .add-entry-content {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .add-entry-selected-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 0 0.35rem;
+    padding: 0.35rem 0.35rem 0.35rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 148, 148, 0.28);
+    background: rgba(255, 148, 148, 0.08);
+    color: #ffe2e2;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .add-entry-selected-bar button {
+    min-height: 34px;
+    padding: 0 0.8rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .add-entry-container.has-selection .entry-type-sections {
+    display: none;
+  }
+
+  .add-entry-container .entry-type-sections {
+    gap: 0.65rem;
+  }
+
+  .add-entry-container .loobricate-section,
+  .add-entry-container .loobrary-section {
+    min-height: 0;
+    padding: 0.9rem;
+  }
+
+  .add-entry-container .entry-type-icons {
+    padding: 0.35rem 0;
+    margin: 0.25rem 0 0;
+  }
+
+  .add-entry-container .form-container {
+    margin-top: 0.25rem;
+    padding: 0.15rem 0 1rem;
+    gap: 1.15rem;
+  }
+
+  .add-entry-container .subtitle {
+    margin: 0.35rem 0 0;
+    text-align: left;
+    width: 100%;
+  }
+}
+
+.add-entry-content {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}

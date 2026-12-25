@@ -6,7 +6,7 @@ import { Dropdown } from "./Dropdown";
 import dynamic from 'next/dynamic';
 import "./Settings.css";
 import { FEATURES } from '@/lib/featureFlags';
-import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaUser, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt, FaEnvelope } from 'react-icons/fa';
+import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt } from 'react-icons/fa';
 
 // Only keep the essential dynamic imports
 const OmiAccountLink = dynamic(() => import('./OmiAccountLink').then(mod => ({ default: mod.OmiAccountLink })), {
@@ -45,9 +45,6 @@ export const Settings: React.FC<Props> = ({
     connectedLoobricates = [],
     isAnonymous,
     userId,
-    pseudonym = "",
-    email = "",
-    setUserState,
     clearUserState,
   } = useGlobalState();
 
@@ -55,18 +52,14 @@ export const Settings: React.FC<Props> = ({
   const [selectedUseRag, setSelectedUseRag] = useState(useRag);
   const [selectedSimilarityMetric, setSelectedSimilarityMetric] = useState(similarityMetric);
   const [selectedShowThinking, setSelectedShowThinking] = useState(showThinking);
-  const [activeSection, setActiveSection] = useState<string>('account');
+  const [activeSection, setActiveSection] = useState<string>('app');
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
   // undefined = still loading config, null = unpinned (user picks), string = pinned model
   const [pinnedModel, setPinnedModel] = useState<string | null | undefined>(undefined);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Account: display name edit + sign out
-  const [displayName, setDisplayName] = useState("");
-  const [nameSaving, setNameSaving] = useState(false);
-  const [nameMessage, setNameMessage] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  // Session: sign out lives here; profile fields live on the Profile page.
   const [signingOut, setSigningOut] = useState(false);
   
   // States for Telegram linking - lazily initialized when needed
@@ -83,16 +76,11 @@ export const Settings: React.FC<Props> = ({
       setSelectedUseRag(useRag);
       setSelectedSimilarityMetric(similarityMetric);
       setSelectedShowThinking(showThinking);
-      setDisplayName(pseudonym || "");
     }
-  }, [isOpen, llm, useRag, similarityMetric, showThinking, pseudonym]);
+  }, [isOpen, llm, useRag, similarityMetric, showThinking]);
 
-  // Clear account messages each time the modal is opened (not when the name prop updates,
-  // which happens right after a successful save and would wipe the confirmation).
   useEffect(() => {
     if (isOpen) {
-      setNameMessage(null);
-      setNameError(null);
       setPinnedModel(undefined);
       let cancelled = false;
       fetch('/api/chat/config')
@@ -107,10 +95,10 @@ export const Settings: React.FC<Props> = ({
     }
   }, [isOpen]);
 
-  // Guests only have the Account section (a sign-in prompt); keep the tab valid.
+  // Guests only have the App section (a sign-in prompt); keep the tab valid.
   useEffect(() => {
-    if (isAnonymous && activeSection !== 'account') {
-      setActiveSection('account');
+    if (isAnonymous && activeSection !== 'app') {
+      setActiveSection('app');
     }
   }, [isAnonymous, activeSection]);
 
@@ -197,48 +185,8 @@ export const Settings: React.FC<Props> = ({
     window.location.href = '/?signin=1';
   };
 
-  const handleUpdateDisplayName = async () => {
-    const trimmed = displayName.trim();
-    setNameMessage(null);
-    setNameError(null);
-    if (!trimmed) {
-      setNameError('Enter a display name first.');
-      return;
-    }
-    if (trimmed.length > 32) {
-      setNameError('Display name must be 32 characters or fewer.');
-      return;
-    }
-    if (trimmed === pseudonym) {
-      setNameMessage('That is already your display name.');
-      return;
-    }
-    setNameSaving(true);
-    try {
-      const response = await fetch('/api/account', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: trimmed }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.error || 'Could not update display name');
-      }
-      if (data.user?.pseudonym) {
-        setUserState({ pseudonym: data.user.pseudonym });
-        setDisplayName(data.user.pseudonym);
-      }
-      setNameMessage('Display name updated.');
-    } catch (error) {
-      setNameError(error instanceof Error ? error.message : 'Could not update display name');
-    } finally {
-      setNameSaving(false);
-    }
-  };
-
   const handleSignOut = async () => {
     setSigningOut(true);
-    setNameError(null);
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
       clearUserState();
@@ -246,7 +194,6 @@ export const Settings: React.FC<Props> = ({
       window.location.href = '/';
     } catch (error) {
       console.error('Error signing out:', error);
-      setNameError('Could not sign out. Try again.');
       setSigningOut(false);
     }
   };
@@ -282,15 +229,15 @@ export const Settings: React.FC<Props> = ({
   // Settings content is broken down into sections
   const settingsSections = [
     {
-      id: 'account',
-      title: 'Account',
-      icon: <FaUser />,
+      id: 'app',
+      title: 'App',
+      icon: <FaCog />,
       content: (
         <div className="settings-stack">
           {isAnonymous ? (
             <div className="settings-card settings-card--notice">
               <div className="settings-card-head">
-                <span className="settings-card-icon"><FaUser /></span>
+                <span className="settings-card-icon"><FaCog /></span>
                 <div className="settings-card-copy-wrap">
                   <h3 className="settings-card-title">Browsing as a guest</h3>
                   <p className="settings-card-hint">
@@ -306,44 +253,24 @@ export const Settings: React.FC<Props> = ({
             <>
               <div className="settings-card">
                 <div className="settings-card-head">
-                  <span className="settings-card-icon"><FaUser /></span>
+                  <span className="settings-card-icon"><FaCog /></span>
                   <div className="settings-card-copy-wrap">
-                    <h3 className="settings-card-title">Display name</h3>
-                    <p className="settings-card-hint">How companions greet you around Loob.</p>
+                    <h3 className="settings-card-title">Your profile</h3>
+                    <p className="settings-card-hint">
+                      Your name, avatar, email and companions are on your Profile page.
+                    </p>
                   </div>
                 </div>
-                <div className="settings-name-row">
-                  <input
-                    type="text"
-                    aria-label="Display name"
-                    value={displayName}
-                    maxLength={32}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="What should we call you?"
-                    className="settings-input"
-                  />
-                  <button
-                    type="button"
-                    className="settings-btn settings-btn--primary"
-                    onClick={handleUpdateDisplayName}
-                    disabled={nameSaving}
-                  >
-                    {nameSaving ? 'Saving…' : 'Update name'}
-                  </button>
-                </div>
-                {nameMessage && <p className="settings-message settings-message--ok">{nameMessage}</p>}
-                {nameError && <p className="settings-message settings-message--error">{nameError}</p>}
-              </div>
-
-              <div className="settings-card">
-                <div className="settings-card-head">
-                  <span className="settings-card-icon"><FaEnvelope /></span>
-                  <div className="settings-card-copy-wrap">
-                    <h3 className="settings-card-title">Email</h3>
-                    <p className="settings-card-hint">Used for your passwordless sign-in link.</p>
-                  </div>
-                </div>
-                <p className="settings-card-value">{email || 'No email on this account'}</p>
+                <button
+                  type="button"
+                  className="settings-btn settings-btn--ghost settings-btn--full"
+                  onClick={() => {
+                    onClose();
+                    window.dispatchEvent(new CustomEvent('loob:navigate', { detail: 'Profile' }));
+                  }}
+                >
+                  Open profile
+                </button>
               </div>
 
               <div className="settings-card">
@@ -351,7 +278,9 @@ export const Settings: React.FC<Props> = ({
                   <span className="settings-card-icon settings-card-icon--rose"><FaSignOutAlt /></span>
                   <div className="settings-card-copy-wrap">
                     <h3 className="settings-card-title">Session</h3>
-                    <p className="settings-card-hint">Sign out on this device when you are done.</p>
+                    <p className="settings-card-hint">
+                      You stay signed in on this device for 30 days. Sign out when you are done.
+                    </p>
                   </div>
                 </div>
                 <button
@@ -367,7 +296,7 @@ export const Settings: React.FC<Props> = ({
             </>
           )}
         </div>
-      )
+      ),
     },
     {
       id: 'connections',
@@ -531,7 +460,7 @@ export const Settings: React.FC<Props> = ({
   ];
 
   const visibleSections = isAnonymous
-    ? settingsSections.filter(section => section.id === 'account')
+    ? settingsSections.filter(section => section.id === 'app')
     : settingsSections;
   const currentSection = visibleSections.find(s => s.id === activeSection) || visibleSections[0];
   const showTabs = visibleSections.length > 1;
@@ -571,7 +500,7 @@ export const Settings: React.FC<Props> = ({
               <div className="settings-head-copy">
                 <p className="settings-eyebrow"><FaStar /> Your Loob space</p>
                 <h1 id="settings-title" className="settings-title">Settings</h1>
-                <p className="settings-subtitle">Name, sign-in and the companions you carry.</p>
+                <p className="settings-subtitle">App preferences, connections and sign-in.</p>
               </div>
               <button
                 type="button"

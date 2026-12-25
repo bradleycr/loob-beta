@@ -21,6 +21,7 @@ import {
   currentGeoEnvironment,
   locationFailureMessage,
   shouldAutoLocate,
+  hasGrantedLocationPermission,
   type GeoEnvironment,
   type GeoFailure,
 } from "@/lib/geolocation";
@@ -524,8 +525,21 @@ export default function LoobCompanionMap() {
   // Ask once on desktop. Touch-first browsers wait for the Use my location tap,
   // which avoids an automatic permission prompt before the visitor is ready.
   useEffect(() => {
-    if (shouldAutoLocate()) locate();
+    let cancelled = false;
+    const start = async () => {
+      if (shouldAutoLocate()) {
+        locate();
+        return;
+      }
+      // Touch browsers wait for a tap unless location was already granted;
+      // returning visitors should not have to press the button every time.
+      if (await hasGrantedLocationPermission()) {
+        if (!cancelled) locate();
+      }
+    };
+    void start();
     return () => {
+      cancelled = true;
       geoFlowRef.current?.dispose();
       geoFlowRef.current = null;
     };

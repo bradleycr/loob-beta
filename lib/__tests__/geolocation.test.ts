@@ -69,8 +69,8 @@ describe("GeolocationFlow", () => {
     expect(geo.watchPosition).not.toHaveBeenCalled();
     expect(callbacks.onLocatingChange).toHaveBeenCalledWith(true);
     const options = geo.getCurrentPosition.mock.calls[0][2];
-    expect(options).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 });
-    expect(options.timeout).toBeGreaterThanOrEqual(15000);
+    expect(options).toMatchObject({ enableHighAccuracy: false, maximumAge: 60000 });
+    expect(options.timeout).toBeGreaterThanOrEqual(10000);
 
     const success = geo.getCurrentPosition.mock.calls[0][0];
     const fix = makePosition();
@@ -114,6 +114,26 @@ describe("GeolocationFlow", () => {
     expect(geo.watchPosition).not.toHaveBeenCalled();
   });
 
+  it("falls back to a high-accuracy fix when the quick fix times out", () => {
+    const geo = makeGeo();
+    const callbacks = makeCallbacks();
+    const flow = new GeolocationFlow(geo as unknown as Geolocation, callbacks);
+
+    flow.locate();
+    geo.getCurrentPosition.mock.calls[0][1](makeError(3));
+
+    expect(geo.getCurrentPosition).toHaveBeenCalledTimes(2);
+    const fallbackOptions = geo.getCurrentPosition.mock.calls[1][2];
+    expect(fallbackOptions).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 });
+    expect(callbacks.onFailure).not.toHaveBeenCalled();
+    expect(callbacks.onLocatingChange).toHaveBeenLastCalledWith(true);
+
+    const fix = makePosition();
+    geo.getCurrentPosition.mock.calls[1][0](fix);
+    expect(callbacks.onPosition).toHaveBeenCalledWith(fix);
+    expect(geo.watchPosition).toHaveBeenCalledTimes(1);
+  });
+
   it("frees the UI when a prompt hangs, but still accepts a late fix", () => {
     jest.useFakeTimers();
     const geo = makeGeo();
@@ -121,8 +141,13 @@ describe("GeolocationFlow", () => {
     const flow = new GeolocationFlow(geo as unknown as Geolocation, callbacks);
 
     flow.locate();
-    jest.advanceTimersByTime(12000);
+    // Safety timer is longer than the browser timeout, so the first attempt
+    // hands off to the high-accuracy fallback rather than failing outright.
+    jest.advanceTimersByTime(15000);
+    expect(geo.getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(callbacks.onFailure).not.toHaveBeenCalled();
 
+    jest.advanceTimersByTime(18000);
     expect(callbacks.onFailure).toHaveBeenCalledWith("timeout");
     expect(callbacks.onLocatingChange).toHaveBeenLastCalledWith(false);
 

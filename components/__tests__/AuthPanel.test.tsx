@@ -59,4 +59,34 @@ describe('AuthPanel (passwordless email link)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('we sent a sign-in link to test@example.com');
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
+
+  it('accepts the six-digit code in the browser where the user wants the cookie', async () => {
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, delivery: 'email', message: 'Check your inbox.' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, user: { userId: 'user-1', pseudonym: 'Ada' } }),
+      });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const user = userEvent.setup();
+    render(<AuthPanel />);
+
+    await user.type(screen.getByLabelText('Email address'), 'ada@example.com');
+    await user.click(screen.getByRole('button', { name: /Email me a sign-in link/i }));
+
+    const codeInput = await screen.findByLabelText('Sign-in code');
+    await user.type(codeInput, '123456');
+    await user.click(screen.getByRole('button', { name: /Sign in with code/i }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/auth/magic-link/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'ada@example.com', code: '123456' }),
+      })
+    );
+  });
 });

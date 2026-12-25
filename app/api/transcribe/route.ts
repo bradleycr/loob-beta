@@ -27,6 +27,13 @@ function selectWhisperModel(fileSize: number, isIOS: boolean, isMobileDevice: bo
       return preferredModel;
     }
   }
+
+  // Self-hosted OpenAI-compatible gateways (the Loob cluster) serve whisper-1.
+  // Selecting a GPT-4o transcription model there fails with an unsupported-model 404.
+  if (process.env.LLM_BASE_URL || process.env.OPENAI_BASE_URL) {
+    console.log('Using whisper-1 for OpenAI-compatible gateway');
+    return 'whisper-1';
+  }
   
   // Default to whisper-1 for compatibility if we're not sure about GPT-4o support
   // GPT-4o models are newer and may not be available in all regions/deployments
@@ -83,11 +90,11 @@ export async function POST(req: NextRequest) {
   const startTime = Date.now();
   
   try {
-    // Get OpenAI API key
-    const openAIKey = process.env.OPENAI_API_KEY;
-    if (!openAIKey) {
-      console.error('❌ OpenAI API key is not configured');
-      return NextResponse.json({ error: 'OpenAI API key is not configured' }, { status: 500 });
+    // The shared client accepts either the cluster key or a direct OpenAI key.
+    const hasCredentials = Boolean(process.env.LLM_API_KEY || process.env.OPENAI_API_KEY);
+    if (!hasCredentials) {
+      console.error('❌ No transcription credentials configured');
+      return NextResponse.json({ error: 'Transcription is not configured.' }, { status: 500 });
     }
     
     // Parse form data
@@ -138,54 +145,53 @@ export async function POST(req: NextRequest) {
       }, { status: 413 });
     }
     
-    // Enhance file extension detection with better format detection
-    let fileType = audioFile.type || mimeType || '';
-    
-    // For empty or unknown types, try to detect from file name
-    if (!fileType || fileType === 'application/octet-stream') {
-      if (audioFile.name) {
-        const nameParts = audioFile.name.split('.');
-        if (nameParts.length > 1) {
-          const ext = nameParts.pop()?.toLowerCase();
-          if (ext === 'webm') fileType = 'audio/webm';
-          else if (ext === 'm4a') fileType = 'audio/mp4';
-          else if (ext === 'mp3') fileType = 'audio/mpeg';
-          else if (ext === 'wav') fileType = 'audio/wav';
-          else if (ext === 'ogg') fileType = 'audio/ogg';
-          
-          console.log(`Inferred file type ${fileType} from filename extension`);
-        }
-      }
+    // Normalize MIME: browsers append codecs (`audio/webm;codecs=opus`,
+    // `audio/mp4; codecs=mp4a.40.2`) which extension lookup doesn't need.
+    let fileType = (audioFile.type || mimeType || '').split(';')[0].trim().toLowerCase();
+    if (fileType === 'application/octet-stream') fileType = '';
+
+    // Read the payload once; sniff the container signature so the extension is
+    // right even when the browser reports an empty/generic MIME type.
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(await audioFile.arrayBuffer());
+    } catch (readError) {
+      console.error('❌ Failed to read audio buffer:', readError);
+      return NextResponse.json({ error: 'Failed to process audio file' }, { status: 400 });
     }
-    
-    // Still no type? Use device info to determine
-    if (!fileType || fileType === 'application/octet-stream') {
-      if (isIOS) {
-        fileType = 'audio/mp4';
-        console.log('Defaulting to audio/mp4 for iOS device with unknown type');
-      } else if (isMobileDevice) {
-        fileType = 'audio/webm';
-        console.log('Defaulting to audio/webm for mobile device with unknown type');
-      } else {
-        fileType = 'audio/webm';
-        console.log('Defaulting to audio/webm for unknown type');
-      }
+    if (buffer.length === 0) {
+      console.error('❌ Empty buffer received');
+      return NextResponse.json({ error: 'Empty audio file' }, { status: 400 });
+    }
+
+    const sniffedType = (() => {
+      if (buffer.length >= 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return 'audio/webm';
+      if (buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp') return 'audio/mp4';
+      if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WAVE') return 'audio/wav';
+      if (buffer.length >= 4 && buffer.toString('ascii', 0, 4) === 'OggS') return 'audio/ogg';
+      if (buffer.length >= 3 && buffer.toString('ascii', 0, 3) === 'ID3') return 'audio/mpeg';
+      if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return 'audio/mpeg';
+      return '';
+    })();
+    if (sniffedType) {
+      fileType = sniffedType;
+    } else if (!fileType) {
+      // Fall back to filename, then the device family.
+      const ext = (audioFile.name.split('.').pop() || '').toLowerCase();
+      if (ext === 'webm') fileType = 'audio/webm';
+      else if (ext === 'm4a' || ext === 'mp4') fileType = 'audio/mp4';
+      else if (ext === 'mp3') fileType = 'audio/mpeg';
+      else if (ext === 'wav') fileType = 'audio/wav';
+      else if (ext === 'ogg') fileType = 'audio/ogg';
+      else fileType = isIOS ? 'audio/mp4' : 'audio/webm';
     }
     
     // Get file extension from determined type
-    let extension = getFileExtension(fileType);
+    const extension = getFileExtension(fileType);
     const tempFilePath = path.join(os.tmpdir(), `${uuidv4()}.${extension}`);
     
     // Write file to disk
     try {
-      const buffer = Buffer.from(await audioFile.arrayBuffer());
-      
-      // Sanity check the buffer
-      if (buffer.length === 0) {
-        console.error('❌ Empty buffer received');
-        return NextResponse.json({ error: 'Empty audio file' }, { status: 400 });
-      }
-      
       fs.writeFileSync(tempFilePath, buffer);
       
       // Verify the file was written
@@ -247,26 +253,9 @@ export async function POST(req: NextRequest) {
         response_format: 'json'
       };
       
-      // For mobile devices, explicitly set content format
-      if (isMobileDevice) {
-        try {
-          // Ensure file has proper format hint for Whisper
-          const isMP3 = fileType.includes('mp3');
-          const isM4A = fileType.includes('m4a') || fileType.includes('mp4');
-          const isWAV = fileType.includes('wav');
-          const isWEBM = fileType.includes('webm');
-          
-          // Add specific format hints for Whisper API
-          if (isMP3) transcriptionOptions.content_type = 'audio/mp3';
-          else if (isM4A || isIOS) transcriptionOptions.content_type = 'audio/mp4';
-          else if (isWAV) transcriptionOptions.content_type = 'audio/wav';
-          else if (isWEBM) transcriptionOptions.content_type = 'audio/webm';
-          
-          console.log(`Adding content_type hint for Whisper API: ${transcriptionOptions.content_type}`);
-        } catch (e) {
-          console.warn('Error adding content type hint:', e);
-        }
-      }
+      // The uploaded filename carries the normalized extension, which is how the
+      // transcription API detects the container format. Do not send content_type:
+      // it is not a valid multipart parameter and some gateways reject it.
       
       try {
         // Direct API call, relying on the client's built-in timeout mechanism
