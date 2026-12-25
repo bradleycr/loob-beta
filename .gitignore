@@ -235,4 +235,6 @@ Thumbs.db
 /data/local-db
 # locally uploaded entry photos (app/api/upload -> data/uploads)
 /data/uploads
+# local Loobrary sqlite graph + its WAL/SHM sidecars (lib/loobrary/db.ts)
+/data/loobrary-graph.sqlite*
 .env*
