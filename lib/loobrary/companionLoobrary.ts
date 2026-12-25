@@ -211,7 +211,23 @@ export function buildStoredCorpus(input: {
   agents?: Agent[];
   entryDocs?: any[];
 }): StoredCorpus {
-  const communities = input.communities || [];
+  // Communities whose Loobricate row is gone are orphans left by a deletion:
+  // hide them from every list, resource label and companion lookup.
+  const liveLoobricateIds = new Set<string>();
+  for (const doc of input.loobricateRows || []) {
+    if (!isLoobricateDoc(doc)) continue;
+    const id = String(doc._id ?? doc.id ?? '').trim();
+    if (id) liveLoobricateIds.add(id);
+  }
+  const orphanCommunityIds = new Set<string>();
+  for (const c of input.communities || []) {
+    if (c.loobricateId && !liveLoobricateIds.has(String(c.loobricateId))) {
+      orphanCommunityIds.add(String(c.id));
+    }
+  }
+  const communities = (input.communities || []).filter(
+    (c) => !orphanCommunityIds.has(String(c.id))
+  );
   const communityById = new Map<string, Community>();
   for (const c of communities) communityById.set(String(c.id), c);
 
@@ -256,7 +272,10 @@ export function buildStoredCorpus(input: {
     }
   }
 
-  const agents = input.agents || [];
+  // People whose home community is an orphan stay out of companion lookups too.
+  const agents = (input.agents || []).filter(
+    (a) => !(a.communityId && orphanCommunityIds.has(String(a.communityId)))
+  );
   const agentById = new Map<string, Agent>();
   for (const a of agents) agentById.set(String(a.id), a);
 
@@ -268,6 +287,8 @@ export function buildStoredCorpus(input: {
     if (!id || !title) continue;
     const owner = r.owner || agentById.get(String(r.ownerAgentId));
     const communityId = r.communityId ? String(r.communityId) : null;
+    // A listing left on an orphan community dies with its Loobricate.
+    if (communityId && orphanCommunityIds.has(communityId)) continue;
     const community = communityId ? communityById.get(communityId) : undefined;
     const loc = (r as any).location;
     const coords =

@@ -1712,3 +1712,124 @@
     font-size: 0.78rem;
   }
 }
+
+/* Single load-failure state with Retry (never claims the shelf is empty) */
+.loobrary-load-error {
+  margin: 18px 0;
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  text-align: center;
+}
+
+.loobrary-load-error h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  color: #f6f3ff;
+}
+
+.loobrary-load-error p {
+  margin: 0 0 14px;
+  color: #b7b1d0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.loobrary-load-error .loobrary-btn {
+  min-height: 44px;
+}
+
+/* Tappable resource cards and their detail sheet */
+.loobrary-card-clickable {
+  cursor: pointer;
+}
+
+.loobrary-card-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loobrary-card-open:focus-visible {
+  outline: 2px solid #ffc857;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.loobrary-detail {
+  max-height: min(86vh, 720px);
+  overflow-y: auto;
+}
+
+.loobrary-detail-photos {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 0 12px;
+}
+
+.loobrary-detail-photo {
+  width: 100%;
+  max-height: 220px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.loobrary-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.loobrary-detail-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.loobrary-detail-facts div {
+  display: flex;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.loobrary-detail-facts dt {
+  flex: 0 0 70px;
+  color: #9d97bb;
+}
+
+.loobrary-detail-facts dd {
+  margin: 0;
+  color: #f6f3ff;
+}
+
+.loobrary-detail-desc {
+  margin: 0 0 12px;
+  color: #d9d4ef;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.loobrary-detail-desc.is-empty {
+  color: #9d97bb;
+}
+
+.loobrary-detail-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.loobrary-detail-foot .loobrary-btn {
+  min-height: 44px;
+}

@@ -197,7 +197,8 @@ export async function GET(request: NextRequest) {
 
     const userObj = {
       userId: accountId,
-      pseudonym: userAccount.pseudonym ?? uid,
+      pseudonym: userAccount.displayPseudonym || userAccount.pseudonym || uid,
+      displayPseudonym: userAccount.displayPseudonym || null,
       email: userAccount.email ?? "",
       phone: userAccount.phone ?? "",
       description: userAccount.description ?? "",

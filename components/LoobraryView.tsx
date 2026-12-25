@@ -245,6 +245,13 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+// The graph adds the resource kind as a tag ("item", "space", "skill") for
+// search. It is internal: never show it as a public tag.
+const INTERNAL_TAG_KINDS = new Set(['item', 'space', 'skill', 'service']);
+function publicTags(tags?: string[] | null): string[] {
+  return (tags || []).filter((t) => t && !INTERNAL_TAG_KINDS.has(String(t).toLowerCase()));
+}
+
 function termsLine(res: ResourceLite): string | null {
   const t = res.lendingTerms;
   if (!t) return null;
@@ -287,6 +294,8 @@ export const LoobraryView: React.FC<{
   const userId = gs.userId || gs.user?.userId || '';
   const pseudonym = gs.displayName || gs.pseudonym || gs.user?.pseudonym || 'Loob explorer';
   const activeCompanion = gs.activeCompanion || gs.user?.activeCompanion || undefined;
+  // Unlock tags is a Loob-admin tool (the server still demands the admin key).
+  const isAdmin = Boolean((gs.user as { isAdmin?: boolean } | null | undefined)?.isAdmin);
 
   // Effective owner id: the signed-in user's id when present, otherwise a
   // stable per-browser id so visitors can still share and borrow locally.
@@ -324,6 +333,9 @@ export const LoobraryView: React.FC<{
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [bootNonce, setBootNonce] = useState(0);
+  const [detail, setDetail] = useState<ResourceLite | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const [tab, setTab] = useState<Tab>('browse');
@@ -458,6 +470,7 @@ export const LoobraryView: React.FC<{
         const map: Record<string, AgentLite> = {};
         for (const a of ag || []) map[a.id] = a;
         setAgents(map);
+        setLoadError(null);
         if (agent) {
           const [detail, loanRes, negRes] = await Promise.all([
             api<{ trust: TrustLite }>(`/agents/${agent.id}`),
@@ -469,8 +482,8 @@ export const LoobraryView: React.FC<{
           setVouchedLoanIds(loanRes.vouchedLoanIds || []);
           setNegotiations(negRes.negotiations || []);
         }
-      } catch (e: any) {
-        setError(e?.message || 'Could not reach the Loobrary');
+      } catch {
+        setLoadError('Could not reach the Loobrary. Check your connection and try again.');
       }
     },
     []
@@ -495,6 +508,18 @@ export const LoobraryView: React.FC<{
             }),
           });
           mine = created.agent;
+        } else if (pseudonym && mine.name !== pseudonym) {
+          // Keep the public Loobrary name in step with a display-name change.
+          const updated = await api<{ agent: AgentLite }>('/agents', {
+            method: 'POST',
+            body: JSON.stringify({
+              id: mine.id,
+              ownerId,
+              name: pseudonym,
+              companionId: mine.companionId || activeCompanion || undefined,
+            }),
+          });
+          mine = updated.agent || { ...mine, name: pseudonym };
         }
         if (cancelled) return;
         setMyAgent(mine);
@@ -521,8 +546,8 @@ export const LoobraryView: React.FC<{
             }
           }
         }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message || 'Could not reach the Loobrary');
+      } catch {
+        if (!cancelled) setLoadError('Could not reach the Loobrary. Check your connection and try again.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -531,7 +556,7 @@ export const LoobraryView: React.FC<{
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownerId]);
+  }, [ownerId, bootNonce]);
 
   // Auto-clear flash messages
   useEffect(() => {
@@ -986,8 +1011,14 @@ export const LoobraryView: React.FC<{
     const mine = myAgent && r.ownerAgentId === myAgent.id;
     const unavailable = r.availability === 'unavailable';
     const terms = termsLine(r);
+    const tags = publicTags(r.tags);
     return (
-      <article key={r.id} className="loobrary-card" data-resource-id={r.id}>
+      <article
+        key={r.id}
+        className="loobrary-card loobrary-card-clickable"
+        data-resource-id={r.id}
+        onClick={() => setDetail(r)}
+      >
         {r.photos && r.photos.length > 0 ? (
           <img className="loobrary-card-photo" src={r.photos[0]} alt={r.title} loading="lazy" />
         ) : null}
@@ -996,7 +1027,18 @@ export const LoobraryView: React.FC<{
             <Meta.Icon />
           </span>
           <div className="loobrary-card-heading">
-            <h3 className="loobrary-card-title">{r.title}</h3>
+            <h3 className="loobrary-card-title">
+              <button
+                type="button"
+                className="loobrary-card-open"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetail(r);
+                }}
+              >
+                {r.title}
+              </button>
+            </h3>
             <span className="loobrary-card-owner">
               {mine ? 'You' : r.owner?.name || agentName(r.ownerAgentId)}
               {r.location?.label ? ` · ${r.location.label}` : ''}
@@ -1010,9 +1052,9 @@ export const LoobraryView: React.FC<{
         ) : (
           <p className="loobrary-card-desc is-empty">No description yet. Ask {mine ? 'yourself' : 'the owner'} to add one.</p>
         )}
-        {r.tags && r.tags.length > 0 ? (
+        {tags.length > 0 ? (
           <div className="loobrary-tags">
-            {r.tags.slice(0, 5).map((t) => (
+            {tags.slice(0, 5).map((t) => (
               <span key={t} className="loobrary-tag">
                 #{t}
               </span>
@@ -1033,7 +1075,10 @@ export const LoobraryView: React.FC<{
               type="button"
               className="loobrary-btn loobrary-btn-primary"
               disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
-              onClick={() => startAsk(r)}
+              onClick={(e) => {
+                e.stopPropagation();
+                startAsk(r);
+              }}
             >
               {pendingAsk?.id === r.id || busy === 'ask'
                 ? 'Starting chat…'
@@ -1132,9 +1177,11 @@ export const LoobraryView: React.FC<{
             >
               <FaPlus aria-hidden /> Share a resource
             </button>
-            <Link href="/unlocks" className="loobrary-btn loobrary-btn-secondary" title="Mint and manage QR / NFC unlock tags">
-              Unlock tags
-            </Link>
+            {isAdmin ? (
+              <Link href="/unlocks" className="loobrary-btn loobrary-btn-secondary" title="Mint and manage QR / NFC unlock tags">
+                Unlock tags
+              </Link>
+            ) : null}
           </div>
         </div>
 
@@ -1191,28 +1238,28 @@ export const LoobraryView: React.FC<{
             className={`loobrary-tab ${tab === 'browse' ? 'active' : ''}`}
             onClick={() => setTab('browse')}
           >
-            Browse <span className="loobrary-tab-count">{resources.length}</span>
+            Browse {loadError ? null : <span className="loobrary-tab-count">{resources.length}</span>}
           </button>
           <button
             type="button"
             className={`loobrary-tab ${tab === 'loans' ? 'active' : ''}`}
             onClick={() => setTab('loans')}
           >
-            Loans <span className="loobrary-tab-count">{openLoans.length}</span>
+            Loans {loadError ? null : <span className="loobrary-tab-count">{openLoans.length}</span>}
           </button>
           <button
             type="button"
             className={`loobrary-tab ${tab === 'mine' ? 'active' : ''}`}
             onClick={() => setTab('mine')}
           >
-            My shelf <span className="loobrary-tab-count">{myCount}</span>
+            My shelf {loadError ? null : <span className="loobrary-tab-count">{myCount}</span>}
           </button>
           <button
             type="button"
             className={`loobrary-tab ${tab === 'loobricates' ? 'active' : ''}`}
             onClick={() => setTab('loobricates')}
           >
-            Loobricates <span className="loobrary-tab-count">{loobricates.length}</span>
+            Loobricates {loadError ? null : <span className="loobrary-tab-count">{loobricates.length}</span>}
           </button>
         </div>
 
@@ -1230,9 +1277,26 @@ export const LoobraryView: React.FC<{
             </button>
           </div>
         ) : null}
+        {loadError ? (
+          <div className="loobrary-load-error" role="alert">
+            <h2>Couldn&apos;t reach the Loobrary</h2>
+            <p>The shelf didn&apos;t load, so there is nothing to show yet. Nothing was lost. Try again in a moment.</p>
+            <button
+              type="button"
+              className="loobrary-btn loobrary-btn-primary"
+              onClick={() => {
+                setLoadError(null);
+                setLoading(true);
+                setBootNonce((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         {/* Browse / my shelf */}
-        {tab === 'browse' || tab === 'mine' ? (
+        {!loadError && (tab === 'browse' || tab === 'mine') ? (
           <>
             <div className="loobrary-filters">
               <div className="loobrary-search">
@@ -1344,7 +1408,7 @@ export const LoobraryView: React.FC<{
         ) : null}
 
         {/* Loobricates */}
-        {tab === 'loobricates' ? (
+        {!loadError && tab === 'loobricates' ? (
           <div className="loobrary-communities">
             <div className="loobrary-community-toolbar">
               <div className="loobrary-community-toolbar-text">
@@ -1515,7 +1579,7 @@ export const LoobraryView: React.FC<{
         ) : null}
 
         {/* Loans */}
-        {tab === 'loans' ? (
+        {!loadError && tab === 'loans' ? (
           <div className="loobrary-loans">
             {!myAgent || loading ? (
               <div className="loobrary-empty">Loading loans…</div>
@@ -1549,6 +1613,99 @@ export const LoobraryView: React.FC<{
           </div>
         ) : null}
       </div>
+
+      {/* Resource detail sheet: public fields only, same action button as the card */}
+      {detail ? (() => {
+        const r = detail;
+        const displayKind = normalizeKind(r.kind);
+        const Meta = KIND_META[displayKind] || KIND_META.item;
+        const mine = myAgent && r.ownerAgentId === myAgent.id;
+        const unavailable = r.availability === 'unavailable';
+        const terms = termsLine(r);
+        const tags = publicTags(r.tags);
+        return (
+          <ModalPortal>
+            <div className="loobrary-modal-overlay" role="dialog" aria-modal="true" aria-label={r.title} onClick={() => setDetail(null)}>
+              <div className="loobrary-modal loobrary-detail" onClick={(e) => e.stopPropagation()}>
+                <div className="loobrary-modal-head">
+                  <h2>{r.title}</h2>
+                  <button type="button" className="loobrary-modal-x" onClick={() => setDetail(null)} aria-label="Close">
+                    <FaTimes />
+                  </button>
+                </div>
+                {r.photos && r.photos.length > 0 ? (
+                  <div className="loobrary-detail-photos">
+                    {r.photos.map((src) => (
+                      <img key={src} className="loobrary-detail-photo" src={src} alt={r.title} />
+                    ))}
+                  </div>
+                ) : null}
+                <div className="loobrary-detail-meta">
+                  <span className={`loobrary-kind-icon kind-${displayKind}`}>
+                    <Meta.Icon />
+                  </span>
+                  <span className={`loobrary-chip kind-chip-${displayKind}`}>{Meta.label}</span>
+                  {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
+                  <span className={`loobrary-avail avail-${r.availability || 'available'}`}>
+                    {AVAILABILITY_LABEL[r.availability || 'available']}
+                  </span>
+                </div>
+                <dl className="loobrary-detail-facts">
+                  <div>
+                    <dt>Owner</dt>
+                    <dd>{mine ? 'You' : r.owner?.name || agentName(r.ownerAgentId)}</dd>
+                  </div>
+                  {r.location?.label ? (
+                    <div>
+                      <dt>Where</dt>
+                      <dd>{r.location.label}</dd>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt>Terms</dt>
+                    <dd>{terms || 'Ask the owner'}</dd>
+                  </div>
+                </dl>
+                {r.description ? (
+                  <p className="loobrary-detail-desc">{r.description}</p>
+                ) : (
+                  <p className="loobrary-detail-desc is-empty">No description yet.</p>
+                )}
+                {tags.length > 0 ? (
+                  <div className="loobrary-tags">
+                    {tags.map((t) => (
+                      <span key={t} className="loobrary-tag">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="loobrary-detail-foot">
+                  {mine ? (
+                    <span className="loobrary-own-tag">On your shelf</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="loobrary-btn loobrary-btn-primary"
+                      disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
+                      onClick={() => {
+                        setDetail(null);
+                        startAsk(r);
+                      }}
+                    >
+                      {pendingAsk?.id === r.id || busy === 'ask'
+                        ? 'Starting chat…'
+                        : r.kind === 'service' || r.kind === 'skill'
+                          ? 'Request'
+                          : 'Ask to borrow'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </ModalPortal>
+        );
+      })() : null}
 
       {/* Share modal */}
       {showShare ? (

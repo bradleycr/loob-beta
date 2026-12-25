@@ -61,11 +61,30 @@ async function mirrorEntryToLoobrary(entry: any): Promise<string | undefined> {
       communityId,
       location,
       availability:
-        entry.status === 'unavailable'
+        entry.availability === 'unavailable' || entry.status === 'unavailable'
           ? 'unavailable'
-          : entry.status === 'on_request'
+          : entry.availability === 'on_request' || entry.status === 'on_request'
             ? 'on_request'
             : 'available',
+      lendingTerms:
+        entry.lendingTerms && typeof entry.lendingTerms === 'object'
+          ? {
+              free: entry.lendingTerms.free !== false,
+              deposit: typeof entry.lendingTerms.deposit === 'number' ? entry.lendingTerms.deposit : undefined,
+              notes:
+                typeof entry.lendingTerms.notes === 'string' && entry.lendingTerms.notes.trim()
+                  ? entry.lendingTerms.notes.trim()
+                  : undefined,
+            }
+          : typeof entry.freeToBorrow === 'boolean' || entry.lendingNotes
+            ? {
+                free: entry.freeToBorrow !== false,
+                notes:
+                  typeof entry.lendingNotes === 'string' && entry.lendingNotes.trim()
+                    ? entry.lendingNotes.trim()
+                    : undefined,
+              }
+            : undefined,
       photos: Array.isArray(entry.photos) ? entry.photos.map(String) : undefined,
     });
     return resource.id;

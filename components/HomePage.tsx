@@ -32,6 +32,33 @@ const ALLOWED_VIEWS: ViewType[] = [
   "LoobricateProfile", "EditEntry", "MemoryBank", "Loobrary",
 ];
 
+/** Each main view has its own URL so Back, Forward and reload work. */
+const VIEW_PATHS: Partial<Record<ViewType, string>> = {
+  Map: '/',
+  Chat: '/chat',
+  Profile: '/profile',
+  AddEntry: '/add',
+  Loobrary: '/loobrary',
+  NFCReader: '/scan',
+  MemoryBank: '/memory',
+  EditEntry: '/edit',
+};
+
+function viewFromPath(pathname: string): ViewType | null {
+  for (const key of Object.keys(VIEW_PATHS) as ViewType[]) {
+    if (VIEW_PATHS[key] === pathname) return key;
+  }
+  return null;
+}
+
+function urlForView(nextView: ViewType, loobricate?: any): string {
+  if (nextView === 'LoobricateProfile') {
+    const id = loobricate?.id || loobricate?._id;
+    return id ? `/?view=LoobricateProfile&loobricate=${encodeURIComponent(String(id))}` : '/';
+  }
+  return VIEW_PATHS[nextView] || '/';
+}
+
 /** A ?view= deep link (email, invite, unlock link) the person opened on purpose. */
 function requestedViewFromUrl(): ViewType | null {
   try {
@@ -60,6 +87,7 @@ export const HomePage = () => {
   // before showing a screen, so a returning person never blinks onto the wrong one.
   const [view, setView] = useState<ViewType | null>(null);
   const deepLinkRef = useRef<ViewType | null>(null);
+  const skipNextPushRef = useRef(true);
   const lastSharedViewRef = useRef<ViewType>(sharedView);
   const [configureOpen, setConfigureOpen] = useState(false);
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
@@ -213,12 +241,64 @@ export const HomePage = () => {
       setView(requested);
       return;
     }
+    const pathView = viewFromPath(window.location.pathname);
+    if (pathView && pathView !== 'Map') {
+      lastSharedViewRef.current = pathView;
+      setSharedView(pathView);
+      setView(pathView);
+      return;
+    }
     if (isHydrated) {
       lastSharedViewRef.current = "Map";
       setSharedView("Map");
       setView("Map");
     }
   }, [isHydrated, view, setSharedView]);
+
+  // Keep the address bar in step with the current view. A ?view= deep link keeps
+  // its URL while a Loobricate loads; every other change pushes a history entry.
+  useEffect(() => {
+    if (!view || typeof window === 'undefined') return;
+    const target = urlForView(view, activeLoobricate);
+    const current = window.location.pathname + window.location.search;
+    if (current === target) {
+      skipNextPushRef.current = false;
+      return;
+    }
+    if (current.includes('view=LoobricateProfile') && view === 'Map') return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      window.history.replaceState({ loobView: view }, '', target);
+    } else {
+      window.history.pushState({ loobView: view }, '', target);
+    }
+  }, [view, activeLoobricate]);
+
+  // Back and Forward move between views using the URL.
+  useEffect(() => {
+    const onPop = () => {
+      skipNextPushRef.current = true;
+      const href = window.location.pathname + window.location.search;
+      const target = parseLoobHref(href);
+      if (target) {
+        openLoobTargetRef.current(target);
+        return;
+      }
+      const requested = requestedViewFromUrl();
+      if (requested) {
+        lastSharedViewRef.current = requested;
+        setSharedView(requested);
+        setView(requested);
+        return;
+      }
+      const pathView = viewFromPath(window.location.pathname) || 'Map';
+      lastSharedViewRef.current = pathView;
+      setSharedView(pathView);
+      setView(pathView);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [setSharedView]);
 
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);

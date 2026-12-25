@@ -419,6 +419,31 @@ export async function createLoobricate(
   };
 }
 
+/**
+ * Communities whose linked Loobricate still exists in the app store. Graph-only
+ * communities (no loobricateId) are real and stay. A community pointing at a
+ * deleted Loobricate is an orphan: hide it, never delete it.
+ */
+export function filterLiveCommunities(
+  communities: Community[],
+  loobricateRowIds: Iterable<string>
+): Community[] {
+  const live = new Set<string>();
+  for (const id of loobricateRowIds) live.add(String(id));
+  return communities.filter((c) => !c.loobricateId || live.has(String(c.loobricateId)));
+}
+
+/** All communities that still have their Loobricate (or never had one). */
+export async function listLiveCommunities(): Promise<Community[]> {
+  const coll = await getCollection();
+  const cursor = await coll.find({ dataType: 'loobricate' });
+  const rows: AnyRecord[] = await cursor.toArray();
+  return filterLiveCommunities(
+    engine.listCommunities(),
+    rows.map((r) => String(r._id ?? r.id ?? ''))
+  );
+}
+
 /** List every Loobricate in the app store, merged with its graph community. */
 export async function listLoobricates(): Promise<{
   loobricates: AnyRecord[];
@@ -430,7 +455,11 @@ export async function listLoobricates(): Promise<{
   const rows: AnyRecord[] = await Promise.all(
     rawRows.map((row) => ensureLoobricateRowImage(coll, row))
   );
-  const communities = [...engine.listCommunities()];
+  // Hide orphan communities (left over after their Loobricate was deleted).
+  const communities = filterLiveCommunities(
+    engine.listCommunities(),
+    rows.map((r) => String(r._id ?? r.id ?? ''))
+  );
   const byLoobricate = new Map<string, Community>();
   for (const c of communities) {
     if (c.loobricateId) byLoobricate.set(String(c.loobricateId), c);

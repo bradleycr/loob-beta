@@ -28,6 +28,9 @@ interface FormData {
   loobricateId: string;
   latitude?: number | null; // Make optional
   longitude?: number | null; // Make optional
+  availability: 'available' | 'on_request';
+  freeToBorrow: boolean;
+  lendingNotes: string;
   photos: File[];
   photoUrls: string[];
   profilePhoto?: File | null;
@@ -222,6 +225,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     loobricateId: initialLoobricateId || '',
     latitude: null,
     longitude: null,
+    availability: 'available',
+    freeToBorrow: true,
+    lendingNotes: '',
     photos: [],
     photoUrls: [],
     profilePhoto: null,
@@ -682,6 +688,53 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
               <AddressInput errorMessage={fieldErrors.location} location={formData.location} latitude={formData.latitude} longitude={formData.longitude} onSelect={handleAddressSelect} />
             </div>
 
+            {/* Availability and lending terms: the same fields the Loobrary's
+                Share a resource form asks for, so both add doors give the same result. */}
+            <div>
+              <div className="field-label">
+                <label htmlFor="availability" className="block text-sm font-medium text-gray-200">
+                  Availability
+                </label>
+              </div>
+              <select
+                id="availability"
+                name="availability"
+                value={formData.availability}
+                onChange={handleInputChange}
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input"
+              >
+                <option value="available">Available</option>
+                <option value="on_request">On request</option>
+              </select>
+            </div>
+
+            <div>
+              <div className="field-label">
+                <label htmlFor="lendingNotes" className="block text-sm font-medium text-gray-200">
+                  Lending notes
+                </label>
+                <span className="field-optional">Optional</span>
+              </div>
+              <input
+                type="text"
+                id="lendingNotes"
+                name="lendingNotes"
+                value={formData.lendingNotes}
+                onChange={handleInputChange}
+                className="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm form-input"
+                placeholder="e.g. pick up and return same week"
+              />
+            </div>
+
+            <label className="add-entry-checkbox">
+              <input
+                type="checkbox"
+                checked={formData.freeToBorrow}
+                onChange={(e) => setFormData((prev) => ({ ...prev, freeToBorrow: e.target.checked }))}
+              />
+              <span>Free to borrow</span>
+            </label>
+
             {/* Tags Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200">
@@ -1058,7 +1111,14 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
           loobricateId: formData.loobricateId,
           latitude: formData.latitude,
           longitude: formData.longitude,
-          status: 'available'
+          availability: formData.availability,
+          freeToBorrow: formData.freeToBorrow,
+          lendingNotes: formData.lendingNotes.trim() || undefined,
+          lendingTerms: {
+            free: formData.freeToBorrow,
+            ...(formData.lendingNotes.trim() ? { notes: formData.lendingNotes.trim() } : {}),
+          },
+          status: formData.availability
         };
 
         const response = await fetch('/api/entries', {
@@ -1104,6 +1164,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
       loobricateId: '',
       latitude: null,
       longitude: null,
+      availability: 'available',
+      freeToBorrow: true,
+      lendingNotes: '',
       photos: [],
       photoUrls: [],
       profilePhoto: null,
@@ -1275,6 +1338,17 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
                 ? 'Your Loobricate is ready! You use the Add tab to add entries to it, and Manage on its profile to edit it.'
                 : 'Your entry has been added successfully! Add more or explore the Loobrary.'}
             </p>
+            {lastSuccessType !== 'Loobricate' && (
+              <button
+                type="button"
+                className="btn-fleshy explore-loobrary-btn"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('loob:navigate', { detail: 'Loobrary' }));
+                }}
+              >
+                Explore the Loobrary
+              </button>
+            )}
           </div>
         )}
       </div>

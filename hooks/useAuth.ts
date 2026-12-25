@@ -144,6 +144,17 @@ export const useAuth = () => {
           return;
         }
         
+        // After a sign-out the session is already cleared; do not call the
+        // session endpoint again (it would race the redirect and log a fetch error).
+        try {
+          if (window.sessionStorage.getItem('loob:signed-out') === '1') {
+            window.sessionStorage.removeItem('loob:signed-out');
+            return;
+          }
+        } catch {
+          /* sessionStorage unavailable: fall through to the fetch */
+        }
+
         // Fetch current session from API
         try {
           const response = await fetch('/api/auth/session');
@@ -332,13 +343,19 @@ export const useAuth = () => {
     try {
       // Call logout API endpoint
       await fetch('/api/auth/logout', { method: 'POST' });
+      try {
+        window.sessionStorage.setItem('loob:signed-out', '1');
+      } catch {
+        /* ignore */
+      }
       
       // Clear state
       setUserState(null);
       setSessionId(null);
       
-      // Redirect to home page
-      router.push('/');
+      // Redirect to home page. A full navigation drops in-flight requests and
+      // picks up the signed-out marker so the session endpoint is not re-fetched.
+      window.location.href = '/';
       
       if (isDev) {
         console.log(`[useAuth ${instanceId.current}] Logout complete`);
