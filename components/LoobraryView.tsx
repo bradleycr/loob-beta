@@ -20,6 +20,7 @@ import { getCompanionById } from '../lib/companions';
 import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
 import './LoobraryView.css';
+import LocationPicker, { EMPTY_PICKED_LOCATION, type PickedLocation } from './LocationPicker';
 
 /**
  * The app shell's <main> applies a transform for page transitions, which turns it
@@ -395,7 +396,7 @@ export const LoobraryView: React.FC = () => {
   const [showNewLoobricate, setShowNewLoobricate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newLocation, setNewLocation] = useState('');
+  const [newPick, setNewPick] = useState<PickedLocation>(EMPTY_PICKED_LOCATION);
   const [newBusy, setNewBusy] = useState(false);
 
   const [pendingAsk, setPendingAsk] = useState<ResourceLite | null>(null);
@@ -418,6 +419,27 @@ export const LoobraryView: React.FC = () => {
     };
     window.addEventListener('loob:open-negotiation', onOpenNegotiation);
     return () => window.removeEventListener('loob:open-negotiation', onOpenNegotiation);
+  }, []);
+
+  // The Map's empty state sends people here to start the first Loobricate.
+  useEffect(() => {
+    const openForm = () => {
+      setTab('loobricates');
+      setShowNewLoobricate(true);
+      window.requestAnimationFrame(() => {
+        document.getElementById('loobrary-community-form')?.scrollIntoView({ block: 'center' });
+      });
+    };
+    try {
+      if (window.sessionStorage.getItem('loob:start-new-loobricate') === '1') {
+        window.sessionStorage.removeItem('loob:start-new-loobricate');
+        openForm();
+      }
+    } catch {
+      /* storage is optional */
+    }
+    window.addEventListener('loob:new-loobricate', openForm);
+    return () => window.removeEventListener('loob:new-loobricate', openForm);
   }, []);
 
   const refresh = useCallback(
@@ -566,7 +588,9 @@ export const LoobraryView: React.FC = () => {
         body: JSON.stringify({
           name: newName.trim(),
           description: newDesc.trim(),
-          location: newLocation.trim(),
+          location: newPick.label.trim(),
+          latitude: newPick.latitude,
+          longitude: newPick.longitude,
           ownerId: ownerId || undefined,
           creatorPseudonym: pseudonym,
         }),
@@ -597,7 +621,7 @@ export const LoobraryView: React.FC = () => {
       }
       setNewName('');
       setNewDesc('');
-      setNewLocation('');
+      setNewPick(EMPTY_PICKED_LOCATION);
       setShowNewLoobricate(false);
       setFlash(`Created “${created.name}”.`);
       await refresh(myAgent);
@@ -1317,6 +1341,7 @@ export const LoobraryView: React.FC = () => {
 
             {showNewLoobricate ? (
               <form
+                id="loobrary-community-form"
                 className="loobrary-community-form"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1342,15 +1367,11 @@ export const LoobraryView: React.FC = () => {
                     maxLength={240}
                   />
                 </label>
-                <label className="loobrary-field">
-                  <span>Location</span>
-                  <input
-                    value={newLocation}
-                    onChange={(e) => setNewLocation(e.target.value)}
-                    placeholder="Neighbourhood or city"
-                    maxLength={120}
-                  />
-                </label>
+                <LocationPicker
+                  value={newPick}
+                  onChange={setNewPick}
+                  idPrefix="loobrary-new-loc"
+                />
                 <div className="loobrary-community-form-actions">
                   <button
                     type="submit"

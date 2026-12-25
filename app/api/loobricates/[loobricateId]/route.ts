@@ -84,6 +84,9 @@ export async function PUT(
       'profilePhotoPath',
       'coverPhoto',
       'coverPhotoPath',
+      'location',
+      'latitude',
+      'longitude',
     ] as const;
     const allowedUpdates: Record<string, any> = {
       updatedAt: new Date().toISOString()
@@ -91,6 +94,33 @@ export async function PUT(
     for (const field of allowedFields) {
       if (updates[field] !== undefined) allowedUpdates[field] = updates[field];
     }
+    // A place on the Map needs a real, finite pair of coordinates. Anything
+    // else is dropped rather than guessed, so a Loobricate without a pin simply
+    // stays off the map.
+    if (allowedUpdates.latitude !== undefined || allowedUpdates.longitude !== undefined) {
+      const lat = typeof allowedUpdates.latitude === 'number' ? allowedUpdates.latitude : NaN;
+      const lng = typeof allowedUpdates.longitude === 'number' ? allowedUpdates.longitude : NaN;
+      const real =
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        Math.abs(lat) <= 90 &&
+        Math.abs(lng) <= 180 &&
+        !(lat === 0 && lng === 0);
+      if (real) {
+        allowedUpdates.latitude = lat;
+        allowedUpdates.longitude = lng;
+      } else {
+        delete allowedUpdates.latitude;
+        delete allowedUpdates.longitude;
+      }
+    }
+    if (allowedUpdates.location !== undefined) {
+      allowedUpdates.location =
+        typeof allowedUpdates.location === 'string'
+          ? allowedUpdates.location.trim().slice(0, 200)
+          : '';
+    }
+
     if (
       allowedUpdates.joinPolicy !== undefined &&
       allowedUpdates.joinPolicy !== 'open' &&

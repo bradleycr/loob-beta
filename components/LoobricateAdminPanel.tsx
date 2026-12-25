@@ -7,6 +7,7 @@ import type { LoobricateData } from '../types/loobricate';
 import debounce from 'lodash/debounce';
 import { uploadImage } from '../lib/supabase/client';
 import { useGlobalState } from './GlobalStateContext';
+import LocationPicker, { EMPTY_PICKED_LOCATION, type PickedLocation } from './LocationPicker';
 
 interface LoobricateAdminPanelProps {
   loobricateId: string;
@@ -49,6 +50,7 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
   });
   const [newUser, setNewUser] = useState('');
   const [userError, setUserError] = useState('');
+  const [locPick, setLocPick] = useState<PickedLocation>(EMPTY_PICKED_LOCATION);
   const [hasChanges, setHasChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [userSuggestions, setUserSuggestions] = useState<UserSuggestion[]>([]);
@@ -163,6 +165,17 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
       setUsers({
         admins: loobricate.admins || [],
         members: loobricate.members || []
+      });
+      setLocPick({
+        label: loobricate.location || '',
+        latitude:
+          typeof loobricate.latitude === 'number' && Number.isFinite(loobricate.latitude)
+            ? loobricate.latitude
+            : null,
+        longitude:
+          typeof loobricate.longitude === 'number' && Number.isFinite(loobricate.longitude)
+            ? loobricate.longitude
+            : null,
       });
       setProfilePhoto(loobricate.profilePhoto || null);
       setCoverPhoto(loobricate.coverPhoto || null);
@@ -375,6 +388,9 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
         tags: formData.tags,
         type: formData.type,
         joinPolicy: formData.joinPolicy,
+        location: locPick.label.trim(),
+        latitude: locPick.latitude,
+        longitude: locPick.longitude,
         profilePhoto,
         coverPhoto
       };
@@ -545,6 +561,17 @@ export const LoobricateAdminPanel: React.FC<LoobricateAdminPanelProps> = ({
                     value={formData.city}
                     onChange={handleInputChange}
                     className="form-input"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <LocationPicker
+                    value={locPick}
+                    onChange={(next) => {
+                      setLocPick(next);
+                      setHasChanges(true);
+                    }}
+                    idPrefix="loobricate-admin-loc"
                   />
                 </div>
 
