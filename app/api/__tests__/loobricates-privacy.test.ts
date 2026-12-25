@@ -1,0 +1,208 @@
+// GET /api/loobricates and /api/loobricates/:id must not leak private fields
+// to visitors. Signed-out callers get public fields only; a Loobricate's admin
+// keeps the full record on the list route, and admins/members keep it on the
+// single-place route.
+import { GET as listLoobricates } from '../loobricates/route';
+import { GET as getLoobricate } from '../loobricates/[loobricateId]/route';
+import { getSessionCookie } from '../../../lib/auth';
+import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
+
+jest.mock('../../../lib/auth', () => ({
+  getSessionCookie: jest.fn(),
+}));
+
+const rows: any[] = [
+  {
+    _id: 'loob-place-futura-house',
+    name: 'Futura House',
+    description: 'A Berlin third place for builders, founders and creatives.',
+    type: 'venue',
+    addressLine1: 'Paul-Lincke-Ufer 39-40',
+    city: '10999 Berlin',
+    latitude: 52.4961587,
+    longitude: 13.4222515,
+    website: 'https://www.futura.house',
+    addedBy: 'loob',
+    email: 'seed-contact@example.com',
+    adminUsername: 'loob',
+    members: [],
+    admins: [],
+    tags: [],
+    joinPolicy: 'open',
+    dataType: 'loobricate',
+    isLoobricate: true,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    _id: 'loob-2',
+    name: 'Kiez Werkstatt',
+    description: 'A member workshop.',
+    type: 'venue',
+    addressLine1: 'Weserstrasse 1',
+    city: '12045 Berlin',
+    latitude: 52.49,
+    longitude: 13.43,
+    email: 'ada@example.com',
+    adminUsername: 'Ada',
+    members: ['user-a', 'user-b'],
+    admins: ['user-a'],
+    tags: [],
+    joinPolicy: 'open',
+    dataType: 'loobricate',
+    isLoobricate: true,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  },
+];
+
+jest.mock('../../../lib/db/index', () => ({
+  getDb: () => ({
+    collection: async () => ({
+      find: () => ({ toArray: async () => rows.map((r) => ({ ...r })) }),
+      findOne: async (filter: any) => rows.find((r) => r._id === filter._id && r.dataType === filter.dataType) || null,
+      updateOne: async () => ({ modifiedCount: 1 }),
+    }),
+  }),
+}));
+
+jest.mock('../../../lib/loobrary/blob-store', () => ({
+  runWithBlobGraph: (fn: () => any) => fn(),
+}));
+
+jest.mock('../../../lib/loobrary/loobricates', () => ({
+  createLoobricate: jest.fn(),
+  ensureLoobricateRowImage: async (_coll: any, row: any) => row,
+}));
+
+jest.mock('../../../lib/loobrary/curatedPlaces', () => ({
+  ensureCuratedPlacesOnce: jest.fn(async () => ({ inserted: [], skipped: [], failed: [] })),
+}));
+
+const mockSession = getSessionCookie as jest.Mock;
+const mockCurated = ensureCuratedPlacesOnce as jest.Mock;
+
+const anonSession = (userId: string, pseudonym: string) => ({
+  userId,
+  pseudonym,
+  email: `${pseudonym.toLowerCase().replace(/\s/g, '')}@example.com`,
+  isAnonymous: false,
+});
+
+function bodyOf(res: Response) {
+  return res.json() as Promise<any>;
+}
+
+const PRIVATE_KEYS = ['email', 'members', 'admins', 'adminUsername'];
+
+describe('Loobricate privacy for public callers', () => {
+  beforeEach(() => {
+    mockSession.mockReset();
+    mockSession.mockResolvedValue(null);
+    mockCurated.mockClear();
+  });
+
+  describe('GET /api/loobricates (list)', () => {
+    it('returns only public fields when signed out', async () => {
+      const res = await listLoobricates();
+      expect(res.status).toBe(200);
+      const body = await bodyOf(res);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body.map((l: any) => l.id)).toEqual(['loob-place-futura-house', 'loob-2']);
+      for (const item of body) {
+        for (const key of PRIVATE_KEYS) expect(item).not.toHaveProperty(key);
+      }
+      expect(JSON.stringify(body)).not.toContain('@example.com');
+      const futura = body.find((l: any) => l.id === 'loob-place-futura-house');
+      expect(futura.website).toBe('https://www.futura.house');
+      expect(futura.unclaimed).toBe(true);
+      expect(futura.latitude).toBe(52.4961587);
+      expect(futura.longitude).toBe(13.4222515);
+      const owned = body.find((l: any) => l.id === 'loob-2');
+      expect(owned.unclaimed).toBe(false);
+    });
+
+    it('treats an anonymous cookie as signed out', async () => {
+      mockSession.mockResolvedValue({ isAnonymous: true, userId: 'anon-1', pseudonym: 'Guest' });
+      const res = await listLoobricates();
+      const body = await bodyOf(res);
+      for (const item of body) {
+        for (const key of PRIVATE_KEYS) expect(item).not.toHaveProperty(key);
+      }
+    });
+
+    it('hides private fields from a signed-in user who is not an admin', async () => {
+      mockSession.mockResolvedValue(anonSession('user-c', 'Cleo'));
+      const res = await listLoobricates();
+      const body = await bodyOf(res);
+      for (const item of body) {
+        for (const key of PRIVATE_KEYS) expect(item).not.toHaveProperty(key);
+      }
+      expect(JSON.stringify(body)).not.toContain('@example.com');
+    });
+
+    it('keeps the full record for its own admin', async () => {
+      mockSession.mockResolvedValue(anonSession('user-a', 'Ada'));
+      const res = await listLoobricates();
+      const body = await bodyOf(res);
+      const owned = body.find((l: any) => l.id === 'loob-2');
+      expect(owned.members).toEqual(['user-a', 'user-b']);
+      expect(owned.admins).toEqual(['user-a']);
+      expect(owned.email).toBe('ada@example.com');
+      expect(owned.adminUsername).toBe('Ada');
+      // ...and still nothing private about a place they do not admin.
+      const futura = body.find((l: any) => l.id === 'loob-place-futura-house');
+      for (const key of PRIVATE_KEYS) expect(futura).not.toHaveProperty(key);
+    });
+
+    it('runs the curated-places step before listing', async () => {
+      await listLoobricates();
+      expect(mockCurated).toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/loobricates/:id', () => {
+    const call = (id: string) =>
+      getLoobricate(new Request(`http://localhost/api/loobricates/${id}`), {
+        params: Promise.resolve({ loobricateId: id }),
+      });
+
+    it('returns public fields only when signed out', async () => {
+      const res = await call('loob-place-futura-house');
+      expect(res.status).toBe(200);
+      const body = await bodyOf(res);
+      for (const key of PRIVATE_KEYS) expect(body).not.toHaveProperty(key);
+      expect(JSON.stringify(body)).not.toContain('@example.com');
+      expect(body.name).toBe('Futura House');
+      expect(body.website).toBe('https://www.futura.house');
+      expect(body.unclaimed).toBe(true);
+    });
+
+    it('returns public fields only to a signed-in non-member', async () => {
+      mockSession.mockResolvedValue(anonSession('user-c', 'Cleo'));
+      const res = await call('loob-2');
+      const body = await bodyOf(res);
+      for (const key of PRIVATE_KEYS) expect(body).not.toHaveProperty(key);
+    });
+
+    it('keeps the full record for an admin', async () => {
+      mockSession.mockResolvedValue(anonSession('user-a', 'Ada'));
+      const res = await call('loob-2');
+      const body = await bodyOf(res);
+      expect(body.members).toEqual(['user-a', 'user-b']);
+      expect(body.admins).toEqual(['user-a']);
+      expect(body.email).toBe('ada@example.com');
+    });
+
+    it('keeps the full record for a member', async () => {
+      mockSession.mockResolvedValue(anonSession('user-b', 'Bob'));
+      const res = await call('loob-2');
+      const body = await bodyOf(res);
+      expect(body.members).toEqual(['user-a', 'user-b']);
+      expect(body.admins).toEqual(['user-a']);
+    });
+
+    it('404s for an unknown place', async () => {
+      const res = await call('does-not-exist');
+      expect(res.status).toBe(404);
+    });
+  });
+});

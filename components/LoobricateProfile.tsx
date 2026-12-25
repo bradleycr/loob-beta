@@ -150,13 +150,26 @@ const VibeSection = ({
   </div>
 );
 
-const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => (
+const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData }) => {
+  // Public responses deliberately omit the member list, so the stat only shows
+  // when the viewer is allowed to see it.
+  const memberCount = Array.isArray(currentLoobricate.members)
+    ? currentLoobricate.members.length
+    : null;
+  const website = typeof currentLoobricate.website === 'string' ? currentLoobricate.website.trim() : '';
+  const safeWebsite = /^https?:\/\//i.test(website) ? website : '';
+  const websiteLabel = website
+    .replace(/^https?:\/\/(www\.)?/i, '')
+    .replace(/\/$/, '');
+  return (
   <div className="info-section">
     <div className="info-grid">
-      <div className="info-item">
-        <span className="info-label">Members</span>
-        <span className="info-value">{currentLoobricate.members.length}</span>
-      </div>
+      {memberCount !== null && (
+        <div className="info-item">
+          <span className="info-label">Members</span>
+          <span className="info-value">{memberCount}</span>
+        </div>
+      )}
 
       {currentLoobricate.tags && currentLoobricate.tags.length > 0 && (
         <div className="info-item">
@@ -178,9 +191,32 @@ const InfoSection = ({ currentLoobricate }: { currentLoobricate: LoobricateData 
           </p>
         </div>
       )}
+
+      {website && (
+        <div className="info-item">
+          <span className="info-label">Website</span>
+          {safeWebsite ? (
+            <a
+              className="info-link location"
+              href={safeWebsite}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {websiteLabel}
+            </a>
+          ) : (
+            <p className="location">{websiteLabel}</p>
+          )}
+        </div>
+      )}
     </div>
+
+    {currentLoobricate.unclaimed === true && (
+      <p className="info-note">Added by Loob, not yet claimed</p>
+    )}
   </div>
-);
+  );
+};
 
 interface VibeData {
   id: string;

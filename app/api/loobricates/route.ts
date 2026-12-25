@@ -3,12 +3,37 @@ import { getSessionCookie } from '@/lib/auth';
 import { getDb } from '../../../lib/db/index';
 import { createLoobricate, ensureLoobricateRowImage } from '../../../lib/loobrary/loobricates';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
+import { ensureCuratedPlacesOnce } from '../../../lib/loobrary/curatedPlaces';
+import {
+  isLoobricateAdmin,
+  loobricatePrivateView,
+  loobricatePublicView,
+  type LoobricateViewer,
+} from '../../../lib/loobrary/publicView';
 
 // Initialize AstraDB
 const astraDb = getDb();
 
+async function currentViewer(): Promise<LoobricateViewer | null> {
+  try {
+    const session = await getSessionCookie();
+    if (!session || session.isAnonymous) return null;
+    return { userId: session.userId, pseudonym: session.pseudonym };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   try {
+    // First public read after a deploy inserts the curated places (insert-only,
+    // fixed ids). A failure here must never break listing existing Loobricates.
+    try {
+      await ensureCuratedPlacesOnce();
+    } catch (seedError) {
+      console.warn('[loobricates] curated places step failed:', seedError);
+    }
+
     const collection = await astraDb.collection('usersandloobricates');
     
     // Fetch all documents that are loobricates
@@ -21,26 +46,13 @@ export async function GET() {
     const withImages = await Promise.all(
       loobricates.map((l) => ensureLoobricateRowImage(collection, l))
     );
-    const transformedLoobricates = withImages.map(l => ({
-      id: l._id,
-      name: l.name || 'Unnamed Loobricate',
-      description: l.description || '',
-      address: l.addressLine1 ? `${l.addressLine1}, ${l.city || 'Berlin'}` : '',
-      adminUsername: l.adminUsername || '',
-      tags: l.tags || [],
-      type: l.type || 'community',
-      joinPolicy: l.joinPolicy === 'invite' ? 'invite' : 'open',
-      members: l.members || [],
-      admins: l.admins || [],
-      email: l.email,
-      location: l.location,
-      dataType: 'loobricate',
-      profilePhoto: l.profilePhoto,
-      profilePhotoPath: l.profilePhotoPath,
-      coverPhoto: l.coverPhoto,
-      coverPhotoPath: l.coverPhotoPath,
-      isLoobricate: true
-    }));
+    // Signed out (or signed in as someone who is not that Loobricate's admin):
+    // public fields only. Private fields — email, member ids, admin ids — never
+    // leave the server. Admins keep the full record they manage.
+    const viewer = await currentViewer();
+    const transformedLoobricates = withImages.map((l) =>
+      isLoobricateAdmin(l, viewer) ? loobricatePrivateView(l) : loobricatePublicView(l)
+    );
     
     return NextResponse.json(transformedLoobricates);
   } catch (error) {

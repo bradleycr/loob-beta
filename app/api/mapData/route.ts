@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server';
 import { getCollection } from '@/lib/astradb';
 import { toMapLoobricate, type MapLoobricate } from '@/lib/map/loobricates';
+import { ensureCuratedPlacesOnce } from '@/lib/loobrary/curatedPlaces';
 
 const LOOBRICATE_QUERY = {
   $and: [
@@ -23,6 +24,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(_request: Request) {
   try {
+    // Curated places ship through code; the first public map read inserts any
+    // that were never handled (insert-only, fixed ids). Never blocks the map.
+    try {
+      await ensureCuratedPlacesOnce();
+    } catch (seedError) {
+      console.warn('[mapData] curated places step failed:', seedError);
+    }
     const collection = await getCollection('usersandloobricates');
     const docs = await collection.find(LOOBRICATE_QUERY).toArray();
     const loobricates: MapLoobricate[] = [];

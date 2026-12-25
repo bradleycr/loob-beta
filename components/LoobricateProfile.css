@@ -1799,3 +1799,18 @@
   opacity: 0.7;
   cursor: not-allowed;
 } 
+/* Website link and the quiet "added by Loob" note on the place page */
+.info-grid .info-link {
+  color: #c0caf5;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.info-section .info-note {
+  margin: 0.9rem 0 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}

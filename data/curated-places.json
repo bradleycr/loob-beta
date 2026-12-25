@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "places": [
+    {
+      "id": "loob-place-futura-house",
+      "name": "Futura House",
+      "type": "venue",
+      "addressLine1": "Paul-Lincke-Ufer 39-40",
+      "city": "10999 Berlin",
+      "latitude": 52.4961587,
+      "longitude": 13.4222515,
+      "description": "A Berlin third place for builders, founders and creatives, with a cafe, desks, meeting rooms, a sauna and a gym.",
+      "website": "https://www.futura.house",
+      "joinPolicy": "open"
+    },
+    {
+      "id": "loob-place-foresight-berlin-node",
+      "name": "Foresight Berlin Node",
+      "type": "venue",
+      "addressLine1": "Lohmühlenstraße 65",
+      "city": "12435 Berlin",
+      "latitude": 52.4940361,
+      "longitude": 13.4462696,
+      "description": "Foresight Institute's AI node inside CIC Berlin: a place for people working on AI for science and safety.",
+      "website": "https://foresight.org",
+      "joinPolicy": "open"
+    }
+  ]
+}
