@@ -16,6 +16,7 @@ import { LoobraryView } from './LoobraryView';
 import StarterCompanionPicker from './StarterCompanionPicker';
 import { useGlobalState } from './GlobalStateContext';
 import type { Companion } from './GlobalStateContext';
+import { LOOB_OPEN_EVENT, parseLoobHref, type LoobOpenTarget } from '@/lib/deepLinks';
 
 const CompanionMap = dynamic(() => import('./LoobCompanionMap'), {
   ssr: false,
@@ -64,6 +65,9 @@ export const HomePage = () => {
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
   const [addEntryLoobricateId, setAddEntryLoobricateId] = useState<string>("");
   const [isMobile, setIsMobile] = useState(false);
+  // One-tap targets from companion chat links: a map place to focus, a listing to show.
+  const [focusPlace, setFocusPlace] = useState<{ id: string; nonce: number } | null>(null);
+  const [focusResource, setFocusResource] = useState<{ id: string; nonce: number } | null>(null);
 
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -100,6 +104,57 @@ export const HomePage = () => {
     setSharedView(newView);
   };
 
+  // Add a function to navigate to the LoobricateProfile view with a specific loobricate
+  const navigateToLoobricate = (loobricate: any) => {
+    setActiveLoobricate(loobricate);
+    setView("LoobricateProfile");
+  };
+
+  // Open a Loobricate straight from its id (companion chat link). If it cannot
+  // be opened, the Loobrary still lets the person find it themselves.
+  const openLoobricateById = async (id: string) => {
+    try {
+      const res = await fetch(`/api/loobricates/${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Loobricate unavailable");
+      const doc = await res.json();
+      const record = doc && doc.name ? doc : doc?.loobricate;
+      if (!record || !record.name) throw new Error("Loobricate unavailable");
+      navigateToLoobricate({ ...record, id: record.id || record._id || id });
+      return;
+    } catch {
+      /* fall through */
+    }
+    handleToggleView("Loobrary");
+  };
+
+  // One-tap open for companion chat links and ?view= deep links.
+  const openLoobTarget = (target: LoobOpenTarget) => {
+    if (target.kind === "loobricate") {
+      void openLoobricateById(target.id);
+      return;
+    }
+    if (target.kind === "resource") {
+      setFocusResource({ id: target.id, nonce: Date.now() });
+      handleToggleView("Loobrary");
+      return;
+    }
+    setFocusPlace({ id: target.id, nonce: Date.now() });
+    handleToggleView("Map");
+  };
+  const openLoobTargetRef = useRef(openLoobTarget);
+  openLoobTargetRef.current = openLoobTarget;
+
+  // Companion chat answers link into the app; open them without a page reload.
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const target = (event as CustomEvent<LoobOpenTarget>).detail;
+      if (!target || !target.id) return;
+      openLoobTargetRef.current(target);
+    };
+    window.addEventListener(LOOB_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(LOOB_OPEN_EVENT, onOpen);
+  }, []);
+
   // Keep the shell in step when another component changes the shared view
   // (CompanionManager asks for the Map, for example).
   useEffect(() => {
@@ -131,6 +186,21 @@ export const HomePage = () => {
   //   choosing the first companion keeps them there; returning people start there).
   useEffect(() => {
     if (view !== null) return;
+    const target = parseLoobHref(typeof window !== "undefined" ? window.location.href : null);
+    if (target) {
+      // Links such as ?view=LoobricateProfile&loobricate=ID or ?view=Map&place=ID
+      // open the real record. Start on the Map while a Loobricate loads (or the
+      // Loobrary for a listing) so the screen is never blank.
+      const opening: ViewType = target.kind === "resource" ? "Loobrary" : "Map";
+      deepLinkRef.current = opening;
+      lastSharedViewRef.current = opening;
+      setSharedView(opening);
+      setView(opening);
+      if (target.kind === "loobricate") void openLoobricateById(target.id);
+      else if (target.kind === "resource") setFocusResource({ id: target.id, nonce: Date.now() });
+      else setFocusPlace({ id: target.id, nonce: Date.now() });
+      return;
+    }
     const requested = requestedViewFromUrl();
     if (requested) {
       deepLinkRef.current = requested;
@@ -145,12 +215,6 @@ export const HomePage = () => {
       setView("Map");
     }
   }, [isHydrated, view, setSharedView]);
-
-  // Add a function to navigate to the LoobricateProfile view with a specific loobricate
-  const navigateToLoobricate = (loobricate: any) => {
-    setActiveLoobricate(loobricate);
-    setView("LoobricateProfile");
-  };
 
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
@@ -239,7 +303,7 @@ export const HomePage = () => {
           )}
           {view === "Map" && (
             <div className="relative w-full flex-1 min-h-0">
-              <CompanionMap />
+              <CompanionMap focusPlace={focusPlace} />
             </div>
           )}
           {view === "Chat" && <ChatModal />}
@@ -263,7 +327,7 @@ export const HomePage = () => {
             />
           )}
           {view === "EditEntry" && <AddEntry />}
-          {view === "Loobrary" && <LoobraryView />}
+          {view === "Loobrary" && <LoobraryView focusResource={focusResource} />}
           {view === "MemoryBank" && (
             <MemoryBank 
               onClose={() => setView("Profile")}

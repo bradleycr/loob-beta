@@ -279,7 +279,10 @@ function loobricateCommunityId(l: LoobricateLite): string {
   return l.community?.id || l.communityId || l.id;
 }
 
-export const LoobraryView: React.FC = () => {
+export const LoobraryView: React.FC<{
+  /** A listing to show (from a companion chat link or ?view=Loobrary&resource=). */
+  focusResource?: { id: string; nonce: number } | null;
+}> = ({ focusResource }) => {
   const gs = useGlobalState();
   const userId = gs.userId || gs.user?.userId || '';
   const pseudonym = gs.displayName || gs.pseudonym || gs.user?.pseudonym || 'Loob explorer';
@@ -536,6 +539,27 @@ export const LoobraryView: React.FC = () => {
     const t = setTimeout(() => setFlash(null), 4000);
     return () => clearTimeout(t);
   }, [flash]);
+
+  // "Open in one tap" from companion chat: a link to one listing switches to
+  // Browse, narrows the grid to it and scrolls it into view.
+  useEffect(() => {
+    if (!focusResource || loading) return;
+    const hit = resources.find((r) => r.id === focusResource.id);
+    if (!hit) return;
+    setTab('browse');
+    setKindFilter('all');
+    setCommunityFilter('all');
+    setQuery(hit.title);
+    const safeId = String(hit.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector(`[data-resource-id="${safeId}"]`);
+      if (el && typeof (el as HTMLElement).scrollIntoView === 'function') {
+        (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusResource?.id, focusResource?.nonce, loading]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -963,7 +987,7 @@ export const LoobraryView: React.FC = () => {
     const unavailable = r.availability === 'unavailable';
     const terms = termsLine(r);
     return (
-      <article key={r.id} className="loobrary-card">
+      <article key={r.id} className="loobrary-card" data-resource-id={r.id}>
         {r.photos && r.photos.length > 0 ? (
           <img className="loobrary-card-photo" src={r.photos[0]} alt={r.title} loading="lazy" />
         ) : null}

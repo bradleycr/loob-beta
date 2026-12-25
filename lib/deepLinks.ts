@@ -1,0 +1,57 @@
+// In-app deep links used by companion chat answers.
+//
+// A companion writes markdown links such as
+//   [Koma back room](/?view=Loobrary&resource=res_9)
+//   [Klub Koma](/?view=LoobricateProfile&loobricate=com_koma)
+//   [Show me on the map](/?view=Map&place=com_koma)
+// The chat panel turns a click on those into a custom event so the shell can
+// open the Loobricate, the listing or the map focus in one tap, without a page
+// reload. Only relative links are treated as in-app; anything else keeps
+// opening in a new tab as before.
+
+export const LOOB_OPEN_EVENT = 'loob:open-link';
+
+export type LoobOpenTarget =
+  | { kind: 'loobricate'; id: string }
+  | { kind: 'resource'; id: string }
+  | { kind: 'map'; id: string };
+
+/**
+ * Parse a same-app href into a navigation target. Returns null for external
+ * URLs, other paths and links without the expected parameters.
+ */
+export function parseLoobHref(href: string | null | undefined): LoobOpenTarget | null {
+  const raw = String(href || '').trim();
+  if (!raw.startsWith('/')) return null;
+  if (raw.startsWith('//')) return null;
+  try {
+    const url = new URL(raw, 'https://loob.local');
+    if (url.pathname !== '/') return null;
+    const view = url.searchParams.get('view');
+    const loobricate = url.searchParams.get('loobricate');
+    const resource = url.searchParams.get('resource');
+    const place = url.searchParams.get('place');
+    if (view === 'LoobricateProfile' && loobricate) return { kind: 'loobricate', id: loobricate };
+    if (view === 'Loobrary' && resource) return { kind: 'resource', id: resource };
+    if (view === 'Map' && place) return { kind: 'map', id: place };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function hrefForTarget(target: LoobOpenTarget): string {
+  if (target.kind === 'loobricate') return `/?view=LoobricateProfile&loobricate=${encodeURIComponent(target.id)}`;
+  if (target.kind === 'resource') return `/?view=Loobrary&resource=${encodeURIComponent(target.id)}`;
+  return `/?view=Map&place=${encodeURIComponent(target.id)}`;
+}
+
+/** Fire the in-app open event (no-op outside a browser). */
+export function dispatchLoobOpen(target: LoobOpenTarget): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent<LoobOpenTarget>(LOOB_OPEN_EVENT, { detail: target }));
+  } catch {
+    /* ignore */
+  }
+}

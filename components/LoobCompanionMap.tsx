@@ -379,7 +379,11 @@ const FACING_BEAM_SVG = `
     <path d="M120 120 L70.9 19.3 A112 112 0 0 1 169.1 19.3 Z" fill="url(#loobmap-beam-grad)" />
   </svg>`;
 
-export default function LoobCompanionMap() {
+export default function LoobCompanionMap({
+  focusPlace,
+}: {
+  focusPlace?: { id: string; nonce: number } | null;
+} = {}) {
   const { activeCompanion, setActiveCompanion, discoveredCompanions, unlockCompanion, user } =
     useGlobalState();
 
@@ -1168,6 +1172,20 @@ export default function LoobCompanionMap() {
       )
       .slice(0, 4);
   }, [loobricates, loc]);
+
+  // "Show me on the map" from companion chat (or a ?view=Map&place= link):
+  // select the place and bring it into view; the place card does the rest.
+  useEffect(() => {
+    if (!focusPlace?.id || !loobricatesLoaded) return;
+    const item = loobricates.find((l) => l.id === focusPlace.id);
+    if (!item) return;
+    setSelectedLoobricateId(item.id);
+    const m = mapRef.current;
+    if (!m || !mapReady) return;
+    if (locRef.current) lookToward(item.latitude, item.longitude);
+    else m.jumpTo({ center: [item.longitude, item.latitude], zoom: 14.5 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPlace?.id, focusPlace?.nonce, loobricatesLoaded, mapReady]);
 
   // Turn the view toward a companion without ever moving the camera's centre
   // off the explorer. Zooms out just enough that the target is in frame above
