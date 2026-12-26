@@ -498,6 +498,62 @@
   border-color: rgba(212, 197, 220, 0.4);
 }
 
+.loobrary-chip-example {
+  background: rgba(255, 196, 86, 0.16);
+  color: #ffc456;
+  border-color: rgba(255, 196, 86, 0.45);
+}
+
+.loobrary-example-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  max-width: 68%;
+}
+
+.loobrary-card-example {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.loobrary-card-example .loobrary-example-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.loobrary-card-example .loobrary-btn-example {
+  align-self: stretch;
+  text-align: center;
+}
+
+.loobrary-example-note {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: #ffc456;
+}
+
+.loobrary-example-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.loobrary-example-detail .loobrary-example-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  max-width: 46ch;
+}
+
 .loobrary-card-desc {
   margin: 0;
   font-size: 0.85rem;

@@ -368,10 +368,12 @@ describe('broad Loobrary questions', () => {
     for (const r of resources) expect(realIds.has(r.id)).toBe(true);
     // The honest total: all eight are visible and shown, and the block says so.
     const ctx = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
-    expect(totalsForVisible(visible, hits)).toMatchObject({ listings: 8, places: 2, shownListings: 8 });
+    expect(totalsForVisible(visible, hits)).toMatchObject({ listings: 8, places: 2, shownListings: 8, realListings: 7, exampleListings: 1 });
     expect(ctx).toContain('HOW MANY THERE ARE');
-    expect(ctx).toContain('can see 8 listings in the Loobrary in total');
-    expect(ctx).toContain('3 spaces, 3 items, 1 skill, 1 service');
+    expect(ctx).toContain('can see 7 real listings from real people');
+    expect(ctx).toContain('3 spaces, 3 items, 1 service');
+    expect(ctx).toContain('EXAMPLE LISTINGS');
+    expect(ctx).toContain('seed characters');
     expect(ctx).toContain('that is every listing they can see');
   });
 
@@ -391,7 +393,11 @@ describe('broad Loobrary questions', () => {
     expect(resources.length).toBe(8);
     expect(new Set(resources.map((h) => h.subkind)).size).toBeGreaterThanOrEqual(3);
     const block = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
-    expect(block).toContain('can see 20 listings in the Loobrary in total');
+    const t = totalsForVisible(visible, hits);
+    expect(t.listings).toBe(20);
+    expect(t.realListings + t.exampleListings).toBe(20);
+    expect(block).toContain(`can see ${t.realListings} real listings from real people`);
+    expect(block).toContain(`and ${t.exampleListings} example listings`);
     expect(block).toContain('Above: 8 listings');
     expect(block).toContain('a selection of what they can see');
     expect(block.length).toBeLessThan(6000);
@@ -430,7 +436,7 @@ describe('broad Loobrary questions', () => {
     expect(hits).toEqual([]);
     const block = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
     expect(block).toContain('none of the Loobrary records');
-    expect(block).toContain('can see 8 listings in the Loobrary in total');
+    expect(block).toContain('can see 7 real listings from real people');
     expect(block).toContain('Never invent a place, person, listing or event');
   });
 
@@ -442,26 +448,27 @@ describe('broad Loobrary questions', () => {
     expect(ids).not.toContain('res_secret_kiln');
     expect(ids).not.toContain('loob_secret');
     const block = formatCompanionLoobraryBlock(hits, totalsForVisible(guestVisible, hits));
-    expect(block).toContain('can see 8 listings in the Loobrary in total');
+    expect(block).toContain('can see 7 real listings from real people');
     expect(block).not.toContain('Hidden kiln');
     expect(block).not.toContain('Secret Studio');
-    expect(block).toContain('and 2 places');
+    expect(block).toContain('plus 2 places');
 
     // userA is an admin of Secret Studio: the kiln slot is counted and may appear.
     const adminVisible = visibleCorpus(broadLibrary()(true), userA);
     const adminHits = rankVisibleRecords(adminVisible, 'Name three things I can borrow in the Loobrary', userA);
     expect(adminHits.map((h) => h.id)).toContain('res_secret_kiln');
     const adminBlock = formatCompanionLoobraryBlock(adminHits, totalsForVisible(adminVisible, adminHits));
-    expect(adminBlock).toContain('can see 9 listings in the Loobrary in total');
-    expect(adminBlock).toContain('and 3 places');
+    expect(adminBlock).toContain('can see 8 real listings from real people');
+    expect(adminBlock).toContain('and 1 example listing');
+    expect(adminBlock).toContain('plus 3 places');
   });
 
   it('end to end: buildCompanionLoobraryContext carries the block and totals', async () => {
     _setCorpusLoaderForTests(async () => broadLibrary()(false));
     const ctx = await buildCompanionLoobraryContext({ query: 'Name three things I can borrow in the Loobrary', viewer: userB });
     expect(ctx.hits.filter((h) => h.kind === 'resource').length).toBe(8);
-    expect(ctx.totals).toMatchObject({ listings: 8, places: 2 });
-    expect(ctx.prompt).toContain('can see 8 listings in the Loobrary in total');
+    expect(ctx.totals).toMatchObject({ listings: 8, places: 2, realListings: 7, exampleListings: 1 });
+    expect(ctx.prompt).toContain('can see 7 real listings from real people');
     expect(ctx.prompt).toContain('HOW TO USE THESE RECORDS');
   });
 });
