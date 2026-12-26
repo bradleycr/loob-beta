@@ -25,6 +25,7 @@ import {
   PAIR_WINDOW_DAYS,
   type TrustSummary,
 } from './trust';
+import { isExampleResource, isHiddenAgent, isHiddenResource } from './demoListings';
 import {
   LoobError,
   type Agent,
@@ -189,7 +190,8 @@ export function findAgentByOwner(ownerId: string): Agent | null {
 }
 
 export function listAgents(communityId?: string): Agent[] {
-  const agents = listNodes<Agent>('agent').map((n) => n.data);
+  // Test actors (QA, smoke) are never listed as people.
+  const agents = listNodes<Agent>('agent').map((n) => n.data).filter((a) => !isHiddenAgent(a));
   if (!communityId) return agents;
   const memberIds = new Set(neighbors(communityId, 'MEMBER_OF', 'in').map((n) => n.id));
   return agents.filter((a) => a.communityId === communityId || memberIds.has(a.id));
@@ -280,8 +282,9 @@ export interface ListResourcesQuery {
 
 export function listResources(
   q: ListResourcesQuery = {}
-): (Resource & { owner?: Agent })[] {
-  let items = listNodes<Resource>('resource').map((n) => n.data);
+): (Resource & { owner?: Agent; example: boolean })[] {
+  // Drill listings are hidden everywhere (reversibly, see demoListings.ts).
+  let items = listNodes<Resource>('resource').map((n) => n.data).filter((r) => !isHiddenResource(r));
   if (q.kind) items = items.filter((r) => r.kind === q.kind);
   if (q.tag) {
     const t = slug(q.tag);
@@ -303,7 +306,9 @@ export function listResources(
   const limit = Math.min(Math.max(q.limit || 50, 1), 200);
   return items.slice(offset, offset + limit).map((r) => {
     const ownerNode = getNode<Agent>(r.ownerAgentId);
-    return { ...r, owner: ownerNode?.data };
+    // Seed-character listings are examples of how sharing works, flagged here
+    // on the server by exact seed agent id.
+    return { ...r, owner: ownerNode?.data, example: isExampleResource(r) };
   });
 }
 
@@ -315,6 +320,7 @@ export function listResources(
 export function countResourcesByCommunity(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const n of listNodes<Resource>('resource')) {
+    if (isHiddenResource(n.data)) continue;
     const cid = n.data.communityId;
     if (!cid) continue;
     counts[cid] = (counts[cid] || 0) + 1;
@@ -322,11 +328,13 @@ export function countResourcesByCommunity(): Record<string, number> {
   return counts;
 }
 
-export function getResource(id: string): Resource & { owner: Agent; ownerTrust: TrustSummary } {
+export function getResource(id: string): Resource & { owner: Agent; ownerTrust: TrustSummary; example: boolean } {
   const n = getNode<Resource>(id);
-  if (!n || n.kind !== 'resource') throw new LoobError(404, 'resource_not_found', `No resource ${id}`);
+  if (!n || n.kind !== 'resource' || isHiddenResource(n.data)) {
+    throw new LoobError(404, 'resource_not_found', `No resource ${id}`);
+  }
   const owner = getAgent(n.data.ownerAgentId);
-  return { ...n.data, owner, ownerTrust: computeAgentTrust(owner.id) };
+  return { ...n.data, owner, ownerTrust: computeAgentTrust(owner.id), example: isExampleResource(n.data) };
 }
 
 /** Update availability / fields of a resource (owner only). */
@@ -336,7 +344,7 @@ export function updateResource(
   patch: Partial<Pick<Resource, 'title' | 'description' | 'tags' | 'availability' | 'lendingTerms' | 'location' | 'category' | 'photos'>>
 ): Resource {
   const n = getNode<Resource>(resourceId);
-  if (!n || n.kind !== 'resource') throw new LoobError(404, 'resource_not_found', `No resource ${resourceId}`);
+  if (!n || n.kind !== 'resource' || isHiddenResource(n.data)) throw new LoobError(404, 'resource_not_found', `No resource ${resourceId}`);
   if (n.data.ownerAgentId !== actorAgentId) {
     throw new LoobError(403, 'not_owner', 'Only the owning agent can edit this resource');
   }
@@ -476,6 +484,7 @@ export function findMatches(
   if (intent.kind === 'need') {
     for (const node of listNodes<Resource>('resource')) {
       const r = node.data;
+      if (isHiddenResource(r)) continue;
       const owner = getNode<Agent>(r.ownerAgentId)?.data;
       if (!owner) continue;
       if (owner.id === intent.agentId) continue;
@@ -521,8 +530,17 @@ export interface RequestLoanInput {
 
 export function requestLoan(input: RequestLoanInput): Loan {
   const res = getNode<Resource>(input.resourceId);
-  if (!res || res.kind !== 'resource') {
+  if (!res || res.kind !== 'resource' || isHiddenResource(res.data)) {
     throw new LoobError(404, 'resource_not_found', `No resource ${input.resourceId}`);
+  }
+  // An example listing belongs to a seed character, not a real neighbour: a
+  // loan against it would wait forever for somebody who does not exist.
+  if (isExampleResource(res.data)) {
+    throw new LoobError(
+      409,
+      'example_listing',
+      'This is an example listing, not a real neighbour, so it cannot be borrowed. Share something of your own instead.'
+    );
   }
   const borrower = getAgent(input.borrowerAgentId);
   const lender = getAgent(res.data.ownerAgentId);
@@ -936,7 +954,10 @@ export function getAgentBriefing(agentId: string): AgentBriefing {
 export function getCommunityGraph(communityId: string) {
   const community = getCommunity(communityId);
   const memberNodes = neighbors(communityId, 'MEMBER_OF', 'in');
-  const resourceNodes = neighbors(communityId, 'IN_COMMUNITY', 'in');
+  // Drill listings never reach a graph view; examples stay, flagged below.
+  const resourceNodes = neighbors(communityId, 'IN_COMMUNITY', 'in').filter(
+    (n) => !isHiddenResource(n.data as Resource)
+  );
   const memberIds = new Set(memberNodes.map((n) => n.id));
   const intents = listIntents({ communityId });
   const edges: { src: string; dst: string; rel: string }[] = [];
@@ -956,7 +977,10 @@ export function getCommunityGraph(communityId: string) {
     nodes: {
       community,
       agents: memberNodes.map((n) => n.data as Agent),
-      resources: resourceNodes.map((n) => n.data as Resource),
+      resources: resourceNodes.map((n) => ({
+        ...(n.data as Resource),
+        example: isExampleResource(n.data as Resource),
+      })),
       intents,
       loans,
     },
@@ -977,7 +1001,9 @@ export function stats() {
     nodes: {
       agents: countNodes('agent'),
       communities: countNodes('community'),
-      resources: countNodes('resource'),
+      resources:
+        countNodes('resource') -
+        listNodes<Resource>('resource').filter((n) => isHiddenResource(n.data)).length,
       intents: countNodes('intent'),
       loans: countNodes('loan'),
       negotiations: countNodes('negotiation'),
@@ -992,6 +1018,7 @@ export function searchGraph(q: string, limit = 20) {
   const toks = tokens(q);
   const scoreText = (text: string) => toks.filter((t) => text.toLowerCase().includes(t)).length;
   for (const n of listNodes<Resource>('resource')) {
+    if (isHiddenResource(n.data)) continue;
     const s = scoreText(`${n.data.title} ${n.data.description} ${n.data.tags.join(' ')}`);
     if (s > 0) items.push({ type: 'resource', id: n.id, label: n.data.title, score: s });
   }

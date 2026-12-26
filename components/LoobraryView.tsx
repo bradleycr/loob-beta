@@ -76,6 +76,8 @@ interface ResourceLite {
   availability?: 'available' | 'on_request' | 'unavailable';
   lendingTerms?: { free?: boolean; deposit?: number; currency?: string; notes?: string };
   houseGear?: boolean;
+  /** Set on the server for seed-character listings: an example, not a real neighbour's. */
+  example?: boolean;
   createdAt: string;
 }
 
@@ -858,6 +860,11 @@ export const LoobraryView: React.FC<{
   };
 
   const startAsk = async (resource: ResourceLite) => {
+    // Examples are not borrowed: the server refuses too, but never even ask.
+    if (resource.example) {
+      setFlash(`“${resource.title}” is an example listing, not a real neighbour. Share something of your own instead.`);
+      return;
+    }
     if (!myAgent || pendingAsk || busy === 'ask') return;
     setPendingAsk(resource);
     setError(null);
@@ -1118,6 +1125,7 @@ export const LoobraryView: React.FC<{
           </div>
           <span className={`loobrary-chip kind-chip-${displayKind}`}>{Meta.label}</span>
           {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
+          {r.example ? <span className="loobrary-chip loobrary-chip-example">Example</span> : null}
         </div>
         {r.description ? (
           <p className="loobrary-card-desc">{r.description}</p>
@@ -1133,33 +1141,57 @@ export const LoobraryView: React.FC<{
             ))}
           </div>
         ) : null}
-        <div className="loobrary-card-foot">
-          <div className="loobrary-card-terms">
-            {terms ? <span className="loobrary-terms">{terms}</span> : null}
-            <span className={`loobrary-avail avail-${r.availability || 'available'}`}>
-              {AVAILABILITY_LABEL[r.availability || 'available']}
-            </span>
-          </div>
-          {mine ? (
-            <span className="loobrary-own-tag">On your shelf</span>
-          ) : (
-            <button
-              type="button"
-              className="loobrary-btn loobrary-btn-primary"
-              disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
+        {r.example ? (
+          <div className="loobrary-card-example">
+            <div className="loobrary-card-terms">
+              {terms ? <span className="loobrary-terms">{terms}</span> : null}
+              <span className={`loobrary-avail avail-${r.availability || 'available'}`}>
+                {AVAILABILITY_LABEL[r.availability || 'available']}
+              </span>
+            </div>
+            <p className="loobrary-example-note">
+              Example only — a seed character, not a real neighbour, so there is nobody to borrow it from.
+            </p>
+            <a
+              className="loobrary-btn loobrary-btn-primary loobrary-btn-example"
+              href="/?view=AddEntry"
               onClick={(e) => {
                 e.stopPropagation();
-                startAsk(r);
+                setDetail(null);
               }}
             >
-              {pendingAsk?.id === r.id || busy === 'ask'
-                ? 'Starting chat…'
-                : r.kind === 'service' || r.kind === 'skill'
-                  ? 'Request'
-                  : 'Ask to borrow'}
-            </button>
-          )}
-        </div>
+              Share something of your own
+            </a>
+          </div>
+        ) : (
+          <div className="loobrary-card-foot">
+            <div className="loobrary-card-terms">
+              {terms ? <span className="loobrary-terms">{terms}</span> : null}
+              <span className={`loobrary-avail avail-${r.availability || 'available'}`}>
+                {AVAILABILITY_LABEL[r.availability || 'available']}
+              </span>
+            </div>
+            {mine ? (
+              <span className="loobrary-own-tag">On your shelf</span>
+            ) : (
+              <button
+                type="button"
+                className="loobrary-btn loobrary-btn-primary"
+                disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startAsk(r);
+                }}
+              >
+                {pendingAsk?.id === r.id || busy === 'ask'
+                  ? 'Starting chat…'
+                  : r.kind === 'service' || r.kind === 'skill'
+                    ? 'Request'
+                    : 'Ask to borrow'}
+              </button>
+            )}
+          </div>
+        )}
       </article>
     );
   };
@@ -1750,6 +1782,7 @@ export const LoobraryView: React.FC<{
                   </span>
                   <span className={`loobrary-chip kind-chip-${displayKind}`}>{Meta.label}</span>
                   {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
+                  {r.example ? <span className="loobrary-chip loobrary-chip-example">Example</span> : null}
                   <span className={`loobrary-avail avail-${r.availability || 'available'}`}>
                     {AVAILABILITY_LABEL[r.availability || 'available']}
                   </span>
@@ -1785,7 +1818,20 @@ export const LoobraryView: React.FC<{
                   </div>
                 ) : null}
                 <div className="loobrary-detail-foot">
-                  {mine ? (
+                  {r.example ? (
+                    <div className="loobrary-example-detail">
+                      <p className="loobrary-example-note">
+                        This is an example listing — a seed character, not a real neighbour — so there is nobody to borrow it from.
+                      </p>
+                      <a
+                        className="loobrary-btn loobrary-btn-primary"
+                        href="/?view=AddEntry"
+                        onClick={() => setDetail(null)}
+                      >
+                        Share something of your own
+                      </a>
+                    </div>
+                  ) : mine ? (
                     <span className="loobrary-own-tag">On your shelf</span>
                   ) : (
                     <button

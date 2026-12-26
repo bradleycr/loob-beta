@@ -441,6 +441,16 @@ export async function startNegotiation(
   const existing = findReusableNegotiation(resource.id, borrower.id);
   if (existing) return { negotiation: existing, loan: getLoan(existing.loanId) };
 
+  // Example listings belong to seed characters, not real people: never start a
+  // new deal (or spend a model call) on one. Existing deals above stay open.
+  if (resource.example) {
+    throw new LoobError(
+      409,
+      'example_listing',
+      'This is an example listing, not a real neighbour, so it cannot be borrowed. Share something of your own instead.'
+    );
+  }
+
   const draft = await generateNegotiationDraft(resource, borrower, lender);
   const loan = requestLoan({ resourceId: resource.id, borrowerAgentId: borrower.id });
 
