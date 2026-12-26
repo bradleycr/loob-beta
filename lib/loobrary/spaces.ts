@@ -99,11 +99,14 @@ function normalizeName(value: string): string {
   return value.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/** Every place text a space carries, for matching against the person's city. */
+/**
+ * Every place text a space carries, for matching against the person's city.
+ * Only the row's own city and street line count: the public `address` field
+ * adds a default city when the row has none, which would make a space in
+ * another country look local.
+ */
 function placeText(space: SpaceLike): string {
-  return normalizeName(
-    [displayCity(space.city), space.addressLine1 || '', space.address || ''].join(' ')
-  );
+  return normalizeName([displayCity(space.city), space.addressLine1 || ''].join(' '));
 }
 
 /**

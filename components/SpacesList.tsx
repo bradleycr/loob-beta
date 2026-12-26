@@ -2,8 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FaMapMarkerAlt, FaUsers } from 'react-icons/fa';
+import { FaMapMarkerAlt } from 'react-icons/fa';
 import { urlForMapPlace, urlForPlace } from '../lib/viewPaths';
+import SpaceIcon from './SpaceIcon';
 import {
   buildSpaceCards,
   spaceTypeLabel,
@@ -109,15 +110,13 @@ export const SpacesList: React.FC<SpacesListProps> = ({
             data-testid="space-card"
             data-space-id={space.id}
           >
-            <span
-              className={`space-card__icon ${space.profilePhoto ? 'has-photo' : ''}`}
-              aria-hidden="true"
-            >
-              {space.profilePhoto ? (
-                <img src={space.profilePhoto} alt="" loading="lazy" />
-              ) : (
-                <FaUsers />
-              )}
+            <span className="space-card__icon" aria-hidden="true">
+              <SpaceIcon
+                name={space.name}
+                type={space.type}
+                image={space.profilePhoto}
+                height={44}
+              />
             </span>
 
             <div className="space-card__body">

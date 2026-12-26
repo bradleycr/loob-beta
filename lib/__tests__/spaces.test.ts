@@ -117,6 +117,26 @@ describe('spaces list model', () => {
     expect(personCity([koma], null)).toBeNull();
   });
 
+  it('does not trust the default city the public address adds', () => {
+    // formatLoobricateAddress fills in "Berlin" when a row has no city, so the
+    // public `address` of a Lisbon space can end in ", Berlin". That must not
+    // make it look local.
+    const lisbonRow: SpaceLike = {
+      id: 'loob_lisbon_row',
+      name: 'Lisbon Bike Kitchen',
+      city: '',
+      addressLine1: 'Lisbon, Portugal',
+      address: 'Lisbon, Portugal, Berlin',
+      latitude: 38.7223,
+      longitude: -9.1393,
+      type: 'community',
+    };
+    const cards = buildSpaceCards([koma, lisbonRow], BERLIN);
+    const row = cards.find((c) => c.space.id === 'loob_lisbon_row');
+    expect(row?.inCity).toBe(false);
+    expect(row?.meta).toMatch(/^Lisbon, Portugal · [\d,]+ km away$/);
+  });
+
   it('keeps spaces without coordinates, just without a distance', () => {
     const noCoords: SpaceLike = { id: 'loob_none', name: 'Nowhere', city: 'Berlin', type: 'gear' };
     const cards = buildSpaceCards([noCoords, koma], BERLIN);
