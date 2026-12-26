@@ -21,6 +21,8 @@ import { uploadImage } from '../lib/supabase/client';
 import Link from 'next/link';
 import './LoobraryView.css';
 import LocationPicker, { EMPTY_PICKED_LOCATION, type PickedLocation } from './LocationPicker';
+import SpacesList from './SpacesList';
+import { loobraryTabFromSearch, urlForLoobraryTab, type LoobraryTab } from '../lib/viewPaths';
 
 /**
  * The app shell's <main> applies a transform for page transitions, which turns it
@@ -271,13 +273,19 @@ function termsLine(res: ResourceLite): string | null {
 // Component
 // ---------------------------------------------------------------------------
 
-type Tab = 'browse' | 'loans' | 'mine' | 'loobricates';
+type Tab = 'browse' | 'spaces' | 'loans' | 'mine';
 
 interface LoobricateLite {
   id: string;
   name: string;
   description?: string;
   address?: string;
+  addressLine1?: string;
+  city?: string;
+  /** What kind of place it is: community, venue, gear or talent. */
+  type?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   members?: string[];
   admins?: string[];
   profilePhoto?: string;
@@ -348,7 +356,23 @@ export const LoobraryView: React.FC<{
   const [detail, setDetail] = useState<ResourceLite | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<Tab>('browse');
+  // Spaces has a linkable address (/loobrary?tab=spaces), so the tab starts
+  // from the address bar and writes itself back there as it changes.
+  const [tab, setTabState] = useState<Tab>(() => {
+    if (typeof window === 'undefined') return 'browse';
+    return (loobraryTabFromSearch(window.location.search) as Tab | null) || 'browse';
+  });
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next);
+    if (typeof window === 'undefined' || window.location.pathname !== '/loobrary') return;
+    const url = urlForLoobraryTab(next as LoobraryTab);
+    if (url === window.location.pathname + window.location.search) return;
+    try {
+      window.history.replaceState(window.history.state, '', url);
+    } catch {
+      /* the tab still works without the address change */
+    }
+  }, []);
   const [kindFilter, setKindFilter] = useState<'all' | ResourceKind>('all');
   const [query, setQuery] = useState('');
 
@@ -449,7 +473,7 @@ export const LoobraryView: React.FC<{
   // The Map's empty state sends people here to start the first Loobricate.
   useEffect(() => {
     const openForm = () => {
-      setTab('loobricates');
+      setTab('spaces');
       setShowNewLoobricate(true);
       window.requestAnimationFrame(() => {
         document.getElementById('loobrary-community-form')?.scrollIntoView({ block: 'center' });
@@ -669,7 +693,7 @@ export const LoobraryView: React.FC<{
 
   const createNewLoobricate = async () => {
     if (!newName.trim()) {
-      setError('Give your Loobricate a name first.');
+      setError('Give your space a name first.');
       return;
     }
     try {
@@ -719,7 +743,7 @@ export const LoobraryView: React.FC<{
       setFlash(`Created “${created.name}”.`);
       await refresh(myAgent);
     } catch (e: any) {
-      setError(e?.message || 'Could not create that Loobricate');
+      setError(e?.message || 'Could not create that space');
     } finally {
       setNewBusy(false);
     }
@@ -755,7 +779,7 @@ export const LoobraryView: React.FC<{
       setFlash(`Joined “${l.name}”.`);
       await refresh(myAgent);
     } catch (e: any) {
-      setError(e?.message || 'Could not join that Loobricate');
+      setError(e?.message || 'Could not join that space');
     } finally {
       setBusy(null);
     }
@@ -785,7 +809,7 @@ export const LoobraryView: React.FC<{
       setFlash(`You left “${l.name}”.`);
       await refresh(myAgent);
     } catch (e: any) {
-      setError(e?.message || 'Could not leave that Loobricate');
+      setError(e?.message || 'Could not leave that space');
     } finally {
       setBusy(null);
     }
@@ -1362,6 +1386,13 @@ export const LoobraryView: React.FC<{
           </button>
           <button
             type="button"
+            className={`loobrary-tab ${tab === 'spaces' ? 'active' : ''}`}
+            onClick={() => setTab('spaces')}
+          >
+            Spaces {loadError ? null : <span className="loobrary-tab-count">{loobricates.length}</span>}
+          </button>
+          <button
+            type="button"
             className={`loobrary-tab ${tab === 'loans' ? 'active' : ''}`}
             onClick={() => setTab('loans')}
           >
@@ -1373,13 +1404,6 @@ export const LoobraryView: React.FC<{
             onClick={() => setTab('mine')}
           >
             My shelf {loadError ? null : <span className="loobrary-tab-count">{myCount}</span>}
-          </button>
-          <button
-            type="button"
-            className={`loobrary-tab ${tab === 'loobricates' ? 'active' : ''}`}
-            onClick={() => setTab('loobricates')}
-          >
-            Loobricates {loadError ? null : <span className="loobrary-tab-count">{loobricates.length}</span>}
           </button>
         </div>
 
@@ -1527,13 +1551,13 @@ export const LoobraryView: React.FC<{
           </>
         ) : null}
 
-        {/* Loobricates */}
-        {!loadError && tab === 'loobricates' ? (
-          <div className="loobrary-communities">
+        {/* Spaces: every Loobricate, near and far */}
+        {!loadError && tab === 'spaces' ? (
+          <div className="loobrary-communities" data-testid="spaces-panel">
             <div className="loobrary-community-toolbar">
               <div className="loobrary-community-toolbar-text">
-                <strong>Loobricates</strong>
-                <span>Each one is its own shelf. Join one to borrow and share there.</span>
+                <strong>Spaces</strong>
+                <span>Every space, near and far. Open one to see its shelf, join it to borrow and share there.</span>
               </div>
               <button
                 type="button"
@@ -1543,7 +1567,7 @@ export const LoobraryView: React.FC<{
                   setShowNewLoobricate((v) => !v);
                 }}
               >
-                <FaPlus aria-hidden /> {showNewLoobricate ? 'Close form' : 'New Loobricate'}
+                <FaPlus aria-hidden /> {showNewLoobricate ? 'Close form' : 'New space'}
               </button>
             </div>
 
@@ -1571,7 +1595,7 @@ export const LoobraryView: React.FC<{
                   <input
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    placeholder="What is this Loobricate for?"
+                    placeholder="What is this space for?"
                     maxLength={240}
                   />
                 </label>
@@ -1586,7 +1610,7 @@ export const LoobraryView: React.FC<{
                     className="loobrary-btn loobrary-btn-primary"
                     disabled={newBusy || !newName.trim()}
                   >
-                    {newBusy ? 'Creating…' : 'Create Loobricate'}
+                    {newBusy ? 'Creating…' : 'Create space'}
                   </button>
                   <button
                     type="button"
@@ -1600,117 +1624,16 @@ export const LoobraryView: React.FC<{
               </form>
             ) : null}
 
-            {loading ? (
-              <div className="loobrary-empty">Loading Loobricates…</div>
-            ) : loobricates.length === 0 ? (
-              <div className="loobrary-empty">
-                <span>No Loobricates yet. Create one and it will show up here as its own shelf.</span>
-                <div className="loobrary-empty-actions">
-                  <button
-                    type="button"
-                    className="loobrary-btn loobrary-btn-primary"
-                    onClick={() => setShowNewLoobricate(true)}
-                  >
-                    <FaPlus aria-hidden /> New Loobricate
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="loobrary-community-grid">
-                {[...loobricates]
-                  .sort((a, b) => Number(isMemberOf(b)) - Number(isMemberOf(a)))
-                  .map((l) => {
-                  const cid = loobricateCommunityId(l);
-                  // The server counts the whole shelf; the loaded page of
-                  // resources is only a fallback, so the card and the shelf
-                  // itself always agree.
-                  const count =
-                    typeof l.resourceCount === 'number'
-                      ? l.resourceCount
-                      : resources.filter((r) => r.communityId === cid).length;
-                  const memberCount = memberCountOf(l);
-                  const member = isMemberOf(l);
-                  const joining = busy === `join-${l.id}`;
-                  return (
-                    <article key={l.id} className="loobrary-community-card">
-                      <div className="loobrary-community-head">
-                        <span className={`loobrary-community-icon ${l.profilePhoto ? 'has-photo' : ''}`} aria-hidden>
-                          {l.profilePhoto ? (
-                            <img src={l.profilePhoto} alt="" loading="lazy" />
-                          ) : (
-                            <FaUsers />
-                          )}
-                        </span>
-                        <div>
-                          <h3 className="loobrary-community-name">
-                            {l.name}
-                            {member ? (
-                              <span className="loobrary-community-badge">You&rsquo;re in</span>
-                            ) : null}
-                          </h3>
-                          {l.address ? <p className="loobrary-community-sub">{l.address}</p> : null}
-                        </div>
-                      </div>
-                      {l.description ? (
-                        <p className="loobrary-community-desc">{l.description}</p>
-                      ) : null}
-                      <p className="loobrary-community-meta">
-                        {memberCount} {memberCount === 1 ? 'member' : 'members'} · {count}{' '}
-                        {count === 1 ? 'resource' : 'resources'}
-                      </p>
-                      <div className="loobrary-community-actions">
-                        {!member ? (
-                          <button
-                            type="button"
-                            className="loobrary-btn loobrary-btn-secondary"
-                            onClick={() => joinExistingLoobricate(l)}
-                            disabled={!myAgent || joining || l.joinPolicy === 'invite'}
-                            title={
-                              l.joinPolicy === 'invite'
-                                ? 'An admin of this Loobricate has to add you first.'
-                                : undefined
-                            }
-                          >
-                            {joining ? 'Joining…' : l.joinPolicy === 'invite' ? 'Invite only' : 'Join'}
-                          </button>
-                        ) : canLeave ? (
-                          <button
-                            type="button"
-                            className="loobrary-btn loobrary-btn-ghost"
-                            onClick={() => leaveExistingLoobricate(l)}
-                            disabled={joining}
-                            title="Leave this Loobricate"
-                          >
-                            {joining ? 'Leaving…' : 'Leave'}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="loobrary-btn loobrary-btn-primary"
-                          onClick={() => {
-                            setCommunityFilter(cid);
-                            setTab('browse');
-                          }}
-                        >
-                          View shelf
-                        </button>
-                        <button
-                          type="button"
-                          className="loobrary-btn loobrary-btn-ghost"
-                          onClick={() => {
-                            setFormCommunityId(cid);
-                            setShowShare(true);
-                          }}
-                          disabled={!myAgent}
-                        >
-                          <FaPlus aria-hidden /> Share here
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+            <SpacesList
+              spaces={loobricates}
+              loading={loading}
+              canLeave={canLeave}
+              canJoin={Boolean(myAgent)}
+              busy={busy}
+              isMember={isMemberOf}
+              onJoin={joinExistingLoobricate}
+              onLeave={leaveExistingLoobricate}
+            />
           </div>
         ) : null}
 
@@ -1873,7 +1796,7 @@ export const LoobraryView: React.FC<{
             </p>
             {loobricates.length > 0 ? (
               <label className="loobrary-field">
-                <span>Loobricate</span>
+                <span>Space</span>
                 <select
                   value={formCommunityId || (communityFilter !== 'all' ? communityFilter : '')}
                   onChange={(e) => setFormCommunityId(e.target.value)}
@@ -1910,7 +1833,7 @@ export const LoobraryView: React.FC<{
                   checked={formHouseGear}
                   onChange={(e) => setFormHouseGear(e.target.checked)}
                 />
-                <span>House gear, kept at the venue for the Loobricate</span>
+                <span>House gear, kept at the venue for the space</span>
               </label>
             ) : null}
             <label className="loobrary-field">

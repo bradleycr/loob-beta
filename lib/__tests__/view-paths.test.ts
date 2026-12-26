@@ -1,8 +1,10 @@
 import {
   VIEW_ALIASES,
   VIEW_PATHS,
+  loobraryTabFromSearch,
   pathOpensView,
   placeIdFromPath,
+  urlForLoobraryTab,
   urlForMapPlace,
   urlForPlace,
   urlForView,
@@ -67,5 +69,18 @@ describe('view paths', () => {
     expect(pathOpensView('/place/loob_koma', 'LoobricateProfile')).toBe(true);
     expect(pathOpensView('/place/loob_koma', 'Map')).toBe(false);
     expect(pathOpensView('/', 'LoobricateProfile')).toBe(false);
+  });
+
+  it('gives Spaces a linkable Loobrary address, /loobrary?tab=spaces', () => {
+    expect(urlForLoobraryTab('spaces')).toBe('/loobrary?tab=spaces');
+    // Browse is the bare /loobrary, the way it always was.
+    expect(urlForLoobraryTab('browse')).toBe('/loobrary');
+    expect(loobraryTabFromSearch('?tab=spaces')).toBe('spaces');
+    expect(loobraryTabFromSearch('?tab=loans')).toBe('loans');
+    expect(loobraryTabFromSearch('')).toBeNull();
+    expect(loobraryTabFromSearch('?tab=nonsense')).toBeNull();
+    // /loobrary?tab=spaces still opens the Loobrary:
+    expect(pathOpensView('/loobrary', 'Loobrary')).toBe(true);
+    expect(viewFromPath('/loobrary')).toBe('Loobrary');
   });
 });

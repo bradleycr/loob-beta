@@ -277,6 +277,13 @@ export const HomePage = ({ openSettings = false }: { openSettings?: boolean } = 
       skipNextPushRef.current = false;
       return;
     }
+    // The Loobrary tabs write their own ?tab= into the address bar (Spaces is
+    // linked as /loobrary?tab=spaces). On /loobrary the tab list owns the
+    // query, so leave the address alone instead of rewriting it to /loobrary.
+    if (view === 'Loobrary' && window.location.pathname === '/loobrary') {
+      skipNextPushRef.current = false;
+      return;
+    }
     // /map opens the Map and keeps its own address in the bar, the way /chat
     // and /profile keep theirs.
     // A chosen place always gets its own /map?place=ID address, even from the

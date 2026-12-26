@@ -36,7 +36,7 @@ describe('Header', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument();
   });
 
-  it('puts three places in the middle bar: Explore, Chat and Loobrary', async () => {
+  it('splits the bar two-two-two: Loobrary and + left, Explore and Chat in the pill, Profile and Settings right', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
@@ -44,12 +44,32 @@ describe('Header', () => {
     const slider = document.querySelector('.slider-container') as HTMLElement;
     expect(slider).not.toBeNull();
     const sliderButtons = slider.querySelectorAll('.slider-button');
-    expect(sliderButtons).toHaveLength(3);
+    // Two sections in the middle pill, not three.
+    expect(sliderButtons).toHaveLength(2);
     expect(screen.getByLabelText('Explore the map')).toBeInTheDocument();
     expect(screen.getByLabelText('Chat')).toBeInTheDocument();
-    expect(screen.getByLabelText('Loobrary')).toBeInTheDocument();
-    // Labels under the icons give the three places their names.
+    // Loobrary is its own tab on the far left, outside the pill.
+    const loobrary = screen.getByLabelText('Loobrary');
+    expect(loobrary).toBeInTheDocument();
+    expect(slider.contains(loobrary)).toBe(false);
+
+    // Left to right, every button in the bar sits where 2-2-2 says.
+    const order = Array.from(
+      document.querySelectorAll('.header-container button[aria-label]')
+    ).map((b) => b.getAttribute('aria-label'));
+    expect(order).toEqual([
+      'Loobrary',
+      'Add menu',
+      'Explore the map',
+      'Chat',
+      'Profile',
+      'Settings',
+    ]);
+
+    // Labels under the icons give the middle places their names on desktop,
+    // and the Loobrary tab carries its own name.
     expect(slider.querySelector('.slider-button__label')).not.toBeNull();
+    expect(loobrary.querySelector('.nav-tab__label')).not.toBeNull();
   });
 
   it('draws the Chat tab with a chat bubble, never the Loob logo', async () => {
@@ -71,6 +91,7 @@ describe('Header', () => {
     });
 
     await waitFor(() => {
+      expect(screen.getByLabelText('Loobrary')).toBeInTheDocument();
       expect(screen.getByLabelText('Add menu')).toBeInTheDocument();
       expect(screen.getByLabelText('Profile')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
@@ -118,7 +139,7 @@ describe('Header', () => {
     expect(mockToggleView).toHaveBeenCalledWith('AddEntry');
   });
 
-  it('opens each of the three centre places from the bar', async () => {
+  it('opens Loobrary, Explore and Chat from the bar', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} />);
     });
@@ -139,14 +160,17 @@ describe('Header', () => {
     expect(mockToggleView).toHaveBeenCalledWith('Chat');
   });
 
-  it('highlights Loobrary when you are there', async () => {
+  it('highlights Loobrary when you are there, and hides the pill', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} activeView={"Loobrary"} />);
     });
 
+    // Loobrary lives outside the pill: its own tab lights up and the pill's
+    // highlight is hidden, so there is one clear active place.
     const pill = document.querySelector('.slider-pill') as HTMLElement;
-    expect(pill.className).toContain('active-library');
-    expect(pill.className).not.toContain('is-hidden');
+    expect(pill.className).toContain('is-hidden');
+    expect(pill.className).not.toContain('active-explore');
+    expect(pill.className).not.toContain('active-chat');
     expect(screen.getByLabelText('Loobrary')).toHaveClass('active');
     expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
     expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
@@ -191,7 +215,7 @@ describe('Header', () => {
 
     const pill = document.querySelector('.slider-pill') as HTMLElement;
     expect(pill.className).toContain('is-hidden');
-    expect(pill.className).not.toMatch(/active-chat|active-library|active-explore/);
+    expect(pill.className).not.toMatch(/active-chat|active-explore/);
     expect(screen.getByLabelText('Chat')).not.toHaveClass('active');
     expect(screen.getByLabelText('Explore the map')).not.toHaveClass('active');
     expect(screen.getByLabelText('Loobrary')).not.toHaveClass('active');
@@ -208,26 +232,33 @@ describe('Header', () => {
     expect(overlay?.className).toContain('visible');
   });
 
-  it('keeps one back arrow on a place page: the header arrow is mobile-only', async () => {
+  it('leaves the back control to the place page: no back arrow in the bar on a phone or desktop', async () => {
     const originalWidth = window.innerWidth;
     try {
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
       await act(async () => {
         renderWithProviders(<Header {...defaultProps} activeView={"LoobricateProfile"} />);
       });
-      await waitFor(() => {
-        expect(screen.queryByLabelText('Back to Map')).toBeNull();
-      });
+      expect(screen.queryByLabelText('Back to Map')).toBeNull();
 
-      // On a phone the bottom bar carries the arrow; the page's own 44px
-      // button is at the other end of the screen.
+      // On a phone the 2-2-2 row stays whole: six buttons, no room for an
+      // arrow. The place page already has its own back button.
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
       await act(async () => {
         window.dispatchEvent(new Event('resize'));
       });
       await waitFor(() => {
-        expect(screen.getByLabelText('Back to Map')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Back to Map')).toBeNull();
       });
+      const buttons = document.querySelectorAll('.header-container button[aria-label]');
+      expect(Array.from(buttons).map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Loobrary',
+        'Add menu',
+        'Explore the map',
+        'Chat',
+        'Profile',
+        'Settings',
+      ]);
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
     }

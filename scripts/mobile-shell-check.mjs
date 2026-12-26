@@ -80,6 +80,10 @@ const SIZES = typeof args.sizes === 'string'
   ? args.sizes.split(',').map((s) => s.split('x').map(Number))
   : ALL_SIZES;
 const ALLOW_FAILURES = !!args['allow-failures'];
+// The map needs WebGL. Headless Chromium ships with software WebGL switched off
+// since Chromium 137, so the map throws and the app error boundary takes over.
+// This only turns WebGL back on; it does not skip or relax any check.
+const LAUNCH_CHROMIUM = { args: ['--enable-unsafe-swiftshader'] };
 const SCREENSHOTS = !args['no-screenshots'];
 const TEST_EMAIL = typeof args.email === 'string' ? args.email : 'mobile-shell-check@example.com';
 const DESKTOP = [1280, 800];
@@ -325,14 +329,19 @@ function overlap(a, b) {
 // ---------------------------------------------------------------------------
 const SEL = {
   nav: '.header-container button[aria-label]',
+  // The two-two-two bar, in on-screen order: Loobrary and + on the left,
+  // Explore and Chat in the middle pill, Profile and Settings on the right.
   navItems: [
+    '.header-container button[aria-label="Loobrary"]',
+    '.header-container button[aria-label="Add menu"]',
     '.header-container button[aria-label="Explore the map"]',
     '.header-container button[aria-label="Chat"]',
-    '.header-container button[aria-label="Loobrary"]',
     '.header-container button[aria-label="Profile"]',
     '.header-container button[aria-label="Settings"]',
-    '.header-container button[aria-label="Add menu"]',
   ],
+  barOrder: ['Loobrary', 'Add menu', 'Explore the map', 'Chat', 'Profile', 'Settings'],
+  pill: '.header-container .slider-pill',
+  pillGroup: '.header-container .slider-container',
   chat: '.chat-modal-container',
   scrollArea: '.chat-scroll-area',
   input: '.chat-composer-input',
@@ -513,6 +522,115 @@ async function goChatFresh(page, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// The bar itself: two-two-two, the pill in the true centre on phones
+// ---------------------------------------------------------------------------
+async function auditBar(page, label, metrics, opts = {}) {
+  const bar = await page.evaluate(() => {
+    const header = document.querySelector('.header-container');
+    if (!header) return null;
+    const shown = (el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    };
+    const box = (el) => {
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height, cx: b.left + b.width / 2 };
+    };
+    // The bar's own buttons, not the popup menu items or the settings dialog.
+    const buttons = Array.from(header.querySelectorAll('button[aria-label]'))
+      .filter((el) => !el.closest('.header-add-menu') && shown(el));
+    const group = header.querySelector('.slider-container');
+    const pill = header.querySelector('.slider-pill');
+    const pillCs = pill ? getComputedStyle(pill) : null;
+    const tabs = group ? Array.from(group.querySelectorAll('.slider-button')) : [];
+    const navTab = header.querySelector('.nav-tab');
+    return {
+      vw: window.innerWidth,
+      order: buttons.map((b) => b.getAttribute('aria-label')),
+      left: box(header.querySelector('.left-icons')),
+      right: box(header.querySelector('.right-icons')),
+      group: box(group),
+      pill: pill ? { ...box(pill), opacity: parseFloat(pillCs.opacity), visibility: pillCs.visibility, cls: pill.className } : null,
+      pillHidden: !!pillCs && (parseFloat(pillCs.opacity) === 0 || pillCs.visibility === 'hidden'),
+      tabs: tabs.map((t) => ({ label: t.getAttribute('aria-label'), ...box(t), active: t.classList.contains('active'), inPill: group.contains(t) })),
+      navTab: navTab ? { ...box(navTab), active: navTab.classList.contains('active'), ariaCurrent: navTab.getAttribute('aria-current') } : null,
+      labels: Array.from(header.querySelectorAll('.nav-tab__label, .slider-button__label')).filter(shown).map((e) => (e.textContent || '').trim()),
+      backArrow: !!header.querySelector('button[aria-label="Back to Map"], button[aria-label^="Back to"], button[aria-label^="Back "]'),
+    };
+  });
+  if (!bar) {
+    check(`${label}: bar audit (header present)`, false, 'no .header-container');
+    return null;
+  }
+
+  // 1. Order: left to right, two-two-two.
+  check(`${label}: bar order is two-two-two (Loobrary, +, Explore, Chat, Profile, Settings)`,
+    JSON.stringify(bar.order) === JSON.stringify(SEL.barOrder), JSON.stringify(bar.order));
+
+  // 2. The middle pill holds exactly Explore and Chat, both with a 44 px target.
+  check(`${label}: middle pill holds only Explore and Chat`,
+    bar.tabs.length === 2 && JSON.stringify(bar.tabs.map((t) => t.label)) === JSON.stringify(['Explore the map', 'Chat']) && bar.tabs.every((t) => t.inPill),
+    JSON.stringify(bar.tabs.map((t) => t.label)));
+  check(`${label}: the two pill tabs are the same width`,
+    bar.tabs.length === 2 && Math.abs(bar.tabs[0].width - bar.tabs[1].width) <= 1,
+    bar.tabs.map((t) => `${t.label} ${t.width.toFixed(1)}`).join(', '));
+
+  const isPhone = bar.vw <= 767;
+  if (isPhone) {
+    // 3. Symmetry: both side groups are the same width and the pill sits in
+    //    the true centre of the screen, not just between the groups.
+    check(`${label}: left and right groups are the same width`,
+      !!bar.left && !!bar.right && Math.abs(bar.left.width - bar.right.width) <= 0.5,
+      `left ${bar.left && bar.left.width.toFixed(1)} vs right ${bar.right && bar.right.width.toFixed(1)}`);
+    check(`${label}: pill group is centred in the viewport`,
+      !!bar.group && Math.abs(bar.group.cx - bar.vw / 2) <= 1,
+      `pill centre ${bar.group ? bar.group.cx.toFixed(1) : 'none'} vs viewport centre ${(bar.vw / 2).toFixed(1)}`);
+    check(`${label}: pill group sits between the side groups`,
+      !!bar.group && !!bar.left && !!bar.right && bar.group.left >= bar.left.right - 0.5 && bar.group.right <= bar.right.left + 0.5,
+      JSON.stringify({ left: bar.left && bar.left.right, group: bar.group && [bar.group.left, bar.group.right], right: bar.right && bar.right.left }));
+  } else {
+    // Desktop: same order, with text labels on the tabs that carry names.
+    check(`${label}: desktop bar shows text labels (Loobrary, Explore, Chat)`,
+      ['Loobrary', 'Explore', 'Chat'].every((t) => bar.labels.includes(t)), JSON.stringify(bar.labels));
+  }
+
+  // 4. The sliding highlight follows the open view.
+  if (opts.active === 'chat') {
+    check(`${label}: Chat is lit and the highlight sits on the Chat half`,
+      !!bar.pill && !bar.pillHidden && /active-chat/.test(bar.pill.cls) && bar.tabs[1].active && !bar.tabs[0].active,
+      JSON.stringify({ pill: bar.pill && bar.pill.cls, hidden: bar.pillHidden, tabs: bar.tabs.map((t) => t.active) }));
+    check(`${label}: Chat highlight covers the Chat half`,
+      !!bar.pill && bar.tabs.length === 2 && Math.abs(bar.pill.left - bar.tabs[1].left) <= 1.5 && Math.abs(bar.pill.width - bar.tabs[1].width) <= 1.5,
+      JSON.stringify({ pill: bar.pill && [bar.pill.left, bar.pill.width], tab: bar.tabs[1] && [bar.tabs[1].left, bar.tabs[1].width] }));
+  } else if (opts.active === 'explore') {
+    check(`${label}: Explore is lit and the highlight sits on the Explore half`,
+      !!bar.pill && !bar.pillHidden && /active-explore/.test(bar.pill.cls) && bar.tabs[0].active && !bar.tabs[1].active,
+      JSON.stringify({ pill: bar.pill && bar.pill.cls, hidden: bar.pillHidden, tabs: bar.tabs.map((t) => t.active) }));
+    check(`${label}: Explore highlight covers the Explore half`,
+      !!bar.pill && bar.tabs.length === 2 && Math.abs(bar.pill.left - bar.tabs[0].left) <= 1.5 && Math.abs(bar.pill.width - bar.tabs[0].width) <= 1.5,
+      JSON.stringify({ pill: bar.pill && [bar.pill.left, bar.pill.width], tab: bar.tabs[0] && [bar.tabs[0].left, bar.tabs[0].width] }));
+  } else if (opts.active === 'none') {
+    check(`${label}: neither pill tab is lit and the pill highlight is hidden`,
+      !!bar.pill && bar.pillHidden && !!bar.tabs.length && bar.tabs.every((t) => !t.active) && !/active-/.test(bar.pill.cls),
+      JSON.stringify({ pill: bar.pill && bar.pill.cls, hidden: bar.pillHidden, tabs: bar.tabs.map((t) => t.active) }));
+  }
+  if (opts.loobrary) {
+    check(`${label}: Loobrary tab shows clearly when active (filled, aria-current, label on desktop)`,
+      !!bar.navTab && bar.navTab.active && bar.navTab.ariaCurrent === 'page' && (isPhone || bar.labels.includes('Loobrary')),
+      JSON.stringify(bar.navTab));
+  } else if (opts.loobrary === false) {
+    check(`${label}: Loobrary tab is not marked when another view is open`,
+      !!bar.navTab && !bar.navTab.active && !bar.navTab.ariaCurrent, JSON.stringify(bar.navTab));
+  }
+
+  // 5. The bar itself never carries a back arrow (the place page has its own).
+  check(`${label}: the bar has no back arrow`, !bar.backArrow, bar.backArrow ? 'found a Back button in the header' : '');
+  return bar;
+}
+
+// ---------------------------------------------------------------------------
 // The audit of the shell on whatever is on screen
 // ---------------------------------------------------------------------------
 async function auditShell(page, label, opts = {}) {
@@ -531,7 +649,10 @@ async function auditShell(page, label, opts = {}) {
   // 2. Bottom navigation: every visible header button.
   const nav = await page.evaluate((sels) => sels.flatMap((s) => window.__audit.all(s)), SEL.navItems);
   if (!opts.keyboardOpen) {
-    check(`${label}: bottom bar present (≥5 buttons)`, nav.length >= 5, `found ${nav.length}`);
+    check(`${label}: bottom bar present (all six named buttons)`, nav.length === 6,
+      `found ${nav.length}: ${nav.map((b) => b.label).join(', ')}`);
+    // The bar's shape: two-two-two, the pill centred, the right tab lit.
+    await auditBar(page, label, metrics, opts);
   }
   // Nav buttons that belong to the same pill group may touch, so only check
   // that each is outside the chat composer and inside the visible area.
@@ -627,7 +748,7 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
     await page.evaluate((s) => window.__audit.scrollToBottom(s), SEL.scrollArea);
     await settle(page, 400);
     await page.evaluate((s) => window.__audit.scrollToBottom(s), SEL.scrollArea);
-    let r = await auditShell(page, 'chat', { thread: true, threadLoaded: true });
+    let r = await auditShell(page, 'chat', { thread: true, threadLoaded: true, active: 'chat', loobrary: false });
     await shot(page, browserName, W, H, toolbar, 'chat');
 
     // --- Chat, keyboard open ---
@@ -651,17 +772,17 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
     await settle(page, 600);
     const closed = await page.evaluate(() => window.__audit.metrics());
     check('keyboard closed: shell returns to the visible height', Math.abs(closed.shellHeight - closed.innerHeight) <= 1.5, `shell ${closed.shellHeight} vs ${closed.innerHeight}`);
-    await auditShell(page, 'chat keyboard-closed', { thread: true, threadLoaded: true });
+    await auditShell(page, 'chat keyboard-closed', { thread: true, threadLoaded: true, active: 'chat', loobrary: false });
 
     // --- Tab switching: Chat ↔ Explore ↔ Loobrary ↔ Chat ---
     await clickNav(page, 'Explore the map');
     await settle(page, 700);
     await openChat(page);
-    await auditShell(page, 'chat after Explore', {});
+    await auditShell(page, 'chat after Explore', { active: 'chat', loobrary: false });
     await clickNav(page, 'Loobrary');
     await settle(page, 900);
     await openChat(page);
-    const afterSwitch = await auditShell(page, 'chat after Loobrary', {});
+    const afterSwitch = await auditShell(page, 'chat after Loobrary', { active: 'chat', loobrary: false });
     check('tab switching: composer still inside the visible area after switching tabs',
       !!afterSwitch.dock && afterSwitch.dock.rect.bottom <= H && !!afterSwitch.send && afterSwitch.send.rect.bottom <= H,
       afterSwitch.dock ? `dock bottom ${afterSwitch.dock.rect.bottom}` : 'missing');
@@ -671,17 +792,68 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
     const viewShots = W === 375 && toolbar ? true : false;
     await clickNav(page, 'Explore the map');
     await settle(page, 1200);
-    await auditShell(page, 'explore', { chat: false });
+    await auditShell(page, 'explore', { chat: false, active: 'explore', loobrary: false });
     if (viewShots) await shot(page, browserName, W, H, toolbar, 'explore');
 
     await clickNav(page, 'Loobrary');
     await settle(page, 1200);
-    await auditShell(page, 'loobrary', { chat: false });
+    await auditShell(page, 'loobrary', { chat: false, active: 'none', loobrary: true });
     if (viewShots) await shot(page, browserName, W, H, toolbar, 'loobrary');
+
+    // --- Spaces tab by its linkable address: /loobrary?tab=spaces ---
+    await page.goto(BASE + '/loobrary?tab=spaces', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-testid="spaces-panel"]', { timeout: 25000 });
+    // The panel opens before its list arrives (the spaces come from the API);
+    // wait for the cards so this does not sample an empty loading state.
+    await page.waitForSelector('[data-testid="spaces-panel"] [data-testid="space-card"]', { timeout: 25000 }).catch(() => {});
+    await settle(page, 500);
+    await auditShell(page, 'spaces tab', { chat: false, active: 'none', loobrary: true });
+    const spaces = await page.evaluate(async () => {
+      const tabs = Array.from(document.querySelectorAll('.loobrary-tab'));
+      const active = tabs.find((t) => /(^|\s)active(\s|$)/.test(t.className) || t.getAttribute('aria-selected') === 'true');
+      const cards = Array.from(document.querySelectorAll('[data-testid="spaces-panel"] [data-testid="space-card"]'));
+      const placeLinks = Array.from(document.querySelectorAll('[data-testid="spaces-panel"] a[href^="/place/"]')).map((a) => a.getAttribute('href'));
+      const mapLinks = Array.from(document.querySelectorAll('[data-testid="spaces-panel"] a[href*="place="]')).map((a) => a.getAttribute('href'));
+      let ids = [];
+      try {
+        const j = await fetch('/api/loobrary/loobricates').then((r) => r.json());
+        ids = (Array.isArray(j.loobricates) ? j.loobricates : []).map((l) => l.id).filter(Boolean);
+      } catch { ids = []; }
+      const vw = window.innerWidth;
+      const rects = cards.map((c) => c.getBoundingClientRect());
+      const widestRight = rects.length ? Math.max(...rects.map((r) => r.right)) : 0;
+      const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      return {
+        tabs: tabs.map((t) => (t.textContent || '').trim()),
+        active: active ? (active.textContent || '').trim() : null,
+        panel: !!document.querySelector('[data-testid="spaces-panel"]'),
+        cards: cards.length,
+        placeLinks,
+        mapLinks,
+        ids,
+        href: location.pathname + location.search,
+        vw,
+        widestRight: Math.round(widestRight),
+        docOverflow,
+      };
+    });
+    check('spaces tab: /loobrary?tab=spaces opens Spaces, second after Browse, and keeps the address',
+      spaces.panel && !!spaces.active && /^Spaces/.test(spaces.active) && /^Browse/.test(spaces.tabs[0] || '') && /^Spaces/.test(spaces.tabs[1] || '') && spaces.href === '/loobrary?tab=spaces',
+      JSON.stringify({ tabs: spaces.tabs, active: spaces.active, href: spaces.href }));
+    check('spaces tab: lists every space near and far, each card opening /place/ID',
+      spaces.ids.length > 0 && spaces.ids.every((id) => spaces.placeLinks.includes(`/place/${id}`)) && spaces.cards === spaces.ids.length,
+      JSON.stringify({ api: spaces.ids.length, cards: spaces.cards, links: spaces.placeLinks.slice(0, 6) }));
+    check('spaces tab: "Show on the map" only points at places that are listed',
+      spaces.mapLinks.every((h) => spaces.ids.some((id) => h.includes(encodeURIComponent(id)))),
+      JSON.stringify(spaces.mapLinks.slice(0, 6)));
+    check('spaces tab: cards stay inside the screen with no sideways overflow',
+      spaces.widestRight <= spaces.vw + 1 && spaces.docOverflow <= 1,
+      JSON.stringify({ vw: spaces.vw, widestRight: spaces.widestRight, docOverflow: spaces.docOverflow }));
+    if (viewShots) await shot(page, browserName, W, H, toolbar, 'spaces');
 
     await clickNav(page, 'Profile');
     await settle(page, 1200);
-    await auditShell(page, 'profile', { chat: false });
+    await auditShell(page, 'profile', { chat: false, active: 'none', loobrary: false });
     if (viewShots) await shot(page, browserName, W, H, toolbar, 'profile');
 
     // Settings (a full-screen dialog)
@@ -818,7 +990,7 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
     await page.goto(`${BASE}/?view=LoobricateProfile&loobricate=loob-place-futura-house`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-testid="loobricate-profile"]', { timeout: 25000 });
     await settle(page, 1200);
-    await auditShell(page, 'place page', { chat: false });
+    await auditShell(page, 'place page', { chat: false, active: 'explore', loobrary: false });
     const place = await page.evaluate(() => {
       const m = window.__audit.metrics();
       const content = document.querySelector('.app-content');
@@ -881,13 +1053,13 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
     // Reload so the rewritten stylesheet matches the landscape toolbar.
     await goChatFresh(page);
     const rot = await page.evaluate(() => window.__audit.metrics());
-    const rotChat = await auditShell(page, 'landscape', {});
+    const rotChat = await auditShell(page, 'landscape', { active: 'chat', loobrary: false });
     if (rotChat.dock) {
       check('landscape: composer inside the visible area', rotChat.dock.rect.bottom <= rot.innerHeight + 0.5, `dock bottom ${rotChat.dock.rect.bottom} vs ${rot.innerHeight}`);
     }
     await page.setViewportSize({ width: W, height: H });
     await goChatFresh(page);
-    const back = await auditShell(page, 'portrait again', {});
+    const back = await auditShell(page, 'portrait again', { active: 'chat', loobrary: false });
     check('rotation round trip: composer still visible', !!back.dock && back.dock.rect.bottom <= H, back.dock ? `dock bottom ${back.dock.rect.bottom}` : 'missing');
   } finally {
     await context?.close().catch(() => {});
@@ -897,7 +1069,7 @@ async function scenarioShellViews(browser, browserName, size, toolbar) {
 async function scenarioDesktop() {
   const [W, H] = DESKTOP;
   const tag = `desktop ${W}x${H}`;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_CHROMIUM);
   let context, page;
   try {
     ({ context, page } = await createPage(browser, W, H, 0, { mobile: false, userAgent: undefined }));
@@ -925,6 +1097,9 @@ async function scenarioDesktop() {
     }
     const hdr = await page.evaluate((s) => window.__audit.all(s), SEL.navItems);
     hdr.forEach((b, i) => checkControl(`desktop nav[${i}] ${b.label}`, b, m));
+    check('desktop: bottom bar has all six named buttons in two-two-two order', hdr.length === 6,
+      `found ${hdr.length}: ${hdr.map((b) => b.label).join(', ')}`);
+    await auditBar(page, 'desktop', m, { active: 'chat', loobrary: false });
     await shot(page, 'chromium', W, H, 0, 'chat');
   } finally {
     await context?.close().catch(() => {});
@@ -948,7 +1123,7 @@ async function shot(page, browserName, W, H, toolbar, name) {
 fs.mkdirSync(OUT, { recursive: true });
 
 for (const browserName of BROWSERS) {
-  const browser = browserName === 'webkit' ? await webkit.launch() : await chromium.launch();
+  const browser = browserName === 'webkit' ? await webkit.launch() : await chromium.launch(LAUNCH_CHROMIUM);
   for (const [W, H] of SIZES) {
     // toolbar shown (the bug) and toolbar hidden (the other state) on two
     // sizes; toolbar shown only for the rest.

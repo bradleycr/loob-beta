@@ -133,7 +133,7 @@ describe('Loobrary round 2: loan card and place cards', () => {
     viewerIsMember: false,
   };
 
-  it('place card shows the real count and You are in after joining', async () => {
+  it('space card joins, then says You are in and offers Leave', async () => {
     let joined = false;
     const { fetchMock, calls } = makeFetch({
       loans: [],
@@ -153,20 +153,28 @@ describe('Loobrary round 2: loan card and place cards', () => {
 
     renderWithProviders(<LoobraryView />, signedIn);
 
-    fireEvent.click(await screen.findByText(/Loobricates/));
-    await waitFor(() => expect(screen.getByText(/3 members/)).toBeInTheDocument());
+    // Spaces is the second tab, right after Browse.
+    const tabs = Array.from(document.querySelectorAll('.loobrary-tab')).map((t) =>
+      (t.textContent || '').trim()
+    );
+    expect(tabs[0]).toMatch(/^Browse/);
+    expect(tabs[1]).toMatch(/^Spaces/);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Spaces/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Koma Back Room' })).toBeInTheDocument()
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Join' }));
     await waitFor(() => {
       expect(screen.getByText(/You.re in/)).toBeInTheDocument();
     });
-    await waitFor(() => expect(screen.getByText(/4 members/)).toBeInTheDocument());
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/loobrary/loobricates/com_koma/join')).toBe(true);
     // Someone who is in can leave again.
     expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument();
   });
 
-  it('place card says You are in for a member and Leave sends a remove', async () => {
+  it('space card says You are in for a member and Leave sends a remove', async () => {
     let left = false;
     const { fetchMock, calls } = makeFetch({
       loans: [],
@@ -190,7 +198,7 @@ describe('Loobrary round 2: loan card and place cards', () => {
 
     renderWithProviders(<LoobraryView />, signedIn);
 
-    fireEvent.click(await screen.findByText(/Loobricates/));
+    fireEvent.click(await screen.findByRole('button', { name: /^Spaces/ }));
     await waitFor(() => expect(screen.getByText(/You.re in/)).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
 
@@ -201,5 +209,92 @@ describe('Loobrary round 2: loan card and place cards', () => {
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Join' })).toBeInTheDocument());
     expect(screen.queryByText(/You.re in/)).toBeNull();
+  });
+
+  it('lists a space as a card that opens /place/ID, with type, place and one-line description', async () => {
+    const SPACE = {
+      ...PLACE,
+      type: 'venue',
+      city: 'Berlin',
+      address: 'Kottbusser Damm 1, 10967 Berlin',
+      latitude: 52.495,
+      longitude: 13.424,
+    };
+    const { fetchMock } = makeFetch({ loans: [], loobricates: [SPACE] });
+    (global as any).fetch = fetchMock;
+
+    renderWithProviders(<LoobraryView />, signedIn);
+    fireEvent.click(await screen.findByRole('button', { name: /^Spaces/ }));
+
+    const link = await screen.findByRole('link', { name: 'Koma Back Room' });
+    expect(link).toHaveAttribute('href', '/place/loob-2');
+    const card = screen.getByTestId('space-card');
+    expect(card).toHaveTextContent('Venue');
+    expect(card).toHaveTextContent('Berlin');
+    expect(card).toHaveTextContent('A back room with a long table.');
+    // No location yet: no distance and no "Show on the map".
+    expect(card).not.toHaveTextContent(/away/);
+    expect(screen.queryByRole('link', { name: /Show on the map/ })).toBeNull();
+  });
+
+  it('with location already allowed: nearest first, distances, and Show on the map only in your city', async () => {
+    const NEAR = {
+      ...PLACE,
+      id: 'loob-near',
+      name: 'Near Space',
+      type: 'venue',
+      city: 'Berlin',
+      latitude: 52.495,
+      longitude: 13.424,
+    };
+    const FAR = {
+      ...PLACE,
+      id: 'loob-far',
+      name: 'Far Space',
+      type: 'community',
+      city: 'Lisbon',
+      latitude: 38.722,
+      longitude: -9.139,
+    };
+    const origPermissions = Object.getOwnPropertyDescriptor(navigator, 'permissions');
+    const origGeo = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: any) =>
+          ok({ coords: { latitude: 52.5, longitude: 13.42 } }),
+      },
+    });
+    const { fetchMock } = makeFetch({ loans: [], loobricates: [FAR, NEAR] });
+    (global as any).fetch = fetchMock;
+
+    try {
+      renderWithProviders(<LoobraryView />, signedIn);
+      fireEvent.click(await screen.findByRole('button', { name: /^Spaces/ }));
+
+      await waitFor(() => {
+        const cards = screen.getAllByTestId('space-card');
+        expect(cards[0]).toHaveTextContent('Near Space');
+        expect(cards[1]).toHaveTextContent('Far Space');
+      });
+
+      const cards = screen.getAllByTestId('space-card');
+      expect(cards[0]).toHaveTextContent(/Berlin · \d+ m away/);
+      expect(cards[1]).toHaveTextContent(/Lisbon · [\d,]+(\.\d)? km away/);
+      expect(
+        screen.getByRole('link', { name: /Show on the map/ })
+      ).toHaveAttribute('href', '/map?place=loob-near');
+      // Only one card offers the map: the Lisbon space is not in Berlin.
+      expect(screen.getAllByRole('link', { name: /Show on the map/ })).toHaveLength(1);
+    } finally {
+      if (origPermissions) Object.defineProperty(navigator, 'permissions', origPermissions);
+      else delete (navigator as any).permissions;
+      if (origGeo) Object.defineProperty(navigator, 'geolocation', origGeo);
+      else delete (navigator as any).geolocation;
+    }
   });
 });

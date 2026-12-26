@@ -58,10 +58,28 @@ describe('Header phone layout (component/Header.css)', () => {
     expect(left).toMatch(/flex:\s*0\s+0\s+auto/);
   });
 
-  it('shares the pill between the three tab buttons, each at the 44 px tap floor', () => {
+  it('shares the pill between the two tab buttons, each at the 44 px tap floor', () => {
     const body = ruleBody(mobile, '.mobile-slider-container .slider-button');
     expect(body).toMatch(/flex:\s*1\s+1\s+0/);
     expect(body).toMatch(/min-width:\s*(2\.75rem|44px)/);
+  });
+
+  it('splits the pill into two equal halves: Explore and Chat', () => {
+    const pill = ruleBody(headerCss, '.slider-pill');
+    expect(pill).toMatch(/width:\s*calc\(\(100%\s*-\s*0\.5rem\)\s*\/\s*2\)/);
+    const chat = ruleBody(headerCss, '.slider-pill.active-chat');
+    expect(chat).toMatch(/left:\s*calc\(\(100%\s*-\s*0\.5rem\)\s*\/\s*2\s*\+\s*0\.25rem\)/);
+    const button = ruleBody(headerCss, '.slider-button');
+    expect(button).toMatch(/width:\s*50%/);
+    // The three-way pill from the old bar is gone.
+    expect(headerCss).not.toContain('active-library');
+    expect(pill).not.toMatch(/\/\s*3\)/);
+  });
+
+  it('gives the Loobrary tab the same 44 px floor as the other bar buttons', () => {
+    const body = ruleBody(headerCss, '.nav-tab');
+    expect(body).toMatch(/min-width:\s*(2\.75rem|44px)/);
+    expect(body).toMatch(/min-height:\s*(2\.75rem|44px)/);
   });
 
   it('fully hides the pill on views that are not a centre tab', () => {
