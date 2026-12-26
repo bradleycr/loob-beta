@@ -618,12 +618,12 @@
 
 .loobmap-companion__plate {
   position: absolute;
-  bottom: -16px;
+  bottom: -18px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.2rem 0.6rem;
+  padding: 0.25rem 0.7rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   font-weight: 800;
   line-height: 1.3;
   letter-spacing: 0.01em;
