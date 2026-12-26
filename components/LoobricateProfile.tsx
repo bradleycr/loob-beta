@@ -18,8 +18,69 @@ import {
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import { dispatchLoobOpen } from '@/lib/deepLinks';
-import { initialsFor } from '@/lib/initials';
 import { placeCoverDataUri } from '@/lib/placeCover';
+import SpaceIcon from './SpaceIcon';
+import { isOutOfCity } from '@/lib/map/loobricates';
+
+// Is this space outside the viewer's city? Used only to hide "Show on the
+// map" when the space is known to be far away (the map itself never draws a
+// space from another city). The browser is asked only when location was
+// already granted on this device, so opening a place page never pops a
+// permission prompt; an unknown location leaves the button in place.
+function useViewerOutOfCity(latitude?: number | null, longitude?: number | null): boolean {
+  const [out, setOut] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      setOut(false);
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let asked = false;
+    const ask = () => {
+      if (asked || cancelled) return;
+      asked = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (cancelled) return;
+          setOut(
+            isOutOfCity(
+              { latitude, longitude },
+              { lat: pos.coords.latitude, lng: pos.coords.longitude }
+            )
+          );
+        },
+        () => {
+          // No fix: the location is unknown, so the button stays.
+        },
+        { maximumAge: 600000, timeout: 8000 }
+      );
+    };
+    const perms = typeof navigator !== 'undefined' ? navigator.permissions : undefined;
+    if (perms && typeof perms.query === 'function') {
+      perms
+        .query({ name: 'geolocation' as PermissionName })
+        .then((status) => {
+          if (cancelled) return;
+          if (status.state === 'granted') ask();
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+    ask();
+    return () => {
+      cancelled = true;
+    };
+  }, [latitude, longitude]);
+  return out;
+}
 
 // The place page is what a person gets for unlocking a place on the map, so it
 // reads like a reward card: who and what this place is, where it is, how many
@@ -41,13 +102,6 @@ interface ShelfItem {
   houseGear?: boolean;
 }
 
-// Initials artwork: "Koma Back Room" → KB, but a pair that reads badly
-// ("Walk3 Cafe" → WC) drops to its first letter. Shared with the generated
-// avatar picture so the two never disagree (see lib/initials.ts).
-function monogramOf(name: string): string {
-  return initialsFor(name || 'Loob');
-}
-
 const ProfileHeader = ({
   currentLoobricate,
   canManage,
@@ -61,15 +115,11 @@ const ProfileHeader = ({
 }) => {
   const profileInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
-  const monogram = monogramOf(currentLoobricate.name);
-  // A picture that is still loading, or whose URL fails, must never leave the
-  // avatar as an empty dark box. The initials artwork sits underneath every
-  // image and simply stays visible when the image cannot paint.
-  const [failedProfileUrl, setFailedProfileUrl] = useState('');
-  const [failedCoverUrl, setFailedCoverUrl] = useState('');
+  // The badge is the space's pixel building (or a real uploaded picture);
+  // Loob's automatic initials artwork never counts as an upload.
   const profilePhoto = currentLoobricate.profilePhoto || '';
   const coverPhoto = currentLoobricate.coverPhoto || '';
-  const showProfilePhoto = Boolean(profilePhoto) && failedProfileUrl !== profilePhoto;
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
   const showCoverPhoto = Boolean(coverPhoto) && failedCoverUrl !== coverPhoto;
 
   return (
@@ -117,22 +167,14 @@ const ProfileHeader = ({
 
         <div className="profile-photo-wrapper">
           <div className="profile-photo">
-            <div className="profile-photo-monogram" aria-hidden="true">
-              <span>{monogram}</span>
-            </div>
-            {showProfilePhoto && (
-              <img
-                key={profilePhoto}
-                src={profilePhoto}
-                alt={`${currentLoobricate.name} picture`}
-                className="profile-photo-img"
-                decoding="async"
-                onError={() => setFailedProfileUrl(profilePhoto)}
-              />
-            )}
-            {!showProfilePhoto && (
-              <span className="sr-only">{`${currentLoobricate.name} picture`}</span>
-            )}
+            <SpaceIcon
+              className="profile-photo-icon"
+              name={currentLoobricate.name}
+              type={currentLoobricate.type}
+              image={profilePhoto}
+              height={96}
+              label={`${currentLoobricate.name} picture`}
+            />
             {canManage && (
               <>
                 <div className="profile-photo-overlay">
@@ -223,6 +265,10 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const gs = useGlobalState();
   const { userId, isAnonymous, connectedLoobricates } = gs;
   const loobricateId = String(currentLoobricate.id || (currentLoobricate as any)._id || '');
+  const farFromViewer = useViewerOutOfCity(
+    (currentLoobricate as LoobricateData).latitude,
+    (currentLoobricate as LoobricateData).longitude
+  );
   const mirror = (gs.connectedLoobricates || []).find(
     (item: any) => typeof item !== 'string' && item.id === loobricateId
   ) as any;
@@ -489,7 +535,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
               <div className="place-actions">
                 {isMember ? (
                   <>
-                    {onShowOnMap && loobricateId && (
+                    {onShowOnMap && loobricateId && !farFromViewer && (
                       <button
                         type="button"
                         className="place-btn place-btn-primary"
@@ -545,7 +591,7 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                           ? 'Invite only'
                           : `Join ${currentLoobricate.name}`}
                     </button>
-                    {onShowOnMap && loobricateId && (
+                    {onShowOnMap && loobricateId && !farFromViewer && (
                       <button
                         type="button"
                         className="place-btn place-btn-quiet"

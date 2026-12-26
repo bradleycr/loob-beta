@@ -1134,6 +1134,9 @@ export function formatCompanionLoobraryBlock(hits: LoobraryHit[], totals?: Loobr
     '- If the person asks about places, gear, people, events or what to do and nothing above fits, say plainly that nothing in the Loobrary matches yet, then offer to add a listing [Add a listing](/?view=AddEntry) or start a Loobricate [Start a Loobricate](/?view=Loobrary).'
   );
   lines.push(
+    '- You do not know where the person is standing: no distance or location is given to you. Never call a space, person or listing "nearby", "near you", "close" or "around the corner" — just say where it is (its city or address from the record). The map itself shows only what is in their city.'
+  );
+  lines.push(
     '- Bring up the Loobrary only when it helps the person. In ordinary conversation ignore this section, and never mention that you looked anything up.'
   );
   return lines.join('\n');

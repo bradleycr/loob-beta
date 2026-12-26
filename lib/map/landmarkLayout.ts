@@ -28,7 +28,10 @@ export const LANDMARK_EDGE_PAD = 6;
 export const LANDMARK_GAP = 8;
 
 /** The badge: the pin itself. Its size is fixed at every screen width. */
-export const LABEL_BADGE = 42;
+// A standing pixel building (components/SpaceIcon, 16 x 20 art grid) is
+// larger than the old 42 px circle and is not trapped in a circle: 48 px tall
+// (38 px wide), centred in a 48 px square so the lock mark has a corner.
+export const LABEL_BADGE = 48;
 /** Space between the badge and the plate when the plate hangs beside it. */
 export const LABEL_GAP = 6;
 /** The direction chevron. */
@@ -38,7 +41,7 @@ export const LABEL_ARROW_FIT = LABEL_ARROW + LABEL_GAP;
 /** Space between the badge and the plate when the plate sits under it. */
 export const LABEL_GAP_BELOW = 4;
 /** Badge + nothing else: the 44 px tap target of a pin with no room for text. */
-export const LANDMARK_PIN_HALF = 22;
+export const LANDMARK_PIN_HALF = 24;
 
 /** Side: the plate hangs on that side of the badge. Below: it sits under the badge. */
 export type LandmarkSide = "right" | "left" | "below";

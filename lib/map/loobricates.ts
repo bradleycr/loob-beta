@@ -3,7 +3,80 @@
 // The map only ever needs these fields. Anything else on the stored document
 // (emails, admins, members, private fields) must never leave the server.
 
+import { haversineM } from './framing';
+
 export type MapLoobricateType = 'community' | 'venue' | 'gear' | 'talent';
+
+/**
+ * The one radius that decides what "in your city" means on the map. With a
+ * known location, only spaces within this distance are drawn, listed, framed
+ * or counted: a place 9,000 km away is not part of the view around you.
+ */
+export const CITY_RADIUS_M = 40_000;
+
+export type MapPoint = { lat: number; lng: number };
+
+type PlaceCoords = { latitude: number; longitude: number };
+
+/** Distance in metres between the viewer and a saved place. */
+export function cityDistanceM(place: PlaceCoords, at: MapPoint): number {
+  return haversineM(at.lat, at.lng, place.latitude, place.longitude);
+}
+
+/** True when the place is inside the viewer's city for the given radius. */
+export function isInCity(place: PlaceCoords, at: MapPoint, radiusM: number = CITY_RADIUS_M): boolean {
+  return cityDistanceM(place, at) <= radiusM;
+}
+
+/** True when the place is known to be outside the viewer's city. */
+export function isOutOfCity(place: PlaceCoords, at: MapPoint, radiusM: number = CITY_RADIUS_M): boolean {
+  return !isInCity(place, at, radiusM);
+}
+
+/**
+ * The places that belong on the map screen for this viewer: only those within
+ * CITY_RADIUS_M of a known location. With no location the map is a look-around
+ * map and every saved space is kept.
+ */
+export function placesInCity<T extends PlaceCoords>(
+  places: T[],
+  at: MapPoint | null | undefined,
+  radiusM: number = CITY_RADIUS_M
+): T[] {
+  if (!at) return places;
+  return places.filter((place) => isInCity(place, at, radiusM));
+}
+
+/**
+ * Automatic pictures Loob generates for a space (the initials avatar SVG) are
+ * not uploads: they must never win over the pixel-art SpaceIcon. Generated
+ * avatars are inline SVG data URIs or the stored `loobricate-<digest>.svg`
+ * under the `loobricates/` prefix; a person's own upload is never an SVG.
+ */
+export function isGeneratedPlaceImage(url: unknown, path?: unknown): boolean {
+  for (const value of [url, path]) {
+    if (typeof value !== 'string') continue;
+    const raw = value.trim();
+    if (!raw) continue;
+    if (/^data:image\/svg\+xml/i.test(raw)) return true;
+    let text = raw;
+    try {
+      text = decodeURIComponent(raw);
+    } catch {
+      // Keep the raw string; the patterns below still work on it.
+    }
+    // Storage names generated avatars `<hash>-loobricate-<digest>.svg` and the
+    // generator writes `loobricate-<digest>.svg`; both end like this.
+    if (/loobricate-[0-9a-f]{6,}\.svg(?:[?#].*)?$/i.test(text)) return true;
+  }
+  return false;
+}
+
+/** A picture a person uploaded for their own space: the only kind that wins. */
+export function isUploadedPlaceImage(url: unknown, path?: unknown): boolean {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  return !isGeneratedPlaceImage(url, path);
+}
 
 export type MapLoobricate = {
   id: string;
@@ -133,6 +206,9 @@ export function toMapLoobricate(doc: any, imageBaseUrl?: string): MapLoobricate 
       : imageBaseUrl
         ? `${imageBaseUrl.replace(/\/$/, '')}/storage/v1/object/public/entry-photos/${trimmed}`
         : trimmed;
+    // An automatic initials picture is not a real photo: send null so the map
+    // draws its pixel-art SpaceIcon instead.
+    if (isGeneratedPlaceImage(image, doc.profilePhotoPath)) image = null;
   }
 
   return {

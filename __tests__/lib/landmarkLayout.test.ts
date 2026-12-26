@@ -15,7 +15,8 @@ import {
 
 describe("landmark box sizes", () => {
   it("adds the badge and the gap to the plate", () => {
-    expect(landmarkBoxSize({ w: 102, h: 37 }, false)).toEqual({ w: 150, h: 42 });
+    // 102 px plate + gap + the 48 px building badge (LANDMARK_PIN_HALF 24).
+    expect(landmarkBoxSize({ w: 102, h: 37 }, false)).toEqual({ w: 156, h: 48 });
   });
 
   it("leaves room for the direction arrow on a place outside the view", () => {
@@ -46,15 +47,16 @@ describe("landmark box sizes", () => {
 
 describe("landmarkPinOffset", () => {
   it("keeps the badge at the left end of a right-hand plate", () => {
-    const box = { w: 150, h: 42 };
-    expect(landmarkPinOffset(box, "right")).toEqual({ dx: -(75 - 21), dy: 0 });
-    expect(landmarkPinOffset(box, "left")).toEqual({ dx: 75 - 21, dy: 0 });
+    const box = { w: 156, h: 48 };
+    const half = box.w / 2 - LABEL_BADGE / 2;
+    expect(landmarkPinOffset(box, "right")).toEqual({ dx: -half, dy: 0 });
+    expect(landmarkPinOffset(box, "left")).toEqual({ dx: half, dy: 0 });
     expect(landmarkPinOffset(box, "below")).toEqual({ dx: 0, dy: 0 });
   });
 
   it("puts the badge at the top of a stacked box", () => {
     const box = landmarkBoxSize({ w: 118, h: 32 }, false, "below");
-    expect(landmarkPinOffset(box, "below")).toEqual({ dx: 0, dy: -(box.h / 2 - 21) });
+    expect(landmarkPinOffset(box, "below")).toEqual({ dx: 0, dy: -(box.h / 2 - LABEL_BADGE / 2) });
   });
 });
 
@@ -270,9 +272,11 @@ describe("placeLandmarks: rules", () => {
     const space: LandmarkSpace = {
       width: 320,
       height: 320,
+      // A 68 px strip: room for the 48 px building badge and its short plate,
+      // not for the full plate with its state line.
       blockers: [
         { x: 0, y: 0, w: 320, h: 180 },
-        { x: 0, y: 240, w: 320, h: 80 },
+        { x: 0, y: 248, w: 320, h: 72 },
       ],
     };
     const tall = { full: { w: 132, h: 56 }, short: { w: 118, h: 22 } };
@@ -293,16 +297,16 @@ describe("placeLandmarks: rules", () => {
   });
 
   it("drops the text before overlapping when the map is full, and keeps a pin on screen", () => {
-    // A strip 60 px tall and only 140 px wide: no plate fits, a bare 44 px pin does.
+    // A strip 72 px tall and only 140 px wide: no plate fits, a bare 48 px pin does.
     const space: LandmarkSpace = {
       width: 140,
       height: 200,
-      blockers: [{ x: 0, y: 0, w: 140, h: 140 }],
+      blockers: [{ x: 0, y: 0, w: 140, h: 128 }],
     };
     const [p] = placeLandmarks([futuraAt(70, 100)], space);
     expect(p.hidden).toBe(false);
     expect(p.variant).toBeNull();
-    expect(p.box.y).toBeGreaterThanOrEqual(140);
+    expect(p.box.y).toBeGreaterThanOrEqual(128);
     expectClean([p], space);
   });
 
