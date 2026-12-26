@@ -1454,8 +1454,8 @@ html, body {
 
 .chat-redesign .chat-new-btn {
   flex-shrink: 0;
-  min-height: 0;
-  height: 32px;
+  min-height: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -2545,7 +2545,7 @@ html, body {
   }
 
   .chat-redesign .chat-new-btn {
-    height: 30px;
+    height: 44px;
     padding: 0 0.68rem;
     font-size: 0.72rem;
   }
@@ -2644,7 +2644,7 @@ html, body {
 
 @media (max-width: 380px) {
   .chat-redesign .chat-new-btn {
-    width: 32px;
+    width: 44px;
     padding: 0;
     justify-content: center;
   }

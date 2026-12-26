@@ -1614,6 +1614,45 @@
   display: none;
 }
 
+/* "Put something on the shelf" carries its place in: a slim bar naming the
+   place the add is for, with a 44px "Change place" button. Every width. */
+/* A carried place is the destination: "Create a Loobricate" would leave it. */
+.entry-type-card.is-carried {
+  display: none;
+}
+
+.add-entry-place-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0.35rem 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(97, 255, 174, 0.28);
+  background: rgba(97, 255, 174, 0.08);
+  color: #dcffe9;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.add-entry-place-bar span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.add-entry-place-bar button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 767px) {
   .add-entry-container {
     position: fixed;
@@ -1650,7 +1689,7 @@
   }
 
   .add-entry-selected-bar button {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 0.8rem;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.16);

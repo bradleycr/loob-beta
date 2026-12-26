@@ -6,6 +6,11 @@ import {
   landmarkHalfSize,
   isOutsideViewport,
   overlapsAvatar,
+  boxesOverlap,
+  findLandmarkSlot,
+  LANDMARK_GAP,
+  LANDMARK_PIN_HALF,
+  type LandmarkBox,
 } from "../../lib/map/landmarkLayout";
 
 describe("landmark label bounds", () => {
@@ -126,5 +131,92 @@ describe("overlapsAvatar", () => {
 
   it("is false when there is no avatar (no location yet)", () => {
     expect(overlapsAvatar(187, 340, halfW, halfH, null)).toBe(false);
+  });
+});
+
+
+describe("collision-free landmark placement", () => {
+  // The 375 px map: labels ~150x44 (half 75x22), free strip below the header
+  // and above the HUD.
+  const strip = { loX: 81, hiX: 294, loY: 150, hiY: 600 };
+
+  it("detects two label boxes on the same spot and keeps the gap clear", () => {
+    const a: LandmarkBox = { x: 150, y: 300, halfW: 75, halfH: 22 };
+    const b: LandmarkBox = { x: 170, y: 310, halfW: 75, halfH: 22 };
+    expect(boxesOverlap(a, b)).toBe(true);
+    // Just clear vertically: 22 + 22 + 8 = 52 px apart centres.
+    expect(boxesOverlap(a, { ...b, x: 150, y: 300 + 50 })).toBe(true);
+    expect(boxesOverlap(a, { ...b, x: 150, y: 300 + 22 + 22 + LANDMARK_GAP })).toBe(false);
+    // Far to the side is clear even at the same height.
+    expect(boxesOverlap(a, { ...b, x: 150 + 150 + LANDMARK_GAP, y: 300 })).toBe(false);
+  });
+
+  it("places the first label on its own spot", () => {
+    const slot = findLandmarkSlot({
+      x: 187, y: 330, ...strip, halfW: 75, halfH: 22, placed: [], avatar: null,
+    });
+    expect(slot).toEqual({ x: 187, y: 330 });
+  });
+
+  it("moves the next label so it never overlaps the first", () => {
+    const first: LandmarkBox = { x: 187, y: 330, halfW: 75, halfH: 22 };
+    const slot = findLandmarkSlot({
+      x: 187, y: 332, ...strip, halfW: 75, halfH: 22, placed: [first], avatar: null,
+    });
+    expect(slot).not.toBeNull();
+    expect(boxesOverlap({ ...slot!, halfW: 75, halfH: 22 }, first)).toBe(false);
+    // ...and it stays inside the strip.
+    expect(slot!.x).toBeGreaterThanOrEqual(strip.loX);
+    expect(slot!.x).toBeLessThanOrEqual(strip.hiX);
+    expect(slot!.y).toBeGreaterThanOrEqual(strip.loY);
+    expect(slot!.y).toBeLessThanOrEqual(strip.hiY);
+  });
+
+  it("three places at one spot all get clear, distinct slots (pins-375-start case)", () => {
+    const placed: LandmarkBox[] = [];
+    for (const x of [123, 124, 125]) {
+      const slot = findLandmarkSlot({
+        x, y: 225, ...strip, halfW: 75, halfH: 22, placed, avatar: null,
+      });
+      expect(slot).not.toBeNull();
+      const box: LandmarkBox = { ...slot!, halfW: 75, halfH: 22 };
+      for (const p of placed) expect(boxesOverlap(box, p)).toBe(false);
+      placed.push(box);
+    }
+    expect(placed).toHaveLength(3);
+  });
+
+  it("returns null when the free strip has no room left, instead of overlapping", () => {
+    // Fill the strip with one box that spans it, then ask for another.
+    const huge: LandmarkBox = { x: 187, y: 375, halfW: 300, halfH: 300 };
+    const slot = findLandmarkSlot({
+      x: 187, y: 375, ...strip, halfW: 75, halfH: 22, placed: [huge], avatar: null,
+    });
+    expect(slot).toBeNull();
+  });
+
+  it("keeps a label off the explorer and companion markers", () => {
+    const avatar = { x: 187, y: 340 };
+    const slot = findLandmarkSlot({
+      x: 187, y: 330, ...strip, halfW: 75, halfH: 22, placed: [], avatar,
+    });
+    expect(slot).not.toBeNull();
+    expect(overlapsAvatar(slot!.x, slot!.y, 75, 22, avatar)).toBe(false);
+  });
+
+  it("a pin-only marker is a 44 px target that still clears a readable label", () => {
+    const label: LandmarkBox = { x: 187, y: 330, halfW: 75, halfH: 22 };
+    const second = findLandmarkSlot({
+      x: 187, y: 330, ...strip, halfW: LANDMARK_PIN_HALF, halfH: LANDMARK_PIN_HALF,
+      placed: [label], avatar: { x: 187, y: 340 },
+    });
+    expect(LANDMARK_PIN_HALF * 2).toBe(44);
+    expect(second).not.toBeNull();
+    expect(
+      boxesOverlap(
+        { ...second!, halfW: LANDMARK_PIN_HALF, halfH: LANDMARK_PIN_HALF },
+        label,
+      ),
+    ).toBe(false);
   });
 });

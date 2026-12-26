@@ -1,5 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { getSessionCookie } from '@/lib/auth';
+import { getLibraryCollection, getSessionCookie } from '@/lib/auth';
+import { canViewLoobricate } from '@/lib/loobrary/publicView';
 import * as astraDb from '../../../lib/astradb';
 import * as loobrary from '../../../lib/loobrary/engine';
 import { runWithBlobGraph } from '../../../lib/loobrary/blob-store';
@@ -126,6 +127,31 @@ export async function POST(request: Request) {
         { error: 'Maximum 5 images allowed' },
         { status: 400 }
       );
+    }
+
+    // Adding a resource to a place: the server — not the form's picker —
+    // decides whether this person may add there. Any signed-in person may add
+    // to an open place; an invite-only place needs the viewer to be one of its
+    // members or admins (the same rule the members route and joinLoobricate use).
+    if (typeof data.loobricateId === 'string' && data.loobricateId.trim()) {
+      const targetId = data.loobricateId.trim();
+      const library = await getLibraryCollection();
+      const place = await library.findOne({ _id: targetId, dataType: 'loobricate' });
+      if (!place) {
+        return NextResponse.json(
+          { error: 'That place does not exist', code: 'loobricate_not_found' },
+          { status: 404 }
+        );
+      }
+      if (!canViewLoobricate(place, { userId: session.userId })) {
+        return NextResponse.json(
+          {
+            error: 'This Loobricate is invite only. Ask an admin to add you.',
+            code: 'invite_only',
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // Every Loobrary item carries 1–5 images. Uploaded URLs win; if none were

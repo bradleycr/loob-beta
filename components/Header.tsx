@@ -19,15 +19,15 @@ interface HeaderProps {
   toggleView: (view: ViewType) => void;
   activeView: ViewType;
   onConfigureClick: () => void;
+  /** The /settings route opens the app with Settings showing. */
+  openSettings?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   toggleView,
   activeView,
+  openSettings = false,
 }) => {
-  // Determine if we're in a special view that needs a back button
-  const showBackButton = activeView === "LoobricateProfile";
-  
   // Add state for settings modal
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedLlm, setSelectedLlm] = useState<string>('gpt-3.5-turbo');
@@ -35,9 +35,19 @@ export const Header: React.FC<HeaderProps> = ({
   // Add state to track if we're on mobile
   const [isMobile, setIsMobile] = useState(false);
 
+  // The place page carries its own 44px back button over the cover, so the
+  // header arrow is only for the mobile bottom bar: on a wide screen the two
+  // sat side by side. One back arrow per screen.
+  const showBackButton = activeView === "LoobricateProfile" && isMobile;
+
   // The "+" button opens a small menu: add an entry or scan a code or tag.
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Opened directly at /settings: show the dialog on arrival.
+  useEffect(() => {
+    if (openSettings) setIsSettingsOpen(true);
+  }, [openSettings]);
 
   // Update the selected LLM when settings are opened
   useEffect(() => {

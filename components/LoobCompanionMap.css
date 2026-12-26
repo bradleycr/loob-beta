@@ -1146,6 +1146,17 @@
   box-shadow: 0 0 0 2px rgba(255, 147, 164, 0.35);
 }
 
+/* No room for the text: the pin shows alone, 44px round, still tappable and
+   still announcing the place by name. */
+.loobmap-landmark.is-pin-only .loobmap-landmark__plate {
+  display: none;
+}
+.loobmap-landmark.is-pin-only {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
 /* The direction arrow is a small chevron beside the label, never on top of it:
    it only points which way the place lies off screen. */
 .loobmap-landmark__arrow {
@@ -1336,24 +1347,11 @@
   z-index: 1;
 }
 
-/* The same celebration, floating over the map, for a wild companion unlock:
-   it sits above the bottom HUD and fades with the same 2.4 s timer. */
-.loobmap-celebrate--toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--loobmap-bottom-hud, 4.5rem) + 0.75rem);
-  transform: translateX(-50%);
-  z-index: 20;
-  margin: 0;
-  max-width: min(20rem, calc(100vw - 2rem));
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(97, 255, 174, 0.35);
-  background: rgba(15, 22, 19, 0.92);
-  color: var(--accent-color, #61ffae);
-  font-size: 0.8rem;
-  text-align: left;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+/* A wild companion unlock: the same celebration, in the sheet footer where it
+   pushes nothing out of the way and covers no control. */
+.loobmap-celebrate--note {
+  margin: 0.3rem 0 0;
+  border: 1px solid rgba(97, 255, 174, 0.3);
 }
 
 .loobmap-celebrate__spark {

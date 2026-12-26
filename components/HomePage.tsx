@@ -49,7 +49,7 @@ function requestedViewFromUrl(): ViewType | null {
   return null;
 }
 
-export const HomePage = () => {
+export const HomePage = ({ openSettings = false }: { openSettings?: boolean } = {}) => {
   const {
     activeCompanion,
     hasChosenCompanion,
@@ -69,6 +69,7 @@ export const HomePage = () => {
   const [configureOpen, setConfigureOpen] = useState(false);
   const [activeLoobricate, setActiveLoobricate] = useState<any>(null);
   const [addEntryLoobricateId, setAddEntryLoobricateId] = useState<string>("");
+  const [addEntryLoobricateName, setAddEntryLoobricateName] = useState<string>("");
   const [isMobile, setIsMobile] = useState(false);
   // One-tap targets from companion chat links: a map place to focus, a listing to show.
   const [focusPlace, setFocusPlace] = useState<{ id: string; nonce: number } | null>(null);
@@ -403,6 +404,7 @@ export const HomePage = () => {
           toggleView={handleToggleView} 
           activeView={view} 
           onConfigureClick={handleConfigureClick}
+          openSettings={openSettings}
         />
         <main className="app-content flex-grow flex flex-col items-center overflow-x-hidden">
           {view === "Profile" && (
@@ -418,7 +420,12 @@ export const HomePage = () => {
           )}
           {view === "Chat" && <ChatModal />}
           {view === "NFCReader" && <NFCReader />}
-          {view === "AddEntry" && <AddEntry initialLoobricateId={addEntryLoobricateId} />}
+          {view === "AddEntry" && (
+            <AddEntry
+              initialLoobricateId={addEntryLoobricateId}
+              initialLoobricateName={addEntryLoobricateName}
+            />
+          )}
           {view === "LoobricateProfile" && activeLoobricate && (
             <LoobricateProfile 
               loobricate={activeLoobricate}
@@ -433,6 +440,7 @@ export const HomePage = () => {
               onShowOnMap={showPlaceOnMap}
               onAddToShelf={() => {
                 setAddEntryLoobricateId(activeLoobricate?.id || activeLoobricate?._id || "");
+                setAddEntryLoobricateName(activeLoobricate?.name || "");
                 setView("AddEntry");
               }}
             />

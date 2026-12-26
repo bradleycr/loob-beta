@@ -8,6 +8,7 @@ import { useGlobalState } from '../components/GlobalStateContext';
 import { useAddressAutocomplete } from '../hooks/useAddressAutocomplete';
 import { supabase, uploadImage } from '../lib/supabase/client';
 import AuthPanel from './AuthPanel';
+import { dispatchLoobOpen } from '../lib/deepLinks';
 // Styles are managed via AddEntry.css and Tailwind classes
 
 // Add this new type for tag keywords
@@ -139,7 +140,11 @@ const AddressInput = ({ errorMessage, location, latitude, longitude, onSelect }:
   );
 };
 
-export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLoobricateId }) => {
+export const AddEntry: React.FC<{
+  initialLoobricateId?: string;
+  /** Name of the place carried in from its page's "Put something on the shelf". */
+  initialLoobricateName?: string;
+}> = ({ initialLoobricateId, initialLoobricateName }) => {
   // Pull initial values from global state
   const { userId, pseudonym, email, phone, isAnonymous, connectedLoobricates, setConnectedLoobricates } = useGlobalState();
 
@@ -155,6 +160,9 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
 
   // Communities the user can add to. Fresh accounts have no connected communities yet,
   // so we also offer every Loobricate from /api/loobricates and join the chosen one on submit.
+  // A place page's "Put something on the shelf" carries its place in: the form
+  // starts on that place, the screen names it, and "Change place" drops it.
+  const [carriedPlaceId, setCarriedPlaceId] = useState<string>(initialLoobricateId || '');
   const [publicLoobricates, setPublicLoobricates] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!userId || (typeof userId === 'string' && userId.startsWith('anon-'))) return;
@@ -186,8 +194,14 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     };
     if (Array.isArray(connectedLoobricates)) connectedLoobricates.forEach(add);
     publicLoobricates.forEach(add);
+    if (carriedPlaceId && !seen.has(carriedPlaceId)) {
+      out.unshift({ id: carriedPlaceId, name: initialLoobricateName || 'This place' });
+    }
     return out;
   })();
+  const carriedPlaceName = carriedPlaceId
+    ? loobricateChoices.find((c) => c.id === carriedPlaceId)?.name || initialLoobricateName || ''
+    : '';
 
   // Make sure the signed-in user is a member of the community they picked. The route is
   // idempotent, so calling it on every submit is safe (best effort - never blocks the entry).
@@ -1130,11 +1144,16 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
         });
 
         if (!response.ok) {
-          throw new Error('Failed to create entry');
+          const failure = await response.json().catch(() => null);
+          throw new Error(failure?.error || 'Failed to create entry');
         }
 
         setSuccessMessage('Entry added successfully!');
         setLastSuccessType(selectedType);
+        if (carriedPlaceId && formData.loobricateId === carriedPlaceId) {
+          // Back to the place page this add came from.
+          dispatchLoobOpen({ kind: 'loobricate', id: carriedPlaceId });
+        }
       }
 
       // Reset form after successful submission and return to the type picker.
@@ -1242,6 +1261,22 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
     <div ref={containerRef} className={`add-entry-container relative min-h-[600px] ${selectedType ? 'has-selection' : ''}`}>
       {isDisabled && renderAuthOverlay()}
       <div className={`add-entry-content transition-opacity duration-200 ${isDisabled ? 'opacity-25 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
+        {carriedPlaceId && (
+          <div className="add-entry-place-bar" role="status">
+            <span>
+              Adding to <strong>{carriedPlaceName || 'this place'}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCarriedPlaceId('');
+                setFormData((prev) => ({ ...prev, loobricateId: '' }));
+              }}
+            >
+              Change place
+            </button>
+          </div>
+        )}
         {selectedType && (
           <div className="add-entry-selected-bar">
             <span>New {selectedType === 'Location' ? 'Space' : selectedType === 'Talent' ? 'Skill' : selectedType}</span>
@@ -1250,7 +1285,7 @@ export const AddEntry: React.FC<{ initialLoobricateId?: string }> = ({ initialLo
         )}
         <div className="entry-type-sections">
           <div
-            className={`loobricate-section entry-type-card ${selectedType === 'Loobricate' ? 'selected' : ''}`}
+            className={`loobricate-section entry-type-card ${selectedType === 'Loobricate' ? 'selected' : ''} ${carriedPlaceId ? 'is-carried' : ''}`}
             role="button"
             tabIndex={0}
             aria-pressed={selectedType === 'Loobricate'}

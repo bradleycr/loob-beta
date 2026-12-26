@@ -198,6 +198,41 @@ describe('Header', () => {
     expect(screen.getByLabelText('Add menu')).toHaveClass('active');
   });
 
+  it('opens Settings on arrival when the /settings route asks', async () => {
+    await act(async () => {
+      renderWithProviders(<Header {...defaultProps} openSettings />);
+    });
+
+    const overlay = document.querySelector('.settings-overlay');
+    expect(overlay).not.toBeNull();
+    expect(overlay?.className).toContain('visible');
+  });
+
+  it('keeps one back arrow on a place page: the header arrow is mobile-only', async () => {
+    const originalWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
+      await act(async () => {
+        renderWithProviders(<Header {...defaultProps} activeView={"LoobricateProfile"} />);
+      });
+      await waitFor(() => {
+        expect(screen.queryByLabelText('Back to Map')).toBeNull();
+      });
+
+      // On a phone the bottom bar carries the arrow; the page's own 44px
+      // button is at the other end of the screen.
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
+      await act(async () => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      await waitFor(() => {
+        expect(screen.getByLabelText('Back to Map')).toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
+    }
+  });
+
   it('hides the tab highlight on Profile', async () => {
     await act(async () => {
       renderWithProviders(<Header {...defaultProps} activeView={"Profile"} />);

@@ -40,11 +40,12 @@ import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
 import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
 import {
   LANDMARK_ARROW_FIT,
+  LANDMARK_PIN_HALF,
+  findLandmarkSlot,
   fitLandmark,
   isOutsideViewport,
   landmarkArrowLeft,
   landmarkHalfSize,
-  overlapsAvatar,
 } from "@/lib/map/landmarkLayout";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
@@ -91,16 +92,8 @@ type Spawn = {
 // Loobricate landmarks: every saved place is drawn on the map, kept clear of
 // the top/bottom HUD, and pulled to the edge of the view when it is far away
 // so it can still be seen and tapped from the other side of town.
-const LANDMARK_PAD_X = 52;
 const LANDMARK_PAD_TOP = 104;
 const LANDMARK_PAD_BOTTOM = 176;
-const LANDMARK_MIN_DX = 150;
-const LANDMARK_MIN_DY = 50;
-/** Clear space kept between any two label boxes, edges to edges. */
-const LANDMARK_GAP = 8;
-const LANDMARK_STACK_OFFSETS = [0, 60, -60, 120, -120, 180, -180, 240, -240];
-/** Gap kept above the avatars when a label has to be lifted off them. */
-const LANDMARK_AVATAR_CLEARANCE = 112;
 
 // Guests get a stable per-device key so their daily wild-companion roll is the
 // same all day, the way a signed-in account's userId is.
@@ -112,6 +105,8 @@ type LandmarkView = {
   y: number;
   edge: boolean;
   arrowDeg: number;
+  /** False when the map is too crowded for this label: the pin shows alone. */
+  showLabel: boolean;
 };
 
 /** A placed label, with the measured half-box used to keep 8px clear of others. */
@@ -1185,7 +1180,8 @@ export default function LoobCompanionMap({
       try {
         const unlocked = await unlock(companion as unknown as Companion);
         if (unlocked) {
-          showNote(`${companion.name} unlocked. Open your circle in chat to walk together`);
+          // One message, in the sheet footer (see the celebrate block in the
+          // bottom HUD): no second floating toast over the places list.
           setCompanionCelebration(companion.name);
           popup?.remove();
         } else {
@@ -1384,6 +1380,11 @@ export default function LoobCompanionMap({
     return () => window.clearTimeout(timer);
   }, [inviteNote]);
 
+  // Placement reads which places are unlocked, but useLoobricateUnlocks hands
+  // back a fresh Set on every render: compare a stable key instead so the
+  // placement callback only changes when the unlocked places really do.
+  const unlockedKey = [...unlockedLoobricates].sort().join("|");
+
   // ---- Loobricate landmarks: positions, selection, unlock --------------------
   // Project each saved place onto the screen; anything outside the HUD-safe
   // area is pulled to the ring at the edge with an arrow pointing toward it,
@@ -1483,13 +1484,22 @@ export default function LoobCompanionMap({
       herePoint && Number.isFinite(herePoint.x) && Number.isFinite(herePoint.y)
         ? { x: herePoint.x, y: herePoint.y }
         : null;
-    const ordered = here
-      ? [...loobricates].sort(
-          (a, b) =>
-            haversine(here.lat, here.lng, a.latitude, a.longitude) -
-            haversine(here.lat, here.lng, b.latitude, b.longitude)
-        )
-      : [...loobricates];
+    // Priority for the space: the place you chose, then unlocked places, then
+    // nearest. A lower-priority label shifts, or loses its text and keeps its
+    // pin, before it is ever allowed to sit on a higher-priority one.
+    const rankOf = (id: string) =>
+      id === selectedLoobricateId ? 0 : unlockedLoobricates.has(id) ? 1 : 2;
+    const ordered = [...loobricates].sort((a, b) => {
+      const byRank = rankOf(a.id) - rankOf(b.id);
+      if (byRank !== 0) return byRank;
+      if (here) {
+        const byDist =
+          haversine(here.lat, here.lng, a.latitude, a.longitude) -
+          haversine(here.lat, here.lng, b.latitude, b.longitude);
+        if (byDist !== 0) return byDist;
+      }
+      return 0;
+    });
     const placed: PlacedLandmark[] = [];
     for (const item of ordered) {
       // The label is centred on its anchor, so its own rendered box decides how
@@ -1546,73 +1556,82 @@ export default function LoobCompanionMap({
       const inset = edge ? LANDMARK_ARROW_FIT : 0;
       const loX = Math.min(lo + inset, hi);
       const hiX = Math.max(hi - inset, loX);
-      // Sideways shifts let a label step around the avatars instead of over them.
-      const xShifts = [0, halfW * 0.6 + 56, -(halfW * 0.6 + 56)];
-      const isFree = (candX: number, candY: number) =>
-        !overlapsAvatar(candX, candY, halfW, halfH, avatarZone) &&
-        !placed.some(
-          (pt) =>
-            Math.abs(pt.x - candX) < pt.halfW + halfW + LANDMARK_GAP &&
-            Math.abs(pt.y - candY) < pt.halfH + halfH + LANDMARK_GAP
-        );
-      let spot: { x: number; y: number } | null = null;
-      for (const offset of LANDMARK_STACK_OFFSETS) {
-        for (const shift of xShifts) {
-          const candX = Math.min(Math.max(x + shift, loX), hiX);
-          const candY = Math.min(Math.max(y + offset, loY), hiY);
-          if (!isFree(candX, candY)) continue;
-          spot = { x: candX, y: candY };
-          break;
-        }
-        if (spot) break;
-      }
-      // The short stack can be blocked out on a small phone (a place you are
-      // standing at sits under the avatar zone and the other label covers the
-      // rest). Sweep the whole free strip and take the nearest clear slot, so
-      // two labels never stack on top of each other.
+      let showLabel = true;
+      let halfBoxW = halfW;
+      let halfBoxH = halfH;
+      let spot = findLandmarkSlot({
+        x,
+        y,
+        loX,
+        hiX,
+        loY,
+        hiY,
+        halfW,
+        halfH,
+        placed,
+        avatar: avatarZone,
+      });
       if (!spot) {
-        let best: { x: number; y: number; cost: number } | null = null;
-        for (let candY = loY; candY <= hiY; candY += 24) {
-          for (const shift of [0, 56, -56, 112, -112]) {
-            const candX = Math.min(Math.max(x + shift, loX), hiX);
-            if (!isFree(candX, candY)) continue;
-            const cost = Math.abs(candX - x) + Math.abs(candY - y);
-            if (!best || cost < best.cost) best = { x: candX, y: candY, cost };
-          }
+        // Every readable slot is taken: the pin stays and the text steps aside.
+        // Pins are laid out with their own (smaller) bounds so they can sit
+        // closer to their neighbours, and no text is ever stacked on a pin.
+        showLabel = false;
+        halfBoxW = LANDMARK_PIN_HALF;
+        halfBoxH = LANDMARK_PIN_HALF;
+        const pinFit = fitLandmark({ vw: w, halfW: halfBoxW, halfH: halfBoxH, minY, maxY, rightLimit });
+        const pinLoX = Math.min(pinFit.lo + inset, pinFit.hi);
+        const pinHiX = Math.max(pinFit.hi - inset, pinLoX);
+        const pinSlot = (o: { loX: number; hiX: number; loY: number; hiY: number }, avatar: typeof avatarZone) =>
+          findLandmarkSlot({
+            x,
+            y,
+            loX: o.loX,
+            hiX: o.hiX,
+            loY: o.loY,
+            hiY: o.hiY,
+            halfW: halfBoxW,
+            halfH: halfBoxH,
+            placed,
+            avatar,
+          });
+        spot = pinSlot({ loX: pinLoX, hiX: pinHiX, loY: pinFit.loY, hiY: pinFit.hiY }, avatarZone);
+        // A pin over the explorer's own marker still names its place; a pin
+        // under another pin does not. So when the strip is crowded the avatar
+        // zone yields first, then the strip itself: the whole map box is
+        // searched before a second marker is allowed to share a spot.
+        if (!spot) {
+          spot = pinSlot({ loX: pinLoX, hiX: pinHiX, loY: pinFit.loY, hiY: pinFit.hiY }, null);
         }
-        spot = best ? { x: best.x, y: best.y } : null;
+        if (!spot) {
+          const pad = 6;
+          const mapLoX = Math.ceil(pad + halfBoxW);
+          const mapHiX = Math.max(mapLoX, Math.floor(w - pad - halfBoxW));
+          const mapLoY = Math.ceil(pad + halfBoxH);
+          const mapHiY = Math.max(mapLoY, Math.floor(h - pad - halfBoxH));
+          spot = pinSlot({ loX: mapLoX, hiX: mapHiX, loY: mapLoY, hiY: mapHiY }, null);
+        }
+        if (!spot) {
+          // Even the whole map is full: park it at its anchor. With that many
+          // places the list below is the way in, so every place stays reachable.
+          spot = {
+            x: Math.min(Math.max(x, pinLoX), pinHiX),
+            y: Math.min(Math.max(y, pinFit.loY), pinFit.hiY),
+          };
+        }
       }
-      if (!spot) {
-        // Nothing fully clear: lift the label above the avatars rather than
-        // covering them, and keep it off the closest already placed label.
-        const fallback = {
-          x: Math.min(Math.max(x, loX), hiX),
-          y: Math.min(Math.max(y, loY), hiY),
-        };
-        if (overlapsAvatar(fallback.x, fallback.y, halfW, halfH, avatarZone) && avatarZone) {
-          fallback.y = Math.min(
-            Math.max(avatarZone.y - LANDMARK_AVATAR_CLEARANCE - halfH, loY),
-            hiY
-          );
-        }
-        const blocker = placed.find(
-          (pt) =>
-            Math.abs(pt.x - fallback.x) < pt.halfW + halfW + LANDMARK_GAP &&
-            Math.abs(pt.y - fallback.y) < pt.halfH + halfH + LANDMARK_GAP
-        );
-        if (blocker) {
-          const nudged = blocker.y + blocker.halfH + halfH + LANDMARK_GAP;
-          fallback.y = Math.min(Math.max(nudged, loY), hiY);
-          if (overlapsAvatar(fallback.x, fallback.y, halfW, halfH, avatarZone)) {
-            fallback.x = Math.min(Math.max(fallback.x + LANDMARK_MIN_DX * 0.6, loX), hiX);
-          }
-        }
-        spot = fallback;
-      }
-      placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg, halfW, halfH });
+      placed.push({
+        id: item.id,
+        x: spot.x,
+        y: spot.y,
+        edge,
+        arrowDeg,
+        halfW: halfBoxW,
+        halfH: halfBoxH,
+        showLabel,
+      });
     }
     setLandmarkViews(placed);
-  }, [loobricates]);
+  }, [loobricates, selectedLoobricateId, unlockedKey]);
 
   // Each label reports its rendered box; if that changes (a second line, a
   // direction arrow, a longer name) placement reruns so the box still fits.
@@ -1680,10 +1699,11 @@ export default function LoobCompanionMap({
     return () => window.clearTimeout(timer);
   }, [celebration]);
 
-  // The companion toast fades out the same way the place one does.
+  // The companion celebration fades like the place one does: long enough to
+  // read its single line, since it now sits in the sheet instead of a toast.
   useEffect(() => {
     if (!companionCelebration) return;
-    const timer = window.setTimeout(() => setCompanionCelebration(null), 2400);
+    const timer = window.setTimeout(() => setCompanionCelebration(null), 3600);
     return () => window.clearTimeout(timer);
   }, [companionCelebration]);
 
@@ -1831,15 +1851,21 @@ export default function LoobCompanionMap({
                 : ` · ${formatDist(dist)} away`;
             const plateNote = stateRest ? `${stateLabel}${stateRest}` : null;
             const arrowLeft = landmarkArrowLeft(view.arrowDeg);
+            const pinOnly = !view.showLabel;
             return (
               <button
                 key={view.id}
                 type="button"
-                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${view.edge && arrowLeft ? "is-arrow-start" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
+                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${view.edge && arrowLeft ? "is-arrow-start" : ""} ${pinOnly ? "is-pin-only" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
                 style={{ left: Math.round(view.x), top: Math.round(view.y) }}
                 data-loobricate-id={item.id}
-                ref={(el) => noteLandmarkSize(item.id, el)}
+                ref={(el) => {
+                  // A pin-only landmark is a different box: keep the label's
+                  // measured size so the text returns at its real width.
+                  if (!pinOnly) noteLandmarkSize(item.id, el);
+                }}
                 data-unlocked={unlocked ? "true" : "false"}
+                data-label-hidden={pinOnly ? "true" : undefined}
                 onClick={() => {
                   setSelectedLoobricateId(item.id);
                   // Without a fix there is no explorer to keep centred: the
@@ -1882,16 +1908,18 @@ export default function LoobCompanionMap({
                     )}
                   </span>
                 </span>
-                <span className="loobmap-landmark__plate">
-                  <strong>{item.name}</strong>
-                  {plateNote ? (
-                    <small>
-                      <span className="loobmap-landmark__state-text">{stateLabel}</span>
-                      {stateRest}
-                    </small>
-                  ) : null}
-                </span>
-                {view.edge ? (
+                {!pinOnly ? (
+                  <span className="loobmap-landmark__plate">
+                    <strong>{item.name}</strong>
+                    {plateNote ? (
+                      <small>
+                        <span className="loobmap-landmark__state-text">{stateLabel}</span>
+                        {stateRest}
+                      </small>
+                    ) : null}
+                  </span>
+                ) : null}
+                {view.edge && !pinOnly ? (
                   <span
                     className={`loobmap-landmark__arrow${arrowLeft ? " is-start" : ""}`}
                     style={{ transform: `rotate(${Math.round(view.arrowDeg)}deg)` }}
@@ -2254,7 +2282,21 @@ export default function LoobCompanionMap({
               ) : null}
                 </div>
               ) : null}
-              {inviteNote ? (
+              {companionCelebration ? (
+                <div
+                  className="loobmap-celebrate loobmap-celebrate--note"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                  <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                  <span className="loobmap-celebrate__spark" aria-hidden="true" />
+                  <span className="loobmap-celebrate__text">
+                    Unlocked! {companionCelebration} joined your circle — pick them in chat
+                    to walk together.
+                  </span>
+                </div>
+              ) : inviteNote ? (
                 <span className="loobmap-credit is-note" role="status">
                   {inviteNote}
                 </span>
@@ -2310,23 +2352,6 @@ export default function LoobCompanionMap({
           </div>
         </div>
       )}
-
-      {/* Unlocking a wild companion gets the same small celebration a place
-          gets: sparks and one line, then it fades. */}
-      {companionCelebration ? (
-        <div
-          className="loobmap-celebrate loobmap-celebrate--toast"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="loobmap-celebrate__spark" aria-hidden="true" />
-          <span className="loobmap-celebrate__spark" aria-hidden="true" />
-          <span className="loobmap-celebrate__spark" aria-hidden="true" />
-          <span className="loobmap-celebrate__text">
-            Unlocked! {companionCelebration} walks with you now.
-          </span>
-        </div>
-      ) : null}
 
       {/* The place page for an unlocked landmark lives in the shell at
           /place/ID (one page, one address); the map no longer overlays a
