@@ -52,6 +52,7 @@ import {
   type LandmarkSpace,
   type LandmarkVariant,
 } from "@/lib/map/landmarkLayout";
+import { mapControlElements, measureMapControls } from "@/lib/map/mapControls";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
 
@@ -1460,26 +1461,11 @@ export default function LoobCompanionMap({
     if (!w || !h) return;
     const boxRect = box.getBoundingClientRect();
     const host = box.parentElement;
-    const blockers: LandmarkRect[] = [];
-    const addRect = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return;
-      blockers.push({
-        x: r.left - boxRect.left,
-        y: r.top - boxRect.top,
-        w: r.width,
-        h: r.height,
-      });
-    };
-    // The two HUD strips, the credit line and the zoom/compass stack.
-    for (const sel of [
-      ".loobmap-hud--top",
-      ".loobmap-hud--bottom",
-      ".loobmap-mapcredit",
-      ".maplibregl-ctrl-bottom-right > .maplibregl-ctrl",
-    ]) {
-      (host ?? box).querySelectorAll(sel).forEach(addRect);
-    }
+    // Every visible control the map lays over the canvas: the two HUD strips,
+    // the Locate me button, the credit line, the places list and the
+    // zoom/compass stack. Measured from the page, so nothing is missed and
+    // nothing is assumed to keep its size.
+    const blockers: LandmarkRect[] = measureMapControls(host ?? box, box);
     // The explorer, the "You" tag, the companion and its name pill, and any
     // wild companion out there: one box around the cluster keeps every pin and
     // every name off them.
@@ -1664,6 +1650,60 @@ export default function LoobCompanionMap({
       window.removeEventListener("resize", schedule);
     };
   }, [mapReady, computeLandmarks, placeSpawnPlates]);
+
+  // Controls appear and change size without the map moving: "Locate me" shows
+  // up with the first fix, a chip's text changes, a card replaces the sheet.
+  // Watch the controls themselves so placement reruns whenever one of them
+  // changes, and a pin never ends up over a control.
+  useEffect(() => {
+    const m = mapRef.current;
+    const host = m?.getContainer().parentElement;
+    if (!m || !mapReady || !host) return;
+    const box = m.getContainer();
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        computeLandmarks();
+      });
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    const watched = new Set<Element>();
+    const resync = () => {
+      const controls = new Set(mapControlElements(host, box));
+      for (const el of watched) {
+        if (controls.has(el)) continue;
+        ro?.unobserve(el);
+        watched.delete(el);
+      }
+      for (const el of controls) {
+        if (watched.has(el)) continue;
+        watched.add(el);
+        ro?.observe(el);
+      }
+    };
+    resync();
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver((records) => {
+            // The landmarks layer is the thing being placed: its own updates
+            // must not feed back into placement.
+            const relevant = records.some(
+              (r) => !(r.target instanceof Element && r.target.closest(".loobmap-landmarks"))
+            );
+            if (!relevant) return;
+            resync();
+            schedule();
+          })
+        : null;
+    mo?.observe(host, { childList: true, subtree: true });
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, [mapReady, computeLandmarks]);
 
   const selectedLoobricate = useMemo(
     () =>
