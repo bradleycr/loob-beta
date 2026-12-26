@@ -2,7 +2,9 @@ import {
   VIEW_ALIASES,
   VIEW_PATHS,
   pathOpensView,
+  placeIdFromPath,
   urlForMapPlace,
+  urlForPlace,
   urlForView,
   viewFromPath,
 } from '../viewPaths';
@@ -41,14 +43,29 @@ describe('view paths', () => {
   it('writes the canonical address for each view', () => {
     expect(urlForView('Map')).toBe('/');
     expect(urlForView('Chat')).toBe('/chat');
-    expect(urlForView('LoobricateProfile', { id: 'abc' })).toBe(
-      '/?view=LoobricateProfile&loobricate=abc'
-    );
+    expect(urlForView('LoobricateProfile', { id: 'abc' })).toBe('/place/abc');
+    expect(urlForView('LoobricateProfile', { _id: 'def' })).toBe('/place/def');
+    expect(urlForView('LoobricateProfile', { id: 'a b' })).toBe('/place/a%20b');
     expect(urlForView('LoobricateProfile', null)).toBe('/');
 
     // The map address for a chosen place survives reload and sharing.
     expect(urlForMapPlace('loob_koma')).toBe('/map?place=loob_koma');
     expect(urlForMapPlace('a b')).toBe('/map?place=a%20b');
     expect(viewFromPath('/map')).toBe('Map');
+  });
+
+  it('gives a place its own address, /place/ID', () => {
+    expect(urlForPlace('loob_koma')).toBe('/place/loob_koma');
+    expect(urlForPlace('a b')).toBe('/place/a%20b');
+    expect(placeIdFromPath('/place/loob_koma')).toBe('loob_koma');
+    expect(placeIdFromPath('/place/loob_koma/')).toBe('loob_koma');
+    expect(placeIdFromPath('/place/a%20b')).toBe('a b');
+    expect(placeIdFromPath('/place/')).toBeNull();
+    expect(placeIdFromPath('/places/loob_koma')).toBeNull();
+    expect(placeIdFromPath('/')).toBeNull();
+    // /place/ID is the place page's address and opens the place view, not the Map.
+    expect(pathOpensView('/place/loob_koma', 'LoobricateProfile')).toBe(true);
+    expect(pathOpensView('/place/loob_koma', 'Map')).toBe(false);
+    expect(pathOpensView('/', 'LoobricateProfile')).toBe(false);
   });
 });

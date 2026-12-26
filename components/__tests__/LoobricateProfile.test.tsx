@@ -404,4 +404,92 @@ describe('LoobricateProfile', () => {
     expect(document.querySelector('.profile-photo-monogram')).toHaveTextContent('KB');
     expect(screen.getByText('Koma Back Room picture')).toHaveClass('sr-only');
   });
+
+  it('shows a back control at the top that calls onClose', () => {
+    const onClose = jest.fn();
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(
+      <LoobricateProfile loobricate={mockProps.loobricate} onClose={onClose} isMainView />,
+      { userId: 'user-x', pseudonym: 'Visitor', isAnonymous: false, connectedLoobricates: [] }
+    );
+
+    const back = screen.getByRole('button', { name: /Back to the map/i });
+    expect(back).toBeInTheDocument();
+    fireEvent.click(back);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves on Escape, the same as the back arrow', () => {
+    const onClose = jest.fn();
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(<LoobricateProfile loobricate={mockProps.loobricate} onClose={onClose} />, {
+      userId: 'user-x',
+      pseudonym: 'Visitor',
+      isAnonymous: false,
+      connectedLoobricates: [],
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // Other keys do nothing.
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops to one letter when the pair reads badly', () => {
+    const place = {
+      id: 'loob-3',
+      name: 'Walk3 Cafe',
+      description: 'Coffee by the canal.',
+      members: [],
+      admins: [],
+      joinPolicy: 'open',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(<LoobricateProfile loobricate={place} onClose={jest.fn()} />, {
+      userId: 'user-x',
+      pseudonym: 'Visitor',
+      isAnonymous: false,
+      connectedLoobricates: [],
+    });
+
+    expect(document.querySelector('.profile-photo-monogram')).toHaveTextContent(/^W$/);
+  });
+
+  it('does not show "How this place feels": it was never real data about the place', () => {
+    const place = {
+      id: 'loob-2',
+      name: 'Koma Back Room',
+      description: 'A back room.',
+      members: ['user-x'],
+      admins: [],
+      joinPolicy: 'open',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(<LoobricateProfile loobricate={place} onClose={jest.fn()} />, {
+      userId: 'user-x',
+      pseudonym: 'Visitor',
+      isAnonymous: false,
+      connectedLoobricates: ['loob-2'],
+    });
+
+    expect(screen.queryByText(/How this place feels/i)).not.toBeInTheDocument();
+    expect(document.querySelector('.place-feel')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Compare with you/i })).not.toBeInTheDocument();
+  });
 });

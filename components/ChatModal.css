@@ -3244,3 +3244,47 @@ body.in-chat-view {
 .chat-redesign .chat-identity-change {
   min-height: 44px;
 }
+
+/* "New chat" asks before it clears a conversation: a slim bar under the
+   header with Keep it / Start new chat, both 44 px tall tap targets. */
+.chat-new-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 12px 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 147, 164, 0.4);
+  background: rgba(255, 147, 164, 0.1);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.chat-new-confirm__text {
+  flex: 1 1 12rem;
+}
+.chat-new-confirm__actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.chat-new-confirm__cancel,
+.chat-new-confirm__go {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat-new-confirm__cancel {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: #f5f5f7;
+}
+.chat-new-confirm__go {
+  border: 1px solid transparent;
+  background: #f5f5f7;
+  color: #111;
+}

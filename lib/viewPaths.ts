@@ -56,12 +56,28 @@ export function viewFromPath(pathname: string): ViewType | null {
 
 export function urlForView(nextView: ViewType, loobricate?: any): string {
   if (nextView === "LoobricateProfile") {
+    // One place page, one address: /place/ID, used by the map, the Loobrary
+    // and chat links alike. It survives a reload and can be shared.
     const id = loobricate?.id || loobricate?._id;
-    return id
-      ? `/?view=LoobricateProfile&loobricate=${encodeURIComponent(String(id))}`
-      : "/";
+    return id ? urlForPlace(String(id)) : "/";
   }
   return VIEW_PATHS[nextView] || "/";
+}
+
+/** A place's own page: /place/ID. */
+export function urlForPlace(placeId: string): string {
+  return `/place/${encodeURIComponent(String(placeId))}`;
+}
+
+/** Reads the place id out of /place/ID, or null for any other path. */
+export function placeIdFromPath(pathname: string): string | null {
+  const match = /^\/place\/([^/]+)\/?$/.exec(pathname || "");
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
 /**
@@ -75,6 +91,7 @@ export function urlForMapPlace(placeId: string): string {
 /** True when this pathname (with no query) already opens `view`. */
 export function pathOpensView(pathname: string, view: ViewType): boolean {
   if (!pathname) return false;
+  if (view === "LoobricateProfile") return placeIdFromPath(pathname) !== null;
   if (VIEW_PATHS[view] === pathname) return true;
   return (VIEW_ALIASES[view] || []).includes(pathname);
 }

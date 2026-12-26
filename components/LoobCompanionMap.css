@@ -1321,6 +1321,26 @@
   z-index: 1;
 }
 
+/* The same celebration, floating over the map, for a wild companion unlock:
+   it sits above the bottom HUD and fades with the same 2.4 s timer. */
+.loobmap-celebrate--toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--loobmap-bottom-hud, 4.5rem) + 0.75rem);
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(97, 255, 174, 0.35);
+  background: rgba(15, 22, 19, 0.92);
+  color: var(--accent-color, #61ffae);
+  font-size: 0.8rem;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
 .loobmap-celebrate__spark {
   position: absolute;
   top: 50%;

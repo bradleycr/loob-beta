@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import './LoobricateProfile.css';
-import { VibeEntity } from './VibeEntity';
 import type { LoobricateData } from '../types/loobricate';
 import type { Loobricate } from './GlobalStateContext';
 import { LoobricateAdminPanel } from './LoobricateAdminPanel';
 import {
+  FaArrowLeft,
   FaCog,
   FaCamera,
   FaMapMarkerAlt,
@@ -18,6 +18,7 @@ import {
 import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import { dispatchLoobOpen } from '@/lib/deepLinks';
+import { initialsFor } from '@/lib/initials';
 
 // The place page is what a person gets for unlocking a place on the map, so it
 // reads like a reward card: who and what this place is, where it is, how many
@@ -39,13 +40,11 @@ interface ShelfItem {
   houseGear?: boolean;
 }
 
+// Initials artwork: "Koma Back Room" → KB, but a pair that reads badly
+// ("Walk3 Cafe" → WC) drops to its first letter. Shared with the generated
+// avatar picture so the two never disagree (see lib/initials.ts).
 function monogramOf(name: string): string {
-  return (name || 'Loob')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('');
+  return initialsFor(name || 'Loob');
 }
 
 const ProfileHeader = ({
@@ -192,6 +191,7 @@ interface LoobricateProfileProps {
 
 export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   loobricate,
+  onClose,
   isAdmin = false,
   onUpdate,
   isMainView = false,
@@ -203,7 +203,6 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [currentLoobricate, setCurrentLoobricate] = useState<LoobricateData>(
     loobricate as LoobricateData
   );
-  const [showVibeComparison, setShowVibeComparison] = useState(false);
   const [error, setError] = useState('');
   const [flash, setFlash] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -211,6 +210,19 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
   const [joinedHere, setJoinedHere] = useState(false);
   const [shelf, setShelf] = useState<ShelfItem[]>([]);
   const [shelfLoaded, setShelfLoaded] = useState(false);
+
+  // Escape is the second way out of the place page: the header's back arrow,
+  // the Explore tab, Escape and the browser Back button all return to the map
+  // on this place. While the admin panel is open, Escape belongs to the panel.
+  useEffect(() => {
+    if (activeModal === 'admin') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeModal, onClose]);
 
   const gs = useGlobalState();
   const { userId, isAnonymous, connectedLoobricates } = gs;
@@ -438,6 +450,25 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
       ) : (
         <div className={`loobricate-profile-content ${isMainView ? 'main-view' : ''}`}>
           <div className="loobricate-profile-container">
+            {/* The way out. The page is opened from the map card, from the
+                Loobrary and from links; whichever way you came in, a 44 px
+                back control sits at the top of the page (sticky, so it stays
+                with you as the shelf scrolls) and calls onClose. Escape does
+                the same. walkthrough-3 section A: the map-opened page had no
+                way out at all. */}
+            {onClose && (
+              <div className="place-exit-bar">
+                <button
+                  type="button"
+                  className="place-exit-button"
+                  onClick={onClose}
+                  aria-label={isMainView ? 'Back to the map' : 'Close place'}
+                  data-testid="place-back-button"
+                >
+                  <FaArrowLeft aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div className="profile-header-section">
               <ProfileHeader
                 currentLoobricate={currentLoobricate}
@@ -661,31 +692,6 @@ export const LoobricateProfile: React.FC<LoobricateProfileProps> = ({
                   </>
                 )}
               </section>
-
-              {isMember ? (
-                <details className="place-feel">
-                  <summary>How this place feels</summary>
-                  <div className={`vibe-display ${showVibeComparison ? 'comparison-mode' : ''}`}>
-                    <div className="vibe-entity-wrapper">
-                      <VibeEntity entityId={currentLoobricate.id} />
-                      <div className="vibe-label">This place</div>
-                    </div>
-                    {showVibeComparison && (
-                      <div className="vibe-entity-wrapper">
-                        <VibeEntity entityId={`user-${currentLoobricate.id}`} />
-                        <div className="vibe-label">You</div>
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="compare-button"
-                    onClick={() => setShowVibeComparison((open) => !open)}
-                  >
-                    {showVibeComparison ? 'Hide' : 'Compare with you'}
-                  </button>
-                </details>
-              ) : null}
             </main>
           </div>
         </div>

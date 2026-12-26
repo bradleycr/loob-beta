@@ -76,6 +76,9 @@ export const HomePage = () => {
   // The place chosen on the map. It lives in the address bar (/map?place=ID) so
   // a reload or a shared link opens the same place.
   const [mapPlaceId, setMapPlaceId] = useState<string | null>(null);
+  // A place whose record is being fetched from its own address (/place/ID).
+  // While it loads the Map stays on screen and the address bar is left alone.
+  const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
 
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -106,33 +109,52 @@ export const HomePage = () => {
     };
   }, [isMobile]);
 
-  const handleToggleView = (newView: ViewType) => {
-    if (newView !== "Map") setMapPlaceId(null);
+  // Leave to the map carries the place along: the map that comes back is the
+  // same place (card selected, address /map?place=ID), not a fresh empty map.
+  const handleToggleView = (newView: ViewType, placeId?: string | null) => {
+    const nextPlace =
+      newView === "Map" || newView === "LoobricateProfile"
+        ? placeId !== undefined
+          ? placeId
+          : mapPlaceId
+        : null;
+    setMapPlaceId(nextPlace);
+    if (newView === "Map" && nextPlace) {
+      setFocusPlace({ id: nextPlace, nonce: Date.now() });
+    }
     setView(newView);
     lastSharedViewRef.current = newView;
     setSharedView(newView);
   };
 
-  // Add a function to navigate to the LoobricateProfile view with a specific loobricate
+  // Every entry point (map card, chat link, Loobrary, /place/ID) lands on the
+  // same page: the main-view LoobricateProfile at /place/ID. Showing on the map
+  // and leaving the page keep this place selected.
   const navigateToLoobricate = (loobricate: any) => {
     setActiveLoobricate(loobricate);
     setView("LoobricateProfile");
   };
 
-  // Open a Loobricate straight from its id (companion chat link). If it cannot
-  // be opened, the Loobrary still lets the person find it themselves.
+  // Open a place page straight from its id. If it cannot be opened, the
+  // Loobrary still lets the person find it themselves.
   const openLoobricateById = async (id: string) => {
+    setPendingPlaceId(id);
     try {
       const res = await fetch(`/api/loobricates/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Loobricate unavailable");
       const doc = await res.json();
       const record = doc && doc.name ? doc : doc?.loobricate;
       if (!record || !record.name) throw new Error("Loobricate unavailable");
-      navigateToLoobricate({ ...record, id: record.id || record._id || id });
+      const placeId = String(record.id || record._id || id);
+      setPendingPlaceId(null);
+      setMapPlaceId(placeId);
+      setFocusPlace({ id: placeId, nonce: Date.now() });
+      navigateToLoobricate({ ...record, id: placeId });
       return;
     } catch {
       /* fall through */
     }
+    setPendingPlaceId(null);
     handleToggleView("Loobrary");
   };
 
@@ -149,7 +171,7 @@ export const HomePage = () => {
     }
     setMapPlaceId(target.id);
     setFocusPlace({ id: target.id, nonce: Date.now() });
-    handleToggleView("Map");
+    handleToggleView("Map", target.id);
   };
   const openLoobTargetRef = useRef(openLoobTarget);
   openLoobTargetRef.current = openLoobTarget;
@@ -240,10 +262,13 @@ export const HomePage = () => {
     }
   }, [isHydrated, view, setSharedView]);
 
-  // Keep the address bar in step with the current view. A ?view= deep link keeps
-  // its URL while a Loobricate loads; every other change pushes a history entry.
+  // Keep the address bar in step with the current view. The place page's own
+  // address is /place/ID. While a place is still loading from its address the
+  // address bar is left alone, so a reload on /place/ID never bounces through
+  // the home path.
   useEffect(() => {
     if (!view || typeof window === 'undefined') return;
+    if (pendingPlaceId) return;
     const target =
       view === 'Map' && mapPlaceId ? urlForMapPlace(mapPlaceId) : urlForView(view, activeLoobricate);
     const current = window.location.pathname + window.location.search;
@@ -251,10 +276,6 @@ export const HomePage = () => {
       skipNextPushRef.current = false;
       return;
     }
-    // A ?view=LoobricateProfile deep link keeps its URL only while the place is
-    // still loading. Once it is open, going to the map (or showing it there)
-    // updates the address like any other move.
-    if (current.includes('view=LoobricateProfile') && view === 'Map' && !activeLoobricate) return;
     // /map opens the Map and keeps its own address in the bar, the way /chat
     // and /profile keep theirs.
     // A chosen place always gets its own /map?place=ID address, even from the
@@ -273,7 +294,7 @@ export const HomePage = () => {
     } else {
       window.history.pushState({ loobView: view }, '', target);
     }
-  }, [view, activeLoobricate, mapPlaceId]);
+  }, [view, activeLoobricate, mapPlaceId, pendingPlaceId]);
 
   // Back and Forward move between views using the URL.
   useEffect(() => {
@@ -307,7 +328,13 @@ export const HomePage = () => {
   const showPlaceOnMap = (id: string) => {
     setMapPlaceId(id);
     setFocusPlace({ id, nonce: Date.now() });
-    handleToggleView("Map");
+    handleToggleView("Map", id);
+  };
+
+  // A place card on the map opens the same page as every other entry point.
+  // The map stays on screen for the moment the record takes to load.
+  const openPlaceFromMap = (id: string) => {
+    void openLoobricateById(id);
   };
 
   // Row 10: tapping a place on the map chooses it. The map keeps that choice in
@@ -412,16 +439,16 @@ export const HomePage = () => {
           )}
           {view === "Map" && (
             <div className="relative w-full flex-1 min-h-0">
-              <CompanionMap focusPlace={focusPlace} />
+              <CompanionMap focusPlace={focusPlace} onOpenPlace={openPlaceFromMap} />
             </div>
           )}
           {view === "Chat" && <ChatModal />}
           {view === "NFCReader" && <NFCReader />}
           {view === "AddEntry" && <AddEntry initialLoobricateId={addEntryLoobricateId} />}
-          {view === "LoobricateProfile" && (
+          {view === "LoobricateProfile" && activeLoobricate && (
             <LoobricateProfile 
               loobricate={activeLoobricate}
-              onClose={() => setView("Profile")}
+              onClose={() => handleToggleView("Map")}
               isMainView
               isAdmin={Boolean(
                 activeLoobricate &&
@@ -435,6 +462,11 @@ export const HomePage = () => {
                 setView("AddEntry");
               }}
             />
+          )}
+          {view === "LoobricateProfile" && !activeLoobricate && (
+            <div className="p-8 text-sm opacity-70" role="status">
+              Opening place…
+            </div>
           )}
           {view === "EditEntry" && <AddEntry />}
           {view === "Loobrary" && <LoobraryView focusResource={focusResource} />}

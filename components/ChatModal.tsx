@@ -939,7 +939,21 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   };
 
+  // "New chat" used to erase the whole conversation on one tap. It now asks
+  // first whenever there is something to lose; with an empty thread the tap
+  // still starts fresh immediately.
+  const [confirmNewChat, setConfirmNewChat] = useState(false);
+
   const handleNewChat = () => {
+    const hasConversation =
+      messages.length > 0 ||
+      (thread.messages ? thread.messages.length > 0 : false) ||
+      (thread.pending ? thread.pending.length > 0 : false);
+    if (hasConversation && !confirmNewChat) {
+      setConfirmNewChat(true);
+      return;
+    }
+    setConfirmNewChat(false);
     // Starting a new chat only clears the conversation with the companion you are
     // walking with; other companions keep their threads.
     if (resolvedCompanion && currentThreadKey) {
@@ -1975,6 +1989,30 @@ ${insights.join('\n')}
             <span className="chat-new-btn-label">New chat</span>
           </button>
         </header>
+
+        {confirmNewChat && (
+          <div className="chat-new-confirm" role="alertdialog" aria-label="Start a new chat?">
+            <span className="chat-new-confirm__text">
+              Start a new chat? This clears your conversation with {companionName}.
+            </span>
+            <span className="chat-new-confirm__actions">
+              <button
+                type="button"
+                className="chat-new-confirm__cancel"
+                onClick={() => setConfirmNewChat(false)}
+              >
+                Keep it
+              </button>
+              <button
+                type="button"
+                className="chat-new-confirm__go"
+                onClick={handleNewChat}
+              >
+                Start new chat
+              </button>
+            </span>
+          </div>
+        )}
 
         <div
           ref={messagesContainerRef}

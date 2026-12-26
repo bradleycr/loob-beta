@@ -48,7 +48,6 @@ import {
 } from "@/lib/map/landmarkLayout";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
-import { LoobricateProfile } from "./LoobricateProfile";
 
 // No hard-coded fallback city and no cached start position: the map always
 // opens in a neutral world view and only moves once THIS visit gets a fresh
@@ -395,8 +394,14 @@ const FACING_BEAM_SVG = `
 
 export default function LoobCompanionMap({
   focusPlace,
+  onOpenPlace,
 }: {
   focusPlace?: { id: string; nonce: number } | null;
+  /**
+   * Open a place's own page (/place/ID). The shell owns the page, so the map
+   * no longer renders a second, shorter copy of it.
+   */
+  onOpenPlace?: (id: string) => void;
 } = {}) {
   const { activeCompanion, setActiveCompanion, discoveredCompanions, unlockCompanion, user } =
     useGlobalState();
@@ -433,7 +438,9 @@ export default function LoobCompanionMap({
   const landmarkSizes = useRef<Record<string, { w: number; h: number }>>({});
   const [selectedLoobricateId, setSelectedLoobricateId] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<string | null>(null);
-  const [openLoobricate, setOpenLoobricate] = useState<any | null>(null);
+  // A wild companion just unlocked: the same small spark toast a place gets,
+  // shown over the map where the person is looking.
+  const [companionCelebration, setCompanionCelebration] = useState<string | null>(null);
   const [slowLocate, setSlowLocate] = useState(false);
   const [personKey, setPersonKey] = useState("");
 
@@ -1174,6 +1181,7 @@ export default function LoobCompanionMap({
         const unlocked = await unlock(companion as unknown as Companion);
         if (unlocked) {
           showNote(`${companion.name} unlocked. Open your circle in chat to walk together`);
+          setCompanionCelebration(companion.name);
           popup?.remove();
         } else {
           showNote(`Couldn't unlock ${companion.name}. Try again`);
@@ -1667,27 +1675,29 @@ export default function LoobCompanionMap({
     return () => window.clearTimeout(timer);
   }, [celebration]);
 
-  // An unlocked card opens the Loobricate page itself, over the map. The public
-  // map feed has only the card fields, so the page loads the full public record
-  // the way the profile does; if that fails the card fields still render.
-  const openLoobricatePage = useCallback(async (item: MapLoobricate) => {
-    try {
-      const res = await fetch(`/api/loobricates/${item.id}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Loobricate unavailable");
-      const doc = await res.json();
-      setOpenLoobricate({ ...doc, id: doc.id || doc._id || item.id });
-    } catch {
-      setOpenLoobricate({
-        id: item.id,
-        name: item.name,
-        type: item.type,
-        description: item.description,
-        image: item.image,
-        location: item.locationLabel,
-        joinPolicy: item.joinPolicy,
-      });
-    }
-  }, []);
+  // The companion toast fades out the same way the place one does.
+  useEffect(() => {
+    if (!companionCelebration) return;
+    const timer = window.setTimeout(() => setCompanionCelebration(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [companionCelebration]);
+
+  // An unlocked card opens the place's own page (/place/ID) through the shell.
+  // One page, one address: the same page the Loobrary and chat links open.
+  const openLoobricatePage = useCallback(
+    (item: MapLoobricate) => {
+      if (onOpenPlace) {
+        onOpenPlace(item.id);
+        return;
+      }
+      // No shell handler (map mounted on its own): fall back to a plain visit
+      // to the page's own address.
+      if (typeof window !== "undefined") {
+        window.location.assign(`/place/${encodeURIComponent(item.id)}`);
+      }
+    },
+    [onOpenPlace]
+  );
 
   // "Start a Loobricate" switches to the Loobrary and opens its new-place form.
   // The shell handles the view change; the flag survives the mount so the
@@ -2296,17 +2306,26 @@ export default function LoobCompanionMap({
         </div>
       )}
 
-      {/* The Loobricate page for an unlocked landmark */}
-      {openLoobricate ? (
-        <div className="loobmap-page" role="dialog" aria-modal="true" aria-label={openLoobricate.name || "Loobricate"}>
-          <LoobricateProfile
-            loobricate={openLoobricate}
-            onClose={() => setOpenLoobricate(null)}
-            isMainView={false}
-            onUpdate={(updated) => setOpenLoobricate({ ...openLoobricate, ...updated, id: openLoobricate.id })}
-          />
+      {/* Unlocking a wild companion gets the same small celebration a place
+          gets: sparks and one line, then it fades. */}
+      {companionCelebration ? (
+        <div
+          className="loobmap-celebrate loobmap-celebrate--toast"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="loobmap-celebrate__spark" aria-hidden="true" />
+          <span className="loobmap-celebrate__spark" aria-hidden="true" />
+          <span className="loobmap-celebrate__spark" aria-hidden="true" />
+          <span className="loobmap-celebrate__text">
+            Unlocked! {companionCelebration} walks with you now.
+          </span>
         </div>
       ) : null}
+
+      {/* The place page for an unlocked landmark lives in the shell at
+          /place/ID (one page, one address); the map no longer overlays a
+          second copy of it. */}
     </div>
   );
 }
