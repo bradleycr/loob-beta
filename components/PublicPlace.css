@@ -1,0 +1,257 @@
+/* The signed-out page for a shared place link (/place/ID) and the friendly
+   not-found page for an unknown or invite-only id. The app locks the document
+   to the viewport, so this page scrolls inside its own fixed surface. */
+
+.publicPlace {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 147, 164, 0.14) 0%, rgba(15, 15, 15, 0) 60%),
+    var(--background-primary, #0f0f0f);
+  color: #ffffff;
+  font-family: var(--font-family-primary, 'Nunito', 'Varela Round', sans-serif);
+}
+
+.publicPlaceInner {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.publicPlaceTop {
+  display: flex;
+  align-items: center;
+}
+
+.publicPlaceBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: #ffffff;
+  text-decoration: none;
+  font-family: 'Comfortaa', 'Varela Round', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.publicPlaceBrand img {
+  border-radius: 8px;
+}
+
+.publicPlaceCard {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.publicPlaceCover {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #1a1a1a;
+}
+
+.publicPlaceCover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.publicPlaceBody {
+  padding: 18px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.publicPlaceKind {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-color, #ff93a4);
+}
+
+.publicPlaceName {
+  margin: 0;
+  font-family: 'Comfortaa', 'Varela Round', sans-serif;
+  font-size: clamp(1.5rem, 6vw, 2.1rem);
+  line-height: 1.15;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.publicPlaceLine {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.publicPlaceFacts {
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.publicPlaceFact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.publicPlaceFact dt {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.publicPlaceFact dd {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.9);
+  overflow-wrap: anywhere;
+}
+
+.publicPlaceFact a {
+  color: var(--primary-color, #ff93a4);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.publicPlaceCta {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
+  color: #1a1a1a;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  text-align: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.publicPlaceCta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+.publicPlaceCta:focus-visible,
+.publicPlaceBrand:focus-visible,
+.publicPlaceFact a:focus-visible,
+.publicPlaceJoinFoot a:focus-visible {
+  outline: 2px solid var(--accent-color, #61ffae);
+  outline-offset: 3px;
+}
+
+.publicPlaceJoin {
+  background: rgba(26, 26, 26, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 20px 16px 18px;
+  scroll-margin-top: 16px;
+}
+
+.publicPlaceJoinTitle {
+  margin: 0 0 6px;
+  font-family: 'Comfortaa', 'Varela Round', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.publicPlaceJoinLede {
+  margin: 0 0 16px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.publicPlaceJoinFoot {
+  margin: 16px 0 0;
+  text-align: center;
+}
+
+.publicPlaceJoinFoot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The friendly not-found page: one centred card, no place name anywhere. */
+.publicPlaceMissing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.publicPlaceMissingCard {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 18px;
+  border-radius: 18px;
+  background: rgba(26, 26, 26, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+}
+
+.publicPlaceMissingCard .publicPlaceCta {
+  margin-top: 14px;
+}
+
+@media (min-width: 900px) {
+  .publicPlaceInner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas:
+      'top top'
+      'card join';
+    align-items: start;
+    gap: 20px 28px;
+    padding: 28px 24px 56px;
+  }
+
+  .publicPlaceTop { grid-area: top; }
+  .publicPlaceCard { grid-area: card; }
+  .publicPlaceJoin { grid-area: join; }
+
+  .publicPlaceBody {
+    padding: 22px 22px 24px;
+  }
+
+  .publicPlaceJoin {
+    padding: 24px 20px 20px;
+  }
+}

@@ -53,3 +53,17 @@ it('counts parallel wrong guesses against one limit of five', async () => {
   expect(user.magicCodeAttempts).toBe(5);
   expect((await submit('123456', '3.3.3.3')).status).toBe(401);
 });
+
+it('returns the stored in-app place path and clears it', async () => {
+  user.magicNextPath = '/place/loob-place-futura-house';
+  const res = await submit('123456', '4.4.4.4');
+  expect(res.status).toBe(200);
+  expect((await res.json()).next).toBe('/place/loob-place-futura-house');
+  expect(user.magicNextPath).toBeUndefined();
+});
+
+it('never returns an outside address stored as the return target', async () => {
+  user.magicNextPath = 'https://evil.example/steal';
+  const res = await submit('123456', '5.5.5.5');
+  expect((await res.json()).next).toBe('/');
+});

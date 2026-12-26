@@ -42,6 +42,11 @@ const registerServiceWorker = () => {
 export function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isPublicAbout = pathname === '/about' || pathname === '/about/';
+  // A shared place link (/place/ID) is a public page: the server decides what a
+  // signed-out visitor sees (the place, its public facts, one way in), so it
+  // never sits behind the generic sign-in screen. Signed-in visitors keep the
+  // usual splash-then-app flow. The not-found page uses the same address.
+  const isPublicPlace = pathname === '/place' || pathname?.startsWith('/place/') === true;
   const [showSplash, setShowSplash] = useState(true);
   const [appReady, setAppReady] = useState(false);
   // `/?signin=1` (or /?signin) jumps straight to the sign-in screen, skipping
@@ -113,6 +118,13 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   // The public About tour is a signed-out marketing surface: it must not sit
   // behind the splash, auth check or app shell.
   if (isPublicAbout) {
+    return <ModalProvider>{children}</ModalProvider>;
+  }
+
+  // Signed-out visitors to a shared place link see the page the server built for
+  // them straight away — no splash, no login gate. Once the session says this
+  // person is signed in, fall through to the app flow below.
+  if (isPublicPlace && !(authReady && isAuthenticated)) {
     return <ModalProvider>{children}</ModalProvider>;
   }
 

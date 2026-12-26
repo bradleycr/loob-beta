@@ -894,6 +894,11 @@ function linkLine(h: LoobraryHit): string {
   return links.join(' | ');
 }
 
+/** The link carries the name, so the name is written once — as the link itself. */
+function titleIsTheLink(h: LoobraryHit): boolean {
+  return Boolean(h.openHref) && h.kind !== 'event';
+}
+
 /** Honest counts of everything this person can see in the Loobrary. */
 export interface LoobraryTotals {
   listings: number;
@@ -992,12 +997,19 @@ export function formatCompanionLoobraryBlock(hits: LoobraryHit[], totals?: Loobr
       if (!items.length) continue;
       lines.push(heading);
       for (const h of items) {
-        const bits: string[] = [];
-        bits.push(`${h.label} «${safe(h.title)}»`);
-        if (h.meta.length) bits.push(h.meta.map((m) => `«${safe(m)}»`).join(' · '));
-        if (h.summary) bits.push(`«${safe(h.summary)}»`);
         const links = linkLine(h);
-        lines.push(`- ${bits.join(' — ')}${links ? ` → ${links}` : ''}`);
+        if (titleIsTheLink(h)) {
+          const bits: string[] = [];
+          if (h.meta.length) bits.push(h.meta.map((m) => `«${safe(m)}»`).join(' · '));
+          if (h.summary) bits.push(`«${safe(h.summary)}»`);
+          lines.push(`- ${h.label} ${links}${bits.length ? ` — ${bits.join(' — ')}` : ''}`);
+        } else {
+          const bits: string[] = [];
+          bits.push(`${h.label} «${safe(h.title)}»`);
+          if (h.meta.length) bits.push(h.meta.map((m) => `«${safe(m)}»`).join(' · '));
+          if (h.summary) bits.push(`«${safe(h.summary)}»`);
+          lines.push(`- ${bits.join(' — ')}${links ? ` → ${links}` : ''}`);
+        }
       }
       lines.push('');
     }
@@ -1015,7 +1027,7 @@ export function formatCompanionLoobraryBlock(hits: LoobraryHit[], totals?: Loobr
     '- When they ask what is there, what they can borrow, for a few things or for a number, name the records listed above — varied kinds when several kinds exist, and treat spaces, items, skills and services as things they can borrow. Give the total from HOW MANY THERE ARE exactly. If they ask for three and three or more are listed, name three different ones; if they ask for more than are listed, say how many exist in total and never make up records to reach the number.'
   );
   lines.push(
-    '- Name a real record as written and link it with the link given, so one tap opens the Loobricate, the listing or the map. When a map link is given, offer it as a "Show me on the map" link.'
+    '- Name each real record once, and make its name the link itself using the link given, so one tap opens the Loobricate or the listing. Never write the name and then a separate "Open" link repeating it. When a map link is given, offer it as a "Show me on the map" link.'
   );
   lines.push(
     '- If the person asks about places, gear, people, events or what to do and nothing above fits, say plainly that nothing in the Loobrary matches yet, then offer to add a listing [Add a listing](/?view=AddEntry) or start a Loobricate [Start a Loobricate](/?view=Loobrary).'
