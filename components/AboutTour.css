@@ -765,6 +765,12 @@
 }
 
 .about-footer a {
+  /* 44px tall hit area on the footer link (row 5). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.4rem;
+  margin: 0 -0.4rem;
   color: rgba(255, 190, 202, 0.8);
   font-weight: 700;
 }

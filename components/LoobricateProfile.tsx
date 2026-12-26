@@ -19,6 +19,7 @@ import { useGlobalState } from './GlobalStateContext';
 import { uploadImage } from '../lib/supabase/client';
 import { dispatchLoobOpen } from '@/lib/deepLinks';
 import { initialsFor } from '@/lib/initials';
+import { placeCoverDataUri } from '@/lib/placeCover';
 
 // The place page is what a person gets for unlocking a place on the map, so it
 // reads like a reward card: who and what this place is, where it is, how many
@@ -82,18 +83,13 @@ const ProfileHeader = ({
             onError={() => setFailedCoverUrl(coverPhoto)}
           />
         ) : (
-          <div className="cover-photo-placeholder cover-photo-fallback" aria-hidden="true">
-            {showProfilePhoto ? (
-              <img
-                src={profilePhoto}
-                alt=""
-                className="cover-fallback-img"
-                onError={() => setFailedProfileUrl(profilePhoto)}
-              />
-            ) : (
-              <span className="cover-fallback-mark">{monogram}</span>
-            )}
-            <span className="cover-fallback-shade" />
+          <div className="cover-photo-placeholder cover-photo-generated" aria-hidden="true">
+            <img
+              src={placeCoverDataUri({ name: currentLoobricate.name, type: currentLoobricate.type })}
+              alt=""
+              className="cover-generated-img"
+              decoding="async"
+            />
           </div>
         )}
         {canManage && (

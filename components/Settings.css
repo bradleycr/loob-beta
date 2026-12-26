@@ -188,8 +188,9 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 40px;
-  min-height: 40px;
+  /* 44px tall chips: thumbs, not just cursors (row 5). */
+  height: 44px;
+  min-height: 44px;
   padding: 0 15px;
   border: 0;
   border-radius: 999px;

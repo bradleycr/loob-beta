@@ -1585,6 +1585,16 @@ body.in-chat-view {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+/* On a wide window the messages and the composer sit in a centred 660px
+   column; the header used to stretch to the panel edges above it. Align its
+   ends with that column (row 6). */
+@media (min-width: 900px) {
+  .chat-redesign .chat-shell-header {
+    padding-left: max(calc((100% - 660px) / 2), 0.7rem);
+    padding-right: max(calc((100% - 660px) / 2), 0.9rem);
+  }
+}
+
 .chat-redesign .chat-identity-trigger {
   display: inline-flex;
   align-items: center;
@@ -2407,6 +2417,27 @@ body.in-chat-view {
 .chat-redesign .chat-turn:focus-within .chat-turn-actions,
 .chat-redesign .chat-turn-actions:focus-within {
   opacity: 1;
+}
+
+/* On a mouse-driven laptop the idle action row used to take ~24px inside the
+   bubble, so a one-word reply sat in a tall box. Collapse it until the turn is
+   hovered or focused: a bubble is exactly as tall as its content (row 6). */
+@media (hover: hover) and (min-width: 768px) {
+  .chat-redesign .chat-turn-actions {
+    height: 0;
+    margin-top: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .chat-redesign .chat-turn:hover .chat-turn-actions,
+  .chat-redesign .chat-turn:focus-within .chat-turn-actions,
+  .chat-redesign .chat-turn-actions:focus-within {
+    height: auto;
+    margin-top: 0.3rem;
+    overflow: visible;
+    pointer-events: auto;
+  }
 }
 
 .chat-redesign .chat-action-btn {
