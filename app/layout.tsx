@@ -75,7 +75,7 @@ export default function RootLayout({
       <head>
         {pwaMetaTags}
       </head>
-      <body className={`bg-background-primary text-text-primary min-h-screen h-screen flex flex-col overflow-hidden antialiased ${inter.className}`}>
+      <body className={`app-body bg-background-primary text-text-primary flex flex-col overflow-hidden antialiased ${inter.className}`}>
         <GlobalStateProvider>
           <AuthInitializer>
             <ClientLayout>

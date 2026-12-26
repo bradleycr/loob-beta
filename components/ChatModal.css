@@ -43,8 +43,6 @@ html, body {
   --border-radius-default: 4px;
   --padding-default: 0.5rem;
   --font-size-default: 1rem;
-  --vh: 1vh; /* Default viewport height variable */
-  --visible-height: 100vh; /* Variable for handling virtual keyboard */
 }
 
 /* ============= ChatModal Container Styles ============= */
@@ -64,7 +62,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem; /* Reduced gap to make it appear more unified */
-  padding: 0.5rem 0.75rem 3rem;
+  padding: 0.5rem 0.75rem;
   width: 100%; 
   max-width: 100%;
   height: 100%;
@@ -77,7 +75,6 @@ html, body {
   background-color: var(--background-unified); /* Changed to unified background */
   box-shadow: none; /* Removed shadow within the chat section */
   margin: 0 auto;
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Desktop styles for boxed layout */
@@ -270,13 +267,6 @@ html, body {
   box-shadow: 0 0 0 2px rgba(255, 105, 180, 0.1);
 }
 
-/* Ensure proper spacing on mobile */
-@supports (padding: max(0px)) {
-  .chatbot-input-container {
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
-}
-
 /* Prevent zoom on mobile */
 @media (max-width: 767px) {
   .no-zoom-fix {
@@ -347,73 +337,13 @@ html, body {
   }
 }
 
-/* Prevent body scrolling when in chat view */
-body.in-chat-view {
-  overscroll-behavior: none;
-  overflow: hidden;
-  position: fixed;
-  width: 100%;
-  height: 100%;
-}
-
-/* Ensure app layout covers full viewport */
-.app-layout.chat-active {
-  height: 100vh;
-  overflow: hidden;
-  position: fixed;
-  width: 100%;
-}
-
 /* Specific mobile optimizations */
 @media (max-width: 768px) {
-  .chat-modal-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 100%;
-    /* Use custom variable for height with keyboard open */
-    height: var(--visible-height, 100vh);
-    padding: 0;
-    background-color: var(--background-unified); /* Consistent background */
-  }
-  
-  .chatbot-section {
-    height: 100%;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
-    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
-    background-color: var(--background-unified); /* Consistent background */
-    /* Ensure the section doesn't extend beyond the visible viewport */
-    max-height: var(--visible-height, 100vh);
-  }
-  
   /* Center the audio recorder on desktop */
   .audio-recorder-wrapper {
     display: flex;
     justify-content: center;
     margin-bottom: 0.75rem;
-  }
-  
-  /* Position the input container properly on desktop */
-  .chatbot-input-container {
-    position: sticky;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    margin: 0 0.5rem;
-    z-index: 50;
-    background-color: var(--background-unified); /* Match main background */
-    backdrop-filter: blur(8px);
-  }
-  
-  /* Improved chat message spacing on mobile */
-  .native-scroll-container {
-    margin-bottom: 0.5rem;
-    padding-bottom: 1rem;
-    max-height: calc(100vh - 160px); /* Account for header, input, and bottom controls */
   }
   
   /* Position prompt suggestions at the bottom */
@@ -440,15 +370,6 @@ body.in-chat-view {
     justify-content: center;
   }
 
-  /* Position the input container properly */
-  .chatbot-input-container {
-    position: absolute;
-    bottom: 0.5rem;
-    left: 0.5rem;
-    right: 0.5rem;
-    z-index: 5;
-  }
-  
   /* Make the input form more compact */
   .chatbot-input {
     padding: 0.5rem 0.75rem;
@@ -464,23 +385,6 @@ body.in-chat-view {
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       touch-action: manipulation;
-    }
-    
-    /* Ensure the chat container itself doesn't scroll on iOS */
-    .chatbot-section {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 100%;
-      max-height: 100%;
-    }
-    
-    /* Adjust input position for iOS safe areas */
-    .chatbot-input-container {
-      bottom: calc(0.5rem + env(safe-area-inset-bottom, 0));
-      padding-bottom: env(safe-area-inset-bottom, 0);
     }
     
     /* Adjust audio recorder position for iOS safe areas */
@@ -807,50 +711,20 @@ body.in-chat-view {
 
 /* Improved mobile controls wrapper to ensure proper positioning without visual separation */
 .mobile-controls-wrapper {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
-  padding-top: 0.5rem;
-  padding-bottom: env(safe-area-inset-bottom, 0.5rem);
-  border-top: none;
-  background-color: var(--background-unified);
-  margin-top: auto;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-/* Desktop styles for mobile-controls-wrapper */
 @media (min-width: 769px) {
   .mobile-controls-wrapper {
-    padding-bottom: 1rem;
     background-color: transparent;
     position: relative;
   }
 }
 
-/* Mobile-specific adjustments for the native scroll container */
 @media (max-width: 768px) {
-  .native-scroll-container {
-    margin-bottom: 0.5rem;
-    padding-bottom: 1rem;
-    /* Account for the unified control bar */
-    max-height: calc(var(--visible-height) - 130px);
-    transition: max-height 0.15s ease-out;
-    position: relative;
-    height: auto;
-  }
-  
-  /* Adjust the chat input container */
-  .chatbot-input-container {
-    background: rgba(30, 30, 30, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    padding: 0.75rem 0.75rem;
-    border-radius: 1rem 1rem 0 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-  }
   
   /* Ensure prompt suggestions are properly positioned */
   .prompt-suggestions-row {
@@ -906,23 +780,6 @@ body.in-chat-view {
   will-change: transform; /* Hint to browser to optimize */
 }
 
-/* iPhone X and newer - account for the notch and home indicator */
-@media screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3),
-       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2),
-       screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) {
-  .chat-modal-container {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  
-  .chatbot-section {
-    padding-bottom: calc(3rem + env(safe-area-inset-bottom));
-  }
-  
-  .chat-input-container {
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
-  }
-}
-
 /* Add these styles to integrate prompt suggestions better with the chat interface */
 .prompt-suggestions-row {
   display: flex;
@@ -968,89 +825,10 @@ body.in-chat-view {
   }
 }
 
-/* Add specific styles for devices with notches or special screen areas */
-@supports (padding: max(0px)) {
-  .mobile-controls-wrapper {
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
-  }
-  
-  .chat-modal-container {
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-}
-
-/* Specific adjustments for when virtual keyboard is active */
+/* Specific adjustments when space is short (keyboard open, landscape) */
 @media (max-height: 600px) {
-  .native-scroll-container {
-    /* Reduce message area when keyboard is visible to make room for input */
-    max-height: calc(var(--visible-height) - 120px);
-  }
-  
   .prompt-suggestions-row {
-    /* Hide suggestions when space is limited */
     display: none;
-  }
-  
-  .mobile-controls-wrapper {
-    /* Ensure controls float on top of content */
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: var(--background-unified);
-    z-index: 1000;
-  }
-}
-
-/* Fix for iOS devices to properly handle virtual keyboard */
-@media screen and (max-device-width: 768px) and (-webkit-min-device-pixel-ratio: 2) {
-  .chat-modal-container, 
-  .chatbot-section {
-    height: var(--visible-height, 100vh);
-  }
-  
-  .chatbot-input {
-    /* Ensure input is visible and tappable */
-    font-size: 16px !important; /* Prevents iOS zoom on focus */
-  }
-}
-
-/* Mobile-specific adjustments for the scroll container */
-@media (max-width: 768px) {
-  .native-scroll-container {
-    margin-bottom: 0.5rem;
-    padding-bottom: 1rem;
-    max-height: calc(100vh - 160px); /* Account for header, input, and bottom controls */
-  }
-}
-
-/* Mobile-specific adjustments for the scroll container */
-@media (max-width: 768px) {
-  .native-scroll-container {
-    margin-bottom: 0.5rem;
-    padding-bottom: 1rem;
-    max-height: calc(var(--visible-height) - 160px); /* Account for header, input, and bottom controls */
-    transition: max-height 0.15s ease-out;
-    flex: 1 1 auto;
-    position: relative;
-    height: auto;
-  }
-  
-  /* Adjust when virtual keyboard is present */
-  .chatbot-input-container {
-    background: rgba(30, 30, 30, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    padding: 0.5rem 0.75rem;
-    transition: padding 0.15s ease;
-  }
-}
-
-/* When virtual keyboard appears */
-@media (max-height: 500px) {
-  .native-scroll-container {
-    max-height: calc(var(--visible-height) - 120px);
-    padding-bottom: 0.5rem;
   }
 }
 
@@ -1180,26 +958,8 @@ body.in-chat-view {
   background: rgba(50, 51, 64, 0.9);
 }
 
-/* Enhanced input container for mobile devices */
+/* Slightly smaller input on mobile */
 @media (max-width: 768px) {
-  .chatbot-input-container {
-    position: sticky;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 0.75rem 0.75rem;
-    z-index: 50;
-    background-color: rgba(26, 27, 39, 0.95);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    /* Add subtle shadow for depth */
-    box-shadow: 0 -1px 10px rgba(0, 0, 0, 0.1);
-    /* Add safe area inset padding */
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
-  
-  /* Slightly smaller input on mobile */
   .chatbot-input {
     height: 42px;
     font-size: 16px !important; /* Prevents iOS zoom */
@@ -1728,6 +1488,16 @@ body.in-chat-view {
 }
 
 /* ---------- Scroll area + thread ---------- */
+/* Wrapper so the scroll-to-bottom button positions against the messages,
+   not against the whole chat (where it sat on top of Send). */
+.chat-redesign .chat-scroll-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-redesign .native-scroll-container.chat-scroll-area {
   position: relative;
   flex: 1 1 auto;
@@ -2619,7 +2389,7 @@ body.in-chat-view {
   z-index: 20;
   width: 100%;
   margin: 0;
-  padding: 0.5rem 1rem max(0.85rem, env(safe-area-inset-bottom));
+  padding: 0.5rem 1rem 0.85rem;
   background: rgba(26, 27, 39, 0.96);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -2746,24 +2516,6 @@ body.in-chat-view {
 }
 
 /* ---------- Mobile ---------- */
-@media (max-width: 768px) {
-  /* Leave room for the app's bottom navigation and keep the composer in-flow */
-  .chat-modal-container.chat-redesign {
-    padding: 0 0 calc(48px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .chat-redesign .chat-composer-wrap.mobile-controls-wrapper {
-    position: relative !important;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    z-index: 20;
-    padding: 0;
-    border-top: none;
-    background: transparent;
-  }
-}
-
 @media (max-width: 767px) {
   /* The companion chip sits inside the header with room above it, under the
      phone's status bar / notch instead of pressed against the screen edge. */
@@ -2867,10 +2619,6 @@ body.in-chat-view {
     padding: 0.6rem 0.85rem;
   }
 
-  .chat-redesign .chatbot-input-container.chat-composer-dock {
-    padding: 0.45rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
-  }
-
   .chat-redesign .chat-composer {
     gap: 0.4rem;
   }
@@ -2926,36 +2674,42 @@ body.in-chat-view {
 }
 
 /* ============================================================
-   Mobile chat viewport: keep the composer above the keyboard and
-   above the app's bottom navigation. The shell fills the real
-   visible height (set from visualViewport in ChatModal.tsx).
+   Mobile chat: a plain flex column inside the app shell.
+   The shell (globals.css) is exactly the visible height, the bottom
+   navigation is the last row of the shell, and the composer is simply
+   the row above it. When the keyboard opens, useAppHeight shrinks the
+   shell to the visible height and the bottom bar steps aside, so the
+   composer lands directly on top of the keyboard.
    ============================================================ */
 @media (max-width: 768px) {
   .chat-modal-container.chat-redesign {
-    position: fixed;
-    top: var(--visible-top, 0px);
-    left: 0;
-    right: 0;
-    bottom: auto;
-    width: 100%;
-    height: var(--visible-height, 100dvh);
-    max-height: var(--visible-height, 100dvh);
-    padding: 0 0 calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 0px));
+    /* In flow: no fixed box, no visible-height variable, no reserved strip
+       for the bottom bar (the shell already put it below us). */
+    position: relative;
+    height: 100%;
+    max-height: 100%;
+    padding: 0;
     overflow: hidden;
   }
 
   .chat-redesign .chat-shell {
+    flex: 1 1 auto;
     height: 100%;
     max-height: 100%;
     padding: 0;
+    gap: 0;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
   }
 
-  .chat-redesign .chatbot-input-container.chat-composer-dock {
-    padding: 0.45rem 0.75rem 0.55rem;
+  .chat-redesign .chat-shell-header {
+    flex: 0 0 auto;
   }
 
-  .chat-redesign .chat-composer-hint {
-    display: none;
+  .chat-redesign .chat-scroll-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .chat-redesign .native-scroll-container.chat-scroll-area {
@@ -2965,15 +2719,41 @@ body.in-chat-view {
     height: auto;
     margin-bottom: 0;
     padding-bottom: 0.65rem;
+    overscroll-behavior: contain;
   }
 
-  body.chat-keyboard-open .chat-modal-container.chat-redesign {
-    padding-bottom: 0;
+  .chat-redesign .chat-composer-wrap.mobile-controls-wrapper {
+    position: relative;
+    flex: 0 0 auto;
+    margin-top: 0;
+    z-index: 20;
+    padding: 0;
+    border-top: none;
+    background: transparent;
   }
 
-  body.chat-keyboard-open .header-container {
-    display: none !important;
+  .chat-redesign .chatbot-input-container.chat-composer-dock {
+    position: relative;
+    bottom: auto;
+    /* No safe-area padding: on phones the bottom bar owns the home
+       indicator, and with the keyboard open the composer sits on the
+       keyboard edge. */
+    padding: 0.45rem 0.75rem 0.55rem;
   }
+
+  .chat-redesign .chat-composer-hint {
+    display: none;
+  }
+}
+
+/* Keyboard open: the bottom navigation steps aside so the composer sits
+   directly above the keyboard (class set by hooks/useAppHeight.ts). */
+body.keyboard-open .header-container {
+  display: none !important;
+}
+
+body.keyboard-open .footer-container {
+  display: none !important;
 }
 
 /* Companion loading / empty states and the switch notice */

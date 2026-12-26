@@ -109,8 +109,21 @@
   --max-content-width: 1200px;
   --side-padding: 1rem;
   
-  /* Mobile viewport height (set by JS) */
-  --vh: 1vh;
+  /* App shell height: exactly the part of the page a phone actually shows.
+     100dvh already excludes the browser toolbar; 100vh is the fallback for
+     browsers without dvh. hooks/useAppHeight.ts overrides --app-height with a
+     pixel value ONLY while the on-screen keyboard is open. */
+  --app-height: 100vh;
+  /* The bottom safe area (home indicator) is owned by one element: the bottom
+     navigation bar. Nothing else pads for it. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --bottom-bar-min-height: 3.25rem;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
 }
 
 /* ============= Tailwind CSS Directives ============= */
@@ -199,10 +212,12 @@ button {
 }
 
 /* Headers and Containers */
+/* The header and footer are rows of the app shell's flex column, never fixed
+   overlays: a fixed bar is measured against the layout viewport, which on a
+   phone hides it behind the browser toolbar. */
 .header-container {
-  position: fixed;
-  top: 0;
-  left: 0;
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
   z-index: 10;
   background-color: var(--background-secondary);
@@ -213,10 +228,10 @@ button {
 }
 
 .footer-container {
-  position: fixed;
-  bottom: 0;
-  left: 0;
+  position: relative;
+  flex: 0 0 auto;
   width: 100%;
+  height: var(--footer-height);
   z-index: 10;
   box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1);
   background-color: var(--background-primary);
@@ -228,6 +243,11 @@ main {
   width: 100%;
   max-width: 100vw;
   overflow-x: hidden;
+}
+
+/* The shell's own main fills what the header and footer leave (see below). */
+main.app-content {
+  padding: 0;
 }
 
 /* Input Fields */
@@ -728,11 +748,29 @@ textarea:focus {
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* Main layout container */
+/* The page itself is exactly the visible height: body, shell and main all agree
+   because they all read --app-height. */
+body.app-body {
+  height: var(--app-height);
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Main layout container: one flex column exactly as tall as the visible page.
+   Rows in order: [header] / main (the only thing that scrolls) / [footer].
+   On phones the header is ordered to the bottom (see the mobile block below). */
 .app-container {
-  min-height: 100vh;
+  height: var(--app-height);
+  min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.app-container--centered {
+  align-items: center;
+  justify-content: center;
 }
 
 /* Main content area */
@@ -760,30 +798,30 @@ textarea:focus {
 .app-layout {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: var(--app-height);
   overflow: hidden;
   position: relative;
   background: var(--background-primary);
   margin: 0;
   padding: 0;
-  transform: translateZ(0); /* Force hardware acceleration */
-  backface-visibility: hidden; /* Performance optimization */
   -webkit-font-smoothing: antialiased;
 }
 
+/* The middle row. No height arithmetic, no margins for the bars, and no
+   transform: a transform here would make this element the containing block for
+   every position: fixed child (the chat used to be clipped by it). */
 .app-content {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   position: relative;
-  height: calc(100vh - var(--header-height) - var(--footer-height));
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding-top: 0;
-  padding-bottom: 0;
-  /* The header is position: fixed, so reserve its height above every view. */
-  margin-top: var(--header-height);
-  margin-bottom: var(--footer-height);
-  transform: translateZ(0); /* Force hardware acceleration */
-  z-index: 1;
+  padding: 0;
+  margin: 0;
+  /* No z-index here: it would make a stacking context and trap full-screen
+     dialogs (Settings) below the bottom bar. */
 }
 
 .content-container {
@@ -793,7 +831,6 @@ textarea:focus {
   overflow-y: auto;
   padding: 0;
   margin: 0;
-  z-index: 1;
 }
 
 /* Full-screen component handling */
@@ -857,152 +894,36 @@ button {
   outline-offset: 2px;
 }
 
-/* Mobile-specific styles - Enhanced version */
+/* Mobile: the bottom navigation bar is the LAST ROW of the shell column.
+   It is not fixed, so it cannot be placed behind the browser toolbar or the
+   home indicator; it simply sits under the content it belongs to. */
 @media (max-width: 767px) {
   .hidden-on-mobile {
     display: none !important;
   }
-  
-  /* Adjust main padding for mobile layout */
-  main {
-    padding-top: 1rem !important;
-    padding-bottom: calc(var(--footer-height) + 1rem) !important;
-    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-    height: auto !important;
-  }
-  
-  /* Force header to bottom on mobile */
+
   .header-container {
-    position: fixed !important;
-    top: auto !important;
-    bottom: 0 !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-bottom: none !important;
-    height: var(--footer-height, 4rem) !important;
-    padding: 0.5rem var(--side-padding) !important;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
-    width: 100% !important;
-    z-index: var(--z-index-header) !important;
+    order: 2;
   }
-  
-  /* Adjust body padding for bottom header instead of top */
-  body {
-    padding-top: 0 !important;
-    padding-bottom: var(--footer-height, 4rem) !important;
-    min-height: 100% !important;
-    height: auto !important;
-    overflow-x: hidden !important;
+
+  .app-content {
+    order: 1;
   }
-  
-  /* Adjust main container spacing */
-  .main-container,
-  .modal,
-  .app-content,
-  .content-container {
-    margin-top: 0 !important;
-    margin-bottom: var(--footer-height, 4rem) !important;
-    padding-bottom: var(--footer-height, 4rem) !important;
-    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
+
+  .footer-container {
+    display: none !important;
   }
 }
 
-/* Mobile view class styles (for testing) */
+/* Kept for the jsdom class toggle in HomePage (isMobile < 768). */
 .mobile-view .hidden-on-mobile {
   display: none !important;
-}
-
-.mobile-view main {
-  padding-top: 1rem !important;
-  padding-bottom: calc(var(--footer-height) + 1rem) !important;
-  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-  height: auto !important;
-}
-
-.mobile-view .header-container {
-  position: fixed !important;
-  top: auto !important;
-  bottom: 0 !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-bottom: none !important;
-  height: var(--footer-height, 4rem) !important;
-  padding: 0.5rem var(--side-padding) !important;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
-  width: 100% !important;
-  z-index: var(--z-index-header) !important;
-}
-
-.mobile-view body {
-  padding-top: 0 !important;
-  padding-bottom: var(--footer-height, 4rem) !important;
-  min-height: 100% !important;
-  height: auto !important;
-  overflow-x: hidden !important;
-}
-
-.mobile-view .main-container,
-.mobile-view .modal,
-.mobile-view .app-content,
-.mobile-view .content-container {
-  margin-top: 0 !important;
-  margin-bottom: var(--footer-height, 4rem) !important;
-  padding-bottom: var(--footer-height, 4rem) !important;
-  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-}
-
-/* Mobile layout class for forced testing */
-.mobile-layout .header-container {
-  position: fixed !important;
-  top: auto !important;
-  bottom: 0 !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-bottom: none !important;
-  height: var(--footer-height, 4rem) !important;
-  padding: 0.5rem var(--side-padding) !important;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
 }
 
 .mobile-view .footer-container,
 .mobile-layout .footer-container {
   display: none !important;
 }
-
-/* Mobile adjustments for app content */
-@media (max-width: 767px) {
-  .app-content {
-    height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-    padding-bottom: 0 !important;
-    margin-bottom: 0 !important;
-  }
-  
-  .content-container {
-    padding-bottom: var(--footer-height) !important;
-    min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-  }
-}
-
-/* Mobile view class adjustments for app content */
-.mobile-view .app-content {
-  height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-  padding-bottom: 0 !important;
-  margin-bottom: 0 !important;
-}
-
-.mobile-view .content-container {
-  padding-bottom: var(--footer-height) !important;
-  min-height: calc(var(--vh, 1vh) * 100 - var(--footer-height)) !important;
-}
-
-/* Add this to the end of your CSS file to handle mobile viewport height */
-:root {
-  --vh: 1vh;
-}
-
-/* This should be accompanied by JavaScript to set the correct viewport height:
-   document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
-   window.addEventListener('resize', () => {
-     document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
-   });
-*/
 
 /* Dark Mode Optimizations */
 @media (prefers-color-scheme: dark) {
@@ -1014,96 +935,26 @@ button {
   }
 }
 
-/* Add these rules to handle mobile viewport and prevent scrolling issues */
+/* Scroll helpers for views that scroll inside the shell's main row. */
 @media screen and (max-width: 767px) {
-  :root {
-    --vh: 1vh;
-  }
-  
-  html, body {
-    height: 100vh; /* Fallback */
-    height: calc(var(--vh, 1vh) * 100);
-    overflow-x: hidden !important; /* Only prevent horizontal scrolling by default */
-    position: relative; /* Changed from fixed to allow scrolling */
-    width: 100%;
-  }
-  
-  #__next, .app-container, .app-layout {
-    height: 100vh; /* Fallback */
-    height: calc(var(--vh, 1vh) * 100);
-    overflow-x: hidden; /* Only prevent horizontal scrolling */
-  }
-  
-  /* Explicitly disable all scrolling for chat component */
-  .chat-container, 
-  .no-scroll {
-    overflow: hidden !important;
-    position: fixed !important;
-    width: 100% !important;
-    height: 100% !important;
-    touch-action: none !important; /* Disable pull-to-refresh */
-  }
-  
-  /* Allow scrolling for components that need it */
   .scroll-enabled {
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    touch-action: pan-y !important;
+    overscroll-behavior-y: contain !important;
   }
-  
-  main {
-    height: calc(100vh - var(--footer-height, 4rem) - env(safe-area-inset-bottom, 20px));
-    max-height: calc(100vh - var(--footer-height, 4rem) - env(safe-area-inset-bottom, 20px));
-    position: relative;
-    /* Allow scrolling by default */
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
+
+  .no-scroll {
+    overflow: hidden !important;
   }
-  
-  /* Ensure content stays within viewport but allow scrolling by default */
-  .app-content, .content-container {
-    height: 100%;
-    max-height: calc(100vh - var(--footer-height, 4rem) - env(safe-area-inset-bottom, 20px));
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px)) !important;
-  }
-  
-  /* Components that need scrolling */
-  .profile-container,
-  .add-entry-container,
-  .loobricate-profile-container {
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px)) !important;
-    height: 100% !important;
-  }
-  
+
   /* Add safe area insets for iOS */
   .pb-safe-area {
-    padding-bottom: env(safe-area-inset-bottom, 20px) !important;
+    padding-bottom: var(--safe-bottom) !important;
   }
-  
+
   /* Fix for iOS Safari sticky position */
   .ios-fix {
     transform: translateZ(0);
-  }
-  
-  /* Ensure bottom navigation is always visible */
-  nav.fixed-bottom,
-  .header-container {
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    z-index: 9999 !important;
-    background-color: var(--background-primary, #0F0F0F) !important;
-    backdrop-filter: blur(8px) !important;
-    -webkit-backdrop-filter: blur(8px) !important;
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 20px)) !important;
-    margin-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 }
 
@@ -1158,24 +1009,17 @@ p, h1, h2, h3, h4, h5, h6, span, div.selectable, pre, code {
   overflow-y: auto;
   overflow-x: hidden;
   height: 100%;
-  /* Use the --vh variable to get accurate height on mobile */
-  max-height: calc(var(--vh, 1vh) * 100);
-}
-
-/* Fix for iOS safari viewport height issues */
-@supports (-webkit-touch-callout: none) {
-  .h-screen {
-    height: calc(var(--vh, 1vh) * 100);
-  }
+  /* The shell already gives this the visible height. */
+  max-height: 100%;
 }
 
 /* PWA specific optimizations */
 @media (display-mode: standalone) {
   /* Adjust UI when running as installed PWA */
   body {
-    /* Add padding for safe areas on notched devices */
+    /* The bottom inset belongs to the bottom navigation bar (--safe-bottom);
+       padding the body as well would pay for it twice. */
     padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }

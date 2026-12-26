@@ -51,7 +51,8 @@
     "test:eth-denver": "ts-node scripts/test-eth-denver.ts",
     "test:eth-denver-2025": "ts-node scripts/test-eth-denver-2025.ts",
     "loobrary:mcp": "ts-node --project mcp/tsconfig.json mcp/loobrary-server.ts",
-    "loob:remember": "node scripts/loob-remember.mjs"
+    "loob:remember": "node scripts/loob-remember.mjs",
+    "check:mobile-shell": "node scripts/mobile-shell-check.mjs"
   },
   "dependencies": {
     "@astrajs/collections": "^0.0.2",

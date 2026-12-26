@@ -793,31 +793,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
     }
   };
 
-  // Add useEffect to handle mobile viewport height
+  // Detect iOS for special handling (the shell's height is owned by useAppHeight).
   useEffect(() => {
-    // Function to set the --vh CSS variable
-    const setViewportHeight = () => {
-      // First we get the viewport height and multiply it by 1% to get a value for a vh unit
-      const vh = window.innerHeight * 0.01;
-      // Then we set the value in the --vh custom property to the root of the document
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-    };
-
-    // Detect iOS for special handling
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
     if (isIOS) {
       document.body.classList.add('ios-device');
     }
-
-    // Call the function initially and on resize
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
-    window.addEventListener('orientationchange', setViewportHeight);
-
-    // Clean up on component unmount
     return () => {
-      window.removeEventListener('resize', setViewportHeight);
-      window.removeEventListener('orientationchange', setViewportHeight);
       if (isIOS) {
         document.body.classList.remove('ios-device');
       }
