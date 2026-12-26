@@ -407,6 +407,15 @@ describe('broad Loobrary questions', () => {
     expect(spaces[0].subkind).toBe('space');
   });
 
+  it('"what is there" (no keyword to match) still lists real listings, not only places', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const hits = rankVisibleRecords(visible, 'What is there in the Loobrary?', userB);
+    const resources = hits.filter((h) => h.kind === 'resource');
+    expect(resources.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(resources.map((r) => r.subkind)).size).toBeGreaterThan(1);
+    expect(hits.filter((h) => h.kind === 'loobricate').length).toBeGreaterThan(0);
+  });
+
   it('keeps specific questions precise: one drill, not a catalogue', () => {
     const visible = visibleCorpus(broadLibrary()(false), userB);
     const hits = rankVisibleRecords(visible, 'Can I borrow a cordless drill somewhere near here?', userB);

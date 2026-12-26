@@ -808,17 +808,16 @@
   height: 44px;
   min-height: 44px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.1) 0 15px, rgba(255, 255, 255, 0.22) 15px 16.5px, transparent 17px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 18, 32, 0.92);
   color: #e7e4f5;
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .loobmap-popup .maplibregl-popup-close-button:hover {
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.2) 0 15px, rgba(255, 255, 255, 0.34) 15px 16.5px, transparent 17px);
+  background: rgba(40, 43, 66, 0.96);
 }
 
 .loobmap-popup__mine {
@@ -1189,17 +1188,23 @@
 
 .loobmap-card__close {
   position: absolute;
-  top: 0.35rem;
-  right: 0.45rem;
-  width: 30px;
-  height: 30px;
+  top: 0.2rem;
+  right: 0.25rem;
+  /* 44px hit box with a 30px visible ring (row 5). */
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #e4e7f2;
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   line-height: 1;
   cursor: pointer;
+}
+
+.loobmap-card__close:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .loobmap-card__titles {

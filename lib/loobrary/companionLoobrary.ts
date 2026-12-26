@@ -700,7 +700,7 @@ export function rankVisibleRecords(
 
   // --- resources
   const resourceHits: LoobraryHit[] = [];
-  if (allTokens.length || discovery) {
+  if (allTokens.length || wide) {
     for (const r of visible.resources) {
       let score = 0;
       const titleHits = tokenHits(r.title, allTokens);
@@ -1012,7 +1012,7 @@ export function formatCompanionLoobraryBlock(hits: LoobraryHit[], totals?: Loobr
     '- For anything about the Loobrary, use only the records above. Never invent a place, person, listing or event, and never guess details (price, hours, capacity, date) that are not written there.'
   );
   lines.push(
-    '- When they ask what is there, what they can borrow, for a few things or for a number, name the records listed above — varied kinds when several kinds exist — and give the total from HOW MANY THERE ARE exactly. If they ask for three and only three are listed, name those three; if they ask for more than are listed, say how many exist in total and never make up records to reach the number.'
+    '- When they ask what is there, what they can borrow, for a few things or for a number, name the records listed above — varied kinds when several kinds exist, and treat spaces, items, skills and services as things they can borrow. Give the total from HOW MANY THERE ARE exactly. If they ask for three and three or more are listed, name three different ones; if they ask for more than are listed, say how many exist in total and never make up records to reach the number.'
   );
   lines.push(
     '- Name a real record as written and link it with the link given, so one tap opens the Loobricate, the listing or the map. When a map link is given, offer it as a "Show me on the map" link.'
