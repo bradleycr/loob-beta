@@ -1,11 +1,21 @@
 import { NextRequest } from 'next/server';
 import { GET, POST } from '../entries/route';
-import { getSessionCookie } from '../../../lib/auth';
+import { getLibraryCollection, getSessionCookie } from '../../../lib/auth';
 
 jest.mock('../../../lib/auth', () => ({
   getSessionCookie: jest.fn(),
+  getLibraryCollection: jest.fn(),
 }));
 const mockSession = getSessionCookie as jest.Mock;
+const mockLibrary = getLibraryCollection as jest.Mock;
+
+/** Loobricate rows the entries route reads to check who may add to a place. */
+const places: any[] = [];
+const libraryCollection = {
+  findOne: jest.fn(async (query: Record<string, any>) =>
+    places.find((doc) => matches(doc, query)) || null,
+  ),
+};
 
 const ownerSession = {
   userId: 'user-a',
@@ -75,6 +85,10 @@ describe('/api/entries', () => {
   beforeEach(() => {
     docs.length = 0;
     insertId = 0;
+    places.length = 0;
+    mockLibrary.mockReset();
+    mockLibrary.mockResolvedValue(libraryCollection);
+    libraryCollection.findOne.mockClear();
     collection.insertOne.mockClear();
     collection.find.mockClear();
     resolveResourcePhotos.mockClear();
@@ -179,6 +193,45 @@ describe('/api/entries', () => {
     expect(docs).toHaveLength(1);
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  describe('adding to a place', () => {
+    const base = {
+      title: 'Bike pump',
+      description: 'Floor pump',
+      offeringType: 'gear',
+    };
+
+    it('lets a member add to an invite-only place', async () => {
+      places.push({ _id: 'place-1', dataType: 'loobricate', joinPolicy: 'invite', members: ['user-a'] });
+      const res = await POST(postRequest({ ...base, loobricateId: 'place-1' }));
+      expect(res.status).toBe(201);
+      expect(libraryCollection.findOne).toHaveBeenCalledWith({
+        _id: 'place-1',
+        dataType: 'loobricate',
+      });
+    });
+
+    it('refuses an invite-only place to someone who is not a member', async () => {
+      places.push({ _id: 'place-1', dataType: 'loobricate', joinPolicy: 'invite', members: ['user-b'] });
+      const res = await POST(postRequest({ ...base, loobricateId: 'place-1' }));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code: 'invite_only' });
+      expect(collection.insertOne).not.toHaveBeenCalled();
+    });
+
+    it('lets any signed-in person add to an open place', async () => {
+      places.push({ _id: 'place-2', dataType: 'loobricate', joinPolicy: 'open', members: [] });
+      const res = await POST(postRequest({ ...base, loobricateId: 'place-2' }));
+      expect(res.status).toBe(201);
+    });
+
+    it('refuses a place that does not exist', async () => {
+      const res = await POST(postRequest({ ...base, loobricateId: 'ghost' }));
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ code: 'loobricate_not_found' });
+      expect(collection.insertOne).not.toHaveBeenCalled();
+    });
   });
 
   it('filters listings by owner and offering type', async () => {

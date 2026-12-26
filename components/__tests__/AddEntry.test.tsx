@@ -343,6 +343,73 @@ describe('AddEntry Component', () => {
     });
   });
 
+  describe('carried in from a place page ("Put something on the shelf")', () => {
+    const carried = { initialLoobricateId: 'place-carried', initialLoobricateName: 'Koma back room' };
+
+    test('names the carried place on screen and preselects it', async () => {
+      const { container } = render(<AddEntry {...carried} />);
+
+      expect(container.querySelector('.add-entry-place-bar')?.textContent).toContain('Koma back room');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Gear' }));
+      await waitFor(() => {
+        const select = container.querySelector('select[name="loobricateId"]') as HTMLSelectElement;
+        expect(select).toBeInTheDocument();
+        expect(select.value).toBe('place-carried');
+        expect(Array.from(select.options).some(
+          (o) => o.value === 'place-carried' && o.textContent === 'Koma back room',
+        )).toBe(true);
+      });
+    });
+
+    test('does not offer "Create a Loobricate" while a place is carried', () => {
+      const { container } = render(<AddEntry {...carried} />);
+      expect(container.querySelector('.entry-type-card.loobricate-section')?.className).toContain('is-carried');
+    });
+
+    test('"Change place" drops the carried place', async () => {
+      const { container } = render(<AddEntry {...carried} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Change place' }));
+      expect(container.querySelector('.add-entry-place-bar')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Gear' }));
+      await waitFor(() => {
+        const select = container.querySelector('select[name="loobricateId"]') as HTMLSelectElement;
+        expect(select.value).toBe('');
+      });
+    });
+
+    test('after submitting, goes back to that place page', async () => {
+      const opened: any[] = [];
+      const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+      window.addEventListener('loob:open-link', listener);
+      try {
+        const { container } = render(<AddEntry {...carried} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Gear' }));
+        await waitFor(() => {
+          expect(container.querySelector('select[name="loobricateId"]')).toBeInTheDocument();
+        });
+
+        fireEvent.change(container.querySelector('input[name="title"]')!, { target: { value: 'Bike pump' } });
+        fireEvent.change(container.querySelector('textarea[name="description"]')!, { target: { value: 'Floor pump' } });
+
+        const submit = Array.from(container.querySelectorAll('button')).find(
+          (b) => b.textContent?.trim() === 'Submit',
+        ) as HTMLButtonElement | undefined;
+        expect(submit).toBeInTheDocument();
+        await act(async () => {
+          fireEvent.click(submit!);
+        });
+
+        await waitFor(() => {
+          expect(opened).toContainEqual({ kind: 'loobricate', id: 'place-carried' });
+        });
+      } finally {
+        window.removeEventListener('loob:open-link', listener);
+      }
+    });
+  });
+
   test('handles photo upload when available', async () => {
     const { container } = renderComponent();
     

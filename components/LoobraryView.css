@@ -1643,7 +1643,8 @@
   height: 38px;
 }
 .loobrary-chip-btn {
-  min-height: 38px;
+  /* 44px tap floor for the filter chips (this is the last chip rule). */
+  min-height: 44px;
 }
 .loobrary-card-foot {
   padding-top: 0.55rem;
