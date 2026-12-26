@@ -82,41 +82,29 @@
   border-radius: 0 0 1rem 1rem;
 }
 
-.cover-photo-fallback {
+/* A place with no photo gets a cover drawn from its type (lib/placeCover.ts):
+   a facade for venues, a pegboard for gear, a stage for talent, a skyline of
+   neighbours for communities — never a blurred avatar and never a fake photo. */
+.cover-photo-generated {
   position: relative;
   overflow: hidden;
+  border-radius: inherit;
+  padding: 0;
+  background: #14141f;
 }
 
-.cover-photo-section .cover-fallback-img {
-  position: absolute;
-  inset: 0;
+.cover-photo-section .cover-generated-img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(18px) saturate(1.18);
-  transform: scale(1.15);
-  opacity: 0.9;
+  transform: none;
+  filter: none;
+  opacity: 1;
 }
 
-.cover-photo-section:hover .cover-fallback-img {
-  transform: scale(1.15);
-}
-
-.cover-fallback-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(500px 180px at 75% 20%, rgba(255, 148, 148, 0.18), transparent 70%),
-    linear-gradient(180deg, rgba(15, 15, 22, 0.2), rgba(15, 15, 22, 0.58));
-}
-
-.cover-fallback-mark {
-  position: relative;
-  z-index: 1;
-  font-size: clamp(3rem, 8vw, 5.5rem);
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.28);
+.cover-photo-section:hover .cover-generated-img {
+  transform: none;
 }
 
 .profile-photo-wrapper {
@@ -2289,10 +2277,6 @@
     radial-gradient(460px 260px at 8% 104%, rgba(255, 122, 89, 0.24), transparent 72%),
     linear-gradient(135deg, #241820 0%, #120f14 100%);
   color: rgba(255, 214, 222, 0.55);
-}
-
-.loobricate-profile-content.main-view .cover-fallback-shade {
-  background: linear-gradient(180deg, rgba(11, 11, 14, 0.04) 0%, rgba(11, 11, 14, 0.46) 100%);
 }
 
 .loobricate-profile-content.main-view .profile-photo-wrapper {

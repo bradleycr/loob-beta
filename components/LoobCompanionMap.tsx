@@ -96,7 +96,9 @@ const LANDMARK_PAD_TOP = 104;
 const LANDMARK_PAD_BOTTOM = 176;
 const LANDMARK_MIN_DX = 150;
 const LANDMARK_MIN_DY = 50;
-const LANDMARK_STACK_OFFSETS = [0, 52, -52, 104, -104, 156, -156, 208, -208];
+/** Clear space kept between any two label boxes, edges to edges. */
+const LANDMARK_GAP = 8;
+const LANDMARK_STACK_OFFSETS = [0, 60, -60, 120, -120, 180, -180, 240, -240];
 /** Gap kept above the avatars when a label has to be lifted off them. */
 const LANDMARK_AVATAR_CLEARANCE = 112;
 
@@ -111,6 +113,9 @@ type LandmarkView = {
   edge: boolean;
   arrowDeg: number;
 };
+
+/** A placed label, with the measured half-box used to keep 8px clear of others. */
+type PlacedLandmark = LandmarkView & { halfW: number; halfH: number };
 
 const EARTH_R = 6371000;
 
@@ -1485,7 +1490,7 @@ export default function LoobCompanionMap({
             haversine(here.lat, here.lng, b.latitude, b.longitude)
         )
       : [...loobricates];
-    const placed: LandmarkView[] = [];
+    const placed: PlacedLandmark[] = [];
     for (const item of ordered) {
       // The label is centred on its anchor, so its own rendered box decides how
       // far in it may sit: badge + plate + arrow always fits on screen.
@@ -1547,8 +1552,8 @@ export default function LoobCompanionMap({
         !overlapsAvatar(candX, candY, halfW, halfH, avatarZone) &&
         !placed.some(
           (pt) =>
-            Math.abs(pt.x - candX) < LANDMARK_MIN_DX &&
-            Math.abs(pt.y - candY) < LANDMARK_MIN_DY
+            Math.abs(pt.x - candX) < pt.halfW + halfW + LANDMARK_GAP &&
+            Math.abs(pt.y - candY) < pt.halfH + halfH + LANDMARK_GAP
         );
       let spot: { x: number; y: number } | null = null;
       for (const offset of LANDMARK_STACK_OFFSETS) {
@@ -1592,11 +1597,11 @@ export default function LoobCompanionMap({
         }
         const blocker = placed.find(
           (pt) =>
-            Math.abs(pt.x - fallback.x) < LANDMARK_MIN_DX &&
-            Math.abs(pt.y - fallback.y) < LANDMARK_MIN_DY
+            Math.abs(pt.x - fallback.x) < pt.halfW + halfW + LANDMARK_GAP &&
+            Math.abs(pt.y - fallback.y) < pt.halfH + halfH + LANDMARK_GAP
         );
         if (blocker) {
-          const nudged = blocker.y + LANDMARK_MIN_DY;
+          const nudged = blocker.y + blocker.halfH + halfH + LANDMARK_GAP;
           fallback.y = Math.min(Math.max(nudged, loY), hiY);
           if (overlapsAvatar(fallback.x, fallback.y, halfW, halfH, avatarZone)) {
             fallback.x = Math.min(Math.max(fallback.x + LANDMARK_MIN_DX * 0.6, loX), hiX);
@@ -1604,7 +1609,7 @@ export default function LoobCompanionMap({
         }
         spot = fallback;
       }
-      placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg });
+      placed.push({ id: item.id, x: spot.x, y: spot.y, edge, arrowDeg, halfW, halfH });
     }
     setLandmarkViews(placed);
   }, [loobricates]);

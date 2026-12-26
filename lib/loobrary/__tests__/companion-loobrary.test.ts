@@ -4,9 +4,11 @@ import {
   buildStoredCorpus,
   clearCompanionLoobraryCacheForTests,
   formatCompanionLoobraryBlock,
+  isBroadLoobraryQuery,
   queryFromMessages,
   rankVisibleRecords,
   sanitizeRecordText,
+  totalsForVisible,
   viewerFromSession,
   visibleCorpus,
   type CompanionViewer,
@@ -290,6 +292,177 @@ describe('rankVisibleRecords', () => {
   it('returns nothing for a question the library cannot answer', () => {
     const hits = rankVisibleRecords(visibleCorpus(corpus(), userA), 'Do you know a boat repairer in Lisbon?', userA);
     expect(hits).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Broad questions: varied real listings plus an honest total (#11)
+// ---------------------------------------------------------------------------
+
+function broadLibrary() {
+  const agents8: any[] = [
+    { id: 'agt_aisha', name: 'Aisha Klein', kind: 'person', description: 'Teaches fermentation.', communityId: 'com_koma', ownerId: 'user_b' },
+    { id: 'agt_ben', name: 'Ben Ortiz', kind: 'person', description: 'Owns a workshop and lends tools.', communityId: 'com_gearlab', ownerId: 'user_b' },
+    { id: 'agt_mira', name: 'Mira the sound engineer', kind: 'person', description: 'Sets up stages and websites.', communityId: 'com_koma', ownerId: 'user_b' },
+    { id: 'agt_cara', name: 'Cara Lind', kind: 'person', description: 'Ceramicist with a kiln.', communityId: 'com_hidden', ownerId: 'user_a' },
+  ];
+  const listing = (id: string, title: string, kind: string, communityId: string, ownerAgentId: string, description = ''): any => ({
+    id, title, kind, description: description || `${title} available to neighbours.`, category: kind, tags: [] as string[],
+    communityId, ownerAgentId, availability: 'available', createdAt: '2026-12-01T10:00:00Z',
+    owner: agents8.find((a) => a.id === ownerAgentId),
+  });
+  const eight = [
+    listing('res_terrace', 'Rooftop terrace', 'space', 'com_koma', 'agt_ben'),
+    listing('res_hall', 'Koma back room', 'space', 'com_koma', 'agt_aisha'),
+    listing('res_kitchen', 'Club kitchen', 'space', 'com_koma', 'agt_aisha'),
+    listing('res_drill', 'Cordless drill', 'item', 'com_gearlab', 'agt_ben'),
+    listing('res_ladder', 'Aluminium ladder', 'item', 'com_gearlab', 'agt_ben'),
+    listing('res_projector', 'Portable projector', 'item', 'com_gearlab', 'agt_ben'),
+    listing('res_website', 'Website setup', 'skill', 'com_koma', 'agt_mira'),
+    listing('res_bike_repair', 'Bike tune-up hour', 'service', 'com_gearlab', 'agt_ben'),
+  ];
+  const secret = listing('res_secret_kiln', 'Hidden kiln slot', 'item', 'com_hidden', 'agt_cara');
+  return (includeSecret = false) =>
+    buildStoredCorpus({
+      loobricateRows,
+      communities,
+      agents: agents8,
+      resources: includeSecret ? [...eight, secret] : eight,
+      entryDocs,
+    });
+}
+
+describe('broad Loobrary questions', () => {
+  const broadQuestions = [
+    'Name three things I can borrow in the Loobrary',
+    'What can I borrow in the Loobrary?',
+    'What is there in the Loobrary?',
+    'Any tools?',
+    'Any spaces I can use?',
+    'How many listings are there?',
+  ];
+
+  it('recognises broad questions and leaves specific ones precise', () => {
+    for (const q of broadQuestions) expect(isBroadLoobraryQuery(q.toLowerCase())).toBe(true);
+    for (const q of [
+      'Can I borrow a cordless drill somewhere near here?',
+      'Who teaches fermentation?',
+      'Is there an event or supper coming up this week?',
+      'Do you know a boat repairer in Lisbon?',
+      'dinner table for twelve',
+    ]) {
+      expect(isBroadLoobraryQuery(q.toLowerCase())).toBe(false);
+    }
+  });
+
+  it('returns a varied set of real listings and an honest total for "name three things"', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const hits = rankVisibleRecords(visible, 'Name three things I can borrow in the Loobrary', userB);
+    const resources = hits.filter((h) => h.kind === 'resource');
+    expect(resources.length).toBeGreaterThanOrEqual(3);
+    // Varied: more than one kind of listing, not three drills.
+    const kinds = new Set(resources.map((h) => h.subkind));
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
+    // Every one is a real listing that belongs to the visible corpus.
+    const realIds = new Set(visible.resources.map((r) => r.id));
+    for (const r of resources) expect(realIds.has(r.id)).toBe(true);
+    // The honest total: all eight are visible and shown, and the block says so.
+    const ctx = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
+    expect(totalsForVisible(visible, hits)).toMatchObject({ listings: 8, places: 2, shownListings: 8 });
+    expect(ctx).toContain('HOW MANY THERE ARE');
+    expect(ctx).toContain('can see 8 listings in the Loobrary in total');
+    expect(ctx).toContain('3 spaces, 3 items, 1 skill, 1 service');
+    expect(ctx).toContain('that is every listing they can see');
+  });
+
+  it('caps a broad answer at a selection but still states the real total', () => {
+    const base = broadLibrary()(false);
+    const many = {
+      ...base,
+      resources: Array.from({ length: 20 }, (_, i) => ({
+        ...base.resources[i % base.resources.length],
+        id: `res_many_${i}`,
+        title: `${base.resources[i % base.resources.length].title} ${i}`,
+      })),
+    };
+    const visible = visibleCorpus(many, userB);
+    const hits = rankVisibleRecords(visible, 'What can I borrow in the Loobrary?', userB);
+    const resources = hits.filter((h) => h.kind === 'resource');
+    expect(resources.length).toBe(8);
+    expect(new Set(resources.map((h) => h.subkind)).size).toBeGreaterThanOrEqual(3);
+    const block = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
+    expect(block).toContain('can see 20 listings in the Loobrary in total');
+    expect(block).toContain('Above: 8 listings');
+    expect(block).toContain('a selection of what they can see');
+    expect(block.length).toBeLessThan(6000);
+  });
+
+  it('prefers the kind asked for: "any tools" leads with items, "any spaces" with spaces', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const tools = rankVisibleRecords(visible, 'Any tools?', userB).filter((h) => h.kind === 'resource');
+    expect(tools.length).toBeGreaterThan(0);
+    expect(tools[0].subkind).toBe('item');
+    const spaces = rankVisibleRecords(visible, 'Any spaces I can use?', userB).filter((h) => h.kind === 'resource');
+    expect(spaces.length).toBeGreaterThan(0);
+    expect(spaces[0].subkind).toBe('space');
+  });
+
+  it('"what is there" (no keyword to match) still lists real listings, not only places', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const hits = rankVisibleRecords(visible, 'What is there in the Loobrary?', userB);
+    const resources = hits.filter((h) => h.kind === 'resource');
+    expect(resources.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(resources.map((r) => r.subkind)).size).toBeGreaterThan(1);
+    expect(hits.filter((h) => h.kind === 'loobricate').length).toBeGreaterThan(0);
+  });
+
+  it('keeps specific questions precise: one drill, not a catalogue', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const hits = rankVisibleRecords(visible, 'Can I borrow a cordless drill somewhere near here?', userB);
+    const resources = hits.filter((h) => h.kind === 'resource');
+    expect(resources[0].id).toBe('res_drill');
+    expect(resources.length).toBeLessThanOrEqual(2);
+  });
+
+  it('says nothing matched, and still tells the truth about the total', () => {
+    const visible = visibleCorpus(broadLibrary()(false), userB);
+    const hits = rankVisibleRecords(visible, 'Do you know a boat repairer in Lisbon?', userB);
+    expect(hits).toEqual([]);
+    const block = formatCompanionLoobraryBlock(hits, totalsForVisible(visible, hits));
+    expect(block).toContain('none of the Loobrary records');
+    expect(block).toContain('can see 8 listings in the Loobrary in total');
+    expect(block).toContain('Never invent a place, person, listing or event');
+  });
+
+  it('never counts or names an invite-only listing for someone who is not a member', () => {
+    // userB is not in Secret Studio: 8 listings, no kiln slot, no Secret Studio.
+    const guestVisible = visibleCorpus(broadLibrary()(true), userB);
+    const hits = rankVisibleRecords(guestVisible, 'Name three things I can borrow in the Loobrary', userB);
+    const ids = hits.map((h) => h.id);
+    expect(ids).not.toContain('res_secret_kiln');
+    expect(ids).not.toContain('loob_secret');
+    const block = formatCompanionLoobraryBlock(hits, totalsForVisible(guestVisible, hits));
+    expect(block).toContain('can see 8 listings in the Loobrary in total');
+    expect(block).not.toContain('Hidden kiln');
+    expect(block).not.toContain('Secret Studio');
+    expect(block).toContain('and 2 places');
+
+    // userA is an admin of Secret Studio: the kiln slot is counted and may appear.
+    const adminVisible = visibleCorpus(broadLibrary()(true), userA);
+    const adminHits = rankVisibleRecords(adminVisible, 'Name three things I can borrow in the Loobrary', userA);
+    expect(adminHits.map((h) => h.id)).toContain('res_secret_kiln');
+    const adminBlock = formatCompanionLoobraryBlock(adminHits, totalsForVisible(adminVisible, adminHits));
+    expect(adminBlock).toContain('can see 9 listings in the Loobrary in total');
+    expect(adminBlock).toContain('and 3 places');
+  });
+
+  it('end to end: buildCompanionLoobraryContext carries the block and totals', async () => {
+    _setCorpusLoaderForTests(async () => broadLibrary()(false));
+    const ctx = await buildCompanionLoobraryContext({ query: 'Name three things I can borrow in the Loobrary', viewer: userB });
+    expect(ctx.hits.filter((h) => h.kind === 'resource').length).toBe(8);
+    expect(ctx.totals).toMatchObject({ listings: 8, places: 2 });
+    expect(ctx.prompt).toContain('can see 8 listings in the Loobrary in total');
+    expect(ctx.prompt).toContain('HOW TO USE THESE RECORDS');
   });
 });
 

@@ -40,6 +40,7 @@ export const RETRIEVAL_BUDGET_MS = 900;
 
 const MAX_LOOBRICATES = 3;
 const MAX_RESOURCES = 6;
+const MAX_BROAD_RESOURCES = 8;
 const MAX_PEOPLE = 3;
 const MAX_EVENTS = 3;
 const FIELD_MAX = 150;
@@ -542,8 +543,46 @@ export function isDiscoveryQuery(lower: string): boolean {
   );
 }
 
+/**
+ * Broad "what is in the library" questions (what can I borrow, name three
+ * things, what is there, any tools, any spaces) want a varied handful of real
+ * listings and an honest total, not one narrow hit. Specific questions
+ * ("a cordless drill", "who teaches fermentation") do not match these.
+ */
+export function isBroadLoobraryQuery(lower: string): boolean {
+  const l = String(lower || '');
+  if (
+    /\b(name|list|show|tell me|give me|suggest|recommend|pick|share)\b[^.?!]{0,30}\b(things?|stuff|items?|listings?|resources?|examples?|some|a few|several|three|two|four|five|ten|\d+)\b/.test(
+      l
+    )
+  )
+    return true;
+  if (
+    /\b(what|anything|something)\b[^.?!]{0,24}\b(can|could|do|does|is|are|have|has)\b[^.?!]{0,24}\b(borrow|lend|use|share|shared|available|in the loobrary|in the library|on the shelf|on offer|there)\b/.test(
+      l
+    )
+  )
+    return true;
+  if (/\bwhat('s| is)?\s+(there|available|on offer|on the shelf|in (the )?loobrary|in (the )?library|shared|to borrow)\b/.test(l))
+    return true;
+  if (
+    /\b(any|got any|are there any|do you have any|have you got any)\b[^.?!]{0,20}\b(tools?|gear|equipment|things?|stuff|items?|listings?|resources?|spaces?|rooms?|venues?|skills?|services?|people|places?)\b/.test(
+      l
+    )
+  )
+    return true;
+  if (/\b(anything|something)\b[^.?!]{0,20}\b(to borrow|to lend|to use|available)\b/.test(l)) return true;
+  if (/\bhow many\b[^.?!]{0,30}\b(listings?|resources?|things?|items?|places?|spaces?|loobricates?|people)\b/.test(l))
+    return true;
+  if (/\bwhat do (people|neighbours|neighbors|members|locals)\b[^.?!]{0,24}\b(share|lend|have|offer|put)\b/.test(l))
+    return true;
+  return false;
+}
+
 export interface LoobraryHit {
   kind: 'loobricate' | 'resource' | 'person' | 'event';
+  /** For listings: their Loobrary kind (item, space, skill, service). */
+  subkind?: string;
   id: string;
   title: string;
   label: string;
@@ -569,6 +608,44 @@ const RESOURCE_KIND_LABEL: Record<string, string> = {
   service: 'Service',
 };
 
+/** Order listings by the kind the person seems to want, varied across kinds. */
+function broadKindOrder(
+  gearIntent: boolean,
+  spaceIntent: boolean,
+  peopleIntent: boolean,
+  eventIntent: boolean
+): string[] {
+  if (gearIntent) return ['item', 'space', 'skill', 'service'];
+  if (spaceIntent || eventIntent) return ['space', 'item', 'skill', 'service'];
+  if (peopleIntent) return ['skill', 'service', 'item', 'space'];
+  return ['space', 'item', 'skill', 'service'];
+}
+
+/**
+ * Take a varied set of listings: one of each kind first (in the preferred
+ * order), then the rest by score. A small library therefore shows every kind it
+ * has instead of eight drills.
+ */
+function pickDiverseResources(hits: LoobraryHit[], limit: number, order: string[]): LoobraryHit[] {
+  const chosen: LoobraryHit[] = [];
+  const taken = new Set<string>();
+  for (const kind of order) {
+    if (chosen.length >= limit) break;
+    const next = hits.find((h) => !taken.has(h.id) && (h.subkind || 'item') === kind);
+    if (next) {
+      chosen.push(next);
+      taken.add(next.id);
+    }
+  }
+  for (const h of hits) {
+    if (chosen.length >= limit) break;
+    if (taken.has(h.id)) continue;
+    chosen.push(h);
+    taken.add(h.id);
+  }
+  return chosen;
+}
+
 /**
  * Rank the viewer's visible records against a question. Pure.
  */
@@ -581,7 +658,11 @@ export function rankVisibleRecords(
   const TIME_WORDS = ['tonight', 'today', 'tomorrow', 'week', 'weekend', 'evening', 'morning', 'now', 'here'];
   const discovery =
     isDiscoveryQuery(lower) && tokens.every((t) => TIME_WORDS.includes(t));
-  if (!tokens.length && !discovery) return [];
+  // Broad questions list a varied handful of real listings instead of one
+  // narrow hit; specific questions keep their precise ranking.
+  const broad = isBroadLoobraryQuery(lower);
+  const wide = discovery || broad;
+  if (!tokens.length && !discovery && !broad) return [];
 
   const connected = new Set(viewer.connectedLoobricateIds);
   const loobricateById = new Map<string, StoredLoobricate>();
@@ -611,9 +692,15 @@ export function rankVisibleRecords(
   }
   const allTokens = Array.from(new Set([...tokens, ...extraTokens]));
 
+  // A broad question still shows places when it asks what is around or there.
+  const broadPlaces =
+    broad &&
+    (containsWord(lower, SPACE_WORDS) ||
+      /\b(there|place|places|venue|venues|around|near|where|visit|loobricate|loobricates|map)\b/.test(lower));
+
   // --- resources
   const resourceHits: LoobraryHit[] = [];
-  if (allTokens.length || discovery) {
+  if (allTokens.length || wide) {
     for (const r of visible.resources) {
       let score = 0;
       const titleHits = tokenHits(r.title, allTokens);
@@ -629,14 +716,20 @@ export function rankVisibleRecords(
         if (peopleIntent && (r.kind === 'skill' || r.kind === 'service')) score += 0.5;
         if (r.communityId && connected.has(r.communityId)) score += 1.5;
         if (r.availability === 'unavailable') score -= 1;
-      } else if (discovery) {
+      } else if (wide) {
         score = 1 + (r.communityId && connected.has(r.communityId) ? 1.5 : 0);
+        if (gearIntent && r.kind === 'item') score += 0.75;
+        if (spaceIntent && r.kind === 'space') score += 0.75;
+        if (peopleIntent && (r.kind === 'skill' || r.kind === 'service')) score += 0.5;
+        if (eventIntent && (r.kind === 'space' || r.kind === 'service')) score += 0.5;
+        if (r.availability === 'unavailable') score -= 1;
       }
       if (score <= 0) continue;
       const place = r.communityId ? loobricateById.get(r.communityId) : undefined;
       const mapHref = place && place.latitude !== null && place.longitude !== null ? hrefForMap(place.id) : null;
       resourceHits.push({
         kind: 'resource',
+        subkind: r.kind,
         id: r.id,
         title: r.title,
         label: RESOURCE_KIND_LABEL[r.kind] || 'Listing',
@@ -655,7 +748,9 @@ export function rankVisibleRecords(
     }
   }
   resourceHits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-  const topResources = resourceHits.slice(0, MAX_RESOURCES);
+  const topResources = broad
+    ? pickDiverseResources(resourceHits, MAX_BROAD_RESOURCES, broadKindOrder(gearIntent, spaceIntent, peopleIntent, eventIntent))
+    : resourceHits.slice(0, MAX_RESOURCES);
 
   // --- loobricates
   const loobricateHits: LoobraryHit[] = [];
@@ -670,7 +765,7 @@ export function rankVisibleRecords(
     if (score > 0) {
       if (eventIntent && (l.type === 'venue' || l.type === 'community')) score += 0.75;
       if (connected.has(l.id)) score += 1.5;
-    } else if (discovery) {
+    } else if (discovery || broadPlaces) {
       score = 1 + (connected.has(l.id) ? 2.5 : 0);
     }
     if (score <= 0) continue;
@@ -695,7 +790,7 @@ export function rankVisibleRecords(
 
   // --- people
   const personHits: LoobraryHit[] = [];
-  if (tokens.length || peopleIntent || discovery) {
+  if (tokens.length || peopleIntent || discovery || broad) {
     for (const p of visible.people) {
       let score = 0;
       const nameHits = tokenHits(p.name, tokens);
@@ -708,7 +803,7 @@ export function rankVisibleRecords(
       if (score > 0) {
         if (owned.length) score += 1;
         if (p.kind === 'business') score += 0.25;
-      } else if (discovery) {
+      } else if (discovery || (broad && peopleIntent)) {
         score = 0.5;
       }
       if (score <= 0) continue;
@@ -742,7 +837,7 @@ export function rankVisibleRecords(
     if (score > 0) {
       if (eventIntent) score += 1;
       if (e.loobricateId && connected.has(e.loobricateId)) score += 2;
-    } else if (discovery) {
+    } else if (discovery || (broad && eventIntent)) {
       score = 1;
     }
     if (score <= 0) continue;
@@ -799,11 +894,82 @@ function linkLine(h: LoobraryHit): string {
   return links.join(' | ');
 }
 
+/** Honest counts of everything this person can see in the Loobrary. */
+export interface LoobraryTotals {
+  listings: number;
+  listingsByKind: Record<string, number>;
+  places: number;
+  shownListings: number;
+  shownPlaces: number;
+}
+
+const KIND_PLURAL: Record<string, string> = {
+  space: 'spaces',
+  item: 'items',
+  skill: 'skills',
+  service: 'services',
+};
+
+export function totalsForVisible(visible: VisibleCorpus, hits: LoobraryHit[]): LoobraryTotals {
+  const listingsByKind: Record<string, number> = {};
+  for (const r of visible.resources) {
+    const k = r.kind || 'item';
+    listingsByKind[k] = (listingsByKind[k] || 0) + 1;
+  }
+  return {
+    listings: visible.resources.length,
+    listingsByKind,
+    places: visible.loobricates.length,
+    shownListings: hits.filter((h) => h.kind === 'resource').length,
+    shownPlaces: hits.filter((h) => h.kind === 'loobricate').length,
+  };
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function totalsLines(t: LoobraryTotals): string[] {
+  if (t.listings === 0 && t.places === 0) return [];
+  const lines: string[] = ['HOW MANY THERE ARE'];
+  const kinds: [string, string, string][] = [
+    ['space', 'space', 'spaces'],
+    ['item', 'item', 'items'],
+    ['skill', 'skill', 'skills'],
+    ['service', 'service', 'services'],
+  ];
+  const kindBits = kinds
+    .filter(([k]) => (t.listingsByKind[k] || 0) > 0)
+    .map(([k, one, many]) => plural(t.listingsByKind[k] || 0, one, many));
+  const extraKinds = Object.keys(t.listingsByKind)
+    .filter((k) => !KIND_PLURAL[k] && t.listingsByKind[k] > 0)
+    .map((k) => `${t.listingsByKind[k]} ${k}`);
+  const listingDetail = [...kindBits, ...extraKinds].join(', ');
+  const totalLine =
+    t.listings > 0
+      ? `This person can see ${plural(t.listings, 'listing', 'listings')} in the Loobrary in total${listingDetail ? ` (${listingDetail})` : ''} and ${plural(t.places, 'place', 'places')}.`
+      : `This person can see no listings in the Loobrary yet, and ${plural(t.places, 'place', 'places')}.`;
+  lines.push(totalLine);
+  const shownBits: string[] = [];
+  if (t.shownListings > 0) shownBits.push(plural(t.shownListings, 'listing', 'listings'));
+  if (t.shownPlaces > 0) shownBits.push(plural(t.shownPlaces, 'place', 'places'));
+  if (shownBits.length) {
+    const allListings = t.shownListings >= t.listings;
+    const allPlaces = t.shownPlaces >= t.places;
+    let suffix = ' — a selection of what they can see.';
+    if (allListings && t.shownPlaces === 0) suffix = ' — that is every listing they can see.';
+    else if (allListings && allPlaces) suffix = ' — that is everything they can see.';
+    lines.push(`Above: ${shownBits.join(' and ')}${suffix}`);
+  }
+  lines.push('');
+  return lines;
+}
+
 /**
  * Render the system-prompt block. Always returns text (even with no hits) so
  * the companion knows the Loobrary was checked and must not invent records.
  */
-export function formatCompanionLoobraryBlock(hits: LoobraryHit[]): string {
+export function formatCompanionLoobraryBlock(hits: LoobraryHit[], totals?: LoobraryTotals): string {
   const lines: string[] = [];
   lines.push('LOOBRARY LOOKUP');
   lines.push(
@@ -840,9 +1006,13 @@ export function formatCompanionLoobraryBlock(hits: LoobraryHit[]): string {
     lines.push('Records found: none of the Loobrary records you can see match this message.');
     lines.push('');
   }
+  if (totals) lines.push(...totalsLines(totals));
   lines.push('HOW TO USE THESE RECORDS');
   lines.push(
     '- For anything about the Loobrary, use only the records above. Never invent a place, person, listing or event, and never guess details (price, hours, capacity, date) that are not written there.'
+  );
+  lines.push(
+    '- When they ask what is there, what they can borrow, for a few things or for a number, name the records listed above — varied kinds when several kinds exist, and treat spaces, items, skills and services as things they can borrow. Give the total from HOW MANY THERE ARE exactly. If they ask for three and three or more are listed, name three different ones; if they ask for more than are listed, say how many exist in total and never make up records to reach the number.'
   );
   lines.push(
     '- Name a real record as written and link it with the link given, so one tap opens the Loobricate, the listing or the map. When a map link is given, offer it as a "Show me on the map" link.'
@@ -941,6 +1111,8 @@ export interface CompanionLoobraryContext {
   prompt: string;
   hits: LoobraryHit[];
   sections: Record<LoobraryHit['kind'], number>;
+  /** Honest totals of what the viewer can see (absent when retrieval failed). */
+  totals?: LoobraryTotals;
 }
 
 export interface BuildCompanionLoobraryOptions {
@@ -1002,7 +1174,8 @@ export async function buildCompanionLoobraryContext(
     const hits = rankVisibleRecords(visible, query, options.viewer);
     const sections: CompanionLoobraryContext['sections'] = { loobricate: 0, resource: 0, person: 0, event: 0 };
     for (const h of hits) sections[h.kind] += 1;
-    return { prompt: formatCompanionLoobraryBlock(hits), hits, sections };
+    const totals = totalsForVisible(visible, hits);
+    return { prompt: formatCompanionLoobraryBlock(hits, totals), hits, sections, totals };
   } catch (err: any) {
     console.warn('[companion-loobrary] ranking failed:', err?.message || err);
     return empty();
