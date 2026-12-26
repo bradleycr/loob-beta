@@ -679,21 +679,49 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     const container = messagesContainerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
     let pinned = true;
+    // Only a scroll by the reader may unpin the thread. The scroll event also
+    // fires for scrolls the app itself makes (re-pinning after a resize) and
+    // for the browser adjusting scrollTop while the keyboard opens, and those
+    // can measure more than 150 px from the bottom for a frame — which used to
+    // switch pinning off mid-resize and leave the last message below the fold.
+    let readerScrollingUntil = 0;
+    const markReader = () => {
+      readerScrollingUntil = Date.now() + 600;
+    };
     const trackPin = () => {
+      if (Date.now() > readerScrollingUntil) return;
       pinned = container.scrollHeight - container.scrollTop - container.clientHeight <= 150;
     };
     const ro = new ResizeObserver(() => {
       if (!pinned) return;
       requestAnimationFrame(() => {
-        container.scrollTop = container.scrollHeight;
+        // 'instant' also cancels any smooth scroll still animating (e.g. the one
+        // started while the thread was loading): WebKit otherwise finishes that
+        // animation at its stale target and stops a few px short of the end.
+        container.scrollTo({ top: container.scrollHeight, behavior: 'instant' as ScrollBehavior });
         setShowScrollButton(false);
       });
     });
     ro.observe(container);
+    // Watch the thread itself as well as the box around it: the newest message
+    // can arrive (or finish laying out) after the smooth scroll to the bottom
+    // has already started, which leaves the thread a little short of its end.
+    const thread = container.querySelector('.chat-thread');
+    if (thread) ro.observe(thread);
     container.addEventListener('scroll', trackPin, { passive: true });
+    container.addEventListener('wheel', markReader, { passive: true });
+    container.addEventListener('touchstart', markReader, { passive: true });
+    container.addEventListener('touchmove', markReader, { passive: true });
+    container.addEventListener('pointerdown', markReader, { passive: true });
+    container.addEventListener('keydown', markReader);
     return () => {
       ro.disconnect();
       container.removeEventListener('scroll', trackPin);
+      container.removeEventListener('wheel', markReader);
+      container.removeEventListener('touchstart', markReader);
+      container.removeEventListener('touchmove', markReader);
+      container.removeEventListener('pointerdown', markReader);
+      container.removeEventListener('keydown', markReader);
     };
   }, []);
 

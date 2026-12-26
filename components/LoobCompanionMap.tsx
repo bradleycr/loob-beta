@@ -37,15 +37,20 @@ import {
   type MapLoobricate,
 } from "@/lib/map/loobricates";
 import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
+import { clampSpawnPill } from "@/lib/map/spawnPlate";
 import { resolveWildCompanionIds, wildDayKey } from "@/lib/map/wildCompanion";
 import {
-  LANDMARK_ARROW_FIT,
+  LANDMARK_EDGE_PAD,
   LANDMARK_PIN_HALF,
-  findLandmarkSlot,
-  fitLandmark,
   isOutsideViewport,
-  landmarkArrowLeft,
-  landmarkHalfSize,
+  placeLandmarks,
+  type LandmarkArrangement,
+  type LandmarkCandidate,
+  type LandmarkRect,
+  type LandmarkSide,
+  type LandmarkSize,
+  type LandmarkSpace,
+  type LandmarkVariant,
 } from "@/lib/map/landmarkLayout";
 import { fallbackMapCentre, validPoint } from "@/lib/mapFallback";
 import { framePlaces } from "@/lib/map/framing";
@@ -89,28 +94,37 @@ type Spawn = {
   distanceM: number;
 };
 
-// Loobricate landmarks: every saved place is drawn on the map, kept clear of
-// the top/bottom HUD, and pulled to the edge of the view when it is far away
-// so it can still be seen and tapped from the other side of town.
-const LANDMARK_PAD_TOP = 104;
-const LANDMARK_PAD_BOTTOM = 176;
+// Loobricate landmarks: every saved place is drawn on the map as its pin (the
+// badge) with its name beside it, kept clear of the HUD, the zoom stack and the
+// explorer. A place outside the view is pulled to the edge with an arrow; it
+// always keeps its name, or it stays in the list below the map.
 
 // Guests get a stable per-device key so their daily wild-companion roll is the
 // same all day, the way a signed-in account's userId is.
 const GUEST_KEY_STORAGE = "loobMapGuestKey";
 
+// Plate sizes used for the very first pass, before a plate has been measured.
+const PLATE_GUESS_FULL: LandmarkSize = { w: 102, h: 37 };
+const PLATE_GUESS_SHORT: LandmarkSize = { w: 96, h: 22 };
+
+/** Where a landmark is drawn: the box centre, which side its name hangs on, and how much name it fits. */
 type LandmarkView = {
   id: string;
   x: number;
   y: number;
-  edge: boolean;
+  side: LandmarkSide;
+  /** null: only the pin fits here. */
+  variant: LandmarkVariant | null;
+  /** The place itself lies outside the view: it carries a direction arrow. */
+  outside: boolean;
   arrowDeg: number;
-  /** False when the map is too crowded for this label: the pin shows alone. */
-  showLabel: boolean;
+  arrangement: LandmarkArrangement;
+  /** Badge offset from the box centre. */
+  pinDx: number;
+  pinDy: number;
 };
 
-/** A placed label, with the measured half-box used to keep 8px clear of others. */
-type PlacedLandmark = LandmarkView & { halfW: number; halfH: number };
+type LandmarkPlates = { full?: LandmarkSize; short?: LandmarkSize };
 
 const EARTH_R = 6371000;
 
@@ -433,9 +447,11 @@ export default function LoobCompanionMap({
   const [loobricates, setLoobricates] = useState<MapLoobricate[]>([]);
   const [loobricatesLoaded, setLoobricatesLoaded] = useState(false);
   const [landmarkViews, setLandmarkViews] = useState<LandmarkView[]>([]);
+  // Places the map had no room to name: they stay reachable from the list.
+  const [offMapIds, setOffMapIds] = useState<string[]>([]);
   // Rendered size of each label, reported by its own ref, so placement can fit
   // the real box on screen instead of guessing a width.
-  const landmarkSizes = useRef<Record<string, { w: number; h: number }>>({});
+  const landmarkSizes = useRef<Record<string, LandmarkPlates>>({});
   const [selectedLoobricateId, setSelectedLoobricateId] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<string | null>(null);
   // A wild companion just unlocked: the same small spark toast a place gets,
@@ -1197,6 +1213,34 @@ export default function LoobCompanionMap({
   const performSpawnActionRef = useRef(performSpawnAction);
   performSpawnActionRef.current = performSpawnAction;
 
+  // A wild companion's name pill hangs centred under its pin. Near the edge of
+  // the map that slides it off the frame or under the zoom buttons, so the pill
+  // is nudged sideways until it sits inside the map and clear of them.
+  const placeSpawnPlates = useCallback(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const container = m.getContainer();
+    const box = container.getBoundingClientRect();
+    const zoomEl = container.querySelector<HTMLElement>(".maplibregl-ctrl-bottom-right");
+    const z = zoomEl ? zoomEl.getBoundingClientRect() : null;
+    const zoom = z
+      ? { x: z.left - box.left, y: z.top - box.top, w: z.width, h: z.height }
+      : null;
+    for (const marker of Object.values(spawnMarkersRef.current)) {
+      const el = marker.getElement();
+      const plate = el.querySelector<HTMLElement>(".loobmap-spawn__plate");
+      if (!plate) continue;
+      plate.style.transform = "";
+      const pr = plate.getBoundingClientRect();
+      if (!pr.width) continue;
+      const dx = clampSpawnPill(
+        { x: pr.left - box.left, y: pr.top - box.top, w: pr.width, h: pr.height },
+        { width: box.width, height: box.height, zoom }
+      );
+      if (dx) plate.style.transform = `translateX(${dx}px)`;
+    }
+  }, []);
+
   // Render spawn markers (skip our own active companion — it walks with us).
   useEffect(() => {
     const m = mapRef.current;
@@ -1273,7 +1317,8 @@ export default function LoobCompanionMap({
           : `${s.companion.name} is ${formatDist(s.distanceM)} away`
       );
     }
-  }, [spawns, mapReady, myCompanion.id, unlockedIds]);
+    placeSpawnPlates();
+  }, [spawns, mapReady, myCompanion.id, unlockedIds, placeSpawnPlates]);
 
   // Nearby list, closest first (own companion excluded).
   const nearby = useMemo(() => {
@@ -1285,15 +1330,23 @@ export default function LoobCompanionMap({
 
   // Loobricates around you, closest first (the map itself draws all of them).
   const placesNearby = useMemo(() => {
-    if (!loc) return loobricates.slice(0, 4);
-    return [...loobricates]
-      .sort(
-        (a, b) =>
-          haversine(loc.lat, loc.lng, a.latitude, a.longitude) -
-          haversine(loc.lat, loc.lng, b.latitude, b.longitude)
-      )
-      .slice(0, 4);
-  }, [loobricates, loc]);
+    const nearest = loc
+      ? [...loobricates].sort(
+          (a, b) =>
+            haversine(loc.lat, loc.lng, a.latitude, a.longitude) -
+            haversine(loc.lat, loc.lng, b.latitude, b.longitude)
+        )
+      : [...loobricates];
+    const shown = nearest.slice(0, 4);
+    // A place with no room for its name on the map is never lost: it joins the
+    // list here, so every saved place is reachable either on the map or below.
+    for (const id of offMapIds) {
+      if (shown.some((p) => p.id === id)) continue;
+      const item = nearest.find((p) => p.id === id);
+      if (item) shown.push(item);
+    }
+    return shown;
+  }, [loobricates, loc, offMapIds]);
 
   // Row 9: anything further than this is not "nearby". When every saved place
   // is beyond it, the sheet says so warmly and offers the nearest real place
@@ -1386,9 +1439,11 @@ export default function LoobCompanionMap({
   const unlockedKey = [...unlockedLoobricates].sort().join("|");
 
   // ---- Loobricate landmarks: positions, selection, unlock --------------------
-  // Project each saved place onto the screen; anything outside the HUD-safe
-  // area is pulled to the ring at the edge with an arrow pointing toward it,
-  // then nudged apart so close neighbours stay separately tappable.
+  // Project each saved place onto the screen, pull anything outside the view to
+  // the edge of the map with an arrow pointing toward it, then let the layout
+  // pass place the pins and hang each name on a side that is free. The solid
+  // things on screen are measured every time, since the phone headers, the
+  // bottom sheet, the zoom stack and the companion cluster all change size.
   const computeLandmarks = useCallback(() => {
     const m = mapRef.current;
     const here = locRef.current;
@@ -1403,90 +1458,74 @@ export default function LoobCompanionMap({
     const w = box.clientWidth || 0;
     const h = box.clientHeight || 0;
     if (!w || !h) return;
-    // Keep a landmark clear of the two fixed HUD stacks: measure them rather
-    // than trusting fixed numbers, since the phone headers and the bottom
-    // sheet change height with the content and the viewport.
-    const host = box.parentElement;
     const boxRect = box.getBoundingClientRect();
-    let topClear = LANDMARK_PAD_TOP;
-    let topEdge = 0;
-    const topHud = host?.querySelector(".loobmap-hud--top");
-    if (topHud) {
-      const tr = topHud.getBoundingClientRect();
-      if (tr.height > 0) {
-        topEdge = Math.max(0, Math.ceil(tr.bottom - boxRect.top));
-        topClear = Math.max(topClear, topEdge + 44);
-      }
-    }
-    let bottomClear = LANDMARK_PAD_BOTTOM;
-    let bottomEdge = 0;
-    const bottomHud = host?.querySelector(".loobmap-hud--bottom");
-    if (bottomHud) {
-      const br = bottomHud.getBoundingClientRect();
-      if (br.height > 0) {
-        bottomEdge = Math.max(0, Math.ceil(boxRect.bottom - br.top));
-        bottomClear = Math.max(bottomClear, bottomEdge + 44);
-      }
-    }
-    // MapLibre's zoom/compass stack and its attribution live inside the map
-    // too, so labels stay off them the same way: a label never sits behind the
-    // controls and never crowds them.
-    // Our small map credit line sits above the bottom HUD; keep labels off it.
-    const creditEl =
-      box.querySelector(".loobmap-mapcredit") ||
-      box.parentElement?.querySelector(".loobmap-mapcredit");
-    if (creditEl) {
-      const cr = creditEl.getBoundingClientRect();
-      if (cr.height > 0) {
-        bottomEdge = Math.max(bottomEdge, Math.ceil(boxRect.bottom - cr.top) + 8);
-        bottomClear = Math.max(bottomClear, bottomEdge + 8);
-      }
-    }
-    let rightLimit = w;
-    box
-      .querySelectorAll(".maplibregl-ctrl-bottom-right > .maplibregl-ctrl")
-      .forEach((el) => {
-        const cr = el.getBoundingClientRect();
-        if (cr.width <= 0 || cr.height <= 0) return;
-        const left = Math.ceil(cr.left - boxRect.left);
-        if (left > w * 0.5 && cr.height > 60) {
-          rightLimit = Math.min(rightLimit, left);
-        } else {
-          bottomEdge = Math.max(bottomEdge, Math.ceil(boxRect.bottom - cr.top));
-          bottomClear = Math.max(bottomClear, bottomEdge + 44);
-        }
+    const host = box.parentElement;
+    const blockers: LandmarkRect[] = [];
+    const addRect = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      blockers.push({
+        x: r.left - boxRect.left,
+        y: r.top - boxRect.top,
+        w: r.width,
+        h: r.height,
       });
-    let minY = Math.min(topClear, Math.max(h - 120, 0));
-    let maxY = Math.max(h - bottomClear, minY);
-    // A plate is centred on its anchor, so half a plate has to fit either side.
-    // On a short screen the panel can leave a strip thinner than the usual
-    // clearances: use that strip as it is, so the places stay on screen and
-    // off the panel instead of piling up on one clamped row.
-    const freeTop = topEdge + 24;
-    const freeBottom = h - bottomEdge - 24;
-    if (freeBottom - freeTop < 56) {
-      if (freeBottom >= freeTop) {
-        const mid = (freeTop + freeBottom) / 2;
-        minY = Math.max(freeTop, mid - 28);
-        maxY = Math.min(freeBottom, mid + 28);
-        if (maxY < minY) maxY = minY;
-      } else {
-        minY = h / 2 - 28;
-        maxY = h / 2 + 28;
+    };
+    // The two HUD strips, the credit line and the zoom/compass stack.
+    for (const sel of [
+      ".loobmap-hud--top",
+      ".loobmap-hud--bottom",
+      ".loobmap-mapcredit",
+      ".maplibregl-ctrl-bottom-right > .maplibregl-ctrl",
+    ]) {
+      (host ?? box).querySelectorAll(sel).forEach(addRect);
+    }
+    // The explorer, the "You" tag, the companion and its name pill, and any
+    // wild companion out there: one box around the cluster keeps every pin and
+    // every name off them.
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    box
+      .querySelectorAll(
+        ".loobmap-avatar, .loobmap-avatar__tag, .loobmap-companion, .loobmap-companion__plate, .loobmap-spawn"
+      )
+      .forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        // Clipped to the map: a wild companion far outside the view must not
+        // stretch the cluster over the whole screen.
+        const left = Math.max(0, r.left - boxRect.left);
+        const top = Math.max(0, r.top - boxRect.top);
+        const right = Math.min(w, r.right - boxRect.left);
+        const bottom = Math.min(h, r.bottom - boxRect.top);
+        if (right <= left || bottom <= top) return;
+        x0 = Math.min(x0, left);
+        y0 = Math.min(y0, top);
+        x1 = Math.max(x1, right);
+        y1 = Math.max(y1, bottom);
+      });
+    if (x1 > x0) {
+      blockers.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    } else if (here) {
+      // The markers are not in the DOM yet: keep the usual spot around the
+      // explorer clear until they are measured.
+      const p = m.project([here.lng, here.lat]);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        blockers.push({ x: p.x - 48, y: p.y - 104, w: 96, h: 114 });
       }
     }
+    const space: LandmarkSpace = { width: w, height: h, blockers };
     const mapBearing = m.getBearing();
-    // The explorer and companion markers stand on the explorer's own point, so
-    // a label for the place they are standing at would cover them both. Keep
-    // that zone free and push such a label up or aside.
-    const herePoint = here ? m.project([here.lng, here.lat]) : null;
-    const avatarZone =
-      herePoint && Number.isFinite(herePoint.x) && Number.isFinite(herePoint.y)
-        ? { x: herePoint.x, y: herePoint.y }
-        : null;
+    const cx = w / 2;
+    const cy = h / 2;
+    // How far in a badge may sit from the edge of the map: one badge plus the
+    // usual gap, so a clamped pin is never cut by the frame.
+    const inset = LANDMARK_EDGE_PAD + LANDMARK_PIN_HALF;
     // Priority for the space: the place you chose, then unlocked places, then
-    // nearest. A lower-priority label shifts, or loses its text and keeps its
-    // pin, before it is ever allowed to sit on a higher-priority one.
+    // nearest. A lower-priority name shifts, shortens, or steps aside before it
+    // is ever allowed to sit on a higher-priority one.
     const rankOf = (id: string) =>
       id === selectedLoobricateId ? 0 : unlockedLoobricates.has(id) ? 1 : 2;
     const ordered = [...loobricates].sort((a, b) => {
@@ -1500,15 +1539,9 @@ export default function LoobCompanionMap({
       }
       return 0;
     });
-    const placed: PlacedLandmark[] = [];
+    const candidates: LandmarkCandidate[] = [];
     for (const item of ordered) {
-      // The label is centred on its anchor, so its own rendered box decides how
-      // far in it may sit: badge + plate + arrow always fits on screen.
-      const { halfW, halfH } = landmarkHalfSize(landmarkSizes.current[item.id], w);
-      const { lo, hi, loY, hiY, ex, ey } = fitLandmark({ vw: w, halfW, halfH, minY, maxY, rightLimit });
       const p = m.project([item.longitude, item.latitude]);
-      let screenX = p.x;
-      let screenY = p.y;
       // A place behind a pitched camera projects to wild numbers: fall back to
       // its compass bearing so it still shows up at the right edge.
       const bogus =
@@ -1516,133 +1549,87 @@ export default function LoobCompanionMap({
         !Number.isFinite(p.y) ||
         Math.abs(p.x) > w * 4 ||
         Math.abs(p.y) > h * 4;
-      if (bogus) {
-        if (here) {
-          const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
-          const rel = ((b - mapBearing) * Math.PI) / 180;
-          screenX = ex + Math.sin(rel) * w;
-          screenY = ey - Math.cos(rel) * h;
-        } else {
-          // No fix to aim from: park it in the middle of the safe area.
-          screenX = ex;
-          screenY = ey;
-        }
-      }
-      const inside = screenX >= lo && screenX <= hi && screenY >= loY && screenY <= hiY;
-      // A direction arrow is only for a place whose own position is outside the
-      // viewport. One that is on screen but tucked under the HUD is pulled into
-      // the free strip so its label stays tappable, without an arrow.
-      const offscreen = bogus || isOutsideViewport(screenX, screenY, w, h);
-      let x = screenX;
-      let y = screenY;
-      let edge = false;
+      const outside = bogus || isOutsideViewport(p.x, p.y, w, h);
+      let ax = p.x;
+      let ay = p.y;
       let arrowDeg = 0;
-      if (!inside) {
-        const dx = screenX - ex;
-        const dy = screenY - ey;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len;
-        const uy = dy / len;
-        const tx = ux === 0 ? Infinity : (hi - lo) / 2 / Math.abs(ux);
-        const ty = uy === 0 ? Infinity : (hiY - loY) / 2 / Math.abs(uy);
+      if (outside) {
+        let dx: number;
+        let dy: number;
+        if (bogus) {
+          if (here) {
+            const b = bearingBetween(here.lat, here.lng, item.latitude, item.longitude);
+            const relB = ((b - mapBearing) * Math.PI) / 180;
+            dx = Math.sin(relB);
+            dy = -Math.cos(relB);
+          } else {
+            dx = 0;
+            dy = -1;
+          }
+        } else {
+          dx = p.x - cx;
+          dy = p.y - cy;
+        }
+        const len = Math.hypot(dx, dy);
+        const ux = len > 1e-6 ? dx / len : 1;
+        const uy = len > 1e-6 ? dy / len : 0;
+        arrowDeg = (Math.atan2(ux, -uy) * 180) / Math.PI;
+        // Where the ray from the middle of the map meets the badge-safe frame.
+        const tx = ux === 0 ? Infinity : Math.max(cx - inset, 0) / Math.abs(ux);
+        const ty = uy === 0 ? Infinity : Math.max(cy - inset, 0) / Math.abs(uy);
         const t = Math.min(tx, ty);
-        x = ex + ux * t;
-        y = ey + uy * t;
-        edge = offscreen;
-        arrowDeg = offscreen ? (Math.atan2(dx, -dy) * 180) / Math.PI : 0;
+        ax = Math.min(Math.max(cx + ux * t, inset), Math.max(w - inset, inset));
+        ay = Math.min(Math.max(cy + uy * t, inset), Math.max(h - inset, inset));
       }
-      // A label that points off screen carries an arrow beside it, so it sits a
-      // little further in: the arrow never pushes text past the edge.
-      const inset = edge ? LANDMARK_ARROW_FIT : 0;
-      const loX = Math.min(lo + inset, hi);
-      const hiX = Math.max(hi - inset, loX);
-      let showLabel = true;
-      let halfBoxW = halfW;
-      let halfBoxH = halfH;
-      let spot = findLandmarkSlot({
-        x,
-        y,
-        loX,
-        hiX,
-        loY,
-        hiY,
-        halfW,
-        halfH,
-        placed,
-        avatar: avatarZone,
-      });
-      if (!spot) {
-        // Every readable slot is taken: the pin stays and the text steps aside.
-        // Pins are laid out with their own (smaller) bounds so they can sit
-        // closer to their neighbours, and no text is ever stacked on a pin.
-        showLabel = false;
-        halfBoxW = LANDMARK_PIN_HALF;
-        halfBoxH = LANDMARK_PIN_HALF;
-        const pinFit = fitLandmark({ vw: w, halfW: halfBoxW, halfH: halfBoxH, minY, maxY, rightLimit });
-        const pinLoX = Math.min(pinFit.lo + inset, pinFit.hi);
-        const pinHiX = Math.max(pinFit.hi - inset, pinLoX);
-        const pinSlot = (o: { loX: number; hiX: number; loY: number; hiY: number }, avatar: typeof avatarZone) =>
-          findLandmarkSlot({
-            x,
-            y,
-            loX: o.loX,
-            hiX: o.hiX,
-            loY: o.loY,
-            hiY: o.hiY,
-            halfW: halfBoxW,
-            halfH: halfBoxH,
-            placed,
-            avatar,
-          });
-        spot = pinSlot({ loX: pinLoX, hiX: pinHiX, loY: pinFit.loY, hiY: pinFit.hiY }, avatarZone);
-        // A pin over the explorer's own marker still names its place; a pin
-        // under another pin does not. So when the strip is crowded the avatar
-        // zone yields first, then the strip itself: the whole map box is
-        // searched before a second marker is allowed to share a spot.
-        if (!spot) {
-          spot = pinSlot({ loX: pinLoX, hiX: pinHiX, loY: pinFit.loY, hiY: pinFit.hiY }, null);
-        }
-        if (!spot) {
-          const pad = 6;
-          const mapLoX = Math.ceil(pad + halfBoxW);
-          const mapHiX = Math.max(mapLoX, Math.floor(w - pad - halfBoxW));
-          const mapLoY = Math.ceil(pad + halfBoxH);
-          const mapHiY = Math.max(mapLoY, Math.floor(h - pad - halfBoxH));
-          spot = pinSlot({ loX: mapLoX, hiX: mapHiX, loY: mapLoY, hiY: mapHiY }, null);
-        }
-        if (!spot) {
-          // Even the whole map is full: park it at its anchor. With that many
-          // places the list below is the way in, so every place stays reachable.
-          spot = {
-            x: Math.min(Math.max(x, pinLoX), pinHiX),
-            y: Math.min(Math.max(y, pinFit.loY), pinFit.hiY),
-          };
-        }
-      }
-      placed.push({
+      const plates = landmarkSizes.current[item.id] ?? {};
+      candidates.push({
         id: item.id,
-        x: spot.x,
-        y: spot.y,
-        edge,
+        x: ax,
+        y: ay,
+        outside,
         arrowDeg,
-        halfW: halfBoxW,
-        halfH: halfBoxH,
-        showLabel,
+        // Plate sizes: the layout adds the badge and the arrow itself.
+        full: plates.full ?? PLATE_GUESS_FULL,
+        short: plates.short ?? PLATE_GUESS_SHORT,
       });
     }
-    setLandmarkViews(placed);
+    const placed = placeLandmarks(candidates, space);
+    const offMap = placed.filter((p) => p.hidden).map((p) => p.id);
+    setOffMapIds((prev) => (prev.join("|") === offMap.join("|") ? prev : offMap));
+    setLandmarkViews(
+      placed
+        .filter((p) => !p.hidden)
+        .map((p) => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          side: p.side,
+          arrangement: p.arrangement,
+          variant: p.variant,
+          outside: p.outside,
+          arrowDeg: p.arrowDeg,
+          pinDx: p.pinDx,
+          pinDy: p.pinDy,
+        }))
+    );
   }, [loobricates, selectedLoobricateId, unlockedKey]);
 
-  // Each label reports its rendered box; if that changes (a second line, a
-  // direction arrow, a longer name) placement reruns so the box still fits.
+  // Each plate reports its rendered width and height; when that changes (a
+  // second line, a longer name) placement reruns so the box still fits.
   const landmarkFrame = useRef(0);
-  const noteLandmarkSize = (id: string, el: HTMLElement | null) => {
+  const noteLandmarkSize = (id: string, variant: LandmarkVariant, el: HTMLElement | null) => {
     if (!el) return;
     const lw = Math.ceil(el.offsetWidth);
     const lh = Math.ceil(el.offsetHeight);
-    const prev = landmarkSizes.current[id];
+    if (lw <= 0 || lh <= 0) return;
+    let perPlace = landmarkSizes.current[id];
+    if (!perPlace) {
+      perPlace = {};
+      landmarkSizes.current[id] = perPlace;
+    }
+    const prev = perPlace[variant];
     if (prev && prev.w === lw && prev.h === lh) return;
-    landmarkSizes.current[id] = { w: lw, h: lh };
+    perPlace[variant] = { w: lw, h: lh };
     if (landmarkFrame.current) return;
     landmarkFrame.current = window.requestAnimationFrame(() => {
       landmarkFrame.current = 0;
@@ -1666,6 +1653,7 @@ export default function LoobCompanionMap({
       frame = window.requestAnimationFrame(() => {
         frame = 0;
         computeLandmarks();
+        placeSpawnPlates();
       });
     };
     m.on("move", schedule);
@@ -1675,7 +1663,7 @@ export default function LoobCompanionMap({
       m.off("move", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [mapReady, computeLandmarks]);
+  }, [mapReady, computeLandmarks, placeSpawnPlates]);
 
   const selectedLoobricate = useMemo(
     () =>
@@ -1850,22 +1838,32 @@ export default function LoobCompanionMap({
                 ? ""
                 : ` · ${formatDist(dist)} away`;
             const plateNote = stateRest ? `${stateLabel}${stateRest}` : null;
-            const arrowLeft = landmarkArrowLeft(view.arrowDeg);
-            const pinOnly = !view.showLabel;
+            const variant = view.variant;
+            const pinOnly = variant === null;
+            // The plate text, shared by the visible plate and by the invisible
+            // measurer of the variant that is not on screen.
+            const plateBody = (v: LandmarkVariant) => (
+              <>
+                <strong>{item.name}</strong>
+                {v === "full" && plateNote ? (
+                  <small>
+                    <span className="loobmap-landmark__state-text">{stateLabel}</span>
+                    {stateRest}
+                  </small>
+                ) : null}
+              </>
+            );
             return (
               <button
                 key={view.id}
                 type="button"
-                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.edge ? "is-edge" : ""} ${view.edge && arrowLeft ? "is-arrow-start" : ""} ${pinOnly ? "is-pin-only" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
+                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${view.outside ? "is-edge" : ""} ${view.side === "left" ? "is-plate-start" : ""} ${view.side === "below" ? "is-plate-below" : ""} ${pinOnly ? "is-pin-only" : ""} ${variant === "short" ? "is-short" : ""} ${selectedLoobricateId === item.id ? "is-selected" : ""}`}
                 style={{ left: Math.round(view.x), top: Math.round(view.y) }}
                 data-loobricate-id={item.id}
-                ref={(el) => {
-                  // A pin-only landmark is a different box: keep the label's
-                  // measured size so the text returns at its real width.
-                  if (!pinOnly) noteLandmarkSize(item.id, el);
-                }}
                 data-unlocked={unlocked ? "true" : "false"}
                 data-label-hidden={pinOnly ? "true" : undefined}
+                data-label-variant={variant ?? undefined}
+                data-label-side={view.side}
                 onClick={() => {
                   setSelectedLoobricateId(item.id);
                   // Without a fix there is no explorer to keep centred: the
@@ -1908,24 +1906,36 @@ export default function LoobCompanionMap({
                     )}
                   </span>
                 </span>
-                {!pinOnly ? (
-                  <span className="loobmap-landmark__plate">
-                    <strong>{item.name}</strong>
-                    {plateNote ? (
-                      <small>
-                        <span className="loobmap-landmark__state-text">{stateLabel}</span>
-                        {stateRest}
-                      </small>
-                    ) : null}
-                  </span>
-                ) : null}
-                {view.edge && !pinOnly ? (
+                {view.outside && !pinOnly ? (
                   <span
-                    className={`loobmap-landmark__arrow${arrowLeft ? " is-start" : ""}`}
+                    className="loobmap-landmark__arrow"
                     style={{ transform: `rotate(${Math.round(view.arrowDeg)}deg)` }}
                     aria-hidden="true"
                   />
                 ) : null}
+                {!pinOnly ? (
+                  <span
+                    className={`loobmap-landmark__plate is-${variant}`}
+                    ref={(el) => noteLandmarkSize(item.id, variant as LandmarkVariant, el)}
+                  >
+                    {plateBody(variant as LandmarkVariant)}
+                  </span>
+                ) : null}
+                {/* Whichever plate is not on screen is kept invisible at zero
+                    cost to layout, so its real width is known when the
+                    full name has to give way to the short one. */}
+                {(["full", "short"] as const).map((v) =>
+                  v === variant ? null : (
+                    <span
+                      key={v}
+                      aria-hidden="true"
+                      className={`loobmap-landmark__plate is-${v} is-measure`}
+                      ref={(el) => noteLandmarkSize(item.id, v, el)}
+                    >
+                      {plateBody(v)}
+                    </span>
+                  )
+                )}
               </button>
             );
           })}
