@@ -62,6 +62,54 @@
   background: var(--background-active, rgba(255, 255, 255, 0.2));
 }
 
+/* Loobrary: the far-left place in the 2-2-2 bar, outside the middle pill.
+   On a wide screen it carries its name; on a phone it is a 44 px icon. */
+.nav-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  min-width: 2.75rem; /* 44 px tap target */
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #fff;
+  font-family: 'Modulus Pro', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+.nav-tab:hover {
+  background: var(--background-hover, rgba(255, 255, 255, 0.1));
+}
+
+.nav-tab:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.nav-tab__icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+}
+
+.nav-tab__label {
+  white-space: nowrap;
+}
+
+/* Active Loobrary wears the same light gradient as the middle highlight (dark
+   ink on top), so the icon reads clearly while the pill highlight is hidden. */
+.nav-tab.active {
+  color: #1b141a;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
+}
+
 /* The "+" trigger lights up in the brand coral while its views are open */
 .header-add .icon-button.active {
   color: #ffc7a3;
@@ -160,8 +208,8 @@
   position: absolute;
   top: 0.25rem;
   height: calc(100% - 0.5rem);
-  /* Three places share the bar: Explore, Chat, Loobrary. */
-  width: calc((100% - 0.5rem) / 3);
+  /* Two places share the bar: Explore, Chat. */
+  width: calc((100% - 0.5rem) / 2);
   border-radius: 9999px;
   z-index: 0;
   transition: all 0.3s ease;
@@ -187,14 +235,11 @@
 }
 
 .slider-pill.active-chat {
-  left: calc((100% - 0.5rem) / 3 + 0.25rem);
+  left: calc((100% - 0.5rem) / 2 + 0.25rem);
 }
 
-.slider-pill.active-library {
-  left: calc(2 * (100% - 0.5rem) / 3 + 0.25rem);
-}
-
-/* On views reached from the "+" menu (Loobrary, Add entry) neither tab is active.
+/* On views that are not a middle tab (Loobrary, Add entry, Profile) neither tab
+   is active.
    Hiding must stop the pill *painting* — not just fade it: it still occupies its
    centred slot over the Chat/Explore labels, and an opacity-only hide can leak
    through iOS Safari's compositing of the header's backdrop-filter. */
@@ -226,7 +271,7 @@
   cursor: pointer;
   line-height: 2rem;
   flex: 1 1 0;
-  width: 33.3333%;
+  width: 50%;
   min-width: 0;
   min-height: 2.75rem; /* 44 px tap target */
   text-align: center;
@@ -351,9 +396,10 @@
   }
   
   /* Mobile-specific styles for the header components.
-     The side icon groups keep their natural width (two 40px tap targets each);
-     the centre pill takes whatever is left, capped at 180px. A fixed 180px pill
-     centred itself over the NFC / Profile buttons on 320–375px phones. */
+     Two-two-two: Loobrary + "+" on the left, the middle pill, Profile +
+     Settings on the right. Both side groups are two 44 px buttons, so they
+     are the same width and the pill sits in the true centre; the pill takes
+     whatever is left between them, capped at 180px. */
   .mobile-slider-container {
     flex: 1 1 auto !important;
     min-width: 0 !important;
@@ -374,7 +420,7 @@
   .mobile-slider-container .slider-pill {
     top: 0.15rem !important;
     height: calc(100% - 0.3rem) !important;
-    width: calc((100% - 0.3rem) / 3) !important;
+    width: calc((100% - 0.3rem) / 2) !important;
   }
 
   .mobile-slider-container .slider-pill.active-explore {
@@ -382,11 +428,7 @@
   }
 
   .mobile-slider-container .slider-pill.active-chat {
-    left: calc((100% - 0.3rem) / 3 + 0.15rem) !important;
-  }
-
-  .mobile-slider-container .slider-pill.active-library {
-    left: calc(2 * (100% - 0.3rem) / 3 + 0.15rem) !important;
+    left: calc((100% - 0.3rem) / 2 + 0.15rem) !important;
   }
   
   .mobile-left-icons,
@@ -397,12 +439,13 @@
     align-items: center !important;
   }
 
-  /* Three tab buttons share the pill; each stays at the 44 px tap floor. */
+  /* Two tab buttons share the pill. Each stays at the 44 px tap floor with no
+     side padding, so 320 px phones still fit all six targets in the row. */
   .mobile-slider-container .slider-button {
     flex: 1 1 0;
     min-width: 2.75rem;
-    padding-left: 0.15rem;
-    padding-right: 0.15rem;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .mobile-slider-container .slider-button__label {
@@ -412,6 +455,13 @@
   
   /* Make icons slightly smaller on mobile without shrinking the tap target */
   .header-container .icon-button {
+    padding: 0.3rem !important;
+    min-width: 2.75rem !important;
+    min-height: 2.75rem !important;
+  }
+
+  /* The Loobrary tab is a 44 px icon on the phone bar, like its neighbours. */
+  .header-container .nav-tab {
     padding: 0.3rem !important;
     min-width: 2.75rem !important;
     min-height: 2.75rem !important;

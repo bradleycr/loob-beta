@@ -95,3 +95,23 @@ export function pathOpensView(pathname: string, view: ViewType): boolean {
   if (VIEW_PATHS[view] === pathname) return true;
   return (VIEW_ALIASES[view] || []).includes(pathname);
 }
+
+/** The Loobrary's own tabs. Spaces has a linkable address: /loobrary?tab=spaces. */
+export type LoobraryTab = "browse" | "spaces" | "loans" | "mine";
+
+const LOOBRARY_TABS: LoobraryTab[] = ["browse", "spaces", "loans", "mine"];
+
+/** Reads ?tab= from the Loobrary's address; anything else means the default. */
+export function loobraryTabFromSearch(search: string): LoobraryTab | null {
+  try {
+    const tab = new URLSearchParams(search || "").get("tab");
+    return tab && (LOOBRARY_TABS as string[]).includes(tab) ? (tab as LoobraryTab) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The address of a Loobrary tab. Browse is the bare /loobrary. */
+export function urlForLoobraryTab(tab: LoobraryTab): string {
+  return tab === "browse" ? "/loobrary" : `/loobrary?tab=${tab}`;
+}

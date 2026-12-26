@@ -1,0 +1,132 @@
+/* Spaces: the Loobrary's list of places, near and far. Same card language as
+   the rest of the Loobrary, one row per space on a phone. */
+
+.spaces-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
+
+.space-card {
+  position: relative;
+  /* The one-line description is nowrap; without this its min-content width
+     stretches the grid column past the phone screen. */
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--loob-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--loob-card, rgba(255, 255, 255, 0.03));
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.space-card:hover,
+.space-card:focus-within {
+  border-color: rgba(255, 184, 140, 0.45);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.space-card__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.space-card__body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.space-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.space-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The whole card opens /place/ID: the name is the link and its stretched
+   hit area covers the card, while the action buttons sit above it. */
+.space-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.space-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.space-card__link:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.space-card__meta {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-card__type {
+  color: #ffc7a3;
+  font-weight: 600;
+  opacity: 0.95;
+}
+
+.space-card__desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-card__actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.space-card__map {
+  text-decoration: none;
+}
+
+@media (max-width: 480px) {
+  .spaces-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
