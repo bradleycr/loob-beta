@@ -369,7 +369,7 @@ describe('LoobricateProfile', () => {
     expect(leave).not.toHaveClass('place-btn-primary');
   });
 
-  it('paints the initials artwork under the picture, and keeps it if the image fails', () => {
+  it('draws its pixel building for the badge and never shows the automatic initials picture', () => {
     const place = {
       id: 'loob-2',
       name: 'Koma Back Room',
@@ -377,7 +377,9 @@ describe('LoobricateProfile', () => {
       members: [],
       admins: [],
       joinPolicy: 'open',
-      profilePhoto: '/api/images/loob-images/loobricates/koma.svg',
+      type: 'community',
+      profilePhoto:
+        '/api/images/loob-images/loobricates/f8e3ea6e507b9988cf27f8ff-loobricate-d2ace31c088d.svg',
       dataType: 'loobricate',
     } as any;
     (global.fetch as jest.Mock).mockImplementation(() =>
@@ -391,18 +393,47 @@ describe('LoobricateProfile', () => {
       connectedLoobricates: [],
     });
 
-    const img = screen.getByAltText('Koma Back Room picture');
-    expect(img).toHaveAttribute('src', place.profilePhoto);
-    expect(img).not.toHaveAttribute('loading', 'lazy');
-    const artwork = document.querySelector('.profile-photo-monogram');
-    expect(artwork).not.toBeNull();
-    expect(artwork).toHaveTextContent('KB');
+    const badge = document.querySelector('.profile-photo .space-icon');
+    expect(badge).not.toBeNull();
+    expect(badge).toHaveAttribute('data-kind', 'drawing');
+    // The generated initials picture is not an upload: it is not rendered.
+    expect(document.querySelector('.profile-photo .space-icon__photo')).toBeNull();
+    expect(document.querySelector('.profile-photo svg.space-icon__art')).not.toBeNull();
+  });
 
-    // The picture fails: the image is dropped and the initials artwork stays.
+  it('keeps a real uploaded picture, and falls back to the building if it fails', () => {
+    const place = {
+      id: 'loob-2b',
+      name: 'Koma Back Room',
+      description: 'A back room.',
+      members: [],
+      admins: [],
+      joinPolicy: 'open',
+      type: 'community',
+      profilePhoto: 'https://example.com/entry-photos/koma-room.jpg',
+      dataType: 'loobricate',
+    } as any;
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ resources: [] }) })
+    );
+
+    renderWithProviders(<LoobricateProfile loobricate={place} onClose={jest.fn()} />, {
+      userId: 'user-x',
+      pseudonym: 'Visitor',
+      isAnonymous: false,
+      connectedLoobricates: [],
+    });
+
+    const badge = document.querySelector('.profile-photo .space-icon');
+    expect(badge).toHaveAttribute('data-kind', 'photo');
+    const img = document.querySelector('.profile-photo .space-icon__photo') as HTMLImageElement;
+    expect(img).toHaveAttribute('src', place.profilePhoto);
+
+    // The picture fails: never a broken image, the pixel building takes over.
     fireEvent.error(img);
-    expect(screen.queryByAltText('Koma Back Room picture')).not.toBeInTheDocument();
-    expect(document.querySelector('.profile-photo-monogram')).toHaveTextContent('KB');
-    expect(screen.getByText('Koma Back Room picture')).toHaveClass('sr-only');
+    expect(document.querySelector('.profile-photo .space-icon')).toHaveAttribute('data-kind', 'drawing');
+    expect(document.querySelector('.profile-photo .space-icon__photo')).toBeNull();
+    expect(document.querySelector('.profile-photo svg.space-icon__art')).not.toBeNull();
   });
 
   it('shows a back control at the top that calls onClose', () => {
@@ -443,7 +474,7 @@ describe('LoobricateProfile', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('drops to one letter when the pair reads badly', () => {
+  it('draws a building instead of initials, even when the name would make an awkward monogram', () => {
     const place = {
       id: 'loob-3',
       name: 'Walk3 Cafe',
@@ -451,6 +482,7 @@ describe('LoobricateProfile', () => {
       members: [],
       admins: [],
       joinPolicy: 'open',
+      type: 'venue',
       dataType: 'loobricate',
     } as any;
     (global.fetch as jest.Mock).mockImplementation(() =>
@@ -464,7 +496,9 @@ describe('LoobricateProfile', () => {
       connectedLoobricates: [],
     });
 
-    expect(document.querySelector('.profile-photo-monogram')).toHaveTextContent(/^W$/);
+    const badge = document.querySelector('.profile-photo .space-icon');
+    expect(badge).toHaveAttribute('data-kind', 'drawing');
+    expect(badge?.textContent).toBe('');
   });
 
   it('does not show "How this place feels": it was never real data about the place', () => {

@@ -31,9 +31,12 @@ import {
   normalizeCompanionIds,
   type CompanionData,
 } from "@/lib/companions";
+import SpaceIcon from "./SpaceIcon";
 import {
   LOOBRICATE_UNLOCK_RADIUS_M,
   loobricateTypeLabel,
+  placesInCity,
+  isInCity,
   type MapLoobricate,
 } from "@/lib/map/loobricates";
 import { useLoobricateUnlocks } from "@/lib/map/useLoobricateUnlocks";
@@ -107,6 +110,9 @@ const GUEST_KEY_STORAGE = "loobMapGuestKey";
 // Plate sizes used for the very first pass, before a plate has been measured.
 const PLATE_GUESS_FULL: LandmarkSize = { w: 102, h: 37 };
 const PLATE_GUESS_SHORT: LandmarkSize = { w: 96, h: 22 };
+// Height of the standing pixel building on a map pin. Matches LABEL_BADGE in
+// lib/map/landmarkLayout so the measured pin box and the drawing agree.
+const LANDMARK_BUILDING_H = 48;
 
 /** Where a landmark is drawn: the box centre, which side its name hangs on, and how much name it fits. */
 type LandmarkView = {
@@ -516,6 +522,16 @@ export default function LoobCompanionMap({
   // Start with no position. The map opens at WORLD_CENTER and only flies to
   // the user when this visit's geolocation returns a fresh fix.
   const [loc, setLoc] = useState<UserLocation | null>(null);
+  // ONLY YOUR CITY: with a known location the map screen works with the
+  // spaces inside CITY_RADIUS_M (40 km) of where you stand — pins, edge
+  // arrows, the Places around you list, its unlocked count, framing and the
+  // nearest-place logic all read this list. A space farther than that does not
+  // appear on the map at all. With location off the list is every saved space,
+  // so the look-around map of Berlin still shows the pins where they really are.
+  const cityLoobricates = useMemo(
+    () => placesInCity(loobricates, loc ? { lat: loc.lat, lng: loc.lng } : null),
+    [loobricates, loc]
+  );
   // The wild companions roam around the first real place you opened the Map,
   // so walking changes the distance between you and them.
   const [spawnAnchor, setSpawnAnchor] = useState<Anchor | null>(null);
@@ -603,7 +619,7 @@ export default function LoobCompanionMap({
         }
         bottom = Math.max(bottom, Math.ceil(boxRect.bottom - bottomRect.top) + 28);
       }
-      const frame = framePlaces(loobricates, {
+      const frame = framePlaces(cityLoobricates, {
         anchor: savedPlaceView,
         viewport: { width, height },
         insets: { top, right: 20, bottom, left: 20 },
@@ -630,7 +646,7 @@ export default function LoobCompanionMap({
       timers.forEach((timer) => window.clearTimeout(timer));
       m.off("resize", apply);
     };
-  }, [loc, mapReady, savedPlaceView, focusPlace?.id, loobricates]);
+  }, [loc, mapReady, savedPlaceView, focusPlace?.id, cityLoobricates]);
 
   const compassHeadingRef = useRef<number | null>(null);
   const gpsHeadingRef = useRef<number | null>(null);
@@ -1329,15 +1345,16 @@ export default function LoobCompanionMap({
       .slice(0, 6);
   }, [spawns, myCompanion.id]);
 
-  // Loobricates around you, closest first (the map itself draws all of them).
+  // Spaces around you: only the ones in your city (cityLoobricates), closest
+  // first. Nothing beyond CITY_RADIUS_M is listed here.
   const placesNearby = useMemo(() => {
     const nearest = loc
-      ? [...loobricates].sort(
+      ? [...cityLoobricates].sort(
           (a, b) =>
             haversine(loc.lat, loc.lng, a.latitude, a.longitude) -
             haversine(loc.lat, loc.lng, b.latitude, b.longitude)
         )
-      : [...loobricates];
+      : [...cityLoobricates];
     const shown = nearest.slice(0, 4);
     // A place with no room for its name on the map is never lost: it joins the
     // list here, so every saved place is reachable either on the map or below.
@@ -1347,36 +1364,37 @@ export default function LoobCompanionMap({
       if (item) shown.push(item);
     }
     return shown;
-  }, [loobricates, loc, offMapIds]);
+  }, [cityLoobricates, loc, offMapIds]);
 
-  // Row 9: anything further than this is not "nearby". When every saved place
-  // is beyond it, the sheet says so warmly and offers the nearest real place
-  // plus a way to start something here, instead of listing distant places as
-  // if they were around the corner.
-  const nearestPlace = useMemo(() => {
-    if (!loc || loobricates.length === 0) return null;
-    let best: { item: MapLoobricate; dist: number } | null = null;
-    for (const item of loobricates) {
-      const dist = haversine(loc.lat, loc.lng, item.latitude, item.longitude);
-      if (!best || dist < best.dist) best = { item, dist };
-    }
-    return best;
-  }, [loobricates, loc]);
-  const nothingNearby = nearestPlace !== null && nearestPlace.dist > 25000;
-  const wasNothingNearby = useRef(false);
+  // No spaces in your city: spots exist somewhere, but none within
+  // CITY_RADIUS_M of where you stand. Warm panel instead of pins from afar.
+  const noCitySpaces =
+    Boolean(loc) && loobricatesLoaded && loobricates.length > 0 && cityLoobricates.length === 0;
+  const wasNoCitySpaces = useRef(false);
   useEffect(() => {
-    // Open the sheet the first time the explorer finds themselves far from
-    // every place, so the warm state is seen without hunting for it.
-    if (nothingNearby && !wasNothingNearby.current) setSheetOpen(true);
-    wasNothingNearby.current = nothingNearby;
-  }, [nothingNearby]);
+    // Open the sheet the first time the explorer finds their city empty, so
+    // the friendly panel is seen without hunting for it.
+    if (noCitySpaces && !wasNoCitySpaces.current) setSheetOpen(true);
+    wasNoCitySpaces.current = noCitySpaces;
+  }, [noCitySpaces]);
 
   // "Show me on the map" from companion chat (or a ?view=Map&place= link):
   // select the place and bring it into view; the place card does the rest.
+  // A space outside your city (beyond CITY_RADIUS_M) is never drawn far away:
+  // its own page /place/ID opens instead.
   useEffect(() => {
     if (!focusPlace?.id || !loobricatesLoaded) return;
     const item = loobricates.find((l) => l.id === focusPlace.id);
     if (!item) return;
+    const here = locRef.current;
+    if (here && !isInCity(item, { lat: here.lat, lng: here.lng })) {
+      if (onOpenPlace) {
+        onOpenPlace(item.id);
+      } else if (typeof window !== "undefined") {
+        window.location.assign(`/place/${encodeURIComponent(item.id)}`);
+      }
+      return;
+    }
     setSelectedLoobricateId(item.id);
     const m = mapRef.current;
     if (!m) return;
@@ -1387,7 +1405,7 @@ export default function LoobCompanionMap({
     if (locRef.current) lookToward(point.lat, point.lng);
     else m.jumpTo({ center: [point.lng, point.lat], zoom: 14.5, pitch: 0, bearing: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusPlace?.id, focusPlace?.nonce, loobricatesLoaded, mapReady]);
+  }, [focusPlace?.id, focusPlace?.nonce, loobricatesLoaded, mapReady, loc]);
 
   // Turn the view toward a companion without ever moving the camera's centre
   // off the explorer. Zooms out just enough that the target is in frame above
@@ -1451,7 +1469,7 @@ export default function LoobCompanionMap({
     // Places are drawn with or without a location fix: without one there is no
     // "you" to sort or aim by, so the saved order is kept and every place on
     // screen is shown where it is.
-    if (!m || loobricates.length === 0) {
+    if (!m || cityLoobricates.length === 0) {
       setLandmarkViews((prev) => (prev.length === 0 ? prev : []));
       return;
     }
@@ -1514,7 +1532,7 @@ export default function LoobCompanionMap({
     // is ever allowed to sit on a higher-priority one.
     const rankOf = (id: string) =>
       id === selectedLoobricateId ? 0 : unlockedLoobricates.has(id) ? 1 : 2;
-    const ordered = [...loobricates].sort((a, b) => {
+    const ordered = [...cityLoobricates].sort((a, b) => {
       const byRank = rankOf(a.id) - rankOf(b.id);
       if (byRank !== 0) return byRank;
       if (here) {
@@ -1536,6 +1554,10 @@ export default function LoobCompanionMap({
         Math.abs(p.x) > w * 4 ||
         Math.abs(p.y) > h * 4;
       const outside = bogus || isOutsideViewport(p.x, p.y, w, h);
+      // With location off the look-around map shows pins where they really
+      // are: a space off screen is simply not drawn, never clamped to the
+      // edge with an arrow pointing at a far-away city.
+      if (outside && !here) continue;
       let ax = p.x;
       let ay = p.y;
       let arrowDeg = 0;
@@ -1598,7 +1620,7 @@ export default function LoobCompanionMap({
           pinDy: p.pinDy,
         }))
     );
-  }, [loobricates, selectedLoobricateId, unlockedKey]);
+  }, [cityLoobricates, selectedLoobricateId, unlockedKey]);
 
   // Each plate reports its rendered width and height; when that changes (a
   // second line, a longer name) placement reruns so the box still fits.
@@ -1708,9 +1730,9 @@ export default function LoobCompanionMap({
   const selectedLoobricate = useMemo(
     () =>
       selectedLoobricateId
-        ? loobricates.find((item) => item.id === selectedLoobricateId) ?? null
+        ? cityLoobricates.find((item) => item.id === selectedLoobricateId) ?? null
         : null,
-    [selectedLoobricateId, loobricates]
+    [selectedLoobricateId, cityLoobricates]
   );
 
   const handleUnlockLoobricate = useCallback(
@@ -1857,7 +1879,7 @@ export default function LoobCompanionMap({
       {landmarkViews.length > 0 ? (
         <div className="loobmap-landmarks">
           {landmarkViews.map((view) => {
-            const item = loobricates.find((l) => l.id === view.id);
+            const item = cityLoobricates.find((l) => l.id === view.id);
             if (!item) return null;
             const unlocked = unlockedLoobricates.has(item.id);
             const dist = loc
@@ -1913,13 +1935,14 @@ export default function LoobCompanionMap({
                 aria-label={`${item.name}, ${typeLabel}, ${stateText}`}
               >
                 <span className="loobmap-landmark__badge" aria-hidden="true">
-                  {item.image ? (
-                    <img src={item.image} alt="" className="loobmap-landmark__img" />
-                  ) : (
-                    <span className="loobmap-landmark__initial">
-                      {item.name.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+                  {/* A standing pixel building, not trapped in a circle. */}
+                  <SpaceIcon
+                    className="loobmap-landmark__building"
+                    name={item.name}
+                    type={item.type}
+                    image={item.image}
+                    height={LANDMARK_BUILDING_H}
+                  />
                   <span className="loobmap-landmark__state">
                     {unlocked ? (
                       <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
@@ -2001,17 +2024,13 @@ export default function LoobCompanionMap({
               ×
             </button>
             <div className="loobmap-card__head">
-              {selectedLoobricate.image ? (
-                <img
-                  src={selectedLoobricate.image}
-                  alt=""
-                  className="loobmap-card__img"
-                />
-              ) : (
-                <span className="loobmap-card__mark" aria-hidden="true">
-                  {selectedLoobricate.name.slice(0, 1).toUpperCase()}
-                </span>
-              )}
+              <SpaceIcon
+                className="loobmap-card__icon"
+                name={selectedLoobricate.name}
+                type={selectedLoobricate.type}
+                image={selectedLoobricate.image}
+                height={48}
+              />
               <span className="loobmap-card__titles">
                 <strong className="loobmap-card__name">{selectedLoobricate.name}</strong>
                 <small className="loobmap-card__type">
@@ -2068,17 +2087,13 @@ export default function LoobCompanionMap({
                 ×
               </button>
               <div className="loobmap-card__head">
-                {selectedLoobricate.image ? (
-                  <img
-                    src={selectedLoobricate.image}
-                    alt=""
-                    className="loobmap-card__img"
-                  />
-                ) : (
-                  <span className="loobmap-card__mark" aria-hidden="true">
-                    {selectedLoobricate.name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <SpaceIcon
+                  className="loobmap-card__icon"
+                  name={selectedLoobricate.name}
+                  type={selectedLoobricate.type}
+                  image={selectedLoobricate.image}
+                  height={48}
+                />
                 <span className="loobmap-card__titles">
                   <strong className="loobmap-card__name">{selectedLoobricate.name}</strong>
                   <small className="loobmap-card__type">
@@ -2177,9 +2192,9 @@ export default function LoobCompanionMap({
                   {loobricatesLoaded
                     ? loobricates.length === 0
                       ? "nothing saved yet"
-                      : nothingNearby
-                      ? "nothing within 25 km"
-                      : `${loobricates.filter((l) => unlockedLoobricates.has(l.id)).length} of ${loobricates.length} unlocked`
+                      : noCitySpaces
+                      ? "No spaces in your city yet"
+                      : `${cityLoobricates.filter((l) => unlockedLoobricates.has(l.id)).length} of ${cityLoobricates.length} unlocked`
                     : "loading…"}
                 </span>
                 <span className="loobmap-sheet__chev" aria-hidden="true" />
@@ -2190,39 +2205,29 @@ export default function LoobCompanionMap({
                 <div className="loobmap-empty">
                   <p>
                     {loobricatesLoaded
-                      ? "No places on the map yet. Every Loobricate someone starts becomes a landmark here. Yours could be the first light near you."
-                      : "Looking for places near you…"}
+                      ? "No spaces on the map yet. Every space someone starts becomes a landmark here. Yours could be the first light near you."
+                      : "Looking for spaces near you…"}
                   </p>
                   {loobricatesLoaded ? (
                     <button type="button" className="loobmap-card__cta" onClick={startLoobricate}>
-                      Start a Loobricate
+                      Start a space
                     </button>
                   ) : null}
                 </div>
-              ) : nothingNearby && nearestPlace ? (
-                <div className="loobmap-empty loobmap-faraway" data-testid="map-nothing-nearby">
-                  <p className="loobmap-faraway__hello">
-                    It&rsquo;s quiet around here — nothing saved within 25 km yet.
-                  </p>
+              ) : noCitySpaces ? (
+                <div className="loobmap-empty loobmap-faraway" data-testid="map-no-city-spaces">
+                  <p className="loobmap-faraway__hello">No spaces in your city yet</p>
                   <p>
-                    That&rsquo;s just room to begin. The nearest place is{" "}
-                    <strong>{nearestPlace.item.name}</strong>, about{" "}
-                    {formatDist(nearestPlace.dist)} away.
+                    Spaces near you show up here as people start them. You could be the
+                    first one on your street.
                   </p>
                   <div className="loobmap-faraway__actions">
                     <button type="button" className="loobmap-card__cta" onClick={startLoobricate}>
-                      Start a Loobricate
+                      Start one here
                     </button>
-                    <button
-                      type="button"
-                      className="loobmap-faraway__near"
-                      onClick={() => {
-                        setSelectedLoobricateId(nearestPlace.item.id);
-                        lookToward(nearestPlace.item.latitude, nearestPlace.item.longitude);
-                      }}
-                    >
-                      See {nearestPlace.item.name}
-                    </button>
+                    <a className="loobmap-faraway__near" href="/loobrary?tab=spaces">
+                      Browse spaces
+                    </a>
                   </div>
                 </div>
               ) : (
@@ -2245,9 +2250,13 @@ export default function LoobCompanionMap({
                           }}
                           aria-label={`Open ${item.name}, ${unlocked ? "unlocked" : "locked"}, ${formatDist(dist)} away`}
                         >
-                          <span className="loobmap-place__mark" aria-hidden="true">
-                            {item.name.slice(0, 1).toUpperCase()}
-                          </span>
+                          <SpaceIcon
+                            className="loobmap-place__icon"
+                            name={item.name}
+                            type={item.type}
+                            image={item.image}
+                            height={36}
+                          />
                           <span>
                             <strong>{item.name}</strong>
                             <small>

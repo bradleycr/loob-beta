@@ -1,6 +1,12 @@
 import {
+  CITY_RADIUS_M,
   LOOBRICATE_UNLOCK_RADIUS_M,
+  isGeneratedPlaceImage,
+  isInCity,
+  isOutOfCity,
+  isUploadedPlaceImage,
   loobricateTypeLabel,
+  placesInCity,
   toMapLoobricate,
 } from '@/lib/map/loobricates';
 
@@ -128,5 +134,83 @@ describe('toMapLoobricate', () => {
 
   it('keeps the 100 m unlock radius the map copy promises', () => {
     expect(LOOBRICATE_UNLOCK_RADIUS_M).toBe(100);
+  });
+});
+
+describe('only spaces in your city', () => {
+  const BERLIN = { lat: 52.4961587, lng: 13.4222515 }; // Futura House
+  const POTSDAM = { lat: 52.3906, lng: 13.0645 };
+  const HAMBURG = { lat: 53.5511, lng: 9.9937 };
+  const SAN_FRANCISCO = { lat: 37.7749, lng: -122.4194 };
+
+  const spaces = [
+    { id: 'futura', latitude: BERLIN.lat, longitude: BERLIN.lng },
+    { id: 'potsdam', latitude: POTSDAM.lat, longitude: POTSDAM.lng },
+    { id: 'hamburg', latitude: HAMBURG.lat, longitude: HAMBURG.lng },
+  ];
+
+  it('uses one named 40 km constant', () => {
+    expect(CITY_RADIUS_M).toBe(40_000);
+  });
+
+  it('keeps only spaces within 40 km of the viewer', () => {
+    expect(placesInCity(spaces, BERLIN).map((p) => p.id)).toEqual(['futura', 'potsdam']);
+    expect(placesInCity(spaces, POTSDAM).map((p) => p.id)).toEqual(['futura', 'potsdam']);
+    expect(placesInCity(spaces, HAMBURG).map((p) => p.id)).toEqual(['hamburg']);
+    expect(placesInCity(spaces, SAN_FRANCISCO)).toEqual([]);
+  });
+
+  it('shows everything when the location is off (the look-around map)', () => {
+    expect(placesInCity(spaces, null).map((p) => p.id)).toEqual(['futura', 'potsdam', 'hamburg']);
+  });
+
+  it('agrees on who is in and who is out of the city', () => {
+    const place = (p: { lat: number; lng: number }) => ({ latitude: p.lat, longitude: p.lng });
+    expect(isInCity(place(BERLIN), BERLIN)).toBe(true);
+    expect(isInCity(place(POTSDAM), BERLIN)).toBe(true); // ~27 km
+    expect(isInCity(place(HAMBURG), BERLIN)).toBe(false);
+    expect(isOutOfCity(place(HAMBURG), BERLIN)).toBe(true);
+    expect(isOutOfCity(place(POTSDAM), BERLIN)).toBe(false);
+    // The radius is a parameter, and 40 km is the default.
+    expect(isInCity(place(POTSDAM), BERLIN, 10_000)).toBe(false);
+  });
+});
+
+describe('uploaded pictures versus the automatic initials pictures', () => {
+  it('treats server-generated loobricate SVG artwork as generated', () => {
+    expect(
+      isGeneratedPlaceImage(
+        '/api/images/loob-images/loobricates/f8e3ea6e507b9988cf27f8ff-loobricate-d2ace31c088d.svg'
+      )
+    ).toBe(true);
+    expect(isGeneratedPlaceImage('loobricate-09e5b5c0ea32.svg')).toBe(true);
+    expect(isGeneratedPlaceImage('data:image/svg+xml;charset=utf-8,%3Csvg%3E')).toBe(true);
+    expect(isUploadedPlaceImage('loobricate-09e5b5c0ea32.svg')).toBe(false);
+    expect(isUploadedPlaceImage('data:image/svg+xml;charset=utf-8,%3Csvg%3E')).toBe(false);
+  });
+
+  it('counts a real upload (photo, and a cover path with profilePhotoPath set) as uploaded', () => {
+    const upload =
+      'https://example.supabase.co/storage/v1/object/public/entry-photos/loob-1/room.jpg';
+    expect(isUploadedPlaceImage(upload)).toBe(true);
+    expect(isGeneratedPlaceImage(upload)).toBe(false);
+    expect(isUploadedPlaceImage(upload, 'loob-1/room.jpg')).toBe(true);
+    // No picture at all is not an upload.
+    expect(isUploadedPlaceImage(null)).toBe(false);
+    expect(isUploadedPlaceImage('')).toBe(false);
+  });
+
+  it('drops the automatic initials picture from the map payload so the icon shows', () => {
+    const generated = toMapLoobricate({
+      ...savedDoc,
+      profilePhoto:
+        '/api/images/loob-images/loobricates/f8e3ea6e507b9988cf27f8ff-loobricate-d2ace31c088d.svg',
+    });
+    expect(generated?.image).toBeNull();
+    const uploaded = toMapLoobricate({
+      ...savedDoc,
+      profilePhoto: 'https://example.com/photo.jpg',
+    });
+    expect(uploaded?.image).toBe('https://example.com/photo.jpg');
   });
 });
