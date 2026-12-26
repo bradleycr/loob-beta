@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { MAX_IMAGES_PER_ITEM, storeImage, type StoredImage } from './imageStorage';
+import { initialsFor } from './initials';
 
 type ResourceKind = 'item' | 'space' | 'skill' | 'service';
 
@@ -14,15 +15,8 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function initialsFor(name: string): string {
-  const words = name
-    .replace(/[^A-Za-z0-9\s]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return (words[0] || 'L').slice(0, 2).toUpperCase();
-}
+// One initials rule for generated pictures and in-page monograms (see
+// lib/initials.ts for why some pairs drop to one letter).
 
 function wrapTitle(title: string, maxChars = 30): string[] {
   const words = title.trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);

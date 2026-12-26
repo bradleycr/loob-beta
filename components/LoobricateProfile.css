@@ -2682,3 +2682,56 @@
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Way out of the place page.
+   A zero-height sticky strip so the 44 px back button floats at the top-left
+   of the page without pushing the cover down. On phones the app header lives
+   at the bottom, so top: 0; on desktop the fixed header owns the top strip and
+   the button sits just under it. z-index 40 is above the cover and the in-page
+   cards but below the app header (50) and its menus.
+   --------------------------------------------------------------------------- */
+.place-exit-bar {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0.75rem;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .place-exit-bar {
+    top: var(--header-height, 4rem);
+    padding: 0.75rem 1rem;
+  }
+}
+
+.place-exit-button {
+  pointer-events: auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 15, 20, 0.72);
+  color: #f5f5f7;
+  font-size: 1.05rem;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.place-exit-button:hover,
+.place-exit-button:focus-visible {
+  background: rgba(255, 147, 164, 0.28);
+  border-color: rgba(255, 147, 164, 0.6);
+  outline: none;
+}

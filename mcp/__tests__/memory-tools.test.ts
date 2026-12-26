@@ -117,8 +117,12 @@ describe('Loob MCP memory tools', () => {
       }) + '\n',
     );
     await init;
+    // Starting ts-node for the MCP server can take more than Jest's default 5 s
+    // hook budget on a busy machine (other suites compiling in parallel), which
+    // showed up as a flaky "Exceeded timeout of 5000 ms for a hook" in full runs.
+    // The handshake itself already has its own 15 s per-request timeout.
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} }) + '\n');
-  });
+  }, 30000);
 
   afterAll(async () => {
     if (child && !child.killed) child.kill('SIGTERM');

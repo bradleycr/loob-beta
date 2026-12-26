@@ -476,7 +476,7 @@ export function sanitizeRecordText(value: unknown, maxLen = FIELD_MAX): string {
 }
 
 export function hrefForLoobricate(id: string): string {
-  return `/?view=LoobricateProfile&loobricate=${encodeURIComponent(id)}`;
+  return `/place/${encodeURIComponent(id)}`;
 }
 
 export function hrefForResource(id: string): string {

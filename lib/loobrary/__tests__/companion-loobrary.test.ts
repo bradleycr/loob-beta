@@ -260,7 +260,7 @@ describe('rankVisibleRecords', () => {
     const person = rankVisibleRecords(v, 'Who teaches fermentation?', userA);
     expect(person.map((h) => h.id)).toContain('agt_aisha');
     const aisha = person.find((h) => h.id === 'agt_aisha')!;
-    expect(aisha.openHref).toBe('/?view=LoobricateProfile&loobricate=loob_koma');
+    expect(aisha.openHref).toBe('/place/loob_koma');
   });
 
   it('finds an event when asked what is on', () => {
