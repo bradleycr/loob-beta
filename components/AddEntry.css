@@ -1616,8 +1616,10 @@
 
 /* "Put something on the shelf" carries its place in: a slim bar naming the
    place the add is for, with a 44px "Change place" button. Every width. */
-/* A carried place is the destination: "Create a Loobricate" would leave it. */
-.entry-type-card.is-carried {
+/* A carried place is the destination: "Create a Loobricate" would leave it.
+   The `.add-entry-container` prefix is needed to outrank the later
+   `.add-entry-container .loobricate-section { display: flex }` rule. */
+.add-entry-container .entry-type-card.is-carried {
   display: none;
 }
 

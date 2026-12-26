@@ -1018,15 +1018,13 @@
 .loobmap-landmark {
   position: absolute;
   transform: translate(-50%, -50%);
-  /* Size to the label instead of shrinking it to the space left of the anchor:
-     the box is centred on the anchor, so the browser's shrink-to-fit would cut
-     the label in half near the right edge. computeLandmarks keeps the whole box
-     on screen. */
+  /* The box is the badge plus the plate hanging off one side. Its centre is
+     what computeLandmarks positions, so the measured box is what it guards. */
   width: max-content;
   max-width: calc(100vw - 1rem);
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
   padding: 0;
   border: 0;
   background: none;
@@ -1108,6 +1106,14 @@
   line-height: 1.25;
 }
 
+/* The short plate: the name only, in a narrower plate that wraps to two lines
+   at most. It is shorter than the full plate, so it is used where the state
+   line and the full name would not fit. */
+.loobmap-landmark__plate.is-short {
+  max-width: 118px;
+  padding: 0.28rem 0.45rem;
+}
+
 .loobmap-landmark.is-locked .loobmap-landmark__plate {
   border: 1px dashed rgba(255, 255, 255, 0.3);
 }
@@ -1128,6 +1134,10 @@
   overflow-wrap: anywhere;
 }
 
+.loobmap-landmark__plate.is-short strong {
+  font-size: 0.72rem;
+}
+
 .loobmap-landmark__plate small {
   display: block;
   font-size: 0.62rem;
@@ -1146,19 +1156,64 @@
   box-shadow: 0 0 0 2px rgba(255, 147, 164, 0.35);
 }
 
+/* Off screen: the plate is measured without taking up room or hit testing. */
+.loobmap-landmark__plate.is-measure {
+  /* Measured against the viewport, not the button: an absolutely positioned
+     plate inside the button shrinks to the button's own width and reports a
+     size far smaller than the real one. */
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* No room for the text: the pin shows alone, 44px round, still tappable and
    still announcing the place by name. */
-.loobmap-landmark.is-pin-only .loobmap-landmark__plate {
-  display: none;
-}
 .loobmap-landmark.is-pin-only {
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
 }
 
-/* The direction arrow is a small chevron beside the label, never on top of it:
-   it only points which way the place lies off screen. */
+/* The plate hangs on the right of the badge; on the left it comes first and
+   the badge moves to the end of the row. Under the pin the row becomes a
+   column: badge, arrow, plate. */
+.loobmap-landmark.is-plate-start .loobmap-landmark__plate {
+  order: 0;
+}
+
+.loobmap-landmark.is-plate-start .loobmap-landmark__arrow {
+  order: 1;
+}
+
+.loobmap-landmark.is-plate-start .loobmap-landmark__badge {
+  order: 2;
+}
+
+.loobmap-landmark.is-plate-below {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.loobmap-landmark.is-plate-below .loobmap-landmark__badge {
+  order: 0;
+}
+
+.loobmap-landmark.is-plate-below .loobmap-landmark__arrow {
+  order: 1;
+}
+
+.loobmap-landmark.is-plate-below .loobmap-landmark__plate {
+  order: 2;
+}
+
+/* The direction arrow sits between the badge and the plate, rotating around
+   its own middle to point the way the place lies off screen. */
 .loobmap-landmark__arrow {
   flex: 0 0 auto;
   width: 12px;
@@ -1166,16 +1221,6 @@
   background: var(--primary-color, #ff93a4);
   clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
   transform-origin: 50% 50%;
-}
-
-.loobmap-landmark__arrow.is-start {
-  /* Arrow on the left of the label: sit it right next to the plate, between
-     the badge and the text, so it reads as part of the label. */
-  order: 1;
-}
-
-.loobmap-landmark.is-arrow-start .loobmap-landmark__plate {
-  order: 2;
 }
 
 .loobmap-landmark:focus-visible {
@@ -1483,16 +1528,8 @@
 }
 
 @media (max-width: 480px) {
-  .loobmap-landmark__plate {
-    max-width: 128px;
-  }
-
-  .loobmap-landmark__badge {
-    width: 38px;
-    height: 38px;
-    flex-basis: 38px;
-  }
-
+  /* The badge and the plate keep one size at every width: the placement pass
+     is told the badge is 42 px, so the badge is 42 px here too. */
   .loobmap-hud--bottom {
     max-height: 60vh;
     overflow-y: auto;
