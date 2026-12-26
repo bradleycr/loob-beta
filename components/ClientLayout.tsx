@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ModalProvider } from "./ModalContext";
 import { useAuth } from "../hooks/useAuth";
+import { useAppHeight } from "../hooks/useAppHeight";
 import { LoginScreen } from "./LoginScreen";
 import { AppSplash } from "./AppSplash";
 import { FEATURES } from "@/lib/featureFlags";
@@ -71,21 +72,13 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
     if (isAuthenticated) setForceLogin(false);
   }, [authReady, isAuthenticated]);
 
+  // The shell's visible height (CSS `--app-height`, keyboard-aware) has one owner.
+  useAppHeight();
+
   // Initialize app state
   useEffect(() => {
     // Register service worker
     registerServiceWorker();
-    
-    // Set viewport height
-    const setViewportHeight = () => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty('--vh', `${vh}px`);
-    };
-    
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
-    
-    return () => window.removeEventListener('resize', setViewportHeight);
   }, []);
 
   // Handle splash screen completion

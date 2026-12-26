@@ -322,41 +322,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     }
   }, []);
 
-  // Track the visual viewport so the mobile composer always sits above the
-  // keyboard and the app's bottom navigation. Modern browsers expose the real
-  // visible height on visualViewport; fall back to innerHeight.
+  // The shell owns the visible height (useAppHeight); the chat only marks that it
+  // is the open screen, so the bottom navigation can step aside for the keyboard.
   useEffect(() => {
-    const root = document.documentElement;
-
-    const updateViewportHeight = () => {
-      const vv = window.visualViewport;
-      const visibleHeight = Math.max(1, Math.round(vv?.height || window.innerHeight));
-      const visibleTop = Math.max(0, Math.round(vv?.offsetTop || 0));
-      const keyboardOpen = window.innerHeight - visibleHeight > 120;
-      root.style.setProperty('--visible-height', `${visibleHeight}px`);
-      root.style.setProperty('--visible-top', `${visibleTop}px`);
-      root.style.setProperty('--vh', `${visibleHeight * 0.01}px`);
-      document.body.classList.toggle('chat-keyboard-open', keyboardOpen);
-    };
-
-    updateViewportHeight();
-    window.addEventListener('resize', updateViewportHeight);
-    window.addEventListener('orientationchange', updateViewportHeight);
-    window.visualViewport?.addEventListener('resize', updateViewportHeight);
-    window.visualViewport?.addEventListener('scroll', updateViewportHeight);
-
     document.body.classList.add('in-chat-view');
     const appLayout = document.querySelector('.app-layout');
     if (appLayout) appLayout.classList.add('chat-active');
 
     return () => {
       document.body.classList.remove('in-chat-view');
-      document.body.classList.remove('chat-keyboard-open');
       if (appLayout) appLayout.classList.remove('chat-active');
-      window.removeEventListener('resize', updateViewportHeight);
-      window.removeEventListener('orientationchange', updateViewportHeight);
-      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
-      window.visualViewport?.removeEventListener('scroll', updateViewportHeight);
     };
   }, []);
 
@@ -695,6 +670,32 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
       return () => container.removeEventListener('scroll', debouncedScroll);
     }
   }, [debouncedScroll]);
+
+  // Keep the newest message in view when the visible height changes (keyboard
+  // opening, rotation): the scroll area shrinks, and without this the last
+  // message ends up hidden below the fold. Only re-pin if the reader was at
+  // the bottom already, so a scrolled-up reader is not dragged down.
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    let pinned = true;
+    const trackPin = () => {
+      pinned = container.scrollHeight - container.scrollTop - container.clientHeight <= 150;
+    };
+    const ro = new ResizeObserver(() => {
+      if (!pinned) return;
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+        setShowScrollButton(false);
+      });
+    });
+    ro.observe(container);
+    container.addEventListener('scroll', trackPin, { passive: true });
+    return () => {
+      ro.disconnect();
+      container.removeEventListener('scroll', trackPin);
+    };
+  }, []);
 
   // Add a function to prevent scroll propagation
   const preventScrollPropagation = useCallback((e: React.TouchEvent) => {
@@ -2014,9 +2015,10 @@ ${insights.join('\n')}
           </div>
         )}
 
-        <div
-          ref={messagesContainerRef}
-          className="native-scroll-container chat-scroll-area flex-1"
+        <div className="chat-scroll-wrap">
+          <div
+            ref={messagesContainerRef}
+            className="native-scroll-container chat-scroll-area flex-1"
           onScroll={debouncedScroll}
           onTouchMove={preventScrollPropagation}
           tabIndex={-1}
@@ -2124,6 +2126,28 @@ ${insights.join('\n')}
             )}
             {isLoading && <ChatTyping companion={companionLite} />}
           </div>
+          </div>
+          {/* Inside the scroll wrapper, so it floats above the composer instead
+              of on top of the Send button. */}
+          {showScrollButton && (
+            <button
+              type="button"
+              onClick={scrollToBottom}
+              className="chat-scroll-btn"
+              aria-label="Scroll to bottom"
+            >
+              <svg
+                className="chat-scroll-icon"
+                fill="none"
+                strokeWidth="2"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden
+              >
+                <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              </svg>
+            </button>
+          )}
         </div>
 
         <div className="mobile-controls-wrapper chat-composer-wrap">
@@ -2279,26 +2303,6 @@ ${insights.join('\n')}
         />
       )}
 
-      {/* Scroll to bottom button - improved position for mobile */}
-      {showScrollButton && (
-        <button
-          type="button"
-          onClick={scrollToBottom}
-          className="chat-scroll-btn"
-          aria-label="Scroll to bottom"
-        >
-          <svg
-            className="chat-scroll-icon"
-            fill="none"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            aria-hidden
-          >
-            <path d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-          </svg>
-        </button>
-      )}
     </div>
   );
 }

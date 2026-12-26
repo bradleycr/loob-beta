@@ -1,9 +1,9 @@
-/* Header Container */
+/* Header Container - the first row of the app shell (desktop). On phones the
+   same element is ordered to the bottom (see the 767px block below). It is
+   never position: fixed, so the browser toolbar cannot cover it. */
 .header-container {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: 0 0 auto;
   height: var(--header-height);
   background: var(--background-primary);
   display: flex;
@@ -319,29 +319,34 @@
   }
 }
 
-/* Mobile Bottom Navigation Bar - Enhanced iOS compatibility */
+/* Mobile Bottom Navigation Bar - the last row of the shell column */
 @media screen and (max-width: 767px) {
   .header-container {
-    position: fixed !important;
+    /* A row of the flex column, not an overlay: nothing can hide it behind
+       the browser toolbar. Height is its content (44px tap targets) plus the
+       home-indicator inset - never a hard-coded toolbar height. */
+    order: 2;
+    position: relative !important;
     top: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
     width: 100% !important;
     border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-bottom: none !important;
-    height: var(--footer-height, 4rem) !important;
-    padding: 0.5rem var(--side-padding, 1rem) !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: var(--bottom-bar-min-height, 3.25rem) !important;
+    /* --safe-bottom is the one owner of the home-indicator inset. */
+    padding: 0.35rem var(--side-padding, 1rem) calc(0.35rem + var(--safe-bottom)) !important;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1) !important;
-    z-index: 9999 !important; /* Highest z-index to ensure visibility */
+    z-index: 50 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
     background-color: var(--background-primary, #0F0F0F) !important;
     backdrop-filter: blur(8px) !important;
     -webkit-backdrop-filter: blur(8px) !important; /* For Safari */
-    /* iOS-specific fix for safe areas */
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 20px)) !important;
     margin-bottom: 0 !important;
   }
   
@@ -432,93 +437,56 @@
 
 /* Mobile body adjustments - Enhanced iOS compatibility */
 @media screen and (max-width: 767px) {
-  /* Set padding to account for the bottom bar */
+  /* No body padding for the bar: the bar is a row of the shell column, so the
+     content area already ends where the bar starts. */
   body {
     padding-top: 0 !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px)) !important;
-    /* iOS viewport height fix */
-    min-height: -webkit-fill-available !important;
+    padding-bottom: 0 !important;
   }
-  
+
   /* Chat container should have overflow hidden */
   .chat-container {
     overflow: hidden !important;
   }
-  
-  /* Components that need scrolling */
+
+  /* Components that need scrolling inside the shell's main row */
   .profile-container,
   .add-entry-container,
   .loobricate-profile-container {
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
     margin-bottom: 0 !important;
     height: 100% !important;
   }
-  
+
   /* Adjust main container spacing */
   .main-container,
   .modal,
   .app-content,
   .content-container {
     margin-top: 0 !important;
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
+    margin-bottom: 0 !important;
   }
-  
+
   /* Used to mark components that should have scrolling */
   .scroll-enabled {
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     overscroll-behavior-y: contain !important;
   }
-  
+
   /* Used to mark components that should not have scrolling */
   .no-scroll {
     overflow: hidden !important;
   }
-  
-  /* Make sure the bottom bar is visible in all circumstances */
-  .main-content {
-    padding-bottom: calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px) + 1rem) !important;
-  }
-  
-  /* Use the viewport height variable to size elements correctly */
-  .app-layout, .app-content {
-    height: calc(100 * var(--vh)) !important;
-  }
-  
-  /* Fix for iOS Safari address bar */
-  html {
-    height: -webkit-fill-available !important;
-  }
-  
-  body {
-    min-height: -webkit-fill-available !important;
-  }
 }
 
-/* Fix for bottom navigation on specific iOS devices */
+/* Bottom navigation safe-area support.
+   Only the bottom bar pads for the home indicator, and it does so through
+   --safe-bottom (defined once in globals.css). */
 @supports (padding: max(0px)) {
-  /* Only the mobile bottom bar needs safe-area padding; desktop headers keep
-     the symmetric 0 / 0 padding set above. */
   nav.fixed-bottom {
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 20px)) !important;
-  }
-  @media screen and (max-width: 767px) {
-    .header-container {
-      padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 20px)) !important;
-    }
-  }
-  @media screen and (max-width: 767px) {
-    .profile-container,
-    .add-entry-container,
-    .loobricate-profile-container,
-    .main-container,
-    .modal,
-    .app-content,
-    .content-container {
-      padding-bottom: max(4rem, calc(var(--footer-height, 4rem) + env(safe-area-inset-bottom, 20px))) !important;
-    }
+    padding-bottom: max(0.5rem, var(--safe-bottom)) !important;
   }
 }
 

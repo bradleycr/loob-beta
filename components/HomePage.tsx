@@ -355,32 +355,6 @@ export const HomePage = () => {
   const handleConfigureClick = () => setConfigureOpen(true);
   const handleCloseConfigure = () => setConfigureOpen(false);
 
-  // Set the viewport height function for mobile devices
-  useEffect(() => {
-    function setViewportHeight() {
-      requestAnimationFrame(() => {
-        const vh = window.innerHeight * 0.01;
-        document.documentElement.style.setProperty('--vh', `${vh}px`);
-        
-        // Don't disable scrolling or interactions for any view
-        document.documentElement.style.overflow = '';
-        document.body.style.overflow = '';
-        document.body.style.position = '';
-        document.body.style.width = '';
-        document.body.style.height = '';
-      });
-    }
-    
-    setViewportHeight();
-    window.addEventListener('resize', setViewportHeight);
-    window.addEventListener('orientationchange', setViewportHeight);
-    
-    return () => {
-      window.removeEventListener('resize', setViewportHeight);
-      window.removeEventListener('orientationchange', setViewportHeight);
-    };
-  }, [view]);
-
   // Set data attribute for the current view
   useEffect(() => {
     if (view) document.body.setAttribute('data-current-view', view);
@@ -396,7 +370,7 @@ export const HomePage = () => {
     return (
       <ModalProvider>
         <div
-          className="app-container flex flex-col min-h-screen items-center justify-center"
+          className="app-container app-container--centered"
           data-testid="loob-loading"
           role="status"
           aria-live="polite"
@@ -424,7 +398,7 @@ export const HomePage = () => {
           }}
         />
       ) : null}
-      <div className="app-container flex flex-col min-h-screen h-screen-dynamic overflow-hidden">
+      <div className="app-container">
         <Header 
           toggleView={handleToggleView} 
           activeView={view} 
