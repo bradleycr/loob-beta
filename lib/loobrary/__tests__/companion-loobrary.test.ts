@@ -480,6 +480,19 @@ describe('formatCompanionLoobraryBlock', () => {
     expect(block).not.toContain('Draft wedding budget');
   });
 
+  it('names each record once, as the link itself', () => {
+    const v = visibleCorpus(corpus(), userA);
+    const hits = rankVisibleRecords(v, 'I want to host a small dinner for 12, where and with what?', userA);
+    const block = formatCompanionLoobraryBlock(hits);
+    const line = block.split('\n').find((l) => l.includes('[Koma back room]('))!;
+    expect(line).toBeTruthy();
+    // the name is the link text, not the name followed by the same words as a link
+    expect(line).not.toContain('«Koma back room»');
+    expect(line).not.toContain('Koma back room «');
+    expect(line.match(/Koma back room/g)!.length).toBe(1);
+    expect(line).not.toContain('→');
+  });
+
   it('says nothing matched and offers to add or start something when there are no hits', () => {
     const block = formatCompanionLoobraryBlock([]);
     expect(block).toContain('none of the Loobrary records');

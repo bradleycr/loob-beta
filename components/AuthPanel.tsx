@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useId, useRef, useState } from 'react';
+import { nextPathOrHome } from '@/lib/signInReturn';
 import './AuthPanel.css';
 
 interface AuthPanelProps {
   className?: string;
+  /** Checked in-app path to return to after signing in (e.g. /place/ID). Defaults to the map. */
+  next?: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,7 +20,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * one-time link emailed to the address. Opening the link signs in an existing
  * account, or creates it on first sight — the same flow as foresight-matchmaker.
  */
-export default function AuthPanel({ className = '' }: AuthPanelProps) {
+export default function AuthPanel({ className = '', next }: AuthPanelProps) {
+  // Never trust the caller: the path sent with the request is checked again
+  // here and on the server, and the server's answer wins after the code.
+  const nextPath = nextPathOrHome(next);
   const uid = useId();
   const emailId = `${uid}-email`;
   const errorId = `${uid}-error`;
@@ -63,7 +69,8 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
         setCodeBusy(false);
         return;
       }
-      window.location.assign('/');
+      // Come back to the place (or screen) this sign-in started from.
+      window.location.assign(nextPathOrHome(data?.next ?? nextPath));
     } catch {
       setCodeError('Could not sign in. Check your connection and try again.');
       setCodeBusy(false);
@@ -89,7 +96,7 @@ export default function AuthPanel({ className = '' }: AuthPanelProps) {
       const response = await fetch('/api/auth/magic-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address }),
+        body: JSON.stringify({ email: address, next: nextPath }),
       });
       const data = await response.json().catch(() => ({} as any));
 

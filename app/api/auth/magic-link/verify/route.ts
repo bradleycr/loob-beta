@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { createSessionToken } from '@/lib/sessionToken';
+import { nextPathOrHome } from '@/lib/signInReturn';
 import {
   buildUserSession,
   getRequestOrigin,
@@ -39,6 +40,10 @@ export async function GET(request: NextRequest) {
       return invalid;
     }
 
+    // The place (or screen) the person was on when they asked for the link.
+    // Only a checked in-app path is honoured; anything else falls back to the map.
+    const nextPath = nextPathOrHome(user.magicNextPath);
+
     // Single use: burn the token before issuing the session. Also drop any legacy
     // password hash from older accounts now that magic links are the only way in.
     await collection.updateOne(
@@ -50,6 +55,7 @@ export async function GET(request: NextRequest) {
           magicCodeHash: '',
           magicCodeExpiresAt: '',
           magicCodeAttempts: '',
+          magicNextPath: '',
           password: '',
           resetToken: '',
           resetTokenExpiry: '',
@@ -59,7 +65,7 @@ export async function GET(request: NextRequest) {
     );
 
     const session = buildUserSession(user);
-    const response = NextResponse.redirect(`${origin}/`);
+    const response = NextResponse.redirect(`${origin}${nextPath}`);
     response.cookies.set(SESSION_COOKIE_NAME, createSessionToken(session), SESSION_COOKIE_OPTIONS);
     return response;
   } catch (error) {

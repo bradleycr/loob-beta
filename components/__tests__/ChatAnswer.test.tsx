@@ -34,10 +34,25 @@ describe('ChatAnswer helpers', () => {
     expect(result.reasoning).toBe('still thinking');
   });
 
-  it('flags long replies for progressive disclosure', () => {
+  it('collapses only a very long reply', () => {
     expect(isLongReply('A short reply.')).toBe(false);
-    expect(isLongReply('x'.repeat(421))).toBe(true);
-    expect(isLongReply(Array.from({ length: 10 }, (_, i) => `line ${i}`).join('\n'))).toBe(true);
+    // a three-item answer with links stays open
+    const threeItems = Array.from({ length: 3 }, (_, i) => `- Space [Cargo trailer ${i}](/loobrary/x${i}.jpg) — a big one`).join('\n');
+    expect(threeItems.length).toBeLessThan(600);
+    expect(isLongReply(threeItems)).toBe(false);
+    expect(isLongReply('x'.repeat(900))).toBe(false);
+    expect(isLongReply('x'.repeat(1201))).toBe(true);
+  });
+
+  it('never collapses a reply that is still arriving', () => {
+    const long = 'x'.repeat(2000);
+    const { container, rerender } = render(
+      <ChatAnswer message={{ id: 'm1', role: 'assistant', content: long, streaming: true }} companion={companion} />
+    );
+    expect(container.querySelector('.chat-reply-card.is-collapsed')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Continue reading/i })).toBeNull();
+    rerender(<ChatAnswer message={{ id: 'm1', role: 'assistant', content: long }} companion={companion} />);
+    expect(screen.getByRole('button', { name: /Continue reading/i })).toBeInTheDocument();
   });
 });
 
@@ -91,7 +106,7 @@ describe('ChatAnswer', () => {
   it('collapses long answers and reveals them on demand', () => {
     render(
       <ChatAnswer
-        message={{ id: 'a2', role: 'assistant', content: 'x'.repeat(430) }}
+        message={{ id: 'a2', role: 'assistant', content: 'x'.repeat(1500) }}
         companion={companion}
       />
     );

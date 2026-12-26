@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { createSessionToken } from '@/lib/sessionToken';
+import { nextPathOrHome } from '@/lib/signInReturn';
 import {
   buildUserSession,
   SESSION_COOKIE_NAME,
@@ -89,6 +90,10 @@ export async function POST(request: NextRequest) {
 
     if (!sameHash(user.magicCodeHash, hashToken(code))) return invalid();
 
+    // The in-app screen this sign-in started from (checked path only; the map
+    // at `/` otherwise), returned so the browser lands back on that place.
+    const nextPath = nextPathOrHome(user.magicNextPath);
+
     // Single use: burn link token and code together.
     await collection.updateOne(
       { _id: user._id },
@@ -99,6 +104,7 @@ export async function POST(request: NextRequest) {
           magicCodeHash: '',
           magicCodeExpiresAt: '',
           magicCodeAttempts: '',
+          magicNextPath: '',
           password: '',
           resetToken: '',
           resetTokenExpiry: '',
@@ -108,7 +114,7 @@ export async function POST(request: NextRequest) {
     );
 
     const session = buildUserSession(user);
-    const response = NextResponse.json({ ok: true, user: session });
+    const response = NextResponse.json({ ok: true, user: session, next: nextPath });
     response.cookies.set(SESSION_COOKIE_NAME, createSessionToken(session), SESSION_COOKIE_OPTIONS);
     return response;
   } catch (error) {

@@ -47,6 +47,8 @@ export interface ChatMessageData {
   role: 'user' | 'assistant' | 'system' | string;
   content: string;
   ui?: ChatMessageUI;
+  /** True while the text is still arriving token by token — never collapse then. */
+  streaming?: boolean;
 }
 
 /**
@@ -78,10 +80,12 @@ export function splitReasoning(content: string): {
   };
 }
 
+/** Collapse only a genuinely long reply; a three-item answer must stay open. */
+export const LONG_REPLY_CHARS = 1200;
+
 export function isLongReply(body: string): boolean {
   if (!body) return false;
-  const lines = body.split('\n').filter((line) => line.trim().length > 0);
-  return body.length > 420 || lines.length > 9;
+  return body.length > LONG_REPLY_CHARS;
 }
 
 const markdownComponents = {
@@ -231,7 +235,7 @@ export function ChatAnswer({
     () => splitReasoning(message.content || ''),
     [message.content]
   );
-  const longReply = isLongReply(body);
+  const longReply = !message.streaming && isLongReply(body);
   const name =
     companion.name || (companion.isBaseCompanion ? 'Loob' : 'Companion');
   const role = companion.role || '';

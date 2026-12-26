@@ -34,7 +34,8 @@ const pwaMetaTags = (
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Loob" />
-    <meta name="description" content="Loob: reducing friction" />
+    {/* description comes from the metadata export above so a page can set its own
+        (a place page describes the place); a hard-coded tag here would win. */}
     <meta name="format-detection" content="telephone=no" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="msapplication-TileColor" content="#FF4D4D" />

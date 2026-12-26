@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { getRequestOrigin } from '@/lib/auth';
+import { safeNextPath } from '@/lib/signInReturn';
 import {
   sendEmail,
   magicLinkEmailTemplate,
@@ -61,6 +62,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const email = (body?.email || '').toString().trim().toLowerCase();
+    // Where to come back to after signing in (a checked in-app path such as
+    // /place/ID). Stored with the token so the emailed link carries no address
+    // a person could tamper with; anything unrecognised falls back to the map.
+    const nextPath = safeNextPath(body?.next);
 
     if (!email || !EMAIL_RE.test(email)) {
       return NextResponse.json(
@@ -121,8 +126,11 @@ export async function POST(request: NextRequest) {
           magicCodeHash: hashToken(code),
           magicCodeExpiresAt: expiresAt,
           magicCodeAttempts: 0,
+          // Only a checked in-app path is ever stored as the return target.
+          ...(nextPath ? { magicNextPath: nextPath } : {}),
           updatedAt: new Date().toISOString(),
         },
+        ...(nextPath ? {} : { $unset: { magicNextPath: '' } }),
       }
     );
 
