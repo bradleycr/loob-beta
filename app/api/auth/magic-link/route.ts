@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { getCollection } from '@/lib/astradb';
 import { getRequestOrigin } from '@/lib/auth';
@@ -22,6 +22,8 @@ import {
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_TTL_MINUTES = 15;
+/** How long the response waits for the email before replying and finishing in the background. */
+const MAGIC_LINK_EMAIL_WAIT_MS = 1200;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX = 12;
 
@@ -137,25 +139,42 @@ export async function POST(request: NextRequest) {
     const origin = getRequestOrigin(request);
     const signInUrl = `${origin}/api/auth/magic-link/verify?token=${token}`;
 
-    let delivery: 'email' | 'failed' = 'email';
-    try {
-      const username = user.displayPseudonym || user.pseudonym || 'friend';
-      await sendEmail({
-        to: email,
-        subject: MAGIC_LINK_EMAIL_SUBJECT,
-        html: magicLinkEmailTemplate(username, signInUrl, code),
-        text: magicLinkEmailText(username, signInUrl, code),
+    // Never make the person wait on the mail provider. The send can take several
+    // seconds (and longer when it retries), so we wait at most a moment for it
+    // and let it finish in the background. Fast, definite failures are still
+    // reported straight away; slow ones are logged and land in the inbox after.
+    let delivery: 'email' | 'failed' | 'pending' = 'email';
+    const username = user.displayPseudonym || user.pseudonym || 'friend';
+    const emailDone = sendEmail({
+      to: email,
+      subject: MAGIC_LINK_EMAIL_SUBJECT,
+      html: magicLinkEmailTemplate(username, signInUrl, code),
+      text: magicLinkEmailText(username, signInUrl, code),
+    })
+      .then(() => {
+        delivery = 'email';
+      })
+      .catch((err) => {
+        delivery = 'failed';
+        console.error('[magic-link] email delivery failed:', err);
       });
-    } catch (err) {
-      console.error('[magic-link] email delivery failed:', err);
-      delivery = 'failed';
-      // In production a failed delivery must not silently pretend it worked.
-      if (process.env.NODE_ENV === 'production') {
-        return NextResponse.json(
-          { error: 'We could not send the sign-in email. Please try again in a moment.', code: 'email_failed' },
-          { status: 502 }
-        );
-      }
+    const answeredFast = await Promise.race([
+      emailDone.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), MAGIC_LINK_EMAIL_WAIT_MS)),
+    ]);
+    const deliveryState = () => delivery;
+    if (!answeredFast) {
+      delivery = 'pending';
+      // Next keeps the function alive for the rest of the send after we reply.
+      after(async () => {
+        await emailDone;
+      });
+    } else if (deliveryState() === 'failed' && process.env.NODE_ENV === 'production') {
+      // A failed delivery must not silently pretend it worked.
+      return NextResponse.json(
+        { error: 'We could not send the sign-in email. Please try again in a moment.', code: 'email_failed' },
+        { status: 502 }
+      );
     }
 
     const response: Record<string, any> = {

@@ -396,6 +396,21 @@ export const LoobraryView: React.FC<{
     shareTarget && Boolean(userId) && (shareTarget.admins || []).some((a) => a === userId)
   );
 
+  // Escape closes the share dialog (the chat modal below keeps its own).
+  useEffect(() => {
+    if (!showShare) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && busy !== 'share') setShowShare(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showShare, busy]);
+
   const handleSharePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -1783,185 +1798,312 @@ export const LoobraryView: React.FC<{
       {/* Share modal */}
       {showShare ? (
         <ModalPortal>
-        <div className="loobrary-modal-overlay" role="dialog" aria-modal="true" aria-label="Share a resource">
-          <div className="loobrary-modal">
-            <div className="loobrary-modal-head">
-              <h2>Share a resource</h2>
-              <button type="button" className="loobrary-modal-x" onClick={() => setShowShare(false)} aria-label="Close">
+        <div
+          className="loobrary-modal-overlay loobrary-share-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share a resource"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && busy !== 'share') setShowShare(false);
+          }}
+        >
+          <div className="loobrary-modal share">
+            <div className="loobrary-share-head">
+              <div>
+                <p className="loobrary-share-eyebrow">New listing</p>
+                <h2>Share a resource</h2>
+              </div>
+              <button
+                type="button"
+                className="loobrary-modal-x"
+                onClick={() => setShowShare(false)}
+                aria-label="Close"
+              >
                 <FaTimes />
               </button>
             </div>
-            <p className="loobrary-modal-sub">
-              Put it on the community shelf. Your Loob agent will lend it under your name and earn trust when the loan completes.
-            </p>
-            {loobricates.length > 0 ? (
-              <label className="loobrary-field">
-                <span>Space</span>
-                <select
-                  value={formCommunityId || (communityFilter !== 'all' ? communityFilter : '')}
-                  onChange={(e) => setFormCommunityId(e.target.value)}
-                >
-                  <option value="">My main shelf</option>
-                  {loobricates.map((l) => (
-                    <option key={l.id} value={loobricateCommunityId(l)}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <div className="loobrary-kindseg">
-              {KIND_ORDER.map((k) => {
-                const Meta = KIND_META[k];
+
+            <div className="loobrary-share-body">
+              {/* Live preview: what neighbours will see on the shelf */}
+              {(() => {
+                const Meta = KIND_META[formKind] || KIND_META.item;
+                const previewTags = formTags
+                  .split(',')
+                  .map((t) => t.trim())
+                  .filter(Boolean)
+                  .slice(0, 4);
                 return (
-                  <button
-                    key={k}
-                    type="button"
-                    className={`loobrary-kindseg-btn ${formKind === k ? 'active' : ''}`}
-                    onClick={() => setFormKind(k)}
-                  >
-                    <Meta.Icon aria-hidden />
-                    <span>{Meta.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {canMarkHouseGear ? (
-              <label className="loobrary-checkbox">
-                <input
-                  type="checkbox"
-                  checked={formHouseGear}
-                  onChange={(e) => setFormHouseGear(e.target.checked)}
-                />
-                <span>House gear, kept at the venue for the space</span>
-              </label>
-            ) : null}
-            <label className="loobrary-field">
-              <span>Title</span>
-              <input
-                type="text"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                placeholder={
-                  formKind === 'item'
-                    ? 'e.g. PA sound system'
-                    : formKind === 'space'
-                    ? 'e.g. 60 m² studio with workshop bench'
-                    : 'e.g. DJ set or dance class'
-                }
-              />
-            </label>
-            <label className="loobrary-field">
-              <span>Description</span>
-              <textarea
-                rows={3}
-                value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
-                placeholder="What is it, what condition is it in, anything a borrower should know."
-              />
-            </label>
-            <div className="loobrary-field loobrary-photo-field">
-              <span>Photos <em>up to 5 · optional</em></span>
-              {formPhotos.length > 0 ? (
-                <div className="loobrary-photo-grid">
-                  {formPhotos.map((url, index) => (
-                    <div className="loobrary-photo-thumb" key={url}>
-                      <img src={url} alt={`Photo ${index + 1}`} />
-                      <button
-                        type="button"
-                        aria-label={`Remove photo ${index + 1}`}
-                        onClick={() => removeSharePhoto(url)}
-                      >
-                        <FaTimes aria-hidden />
-                      </button>
+                  <aside className="loobrary-share-preview" aria-hidden>
+                    <span className="loobrary-share-preview-label">Preview</span>
+                    <div className="loobrary-share-preview-card">
+                      <div className="loobrary-share-preview-cover">
+                        {formPhotos[0] ? (
+                          <img src={formPhotos[0]} alt="" />
+                        ) : (
+                          <span className={`loobrary-share-preview-glyph kind-${formKind}`}>
+                            <Meta.Icon />
+                          </span>
+                        )}
+                      </div>
+                      <div className="loobrary-share-preview-meta">
+                        <span className={`loobrary-chip kind-chip-${formKind}`}>{Meta.label}</span>
+                        {formHouseGear && canMarkHouseGear ? (
+                          <span className="loobrary-chip loobrary-chip-house">House gear</span>
+                        ) : null}
+                      </div>
+                      <h3 className={formTitle.trim() ? '' : 'is-placeholder'}>
+                        {formTitle.trim() || 'Your title'}
+                      </h3>
+                      <p className={formDesc.trim() ? '' : 'is-placeholder'}>
+                        {formDesc.trim() || 'A line or two about what it is and how to borrow it.'}
+                      </p>
+                      {previewTags.length > 0 ? (
+                        <div className="loobrary-tags">
+                          {previewTags.map((t) => (
+                            <span key={t} className="loobrary-tag">#{t}</span>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="loobrary-share-preview-foot">
+                        <span>{formFree ? 'Free to borrow' : 'Paid terms'}</span>
+                        <span>{formAvailability === 'available' ? 'Available' : 'On request'}</span>
+                      </div>
                     </div>
-                  ))}
+                    <p className="loobrary-share-preview-hint">
+                      {formPhotos.length
+                        ? `${formPhotos.length} of 5 photos attached.`
+                        : 'No photos? We generate a Loob card cover automatically.'}
+                    </p>
+                    <ul className="loobrary-share-tips">
+                      <li>
+                        <FaCheck aria-hidden />
+                        <span>Your Loob agent answers requests for you.</span>
+                      </li>
+                      <li>
+                        <FaCheck aria-hidden />
+                        <span>You decide who borrows it, and when.</span>
+                      </li>
+                      <li>
+                        <FaCheck aria-hidden />
+                        <span>A finished loan adds to your trust score.</span>
+                      </li>
+                    </ul>
+                  </aside>
+                );
+              })()}
+
+              <div className="loobrary-share-form">
+                <div className="loobrary-share-section">
+                  <span className="loobrary-share-label">What are you sharing?</span>
+                  <div className="loobrary-kindseg loobrary-kindseg--share">
+                    {KIND_ORDER.map((k) => {
+                      const Meta = KIND_META[k];
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          className={`loobrary-kindseg-btn ${formKind === k ? 'active' : ''}`}
+                          aria-pressed={formKind === k}
+                          onClick={() => setFormKind(k)}
+                        >
+                          <Meta.Icon aria-hidden />
+                          <span>{Meta.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              ) : null}
-              {canUploadPhotos ? (
-                <label className="loobrary-upload-btn">
+
+                <label className="loobrary-field loobrary-field--title">
+                  <span>
+                    Title <em>*</em>
+                  </span>
                   <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={formPhotoBusy || formPhotos.length >= 5}
-                    onChange={handleSharePhotoUpload}
-                    style={{ display: 'none' }}
+                    type="text"
+                    value={formTitle}
+                    autoFocus
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    placeholder={
+                      formKind === 'item'
+                        ? 'PA sound system'
+                        : formKind === 'space'
+                        ? '60 m² studio with workshop bench'
+                        : 'DJ set or dance class'
+                    }
                   />
-                  {formPhotoBusy
-                    ? 'Uploading…'
-                    : formPhotos.length >= 5
-                      ? '5 photos, limit reached'
-                      : formPhotos.length
-                        ? 'Add another photo'
-                        : 'Upload photos'}
                 </label>
-              ) : (
-                <p className="loobrary-upload-note">Sign in to upload pictures.</p>
-              )}
-              <p className="loobrary-upload-note">
-                {formPhotos.length
-                  ? `${formPhotos.length} of 5 photos attached.`
-                  : 'No photos? We generate a Loob card cover automatically.'}
-              </p>
+
+                <label className="loobrary-field">
+                  <span>Description</span>
+                  <textarea
+                    rows={3}
+                    value={formDesc}
+                    onChange={(e) => setFormDesc(e.target.value)}
+                    placeholder="What it is, its condition, anything a borrower should know."
+                  />
+                </label>
+
+                <div className="loobrary-share-grid">
+                  <label className="loobrary-field">
+                    <span>Tags</span>
+                    <input
+                      type="text"
+                      value={formTags}
+                      onChange={(e) => setFormTags(e.target.value)}
+                      placeholder="sound, audio, party"
+                    />
+                  </label>
+                  <label className="loobrary-field">
+                    <span>Where</span>
+                    <input
+                      type="text"
+                      value={formLocation}
+                      onChange={(e) => setFormLocation(e.target.value)}
+                      placeholder="Neighbourhood or address hint"
+                    />
+                  </label>
+                </div>
+
+                {loobricates.length > 0 ? (
+                  <label className="loobrary-field">
+                    <span>Shelf</span>
+                    <select
+                      value={formCommunityId || (communityFilter !== 'all' ? communityFilter : '')}
+                      onChange={(e) => setFormCommunityId(e.target.value)}
+                    >
+                      <option value="">My main shelf</option>
+                      {loobricates.map((l) => (
+                        <option key={l.id} value={loobricateCommunityId(l)}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+
+                {canMarkHouseGear ? (
+                  <label className="loobrary-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={formHouseGear}
+                      onChange={(e) => setFormHouseGear(e.target.checked)}
+                    />
+                    <span>House gear, kept at the venue for the space</span>
+                  </label>
+                ) : null}
+
+                <div className="loobrary-share-section">
+                  <span className="loobrary-share-label">Availability</span>
+                  <div className="loobrary-share-seg" role="group" aria-label="Availability">
+                    {(
+                      [
+                        { id: 'available', label: 'Available' },
+                        { id: 'on_request', label: 'On request' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`loobrary-share-seg-btn ${formAvailability === opt.id ? 'active' : ''}`}
+                        aria-pressed={formAvailability === opt.id}
+                        onClick={() => setFormAvailability(opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="loobrary-field">
+                  <span>Lending notes</span>
+                  <input
+                    type="text"
+                    value={formNotes}
+                    onChange={(e) => setFormNotes(e.target.value)}
+                    placeholder="Pick up and return same week"
+                  />
+                </label>
+
+                <div className="loobrary-share-photos">
+                  <span className="loobrary-share-label">
+                    Photos <em>optional · up to 5</em>
+                  </span>
+                  <div className="loobrary-share-photo-row">
+                    {formPhotos.map((url, index) => (
+                      <div className="loobrary-photo-thumb" key={url}>
+                        <img src={url} alt={`Photo ${index + 1}`} />
+                        <button
+                          type="button"
+                          aria-label={`Remove photo ${index + 1}`}
+                          onClick={() => removeSharePhoto(url)}
+                        >
+                          <FaTimes aria-hidden />
+                        </button>
+                      </div>
+                    ))}
+                    {canUploadPhotos && formPhotos.length < 5 ? (
+                      <label
+                        className={`loobrary-share-drop ${formPhotoBusy ? 'is-busy' : ''}`}
+                        aria-label="Add photos"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={formPhotoBusy}
+                          onChange={handleSharePhotoUpload}
+                          style={{ display: 'none' }}
+                        />
+                        <FaPlus aria-hidden />
+                        <span>{formPhotoBusy ? 'Uploading…' : 'Add'}</span>
+                      </label>
+                    ) : null}
+                    {!canUploadPhotos ? (
+                      <p className="loobrary-upload-note">Sign in to upload pictures.</p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <label className="loobrary-switch">
+                  <input
+                    type="checkbox"
+                    checked={formFree}
+                    onChange={(e) => setFormFree(e.target.checked)}
+                  />
+                  <span className="loobrary-switch-track" aria-hidden>
+                    <span className="loobrary-switch-knob" />
+                  </span>
+                  <span className="loobrary-switch-copy">
+                    <strong>Free to borrow</strong>
+                    <em>Turn off for deposits or paid loans.</em>
+                  </span>
+                </label>
+              </div>
             </div>
-            <div className="loobrary-field-row">
-              <label className="loobrary-field">
-                <span>Tags (comma separated)</span>
-                <input
-                  type="text"
-                  value={formTags}
-                  onChange={(e) => setFormTags(e.target.value)}
-                  placeholder="sound, audio, party"
-                />
-              </label>
-              <label className="loobrary-field">
-                <span>Where</span>
-                <input
-                  type="text"
-                  value={formLocation}
-                  onChange={(e) => setFormLocation(e.target.value)}
-                  placeholder="Neighbourhood or address hint"
-                />
-              </label>
-            </div>
-            <div className="loobrary-field-row">
-              <label className="loobrary-field">
-                <span>Availability</span>
-                <select
-                  value={formAvailability}
-                  onChange={(e) => setFormAvailability(e.target.value as 'available' | 'on_request')}
+
+            <div className="loobrary-share-foot">
+              <span className="loobrary-share-foot-hint">
+                {formTitle.trim()
+                  ? 'Lent under your name. Trust grows when the loan completes.'
+                  : 'Add a title to put it on the shelf.'}
+              </span>
+              <div className="loobrary-share-foot-actions">
+                <button
+                  type="button"
+                  className="loobrary-btn loobrary-btn-ghost"
+                  onClick={() => setShowShare(false)}
                 >
-                  <option value="available">Available</option>
-                  <option value="on_request">On request</option>
-                </select>
-              </label>
-              <label className="loobrary-field">
-                <span>Lending notes</span>
-                <input
-                  type="text"
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  placeholder="e.g. pick up and return same week"
-                />
-              </label>
-            </div>
-            <label className="loobrary-checkbox">
-              <input type="checkbox" checked={formFree} onChange={(e) => setFormFree(e.target.checked)} />
-              <span>Free to borrow</span>
-            </label>
-            <div className="loobrary-modal-actions">
-              <button type="button" className="loobrary-btn loobrary-btn-ghost" onClick={() => setShowShare(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="loobrary-btn loobrary-btn-primary"
-                onClick={submitShare}
-                disabled={busy === 'share'}
-              >
-                {busy === 'share' ? 'Sharing…' : 'Put it on the shelf'}
-              </button>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="loobrary-btn loobrary-btn-primary"
+                  onClick={submitShare}
+                  disabled={busy === 'share' || !formTitle.trim()}
+                >
+                  {busy === 'share' ? 'Sharing…' : 'Put it on the shelf'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
