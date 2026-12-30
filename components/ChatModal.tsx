@@ -7,6 +7,8 @@ import { ResourceUploadTooltip } from './ResourceUploadTooltip';
 import { useChat } from "ai/react";
 import type { Message } from "ai";
 import { ImmersiveAudioRecorder } from "./ImmersiveAudioRecorder";
+import ChatEventCard from "./ChatEventCard";
+import type { EventDraft } from '@/lib/eventDraft';
 import CompanionManager, { Companion } from "./CompanionManager";
 import "./ChatModal.css";
 import { useGlobalState } from "./GlobalStateContext";
@@ -94,10 +96,12 @@ interface MemoryData {
   createdAt: string;
 }
 
+const EVENT_DRAFTS_DISMISSED_KEY = 'loob:event-drafts-dismissed';
+
 const FALLBACK_STARTER_PROMPTS = [
-  "Plan an event",
-  "Find something in the Loobrary",
-  "Add something to the Loobrary",
+  "I want to host something",
+  "I need to borrow something",
+  "I have something to lend",
 ];
 
 const getIntroMessage = (
@@ -213,6 +217,23 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
   const [showResourceModal, setShowResourceModal] = useState(false);
   const [resourceData, setResourceData] = useState<ResourceData | null>(null);
   const [showImmersiveRecorder, setShowImmersiveRecorder] = useState(false);
+  // A finished reply can offer to set up an event the person talked about.
+  const [eventDraft, setEventDraft] = useState<{ key: string; draft: EventDraft } | null>(null);
+  const eventDraftCheckedRef = useRef<Set<string>>(new Set());
+  // A draft card the person closed or took to the form stays closed, even
+  // after a reload of the same thread.
+  const rememberDraftKey = (key: string) => {
+    try {
+      const raw = window.localStorage.getItem(EVENT_DRAFTS_DISMISSED_KEY);
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(list) ? [...list.filter((item) => item !== key), key].slice(-50) : [key];
+      window.localStorage.setItem(EVENT_DRAFTS_DISMISSED_KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const dismissEventDraft = (key: string) => {
+    rememberDraftKey(key);
+    setEventDraft((current) => (current && current.key === key ? null : current));
+  };
   const audioButtonRef = useRef<HTMLDivElement>(null);
   
   // Add these new state variables
@@ -387,6 +408,51 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     isLoading: Boolean(isLoading),
     hasError: chatError !== null,
   });
+  const threadMessagesRef = useRef(thread.messages);
+  threadMessagesRef.current = thread.messages;
+  const lastThreadMessage = thread.messages[thread.messages.length - 1];
+  const lastReplyKey =
+    currentThreadKey && lastThreadMessage && lastThreadMessage.role === 'assistant'
+      ? `${currentThreadKey}:${lastThreadMessage.id || thread.messages.length}`
+      : null;
+
+  // Talk about putting something on ("birthday party, a speaker stack, a cake")
+  // becomes an offer to set it up. Each finished reply is read once; a reply
+  // already looked at is never sent again.
+  useEffect(() => {
+    if (!currentThreadKey || !lastReplyKey) return;
+    if (isLoading || isProcessing) return;
+    if (thread.status !== 'ready') return;
+    const last = threadMessagesRef.current[threadMessagesRef.current.length - 1];
+    if (!last || last.role !== 'assistant' || !last.content) return;
+    if (eventDraftCheckedRef.current.has(lastReplyKey)) return;
+    try {
+      const raw = window.localStorage.getItem(EVENT_DRAFTS_DISMISSED_KEY);
+      const dismissed: string[] = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(dismissed) && dismissed.includes(lastReplyKey)) return;
+    } catch {}
+    eventDraftCheckedRef.current.add(lastReplyKey);
+    const recent = threadMessagesRef.current.slice(-10).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: typeof m.content === 'string' ? m.content : '',
+    }));
+    const controller = new AbortController();
+    fetch('/api/companion/event-draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: recent }),
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data && data.draft && data.draft.name) {
+          setEventDraft({ key: lastReplyKey, draft: data.draft as EventDraft });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [currentThreadKey, lastReplyKey, isLoading, isProcessing, thread.status]);
 
   // Put a loaded thread into the chat library. Anything the person sent while it
   // was loading is sent right after; a question the server already holds at the
@@ -883,9 +949,16 @@ export const ChatModal = ({ onConfigureOpen, showModal }: ChatModalProps) => {
     setThreadReloadToken((token) => token + 1);
   };
 
+  // Talking to your companion goes through the wisp recorder: it breathes
+  // while you speak, then your words land in the chat as a message and the
+  // companion answers. The old inline dictation path stays for the resource
+  // tooltip flow only.
   const handleMicClick = () => {
-    if (dictationState === 'recording') stopDictation();
-    else if (dictationState === 'idle') void startDictation();
+    if (inputDisabled || showImmersiveRecorder) return;
+    setDictationError(null);
+    setShowResourceTooltip(false);
+    setIsRecording(false);
+    setShowImmersiveRecorder(true);
   };
 
   const stopDictationStream = () => {
@@ -2131,6 +2204,21 @@ ${insights.join('\n')}
                 userName={pseudonym || (isAnonymous ? 'Guest' : 'You')}
               />
             ))}
+            {eventDraft && lastReplyKey === eventDraft.key && resolvedCompanion && (
+              <ChatEventCard
+                draft={eventDraft.draft}
+                companionName={resolvedCompanion.name}
+                ownerId={userId}
+                displayName={pseudonym}
+                companionId={threadCompanionId}
+                onEdit={(draft) => {
+                  window.dispatchEvent(new CustomEvent('loob:host-event-prefill', { detail: draft }));
+                  dismissEventDraft(eventDraft.key);
+                }}
+                onDismiss={() => dismissEventDraft(eventDraft.key)}
+                onHandled={() => rememberDraftKey(eventDraft.key)}
+              />
+            )}
             {thread.interrupted && (
               <div className="chat-interrupted" role="status" data-testid="chat-interrupted">
                 <span className="chat-interrupted-text">
@@ -2240,10 +2328,11 @@ ${insights.join('\n')}
               <button
                 type="button"
                 onClick={handleMicClick}
-                disabled={inputDisabled || dictationState === 'transcribing'}
+                disabled={inputDisabled || dictationState === 'transcribing' || showImmersiveRecorder}
                 className={`chat-mic-btn ${dictationState === 'recording' ? 'is-recording' : ''}`}
-                aria-label={dictationState === 'recording' ? 'Stop recording' : 'Record a voice message'}
+                aria-label={`Talk to ${companionName}`}
                 aria-pressed={dictationState === 'recording'}
+                title={`Talk to ${companionName}`}
                 data-testid="chat-mic-btn"
               >
                 {dictationState === 'recording' ? (

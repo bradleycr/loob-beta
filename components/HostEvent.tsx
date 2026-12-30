@@ -32,7 +32,7 @@ export function readSavedHostEvents(): SavedHostEvent[] {
   }
 }
 
-function rememberHostEvent(event: Omit<SavedHostEvent, 'id' | 'createdAt' | 'status'>): SavedHostEvent {
+export function rememberHostEvent(event: Omit<SavedHostEvent, 'id' | 'createdAt' | 'status'>): SavedHostEvent {
   const saved: SavedHostEvent = {
     ...event,
     id: `event-${Date.now()}`,
@@ -82,6 +82,10 @@ interface HostEventModalProps {
   displayName?: string;
   companionId?: string;
   onLaunched?: (event: SavedHostEvent) => void;
+  /** Prefill from the chat: a draft the companion heard while the person talked. */
+  initialName?: string;
+  initialNeedIds?: string[];
+  initialCustomNeeds?: string[];
 }
 
 function fallbackOwnerId(): string {
@@ -108,6 +112,9 @@ export default function HostEventModal({
   displayName,
   companionId,
   onLaunched,
+  initialName,
+  initialNeedIds,
+  initialCustomNeeds,
 }: HostEventModalProps) {
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -125,9 +132,18 @@ export default function HostEventModal({
 
   useEffect(() => {
     if (!open) return;
-    setName('');
-    setSelected([]);
-    setCustomNeeds([]);
+    const seedNeeds = (initialNeedIds ?? []).filter((id) => Boolean(NEED_BY_ID[id]));
+    const seedCustom = (initialCustomNeeds ?? [])
+      .map((item) => item.trim())
+      .filter(
+        (item) =>
+          item.length > 0 &&
+          !EVENT_NEEDS.some((need) => need.name.toLowerCase() === item.toLowerCase())
+      )
+      .slice(0, 6);
+    setName(initialName ?? '');
+    setSelected(seedNeeds);
+    setCustomNeeds(seedCustom);
     setCustomInput('');
     setCustomError('');
     setShelf([]);
@@ -147,6 +163,8 @@ export default function HostEventModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
+    // Prefill is read once per open; prop changes mid-form must not reset it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
