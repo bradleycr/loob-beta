@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 export default function Error({
@@ -29,12 +30,12 @@ export default function Error({
             Try again
           </button>
           <div>
-            <a 
+            <Link 
               href="/"
               className="text-blue-500 hover:text-blue-600 block mt-2"
             >
               Return to home page
-            </a>
+            </Link>
           </div>
         </div>
       </div>

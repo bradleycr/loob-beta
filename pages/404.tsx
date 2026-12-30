@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React from 'react';
 import Head from 'next/head';
 
@@ -30,7 +31,7 @@ export default function Custom404() {
           <p className="text-xl mb-8" style={{ color: 'rgba(255, 255, 255, 0.7)' }}>
             Oops! This page has wandered into the desert
           </p>
-          <a 
+          <Link 
             href="/" 
             className="px-6 py-2 rounded-full"
             style={{
@@ -43,7 +44,7 @@ export default function Custom404() {
             }}
           >
             Return to Camp
-          </a>
+          </Link>
         </div>
       </div>
     </>

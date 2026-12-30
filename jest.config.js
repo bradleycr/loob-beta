@@ -1,3 +1,8 @@
+// Jest expects NODE_ENV=test so React loads its development build. Some CI
+// providers (Vercel among them) export NODE_ENV=production for the build
+// step, which breaks React.act in component tests, so force it here.
+process.env.NODE_ENV = 'test';
+
 const nextJest = require('next/jest');
 
 const createJestConfig = nextJest({
@@ -11,7 +16,7 @@ const customJestConfig = {
   testEnvironment: 'jest-environment-jsdom',
   // Several dependencies ship ESM-only builds; transform them instead of ignoring.
   transformIgnorePatterns: [
-    '/node_modules/(?!(lucide-react|react-markdown|remark-gfm|devlop|hast-util-.*|html-url-attributes|remark-parse|remark-rehype|unified|unist-util-.*|vfile.*|mdast-util-.*|micromark.*|decode-named-character-reference|character-entities.*|estree-util-.*|style-to-js|style-to-object|inline-style-parser|property-information|space-separated-tokens|comma-separated-tokens|ccount|escape-string-regexp|longest-streak|markdown-table|parse-entities|stringify-entities|trim-lines|trough|bail|extend|is-plain-obj|zwitch|react-leaflet|@react-leaflet|three|@react-three|@mediapipe|@tensorflow|@humeai|@dicebear|recharts|d3|d3-.*|react-force-graph-.*|@react-spring|@use-gesture|mapbox-gl|maplibre-gl|nanoid)/)',
+    '/node_modules/(?!(lucide-react|react-markdown|remark-gfm|devlop|hast-util-.*|html-url-attributes|remark-parse|remark-rehype|unified|unist-util-.*|vfile.*|mdast-util-.*|micromark.*|decode-named-character-reference|character-entities.*|estree-util-.*|style-to-js|style-to-object|inline-style-parser|property-information|space-separated-tokens|comma-separated-tokens|ccount|escape-string-regexp|longest-streak|markdown-table|parse-entities|stringify-entities|trim-lines|trough|bail|extend|is-plain-obj|zwitch|three|@mediapipe|@tensorflow|react-force-graph-.*|@react-spring|@use-gesture|maplibre-gl|nanoid)/)',
   ],
   moduleNameMapper: {
     // Handle module aliases (mirrors tsconfig paths: "@/*" -> "./*")
@@ -43,7 +48,7 @@ const customJestConfig = {
 module.exports = async () => {
   const config = await createJestConfig(customJestConfig)();
   config.transformIgnorePatterns = [
-    '/node_modules/(?!(lucide-react|react-markdown|remark-gfm|devlop|hast-util-.*|html-url-attributes|remark-parse|remark-rehype|unified|unist-util-.*|vfile.*|mdast-util-.*|micromark.*|decode-named-character-reference|character-entities.*|estree-util-.*|style-to-js|style-to-object|inline-style-parser|property-information|space-separated-tokens|comma-separated-tokens|ccount|escape-string-regexp|longest-streak|markdown-table|parse-entities|stringify-entities|trim-lines|trough|bail|extend|is-plain-obj|zwitch|react-leaflet|@react-leaflet|three|@react-three|@mediapipe|@tensorflow|@humeai|@dicebear|recharts|d3|d3-.*|react-force-graph-.*|@react-spring|@use-gesture|mapbox-gl|maplibre-gl|nanoid)/)',
+    '/node_modules/(?!(lucide-react|react-markdown|remark-gfm|devlop|hast-util-.*|html-url-attributes|remark-parse|remark-rehype|unified|unist-util-.*|vfile.*|mdast-util-.*|micromark.*|decode-named-character-reference|character-entities.*|estree-util-.*|style-to-js|style-to-object|inline-style-parser|property-information|space-separated-tokens|comma-separated-tokens|ccount|escape-string-regexp|longest-streak|markdown-table|parse-entities|stringify-entities|trim-lines|trough|bail|extend|is-plain-obj|zwitch|three|@mediapipe|@tensorflow|react-force-graph-.*|@react-spring|@use-gesture|maplibre-gl|nanoid)/)',
     '^.+\\.module\\.(css|sass|scss)$',
   ];
   return config;

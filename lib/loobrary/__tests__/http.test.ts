@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Loobrary graph backend — HTTP router behaviour.
 // Runs against a fresh temporary SQLite file per test (node:sqlite).
 

@@ -648,17 +648,33 @@ try {
   };
 
 } catch (error) {
-  console.error('Error initializing Telegram bot:', error);
-  throw error;
+  // The Telegram bot is optional. Without TELEGRAM_BOT_TOKEN the rest of the
+  // app still builds and runs; these endpoints answer 503 instead of crashing.
+  console.warn(
+    'Telegram bot not initialized:',
+    error instanceof Error ? error.message : error
+  );
 }
 
 // Export the webhook handler
 export async function POST(req: Request) {
+  if (!webhookHandler) {
+    return NextResponse.json(
+      { ok: false, error: 'Telegram bot is not configured. Set TELEGRAM_BOT_TOKEN to enable it.' },
+      { status: 503 }
+    );
+  }
   return webhookHandler(req);
 }
 
 // Export route handlers
 export async function GET(req: Request) {
+  if (!bot) {
+    return NextResponse.json(
+      { ok: false, error: 'Telegram bot is not configured. Set TELEGRAM_BOT_TOKEN to enable it.' },
+      { status: 503 }
+    );
+  }
   try {
     const botInfo = await bot.telegram.getMe();
     const webhookInfo = await bot.telegram.getWebhookInfo();

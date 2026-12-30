@@ -19,10 +19,8 @@ import crypto from 'node:crypto';
 
 // Loaded via require so bundlers don't try to polyfill a Node builtin, and so
 // the type comes from our ambient declaration in types/node-sqlite.d.ts.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 let sqliteModule: typeof import('node:sqlite');
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   sqliteModule = require('node:sqlite');
 } catch {
   throw new Error(
