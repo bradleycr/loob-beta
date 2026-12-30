@@ -34,7 +34,7 @@ describe('CompanionManager', () => {
     expect(screen.queryByTestId('locked-companion-help')).not.toBeInTheDocument();
   });
 
-  it('explains a locked companion when tapped instead of switching to them', () => {
+  it('explains a locked companion when How to find is tapped instead of switching to them', () => {
     const onSelect = jest.fn().mockResolvedValue(undefined);
     render(<CompanionManager isOpen onClose={() => {}} onSelect={onSelect} />);
 
@@ -43,10 +43,18 @@ describe('CompanionManager', () => {
     // Every locked card carries its hint in the roster.
     expect(lockedCard.textContent).toMatch(/still wild|Map/i);
 
-    fireEvent.click(lockedCard);
+    // The card itself is only a label; the question is a real button.
+    const helpButton = screen.getByRole('button', { name: 'How to find Nexus' });
+    expect(helpButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('locked-companion-help')).not.toBeInTheDocument();
+
+    fireEvent.click(helpButton);
 
     const help = screen.getByTestId('locked-companion-help');
-    expect(help.textContent).toContain('cannot chat');
+    // The answer says plainly what happens: still wild, how close, what unlocks.
+    expect(help.textContent).toContain('still wild');
+    expect(help.textContent).toContain('90 m');
+    expect(helpButton).toHaveAttribute('aria-expanded', 'true');
     expect(onSelect).not.toHaveBeenCalled();
     expect(mockState.setView).not.toHaveBeenCalled();
 

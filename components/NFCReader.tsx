@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import jsQR from "jsqr";
 import { GearProfile } from "./GearProfile"; // Import the GearProfile component with named import
+import { addLocalUnlock, saveServerUnlock } from "@/lib/map/unlocks";
 import "./NFCReader.css";
 
 // Small NFC glyph (three radiating arcs) shown inside the scan orb.
@@ -114,6 +115,20 @@ export const NFCReader: React.FC = () => {
     }
   };
 
+  // Arrived from a place card's "Scan to unlock": start on the QR side with
+  // one line saying what to point the camera at.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('loob:scan-for-unlock')) {
+        window.sessionStorage.removeItem('loob:scan-for-unlock');
+        setMode('qr');
+        setStatusMessage('Scan the QR code at the place to unlock it.');
+      }
+    } catch {
+      /* storage is optional */
+    }
+  }, []);
+
   // Stop any active NFC or camera scan when the view unmounts
   useEffect(() => {
     return () => {
@@ -175,6 +190,11 @@ export const NFCReader: React.FC = () => {
           history: [],
           loobricateId,
         });
+        // Scanning a place's own code is how a place unlocks on the Map: no
+        // geofence, the code at the door is the proof.
+        addLocalUnlock(loobricateId);
+        void saveServerUnlock(loobricateId);
+        setStatusMessage(`Unlocked ${loobricate.name || 'this place'} on the Map.`);
         setShowItemProfile(true);
         return;
       }

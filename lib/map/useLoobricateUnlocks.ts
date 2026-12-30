@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  UNLOCK_EVENT,
   addLocalUnlock,
   fetchServerUnlocks,
   readLocalUnlocks,
@@ -38,6 +39,13 @@ export function useLoobricateUnlocks(isSignedIn: boolean) {
       cancelled = true;
     };
   }, [isSignedIn]);
+
+  // A place unlocked elsewhere (the scanner) shows as unlocked here at once.
+  useEffect(() => {
+    const onUnlocked = () => setIds(readLocalUnlocks());
+    window.addEventListener(UNLOCK_EVENT, onUnlocked);
+    return () => window.removeEventListener(UNLOCK_EVENT, onUnlocked);
+  }, []);
 
   const unlock = useCallback(
     async (id: string): Promise<boolean> => {
