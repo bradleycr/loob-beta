@@ -1,3 +1,4 @@
+import Link from 'next/link';
 export const dynamic = 'force-static';
 
 export default function NotFound() {
@@ -23,7 +24,7 @@ export default function NotFound() {
         <p className="text-xl mb-8" style={{ color: 'var(--text-secondary)' }}>
           Oops! This page has wandered into the desert
         </p>
-        <a 
+        <Link 
           href="/" 
           className="px-6 py-2 rounded-full btn-primary"
           style={{
@@ -36,7 +37,7 @@ export default function NotFound() {
           }}
         >
           Return to Camp
-        </a>
+        </Link>
       </div>
     </div>
   );

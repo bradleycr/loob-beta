@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": "22.x"
+    "node": ">=22.5.0"
   },
   "overrides": {
     "rimraf": "5.0.5",
@@ -20,10 +20,8 @@
   "scripts": {
     "dev": "next dev",
     "dev:clean": "bash ./clean-cache.sh && next dev",
-    "dev:react19-warnings": "REACT_WARN=true next dev",
     "clean": "bash ./clean-cache.sh",
     "build": "next build",
-    "build:debug": "cross-env NODE_OPTIONS=\"--trace-warnings --inspect\" next build",
     "build:clean": "bash ./clean-cache.sh && next build",
     "start": "next start",
     "seed": "ts-node scripts/seed-loobrary.ts",
@@ -104,7 +102,6 @@
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
     "buffer": "^6.0.3",
-    "cross-env": "^7.0.3",
     "crypto-browserify": "^3.12.1",
     "cssnano": "^7.0.6",
     "dotenv": "^16.4.7",

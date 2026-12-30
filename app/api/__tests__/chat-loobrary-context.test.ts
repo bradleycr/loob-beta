@@ -68,7 +68,6 @@ beforeAll(() => {
   process.env.LLM_BASE_URL = 'http://cluster.invalid/v1';
   process.env.LLM_API_KEY = 'test-key-not-a-secret';
   jest.isolateModules(() => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     POST = require('../chat/route').POST;
   });
 });

@@ -45,7 +45,6 @@ export function getDb(): DbClient {
   if (isAstraEnabled()) {
     if (!astraInstance) {
       // Lazy require so the Astra SDK is only loaded when actually used.
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { AstraDB } = require('@datastax/astra-db-ts');
       astraInstance = new AstraDB(
         process.env.ASTRA_DB_APPLICATION_TOKEN!,
