@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Loobrary Graph — headless unlock tags (QR / NFC).
 // A tag's code is enough for any agent to preview and redeem what it unlocks.
 
