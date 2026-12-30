@@ -321,6 +321,46 @@
   align-self: flex-start;
 }
 
+/* The companion chip is the switcher: tap it to choose who walks with you,
+   the way the chat's companion picker works. */
+button.loobmap-chip--change {
+  appearance: none;
+  min-height: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+button.loobmap-chip--change:hover {
+  border-color: rgba(255, 147, 164, 0.55);
+  background: rgba(22, 24, 44, 0.9);
+}
+
+button.loobmap-chip--change:active {
+  transform: scale(0.985);
+}
+
+button.loobmap-chip--change:focus-visible {
+  outline: 2px solid var(--primary-color, #ff93a4);
+  outline-offset: 2px;
+}
+
+.loobmap-chip__change {
+  flex: 0 0 auto;
+  margin-left: 0.1rem;
+  padding: 0.18rem 0.46rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 147, 164, 0.45);
+  background: rgba(255, 147, 164, 0.12);
+  color: #ffd1d8;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .loobmap-chip__avatar {
   width: 34px;
   height: 34px;
@@ -1015,16 +1055,15 @@
   pointer-events: none;
 }
 
+/* A place stands on its real point: the button is the building's footprint and
+   its bottom centre is anchored on the projected coordinate. Pan the map and
+   the place moves with it; scroll it off and the place is simply not drawn. */
 .loobmap-landmark {
   position: absolute;
-  transform: translate(-50%, -50%);
-  /* The box is the badge plus the plate hanging off one side. Its centre is
-     what computeLandmarks positions, so the measured box is what it guards. */
-  width: max-content;
-  max-width: calc(100vw - 1rem);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  width: 60px;
+  height: 68px;
+  transform: translate(-50%, -100%);
+  display: block;
   padding: 0;
   border: 0;
   background: none;
@@ -1033,20 +1072,22 @@
   cursor: pointer;
   pointer-events: auto;
   text-align: left;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* A standing pixel building, not trapped in a circle: the badge is a clear
-   48 px square holding the 16 x 20 drawing (components/SpaceIcon). */
+/* A standing pixel building, not trapped in a circle: the badge holds the
+   16 x 20 drawing, its base sitting on the ground shadow. */
 .loobmap-landmark__badge {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 0;
-  background: none;
+  width: 56px;
+  height: 62px;
+  isolation: isolate;
 }
 
 /* Shared look for every SpaceIcon drawing. */
@@ -1070,32 +1111,50 @@
 }
 
 .loobmap-landmark__building {
+  position: relative;
+  z-index: 1;
   pointer-events: none;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55));
   transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
+}
+
+/* The little patch of ground the building stands on, so it reads as planted
+   at the spot instead of floating above it. */
+.loobmap-landmark__ground {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  z-index: 0;
+  width: 50px;
+  height: 13px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+  pointer-events: none;
 }
 
 /* Locked: dimmed, with the small lock mark in the corner of the badge. */
 .loobmap-landmark.is-locked .loobmap-landmark__building {
-  opacity: 0.72;
-  filter: saturate(0.5) brightness(0.8) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+  opacity: 0.8;
+  filter: saturate(0.55) brightness(0.84) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55));
 }
 
 /* Unlocked: full colour with a gentle warm glow. */
 .loobmap-landmark.is-unlocked .loobmap-landmark__building {
-  filter: drop-shadow(0 0 6px rgba(255, 200, 87, 0.55)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 0 7px rgba(255, 200, 87, 0.6)) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.5));
 }
 
 /* Selected: lifts slightly. */
 .loobmap-landmark.is-selected .loobmap-landmark__building {
   transform: translateY(-3px);
-  filter: drop-shadow(0 0 8px rgba(255, 214, 120, 0.7)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 0 9px rgba(255, 214, 120, 0.75)) drop-shadow(0 9px 10px rgba(0, 0, 0, 0.55));
 }
 
 .loobmap-landmark__state {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1113,23 +1172,29 @@
   color: #0f1a14;
 }
 
+/* The name plate hangs off the building on the open side, like a map label:
+   it is positioned out of the button's own box so it never shifts the pin. */
 .loobmap-landmark__plate {
+  position: absolute;
+  left: calc(100% - 4px);
+  top: 46%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  max-width: 132px;
-  padding: 0.22rem 0.5rem;
+  max-width: 136px;
+  padding: 0.24rem 0.52rem;
   border-radius: 12px;
   background: rgba(15, 15, 15, 0.86);
   backdrop-filter: blur(8px);
   line-height: 1.25;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
-/* The short plate: the name only, in a narrower plate that wraps to two lines
-   at most. It is shorter than the full plate, so it is used where the state
-   line and the full name would not fit. */
-.loobmap-landmark__plate.is-short {
-  max-width: 118px;
-  padding: 0.28rem 0.45rem;
+.loobmap-landmark.is-flipped .loobmap-landmark__plate {
+  left: auto;
+  right: calc(100% - 4px);
+  align-items: flex-end;
+  text-align: right;
 }
 
 .loobmap-landmark.is-locked .loobmap-landmark__plate {
@@ -1143,17 +1208,13 @@
 /* A long place name wraps onto a second line inside its own box rather than
    running out of it: the label always holds all of its text. */
 .loobmap-landmark__plate strong {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-}
-
-.loobmap-landmark__plate.is-short strong {
-  font-size: 0.72rem;
 }
 
 .loobmap-landmark__plate small {
@@ -1174,26 +1235,10 @@
   box-shadow: 0 0 0 2px rgba(255, 147, 164, 0.35);
 }
 
-/* Off screen: the plate is measured without taking up room or hit testing. */
-.loobmap-landmark__plate.is-measure {
-  /* Measured against the viewport, not the button: an absolutely positioned
-     plate inside the button shrinks to the button's own width and reports a
-     size far smaller than the real one. */
-  position: fixed;
-  left: -9999px;
-  top: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-/* No room for the text: the pin shows alone, 44px round, still tappable and
-   still announcing the place by name. */
-.loobmap-landmark.is-pin-only {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  justify-content: center;
+.loobmap-landmark:focus-visible {
+  outline: 2px solid var(--primary-color, #ff93a4);
+  outline-offset: 3px;
+  border-radius: 16px;
 }
 
 /* Reduced motion: the selected building still reads as chosen (glow and
@@ -1207,55 +1252,15 @@
   }
 }
 
-/* The plate hangs on the right of the badge; on the left it comes first and
-   the badge moves to the end of the row. Under the pin the row becomes a
-   column: badge, arrow, plate. */
-.loobmap-landmark.is-plate-start .loobmap-landmark__plate {
-  order: 0;
-}
-
-.loobmap-landmark.is-plate-start .loobmap-landmark__arrow {
-  order: 1;
-}
-
-.loobmap-landmark.is-plate-start .loobmap-landmark__badge {
-  order: 2;
-}
-
-.loobmap-landmark.is-plate-below {
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-}
-
-.loobmap-landmark.is-plate-below .loobmap-landmark__badge {
-  order: 0;
-}
-
-.loobmap-landmark.is-plate-below .loobmap-landmark__arrow {
-  order: 1;
-}
-
-.loobmap-landmark.is-plate-below .loobmap-landmark__plate {
-  order: 2;
-}
-
-/* The direction arrow sits between the badge and the plate, rotating around
-   its own middle to point the way the place lies off screen. */
-.loobmap-landmark__arrow {
-  flex: 0 0 auto;
-  width: 12px;
-  height: 12px;
-  background: var(--primary-color, #ff93a4);
-  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
-  transform-origin: 50% 50%;
-}
-
-.loobmap-landmark:focus-visible {
-  outline: 2px solid var(--primary-color, #ff93a4);
-  outline-offset: 3px;
-  border-radius: 16px;
+/* Small screens: the label tucks tighter so the building stays the star. */
+@media (max-width: 480px) {
+  .loobmap-landmark__plate {
+    max-width: 112px;
+    padding: 0.2rem 0.42rem;
+  }
+  .loobmap-landmark__plate strong {
+    font-size: 0.72rem;
+  }
 }
 
 /* ---- Loobricate card in the bottom sheet ---- */
@@ -1331,6 +1336,9 @@
 
 .loobmap-card__cta {
   display: block;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
   width: 100%;
   padding: 0.58rem 0.8rem;
   border-radius: 999px;
@@ -1388,6 +1396,30 @@
 .loobmap-card__ghost:hover,
 .loobmap-card__ghost:focus-visible {
   background: rgba(255, 255, 255, 0.08);
+}
+
+/* The card's actions: directions first and full width, the quieter choices
+   sharing the rows under it. */
+.loobmap-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.loobmap-card__actions .loobmap-card__cta {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.loobmap-card__actions .loobmap-card__ghost {
+  flex: 1 1 40%;
+  width: auto;
+  margin: 0;
+}
+
+.loobmap-card__actions .loobmap-card__ghost:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Small unlock celebration: a soft ring of sparks round the ✓ badge. */

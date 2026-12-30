@@ -40,8 +40,19 @@ export function writeLocalUnlocks(ids: string[]): string[] {
   return next;
 }
 
+/** Fired on window whenever a place is unlocked, so anything open updates. */
+export const UNLOCK_EVENT = 'loob:loobricate-unlocked';
+
 export function addLocalUnlock(id: string): string[] {
-  return writeLocalUnlocks([...readLocalUnlocks(), id]);
+  const next = writeLocalUnlocks([...readLocalUnlocks(), id]);
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent(UNLOCK_EVENT, { detail: id }));
+    } catch {
+      // An older browser without CustomEvent still keeps the unlock saved.
+    }
+  }
+  return next;
 }
 
 export async function fetchServerUnlocks(): Promise<string[]> {

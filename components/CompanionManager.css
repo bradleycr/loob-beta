@@ -290,29 +290,34 @@
 
 .companion-manager-locked-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One card per row: the name, the hint and the question each get room to
+     breathe, and the question is a proper button, not a squeezed label. */
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
 .companion-manager-locked-card {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: 13px;
   border: 1px dashed rgba(255, 255, 255, 0.13);
   background: rgba(255, 255, 255, 0.02);
   color: inherit;
   font-family: inherit;
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .companion-manager-locked-card:hover {
-  border-color: rgba(255, 196, 188, 0.5);
-  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 196, 188, 0.32);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.companion-manager-locked-card.is-explained {
+  border-style: solid;
 }
 
 .companion-manager-locked-art {
@@ -359,10 +364,53 @@
 
 .companion-manager-locked-go {
   flex: 0 0 auto;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  /* A real button with a real target: comfortable to tap on a phone, and its
+     own pill so it never reads as part of the card. */
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border: 1px solid rgba(255, 184, 179, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 147, 164, 0.08);
+  font-family: inherit;
+  font-size: 11px;
   font-weight: 700;
-  color: #ffb8b3;
+  color: #ffcfc9;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.companion-manager-locked-go:hover {
+  background: rgba(255, 147, 164, 0.16);
+  border-color: rgba(255, 184, 179, 0.5);
+}
+
+.companion-manager-locked-go:focus-visible {
+  outline: 2px solid #ffb8b3;
+  outline-offset: 2px;
+}
+
+.companion-manager-locked-caret {
+  font-size: 9px;
+  line-height: 1;
+}
+
+.companion-manager-locked-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+.companion-manager-locked-steps li::marker {
+  color: #ffb8b3;
+  font-weight: 700;
 }
 
 .companion-manager-tip {
@@ -419,6 +467,10 @@
 
 .companion-manager-btn--primary:hover:not(:disabled) {
   filter: brightness(1.04);
+}
+
+.companion-manager-btn {
+  white-space: nowrap;
 }
 
 .companion-manager-btn:disabled {
