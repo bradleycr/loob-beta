@@ -1191,7 +1191,7 @@ export const LoobraryView: React.FC<{
             <p className="loobrary-example-note">
               Example only — a seed character, not a real neighbour, so there is nobody to borrow it from.
             </p>
-            <a
+            <Link
               className="loobrary-btn loobrary-btn-primary loobrary-btn-example"
               href="/?view=AddEntry"
               onClick={(e) => {
@@ -1200,7 +1200,7 @@ export const LoobraryView: React.FC<{
               }}
             >
               Share something of your own
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="loobrary-card-foot">
@@ -1761,13 +1761,13 @@ export const LoobraryView: React.FC<{
                       <p className="loobrary-example-note">
                         This is an example listing — a seed character, not a real neighbour — so there is nobody to borrow it from.
                       </p>
-                      <a
+                      <Link
                         className="loobrary-btn loobrary-btn-primary"
                         href="/?view=AddEntry"
                         onClick={() => setDetail(null)}
                       >
                         Share something of your own
-                      </a>
+                      </Link>
                     </div>
                   ) : mine ? (
                     <span className="loobrary-own-tag">On your shelf</span>

@@ -5,6 +5,7 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 
 | Document | What it covers |
 | --- | --- |
+| [Development](development.md) | Local setup, runtime data stores, testing, CI, common tasks and troubleshooting for contributors and their agents. |
 | [Authentication](authentication.md) | Passwordless email magic links, signed browser sessions, admin access, and the three ways to authenticate Memory API calls. |
 | [Chat interface](chat-interface.md) | Companion chat in the app's original dark skin, starter prompts for the four main jobs, progressive disclosure, generative-UI card reuse, and the open-source Markdown/disclosure primitives behind it. |
 | [Visual language](visual-language.md) | Loob's dark neutral surfaces, warm rose/peach accents, green accent, compact liquid gradients, and the rules for keeping purple and blue out of accents. |
@@ -18,15 +19,17 @@ code, the code wins; please open a PR that fixes the doc (or the code).
 
 The public, signed-out Onboarding surface is **`/about`** (`app/about/page.tsx`,
 `components/AboutTour.tsx`). It is a six-step, click-friendly walkthrough covering
-the companion bond and Memory Bank, the Loobrary, the Bespoke Host an event flow,
-Loobricates, borrowing, and Explore plus joining. The step strip automatically scrolls
+the companion bond, the Loobrary, the Host an event flow, Loobricates, borrowing,
+and the Explore map with joining. The step strip automatically scrolls
 the active step into view whenever the step changes. It is linked from the signed-out login screen and intentionally bypasses the
 splash/auth gate in `components/ClientLayout.tsx`. Keep its copy and screens in sync
 with real app behaviour when shipping visible product changes.
 
 ## Repository quick links
 
-- [README](../README.md) — product overview, quickstart, environment, deploy notes.
-- [API surface](../README.md#api-and-agent-surfaces) — memory, graph and agent entry points.
-- [Legacy docs archive](../archive/legacy-docs/README.md) — retired engineering notes kept
+- [README](../README.md): product overview, quickstart, environment, deploy notes.
+- [CONTRIBUTING](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): how to contribute, by hand or with an AI coding agent.
+- [Development](development.md): architecture, data stores, tests, common tasks.
+- [API surface](../README.md#api-and-agent-surfaces): memory, graph and agent entry points.
+- [Legacy docs archive](../archive/legacy-docs/README.md): retired engineering notes kept
   for history only.

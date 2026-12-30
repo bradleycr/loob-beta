@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
 import { STARTER_COMPANIONS, WILD_COMPANIONS } from '@/lib/companions';
 import { EVENT_NEEDS } from '@/lib/motifs';
@@ -428,10 +429,10 @@ export default function AboutTour() {
 
       <header className="about-topbar">
         <div className="about-topbar-inner">
-          <a className="about-brand" href="/" aria-label="Loob home">
+          <Link className="about-brand" href="/" aria-label="Loob home">
             <img src="/LoobLogo.png" alt="Loob" width={44} height={44} />
             <span>Loob</span>
-          </a>
+          </Link>
           <div className="about-top-actions">
             <span className="about-top-tagline">reducing friction</span>
             <a className="about-top-signin" href={signedIn ? '/' : '/?signin=1'}>

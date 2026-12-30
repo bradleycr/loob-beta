@@ -2,9 +2,9 @@
 // Single entry point for the app's document database.
 //
 // By default this returns the local file-backed store (lib/db/local.ts).
-// Set LOOB_DB=astra (and a reachable ASTRA_DB_ENDPOINT / token / namespace)
-// to use DataStax Astra instead. Both implementations expose the same
-// collection API, so call sites do not need to know which one is active.
+// On Vercel with BLOB_READ_WRITE_TOKEN set (or LOOB_DB=blob) it returns the
+// private Blob-backed store (lib/db/blob.ts). Both expose the same collection
+// API, so call sites do not need to know which one is active.
 
 import { LocalDB } from './local';
 import { BlobDB } from './blob';
@@ -21,17 +21,7 @@ export type DbClient = LocalDB | BlobDB;
 export type Collection = LocalCollection | BlobCollection;
 
 let localInstance: LocalDB | null = null;
-let astraInstance: DbClient | null = null;
 let blobInstance: BlobDB | null = null;
-
-export function isAstraEnabled(): boolean {
-  return (
-    process.env.LOOB_DB === 'astra' &&
-    Boolean(process.env.ASTRA_DB_ENDPOINT) &&
-    Boolean(process.env.ASTRA_DB_APPLICATION_TOKEN) &&
-    Boolean(process.env.ASTRA_DB_NAMESPACE)
-  );
-}
 
 export function isBlobEnabled(): boolean {
   return (
@@ -42,18 +32,6 @@ export function isBlobEnabled(): boolean {
 }
 
 export function getDb(): DbClient {
-  if (isAstraEnabled()) {
-    if (!astraInstance) {
-      // Lazy require so the Astra SDK is only loaded when actually used.
-      const { AstraDB } = require('@datastax/astra-db-ts');
-      astraInstance = new AstraDB(
-        process.env.ASTRA_DB_APPLICATION_TOKEN!,
-        process.env.ASTRA_DB_ENDPOINT!,
-        process.env.ASTRA_DB_NAMESPACE!
-      ) as unknown as DbClient;
-    }
-    return astraInstance;
-  }
   if (isBlobEnabled()) {
     if (!blobInstance) blobInstance = new BlobDB();
     return blobInstance;
@@ -68,8 +46,8 @@ export async function getCollection(collectionName: string) {
 }
 
 /**
- * Wait for the configured database to be ready. For the local store this is
- * a no-op; for Astra it checks the connection with a short timeout.
+ * Wait for the configured database to be ready. For both stores this opens the
+ * collections the app expects on first use.
  */
 export async function connectDb() {
   const db = getDb();

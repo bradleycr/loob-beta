@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useState, useCallback, FC, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './Profile.css';
@@ -850,9 +851,9 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   <ProfileIcon name="avatar" /> Customize avatar
                 </button>
                 {user.isAnonymous && (
-                  <a href="/?signin=1" className="profile-guest-signin">
+                  <Link href="/?signin=1" className="profile-guest-signin">
                     Sign in to keep your circle
-                  </a>
+                  </Link>
                 )}
               </div>
             </div>
