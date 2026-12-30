@@ -1,3 +1,8 @@
+// Jest expects NODE_ENV=test so React loads its development build. Some CI
+// providers (Vercel among them) export NODE_ENV=production for the build
+// step, which breaks React.act in component tests, so force it here.
+process.env.NODE_ENV = 'test';
+
 const nextJest = require('next/jest');
 
 const createJestConfig = nextJest({
