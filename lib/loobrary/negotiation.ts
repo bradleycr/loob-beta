@@ -12,7 +12,7 @@
 
 import crypto from 'node:crypto';
 import { addEdge, appendEvent, listNodes, putNode, updateNodeData } from './db';
-import { getAgent, getLoan, getResource, requestLoan, transitionLoan } from './engine';
+import { assertBorrowerMeetsTrust, getAgent, getLoan, getResource, requestLoan, transitionLoan } from './engine';
 import { getChatModel, getOpenAIClient } from '../openai-client';
 import { baseLoobCompanion, getCompanionById, type CompanionData } from '../companions';
 import {
@@ -436,6 +436,7 @@ export async function startNegotiation(
   const resource = getResource(input.resourceId);
   const borrower = getAgent(input.borrowerAgentId);
   const lender = resource.owner;
+  assertBorrowerMeetsTrust(resource, borrower.id);
 
   // Idempotent: double-clicking "Ask to borrow" reopens the same chat.
   const existing = findReusableNegotiation(resource.id, borrower.id);
@@ -501,6 +502,8 @@ export async function startNegotiation(
     resourceTitle: resource.title,
     borrowerAgentId: borrower.id,
     lenderAgentId: lender.id,
+    borrowerCompanionId: negotiation.borrowerCompanionId,
+    lenderCompanionId: negotiation.lenderCompanionId,
     status: negotiation.status,
   });
 
@@ -584,6 +587,8 @@ export function confirmNegotiation(id: string, agentId: string): ConfirmNegotiat
       resourceId: updated.resourceId,
       borrowerAgentId: updated.borrowerAgentId,
       lenderAgentId: updated.lenderAgentId,
+      borrowerCompanionId: updated.borrowerCompanionId,
+      lenderCompanionId: updated.lenderCompanionId,
       role,
       status: updated.status,
     }

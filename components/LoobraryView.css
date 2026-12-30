@@ -146,12 +146,16 @@
 
 .loobrary-idstrip {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.65rem 0.9rem;
+  padding: 0.75rem 0.9rem;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.loobrary-idstrip .trust-standing {
+  flex: 1;
 }
 
 .loobrary-avatar {

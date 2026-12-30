@@ -90,15 +90,24 @@ Event types: `community.registered`, `agent.registered`, `resource.offered`,
 
 ## Trust, XP and levels
 
-`trust.ts` computes everything from `loan.completed` and `vouch.given` events — there
-is no API that grants XP, and changing the rules later only changes what is recomputed
-from the ledger.
+`trust.ts` computes personal trust from `loan.completed` and `vouch.given`.
+`companionTrust.ts` computes companion levels from `negotiation.started` (the two
+companions agreed terms) and `negotiation.confirmed` (both humans confirmed).
+There is no API that grants XP, and changing the rules later only changes what
+is recomputed from the ledger.
 
 - **XP sources**: lender on `loan.completed` earns `BASE_XP[kind]` — gear/item 25,
-  skill 30, space 35; borrower earns `BORROWER_XP` = 8. Legacy `service` rows still
+  skill 30, space 35; borrower earns `BORROWER_XP` = 8, so sharing is worth at
+  least twice a completed borrow. Legacy `service` rows still
   earn 25 and display as skill. Proof of presence at handover
   (`nfc`, `qr`, `location`) adds `PROOF_BONUS` = 10 (never `manual`, never on a capped
   loan). A vouch gives the recipient `VOUCH_XP` = 5.
+- **Companion XP**: each companion earns 8 XP when it agrees a deal and 12 XP
+  when both humans confirm. Companion levels are Cub (0), Helper (20), Partner
+  (50), Ace (100), Champion (180). A quarter of companion XP feeds the owner's
+  personal trust. Same-owner deals, pair farming and a daily cap apply here too.
+- **Trust gates**: a listing may set `minTrustLevel`. Borrowers below that
+  personal level cannot start the loan.
 - **Same owner**: if lender and borrower share `ownerId`, the loan earns 0 (flagged
   `same owner` in trust entries).
 - **Diminishing returns per pair**: within a rolling `PAIR_WINDOW_DAYS` = 30 day window
@@ -108,9 +117,11 @@ from the ledger.
   day; later ones count 0.
 - **Vouches**: only on a completed loan, only between the two parties, one per loan per
   direction; further vouches from the same counterparty within 30 days count 0.
-- `computeAgentTrust` returns `{agentId, xp, level, entries[], totals {loansGiven,
+- `getAgentTrust` returns `{agentId, xp, level, entries[], totals {loansGiven,
   loansTaken, distinctCounterparties, vouchesReceived, completedLoans,
-  xpBearingLoans}}`; every entry has `xp`, `reason` and optional `capped` / `capReason`.
+  xpBearingLoans}, companions[], companionFeedXp}`; every entry has `xp`, `reason`
+  and optional `capped` / `capReason`. `loansGiven` is shared-and-returned;
+  `loansTaken` is borrowed-and-returned.
 
 Levels (`levelForXp`): 1 Seed (0), 2 Sprout (30), 3 Giver (100), 4 Host (240),
 5 Steward (500), 6 Patron (1000), 7 Luminary (2000), 8 Architect (4000). `LevelInfo`

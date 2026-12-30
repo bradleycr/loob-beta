@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from './db/index';
 import { createSessionToken, readSessionToken, SESSION_COOKIE_NAME } from './sessionToken';
 import { AvatarConfig, normalizeAvatar } from './avatar';
+import { type CompanionLookMap, normalizeCompanionLooks } from './companionLook';
 import { FEATURES } from './featureFlags';
 
 const astraDb = getDb();
@@ -30,6 +31,7 @@ export interface UserSession {
   connectedLoobricates: any[];
   /** Street-level explorer look (option ids, see lib/avatar). Absent on legacy sessions. */
   avatar?: AvatarConfig;
+  companionLooks?: CompanionLookMap;
   /** ISO timestamp of account creation (null for anonymous/legacy accounts). */
   createdAt?: string | null;
   /** True for Loob admin accounts. Only used to hide admin-only controls in the UI. */
@@ -51,6 +53,7 @@ export function buildUserSession(userDoc: any): UserSession {
     discoveredCompanions: userDoc.discoveredCompanions || [],
     connectedLoobricates: userDoc.connectedLoobricates || [],
     avatar: normalizeAvatar(userDoc.avatar),
+    companionLooks: normalizeCompanionLooks(userDoc.companionLooks),
     createdAt: userDoc.createdAt || null,
     isAdmin: userDoc.isAdmin === true
   };

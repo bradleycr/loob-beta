@@ -98,6 +98,8 @@ export interface Resource {
   photos?: string[];
   /** Offered by the venue keeper as the venue's own gear, not a member's. */
   houseGear?: boolean;
+  /** Borrowers below this personal trust level cannot start a loan. */
+  minTrustLevel?: number;
   createdAt: string;
   updatedAt: string;
 }

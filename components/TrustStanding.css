@@ -1,0 +1,92 @@
+.trust-standing {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) auto;
+  gap: 0.85rem 1rem;
+  align-items: center;
+  width: 100%;
+}
+
+.trust-standing--compact {
+  grid-template-columns: 1fr;
+}
+
+.trust-standing-person,
+.trust-standing-companion {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.trust-standing-companion {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.trust-standing-kicker {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary, #f5f5f7);
+}
+
+.trust-standing-level {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
+}
+
+.trust-standing-companion > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.trust-standing-bar {
+  margin-top: 0.25rem;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.trust-standing-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
+}
+
+.trust-standing-counts {
+  display: flex;
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.trust-standing-counts div {
+  min-width: 4.5rem;
+}
+
+.trust-standing-counts dt {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.trust-standing-counts dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+@media (max-width: 720px) {
+  .trust-standing {
+    grid-template-columns: 1fr;
+  }
+
+  .trust-standing-counts {
+    justify-content: flex-start;
+  }
+}

@@ -44,7 +44,8 @@ The product is built around five ideas:
   companion uses to give grounded help. It is private to your account and can be filled
   from outside Loob with a personal agent token.
 - **Trust earned by giving.** Standing comes from completed loans and vouches recorded
-  in the open Loobrary graph, never from a purchase.
+  in the open Loobrary graph, never from a purchase. Sharing earns more than borrowing.
+  Companions level up when they agree and close deals, and that work feeds your trust.
 
 New here? **[Take the visual tour](https://loob.vercel.app/about)**: a six-step,
 click-through walkthrough of what joining feels like.

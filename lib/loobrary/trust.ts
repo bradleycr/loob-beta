@@ -54,7 +54,9 @@ export const BASE_XP: Record<ResourceKind, number> = {
   service: 25,
 };
 
+/** Returning a borrowed thing earns trust. Sharing it back earns at least twice as much. */
 export const BORROWER_XP = 8;
+export const SHARE_XP_MIN_RATIO = 2;
 export const PROOF_BONUS = 10;
 export const VOUCH_XP = 5;
 export const PAIR_WINDOW_DAYS = 30;
@@ -83,14 +85,14 @@ export function levelForXp(xp: number): LevelInfo {
 
 export interface XpEntry {
   seq: number;
-  type: 'loan' | 'vouch';
+  type: 'loan' | 'vouch' | 'companion';
   xp: number;
   at: string;
   loanId?: string;
   counterparty?: string;
   resourceId?: string;
   resourceKind?: ResourceKind;
-  role?: 'giver' | 'borrower' | 'vouched';
+  role?: 'giver' | 'borrower' | 'vouched' | 'companion';
   reason: string;
   capped?: boolean;
   capReason?: string;

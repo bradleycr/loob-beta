@@ -23,6 +23,7 @@ import './LoobraryView.css';
 import LocationPicker, { EMPTY_PICKED_LOCATION, type PickedLocation } from './LocationPicker';
 import SpacesList from './SpacesList';
 import { loobraryTabFromSearch, urlForLoobraryTab, type LoobraryTab } from '../lib/viewPaths';
+import TrustStanding from './TrustStanding';
 
 /**
  * The app shell's <main> applies a transform for page transitions, which turns it
@@ -78,6 +79,7 @@ interface ResourceLite {
   availability?: 'available' | 'on_request' | 'unavailable';
   lendingTerms?: { free?: boolean; deposit?: number; currency?: string; notes?: string };
   houseGear?: boolean;
+  minTrustLevel?: number;
   /** Set on the server for seed-character listings: an example, not a real neighbour's. */
   example?: boolean;
   createdAt: string;
@@ -187,6 +189,19 @@ interface TrustLite {
     distinctCounterparties: number;
     vouchesReceived: number;
   };
+  companions?: {
+    companionId: string;
+    name: string;
+    xp: number;
+    level: {
+      level: number;
+      title: string;
+      progress: number;
+      xpToNext: number | null;
+      nextTitle: string | null;
+    };
+  }[];
+  companionFeedXp?: number;
 }
 
 const KIND_META: Record<ResourceKind, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
@@ -389,6 +404,7 @@ export const LoobraryView: React.FC<{
   const [formPhotos, setFormPhotos] = useState<string[]>([]);
   const [formPhotoBusy, setFormPhotoBusy] = useState(false);
   const [formHouseGear, setFormHouseGear] = useState(false);
+  const [formMinTrustLevel, setFormMinTrustLevel] = useState(1);
   const canUploadPhotos = Boolean(userId) && !userId.startsWith('anon-');
   const shareTargetId = formCommunityId || (communityFilter !== 'all' ? communityFilter : '');
   const shareTarget = loobricates.find((l) => loobricateCommunityId(l) === shareTargetId);
@@ -873,6 +889,7 @@ export const LoobraryView: React.FC<{
           },
           photos: formPhotos,
           houseGear: canMarkHouseGear && formHouseGear ? true : undefined,
+          minTrustLevel: formMinTrustLevel > 1 ? formMinTrustLevel : undefined,
         }),
       });
       setShowShare(false);
@@ -1164,6 +1181,9 @@ export const LoobraryView: React.FC<{
           </div>
           <span className={`loobrary-chip kind-chip-${displayKind}`}>{Meta.label}</span>
           {r.houseGear ? <span className="loobrary-chip loobrary-chip-house">House gear</span> : null}
+          {r.minTrustLevel && r.minTrustLevel > 1 ? (
+            <span className="loobrary-chip">Level {r.minTrustLevel}+</span>
+          ) : null}
           {r.example ? <span className="loobrary-chip loobrary-chip-example">Example</span> : null}
         </div>
         {r.description ? (
@@ -1216,7 +1236,12 @@ export const LoobraryView: React.FC<{
               <button
                 type="button"
                 className="loobrary-btn loobrary-btn-primary"
-                disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
+                disabled={
+                  unavailable ||
+                  Boolean(pendingAsk) ||
+                  busy === 'ask' ||
+                  Boolean(r.minTrustLevel && trust && trust.level.level < r.minTrustLevel)
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   startAsk(r);
@@ -1321,7 +1346,6 @@ export const LoobraryView: React.FC<{
         {/* Hero */}
         <div className="loobrary-hero">
           <div>
-            <p className="loobrary-eyebrow">Bespoke lending library</p>
             <h1 className="loobrary-title">Loobrary</h1>
             <p className="loobrary-subtitle">
               The lending library for real things: borrow space, gear and skill from people nearby.
@@ -1348,45 +1372,16 @@ export const LoobraryView: React.FC<{
         {myAgent ? (
           <div className="loobrary-idstrip">
             <span className="loobrary-avatar">{pseudonym.slice(0, 1).toUpperCase()}</span>
-            <div className="loobrary-idtext">
-              <span className="loobrary-idname">{myAgent.name}</span>
-              <span className="loobrary-idlevel">
-                {trust ? (
-                  <>
-                    Level {trust.level.level} · {trust.level.title} · {trust.xp} XP
-                    {trust.level.xpToNext != null && trust.level.nextTitle
-                      ? ` · ${trust.level.xpToNext} XP to ${trust.level.nextTitle}`
-                      : ''}
-                    {(() => {
-                      // Counts were computed server-side but never shown; they
-                      // are the concrete evidence behind the level.
-                      const t = trust.totals;
-                      const bits: string[] = [];
-                      if (t?.completedLoans) bits.push(`${t.completedLoans} completed loan${t.completedLoans === 1 ? '' : 's'}`);
-                      if (t?.vouchesReceived) bits.push(`${t.vouchesReceived} vouch${t.vouchesReceived === 1 ? '' : 'es'}`);
-                      return bits.length ? ` · ${bits.join(' · ')}` : '';
-                    })()}
-                  </>
-                ) : (
-                  'Your Loob agent'
-                )}
-              </span>
-            </div>
-            {trust ? (
-              <div
-                className="loobrary-xpbar"
-                role="progressbar"
-                aria-label="Level progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(Math.min(1, Math.max(0, trust.level.progress)) * 100)}
-              >
-                <span
-                  className="loobrary-xpfill"
-                  style={{ width: `${Math.round(Math.min(1, Math.max(0, trust.level.progress)) * 100)}%` }}
-                />
-              </div>
-            ) : null}
+            <TrustStanding
+              personName={myAgent.name}
+              trust={trust}
+              companion={(() => {
+                const id = myAgent.companionId || (typeof activeCompanion === 'string' ? activeCompanion : undefined);
+                const companion = getCompanionById(id);
+                return companion ? { id: companion.id, name: companion.name, icon: companion.icon } : null;
+              })()}
+              looks={gs.companionLooks || gs.user?.companionLooks}
+            />
           </div>
         ) : null}
 
@@ -1775,7 +1770,12 @@ export const LoobraryView: React.FC<{
                     <button
                       type="button"
                       className="loobrary-btn loobrary-btn-primary"
-                      disabled={unavailable || Boolean(pendingAsk) || busy === 'ask'}
+                      disabled={
+                        unavailable ||
+                        Boolean(pendingAsk) ||
+                        busy === 'ask' ||
+                        Boolean(r.minTrustLevel && trust && trust.level.level < r.minTrustLevel)
+                      }
                       onClick={() => {
                         setDetail(null);
                         startAsk(r);
@@ -1991,6 +1991,20 @@ export const LoobraryView: React.FC<{
                     <span>House gear, kept at the venue for the space</span>
                   </label>
                 ) : null}
+
+                <label className="loobrary-field">
+                  <span>Who can borrow this</span>
+                  <select
+                    value={formMinTrustLevel}
+                    onChange={(e) => setFormMinTrustLevel(Number(e.target.value))}
+                  >
+                    <option value={1}>Anyone on Loob</option>
+                    <option value={2}>Sprout and above</option>
+                    <option value={3}>Giver and above</option>
+                    <option value={4}>Host and above</option>
+                    <option value={5}>Steward and above</option>
+                  </select>
+                </label>
 
                 <div className="loobrary-share-section">
                   <span className="loobrary-share-label">Availability</span>

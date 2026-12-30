@@ -21,10 +21,16 @@ import {
 import {
   BASE_XP,
   computeAgentTrust,
+  LEVELS,
   levelForXp,
   PAIR_WINDOW_DAYS,
   type TrustSummary,
 } from './trust';
+import {
+  companionFeedXp,
+  computeCompanionTrust,
+  type CompanionTrustSummary,
+} from './companionTrust';
 import { isExampleResource, isHiddenAgent, isHiddenResource } from './demoListings';
 import {
   LoobError,
@@ -215,6 +221,7 @@ export interface OfferResourceInput {
   business?: BusinessInfo;
   photos?: string[];
   houseGear?: boolean;
+  minTrustLevel?: number;
 }
 
 export function offerResource(input: OfferResourceInput): Resource & { owner: Agent } {
@@ -245,6 +252,7 @@ export function offerResource(input: OfferResourceInput): Resource & { owner: Ag
     business: input.business,
     photos: input.photos,
     houseGear: input.houseGear ? true : undefined,
+    minTrustLevel: normalizeMinTrustLevel(input.minTrustLevel),
     createdAt: now,
     updatedAt: now,
   };
@@ -334,7 +342,7 @@ export function getResource(id: string): Resource & { owner: Agent; ownerTrust: 
     throw new LoobError(404, 'resource_not_found', `No resource ${id}`);
   }
   const owner = getAgent(n.data.ownerAgentId);
-  return { ...n.data, owner, ownerTrust: computeAgentTrust(owner.id), example: isExampleResource(n.data) };
+  return { ...n.data, owner, ownerTrust: getAgentTrust(owner.id), example: isExampleResource(n.data) };
 }
 
 /** Update availability / fields of a resource (owner only). */
@@ -553,6 +561,7 @@ export function requestLoan(input: RequestLoanInput): Loan {
   if (res.data.availability === 'unavailable') {
     throw new LoobError(409, 'unavailable', 'Resource is marked unavailable');
   }
+  assertBorrowerMeetsTrust(res.data, borrower.id);
   const open = listNodes<Loan>('loan')
     .map((n) => n.data)
     .find((l) => l.resourceId === input.resourceId && OPEN_LOAN_STATUSES.includes(l.status));
@@ -763,17 +772,69 @@ function agentsMap(): Map<string, Agent> {
   return m;
 }
 
-export function getAgentTrust(agentId: string): TrustSummary {
-  getAgent(agentId);
-  return computeAgentTrust(agentId, listEvents(), agentsMap());
+export function normalizeMinTrustLevel(value: unknown): number | undefined {
+  if (value == null || value === '' || value === 0) return undefined;
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > LEVELS[LEVELS.length - 1].level) {
+    throw new LoobError(400, 'invalid_trust_level', `minTrustLevel must be a whole number from 1 to ${LEVELS[LEVELS.length - 1].level}`);
+  }
+  return n === 1 ? undefined : n;
+}
+
+export function assertBorrowerMeetsTrust(resource: { minTrustLevel?: number; title?: string }, borrowerAgentId: string): void {
+  const min = resource.minTrustLevel;
+  if (!min || min <= 1) return;
+  const trust = getAgentTrust(borrowerAgentId);
+  if (trust.level.level < min) {
+    const needed = LEVELS.find((level) => level.level === min);
+    throw new LoobError(
+      403,
+      'trust_too_low',
+      `This listing is for ${needed?.title || `level ${min}`} and above. Your trust is ${trust.level.title}.`
+    );
+  }
+}
+
+export interface AgentTrustSummary extends TrustSummary {
+  companions: CompanionTrustSummary[];
+  companionFeedXp: number;
+  activeCompanionId?: string;
+}
+
+export function getAgentTrust(agentId: string): AgentTrustSummary {
+  const agent = getAgent(agentId);
+  const events = listEvents();
+  const agents = agentsMap();
+  const base = computeAgentTrust(agentId, events, agents);
+  const companions = computeCompanionTrust(agentId, events, agents);
+  const feed = companionFeedXp(companions);
+  const xp = base.xp + feed;
+  const entries = [...base.entries];
+  if (feed > 0) {
+    entries.push({
+      seq: events.length + 1,
+      type: 'companion',
+      xp: feed,
+      at: events[events.length - 1]?.createdAt || new Date().toISOString(),
+      role: 'companion',
+      reason: 'Companion deals fed into your trust',
+    });
+  }
+  return {
+    ...base,
+    xp,
+    level: levelForXp(xp),
+    entries,
+    companions,
+    companionFeedXp: feed,
+    activeCompanionId: agent.companionId,
+  };
 }
 
 export function getLeaderboard(communityId?: string, limit = 20) {
   const agents = listAgents(communityId);
-  const map = agentsMap();
-  const events = listEvents();
   const rows = agents.map((a) => {
-    const t = computeAgentTrust(a.id, events, map);
+    const t = getAgentTrust(a.id);
     return {
       agent: a,
       xp: t.xp,
