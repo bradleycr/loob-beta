@@ -22,8 +22,10 @@ import {
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_TTL_MINUTES = 15;
-/** How long the response waits for the email before replying and finishing in the background. */
-const MAGIC_LINK_EMAIL_WAIT_MS = 1200;
+// How long the sign-in request waits for the mail provider before replying.
+// The send keeps going in the background (see after() below); this only
+// bounds the time the person stares at the button.
+const MAGIC_LINK_EMAIL_WAIT_MS = 400;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX = 12;
 
