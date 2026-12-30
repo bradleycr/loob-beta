@@ -14,6 +14,10 @@ import { AddEntry } from './AddEntry';
 import { MemoryBank } from './MemoryBank';
 import { LoobraryView } from './LoobraryView';
 import StarterCompanionPicker from './StarterCompanionPicker';
+import WhileYouWereAway from './WhileYouWereAway';
+import HostEventModal from './HostEvent';
+import type { EventDraft } from '@/lib/eventDraft';
+import { getCompanionById } from '@/lib/companions';
 import { useGlobalState } from './GlobalStateContext';
 import type { Companion } from './GlobalStateContext';
 import { LOOB_OPEN_EVENT, parseLoobHref, type LoobOpenTarget } from '@/lib/deepLinks';
@@ -80,6 +84,12 @@ export const HomePage = ({ openSettings = false }: { openSettings?: boolean } = 
   // A place whose record is being fetched from its own address (/place/ID).
   // While it loads the Map stays on screen and the address bar is left alone.
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
+  // Chat can hand an event draft over ("edit in the form"): the host modal
+  // opens pre-filled with what the person said.
+  const [hostEventDraft, setHostEventDraft] = useState<EventDraft | null>(null);
+  const hostCompanionId =
+    typeof activeCompanion === 'string' ? activeCompanion : (activeCompanion as any)?.id || null;
+  const hostCompanionName = hostCompanionId ? getCompanionById(hostCompanionId)?.name : undefined;
 
   // Check if we're on mobile when component mounts and when window resizes
   useEffect(() => {
@@ -211,6 +221,18 @@ export const HomePage = ({ openSettings = false }: { openSettings?: boolean } = 
     };
     window.addEventListener('loob:navigate', onNavigate);
     return () => window.removeEventListener('loob:navigate', onNavigate);
+  }, []);
+
+  // A chat event draft opens the host modal pre-filled.
+  useEffect(() => {
+    const onPrefill = (event: Event) => {
+      const draft = (event as CustomEvent<EventDraft>).detail;
+      if (draft && typeof draft.name === 'string' && draft.name.trim()) {
+        setHostEventDraft(draft);
+      }
+    };
+    window.addEventListener('loob:host-event-prefill', onPrefill);
+    return () => window.removeEventListener('loob:host-event-prefill', onPrefill);
   }, []);
 
   // Pick the opening screen once hydration is done:
@@ -471,6 +493,22 @@ export const HomePage = ({ openSettings = false }: { openSettings?: boolean } = 
             />
           )}
         </main>
+        <HostEventModal
+          open={Boolean(hostEventDraft)}
+          onClose={() => setHostEventDraft(null)}
+          companionName={hostCompanionName}
+          ownerId={userId || undefined}
+          displayName={pseudonym || undefined}
+          companionId={hostCompanionId || undefined}
+          initialName={hostEventDraft?.name}
+          initialNeedIds={hostEventDraft?.needIds}
+          initialCustomNeeds={hostEventDraft?.customNeeds}
+        />
+        <WhileYouWereAway
+          onNavigate={(next) =>
+            window.dispatchEvent(new CustomEvent('loob:navigate', { detail: next }))
+          }
+        />
         <Footer />
       </div>
     </ModalProvider>

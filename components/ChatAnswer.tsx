@@ -161,8 +161,8 @@ export function ChatWelcome({
       {prompts.length > 0 ? (
         <div className="chat-welcome-deck">
           <div className="chat-deck-head">
-            <span className="chat-deck-label">Start with</span>
-            <span className="chat-deck-hint">or type your own</span>
+            <span className="chat-deck-label">Dump it here</span>
+            <span className="chat-deck-hint">type it or talk, it all counts</span>
           </div>
           <div className="chat-prompt-grid">
             {prompts.slice(0, 3).map((prompt) => (

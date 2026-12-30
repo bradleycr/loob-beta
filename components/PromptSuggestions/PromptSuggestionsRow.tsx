@@ -2,22 +2,9 @@ import { PromptSuggestionButton } from "./PromptSuggestionButton";
 import { useGlobalState } from "../GlobalStateContext";
 import { motion, AnimatePresence } from "framer-motion";
 import React from 'react';
+import { baseLoobCompanion, getCompanionById } from '@/lib/companions';
 
-// Starter prompts are part of each companion's personality — see lib/companions.ts.
-const companionPrompts: Record<string, string[]> = {
-  logis: ['Help me plan an event', 'Find gear and people for my event', 'Start a Loobricate with me'],
-  harmoni: ['Help me plan a welcoming gathering', 'Find a space that feels right', 'Update my Loobricate'],
-  ash: ['Help me plan a meetup', 'Find people and gear nearby', 'Add something to the Loobrary'],
-  scout: ['Find something in the Loobrary', 'Find resources for my event', 'Add an item I can lend'],
-  nexus: ['Find collaborators for my event', 'Find something in the Loobrary', 'Start a Loobricate with me'],
-  civis: ['Plan a community event together', 'Find a space in the Loobrary', 'Update my Loobricate'],
-};
-
-const defaultPrompts = [
-  "Plan an event",
-  "Find something in the Loobrary",
-  "Add something to the Loobrary"
-];
+const defaultPrompts = baseLoobCompanion.prompts;
 
 interface PromptSuggestionsRowProps {
   onPromptClick: (prompt: string) => void;
@@ -26,8 +13,11 @@ interface PromptSuggestionsRowProps {
 
 const PromptSuggestionsRow: React.FC<PromptSuggestionsRowProps> = ({ onPromptClick, hasMessages = false }) => {
   const { activeCompanion } = useGlobalState();
-  const activeId = typeof activeCompanion === 'string' ? activeCompanion : null;
-  const prompts = (activeId && companionPrompts[activeId]) || defaultPrompts;
+  const activeId =
+    typeof activeCompanion === 'string'
+      ? activeCompanion
+      : (activeCompanion as { id?: string } | null)?.id || null;
+  const prompts = (activeId && getCompanionById(activeId)?.prompts) || defaultPrompts;
 
   return (
     <div className="chat-starters-wrap">
