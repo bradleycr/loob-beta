@@ -29,17 +29,6 @@ if [ -f "tsconfig.tsbuildinfo" ]; then
 fi
 
 # Remove any lingering Next.js cache files
-find . -name ".next-*" -type d -exec rm -rf {} +
-find . -name "next-*" -type d -exec rm -rf {} +
-find . -name "*.pack.gz" -type f -delete
-
-# Clear package manager caches (optional)
-echo "Cleaning package manager caches..."
-if command -v yarn &> /dev/null; then
-  yarn cache clean
-elif command -v npm &> /dev/null; then
-  npm cache clean --force
-fi
 
 # Optionally clear the global Next.js cache (uncommment if needed)
 # rm -rf ~/.cache/next
