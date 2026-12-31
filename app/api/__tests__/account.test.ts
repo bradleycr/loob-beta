@@ -166,4 +166,20 @@ describe('/api/account profile updates', () => {
     });
     expect(docs[0].avatar).not.toHaveProperty('injected');
   });
+
+  it('stores a normalised companion look and drops unknown ids', async () => {
+    const res = await PATCH(
+      patchRequest({
+        companionLooks: {
+          ash: { color: 'ember', hat: 'party', injected: true },
+          scout: { color: 'neon', hat: 'sombrero' },
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(docs[0].companionLooks).toEqual({
+      ash: { color: 'ember', hat: 'party' },
+      scout: { color: 'natural', hat: 'none' },
+    });
+  });
 });

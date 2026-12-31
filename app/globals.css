@@ -1207,3 +1207,15 @@ body {
     animation: none !important;
   }
 }
+
+/* iOS Safari zooms the whole page when a focused field is under 16px.
+   That zoom then throws the shell, keyboard inset and bottom bar out of
+   alignment. Keep every typing surface at 16px so focus stays put. */
+html body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+html body textarea,
+html body select,
+html body .chat-composer-input,
+html body .chat-redesign .chat-composer-input {
+  font-size: 16px !important;
+  touch-action: manipulation;
+}

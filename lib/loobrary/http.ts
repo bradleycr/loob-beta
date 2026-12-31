@@ -53,7 +53,7 @@ const ENDPOINTS = [
   'GET  /api/loobrary/stats',
   'GET  /api/loobrary/search?q=',
   'GET  /api/loobrary/resources?kind=&tag=&communityId=&agentId=&q=&business=1&available=1',
-  'POST /api/loobrary/resources                { agentId, kind: space|item|skill, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business?, houseGear? }',
+  'POST /api/loobrary/resources                { agentId, kind: space|item|skill, title, description?, tags?, category?, communityId?, location?, lendingTerms?, business?, houseGear?, minTrustLevel? }',
   'GET  /api/loobrary/resources/:id',
   'PATCH /api/loobrary/resources/:id           { actorAgentId, title?, description?, tags?, availability? }',
   'GET  /api/loobrary/agents?communityId=',

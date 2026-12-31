@@ -6,6 +6,7 @@ import {
   setSessionCookie,
 } from '@/lib/auth';
 import { normalizeAvatar } from '@/lib/avatar';
+import { normalizeCompanionLooks } from '@/lib/companionLook';
 
 const MAX_DISPLAY_NAME = 32;
 
@@ -27,14 +28,16 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const rawDisplayName = body?.displayName;
     const rawAvatar = body?.avatar;
+    const rawCompanionLooks = body?.companionLooks;
     const hasDisplayName = rawDisplayName !== undefined && rawDisplayName !== null;
     const hasAvatar = rawAvatar !== undefined && rawAvatar !== null;
+    const hasCompanionLooks = rawCompanionLooks !== undefined && rawCompanionLooks !== null;
     const displayName = hasDisplayName ? rawDisplayName.toString().trim() : '';
 
-    if (!hasDisplayName && !hasAvatar) {
+    if (!hasDisplayName && !hasAvatar && !hasCompanionLooks) {
       return NextResponse.json(
         {
-          error: 'Display name or avatar is required.',
+          error: 'Display name, avatar or companion look is required.',
           code: 'missing_fields',
           missingFields: ['displayName'],
         },
@@ -86,6 +89,12 @@ export async function PATCH(req: NextRequest) {
       updates.avatar = savedAvatar;
     }
 
+    let savedCompanionLooks = userDoc.companionLooks;
+    if (hasCompanionLooks) {
+      savedCompanionLooks = normalizeCompanionLooks(rawCompanionLooks);
+      updates.companionLooks = savedCompanionLooks;
+    }
+
     const updatedAt = new Date().toISOString();
     updates.updatedAt = updatedAt;
     await collection.updateOne(
@@ -97,12 +106,17 @@ export async function PATCH(req: NextRequest) {
       ...userDoc,
       ...(hasDisplayName ? { displayPseudonym: displayName } : {}),
       avatar: savedAvatar,
+      companionLooks: savedCompanionLooks,
       updatedAt,
     });
     await setSessionCookie(nextSession);
 
     return NextResponse.json({
-      message: hasDisplayName ? 'Display name updated.' : 'Avatar updated.',
+      message: hasDisplayName
+        ? 'Display name updated.'
+        : hasAvatar
+          ? 'Avatar updated.'
+          : 'Companion look updated.',
       user: nextSession,
     });
   } catch (error) {

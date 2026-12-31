@@ -45,7 +45,8 @@ describe('Settings', () => {
     renderSettings({ pseudonym: 'Test Explorer', email: 'explorer@example.com' });
 
     expect(screen.getByText('Your profile')).toBeInTheDocument();
-    expect(screen.getByText(/name, avatar, email and companions are on your Profile page/i)).toBeInTheDocument();
+    expect(screen.getByText(/Edit your name on Profile/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /customize avatar/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument();
     // Profile fields moved to the Profile page.
     expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();

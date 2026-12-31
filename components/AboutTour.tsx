@@ -40,6 +40,7 @@ const STEPS: TourStep[] = [
     points: [
       'Every listing has a real owner and a photo.',
       'Search the whole shelf or filter by community.',
+      'Your trust level and your companion’s level sit on the Loobrary and your profile.',
     ],
   },
   {

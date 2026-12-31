@@ -22,6 +22,9 @@ import { SendOmiUpdate } from './SendOmiUpdate';
 import { FEATURES } from '@/lib/featureFlags';
 import CompanionManager from './CompanionManager';
 import AvatarCustomizer from './AvatarCustomizer';
+import CompanionCustomizer from './CompanionCustomizer';
+import CompanionSprite from './CompanionSprite';
+import TrustStanding, { type TrustStandingData } from './TrustStanding';
 import ProfileNameEditor from './ProfileNameEditor';
 import AvatarFigure from './AvatarFigure';
 import { CREATURES, getCompanionById, normalizeCompanionIds } from '@/lib/companions';
@@ -236,7 +239,61 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
   const [showCompanionManager, setShowCompanionManager] = useState(false);
   // Avatar customizer (street-level explorer look)
   const [showAvatarCustomizer, setShowAvatarCustomizer] = useState(false);
+  const [showCompanionCustomizer, setShowCompanionCustomizer] = useState(false);
+  const [trust, setTrust] = useState<TrustStandingData | null>(null);
+  const [trustPending, setTrustPending] = useState(false);
   const userAvatar = useMemo(() => normalizeAvatar(user.avatar), [user.avatar]);
+
+  useEffect(() => {
+    if (!user.userId || user.isAnonymous) {
+      setTrust(null);
+      setTrustPending(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    setTrustPending(true);
+    (async () => {
+      try {
+        const agentsRes = await fetch('/api/loobrary/agents', { signal: controller.signal });
+        if (!agentsRes.ok) return;
+        const { agents } = await agentsRes.json();
+        let mine = (agents || []).find((agent: { ownerId?: string }) => agent.ownerId === user.userId);
+        if (!mine?.id) {
+          const createdRes = await fetch('/api/loobrary/agents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              ownerId: user.userId,
+              name: user.pseudonym || 'Loob explorer',
+              companionId: user.activeCompanion || undefined,
+            }),
+          });
+          if (createdRes.ok) {
+            const created = await createdRes.json();
+            mine = created.agent;
+          }
+        }
+        if (!mine?.id) return;
+        const detailRes = await fetch(`/api/loobrary/agents/${mine.id}`, { signal: controller.signal });
+        if (!detailRes.ok) return;
+        const detail = await detailRes.json();
+        if (!cancelled) setTrust(detail.trust || null);
+      } catch {
+        /* profile still works without the trust strip */
+      } finally {
+        window.clearTimeout(timeout);
+        if (!cancelled) setTrustPending(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [user.userId, user.isAnonymous, user.pseudonym, user.activeCompanion]);
 
   // Add ref for virtualization
   const parentRef = React.useRef<HTMLDivElement>(null);
@@ -599,7 +656,8 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
       activeLoobricate: null,
       hasChosenCompanion: false,
       discoveredCompanions: [],
-      avatar: { ...DEFAULT_AVATAR }
+      avatar: { ...DEFAULT_AVATAR },
+      companionLooks: {},
     };
     setUser(emptyUser);
     window.location.reload();
@@ -826,9 +884,12 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 label="Your avatar"
               />
               {walkingCompanion && (
-                <img
+                <CompanionSprite
                   src={walkingCompanion.icon}
-                  alt=""
+                  name={walkingCompanion.name}
+                  companionId={walkingCompanion.id}
+                  looks={user.companionLooks}
+                  size={42}
                   className="profile-identity-companion"
                 />
               )}
@@ -842,6 +903,18 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                   : `Loobricating since ${getUserJoinDate()}`}
               </p>
               <ProfileNameEditor />
+              <TrustStanding
+                personName="Your trust"
+                trust={trust}
+                companion={
+                  walkingCompanion
+                    ? { id: walkingCompanion.id, name: walkingCompanion.name, icon: walkingCompanion.icon }
+                    : null
+                }
+                looks={user.companionLooks}
+                compact
+                pending={trustPending}
+              />
               <div className="profile-identity-actions">
                 <button
                   type="button"
@@ -850,6 +923,15 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 >
                   <ProfileIcon name="avatar" /> Customize avatar
                 </button>
+                {walkingCompanion ? (
+                  <button
+                    type="button"
+                    className="profile-avatar-edit"
+                    onClick={() => setShowCompanionCustomizer(true)}
+                  >
+                    Dress {walkingCompanion.name}
+                  </button>
+                ) : null}
                 {user.isAnonymous && (
                   <Link href="/?signin=1" className="profile-guest-signin">
                     Sign in to keep your circle
@@ -877,7 +959,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
               <div className="profile-panel-label">Walking with you</div>
               {walkingCompanion ? (
                 <div className="flex items-center gap-3">
-                  <img src={walkingCompanion.icon} alt="" className="w-11 h-11 object-contain" />
+                  <CompanionSprite
+                    src={walkingCompanion.icon}
+                    name={walkingCompanion.name}
+                    companionId={walkingCompanion.id}
+                    looks={user.companionLooks}
+                    size={44}
+                  />
                   <div>
                     <div className="font-medium text-gray-100">{walkingCompanion.name}</div>
                     <div className="text-xs text-gray-400">{walkingCompanion.role}</div>
@@ -897,7 +985,13 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
                 <div className="flex flex-wrap gap-2">
                   {circleCompanions.map((companion) => (
                     <span key={companion.id} className="profile-chip">
-                      <img src={companion.icon} alt="" className="w-6 h-6 object-contain" />
+                      <CompanionSprite
+                        src={companion.icon}
+                        name={companion.name}
+                        companionId={companion.id}
+                        looks={user.companionLooks}
+                        size={24}
+                      />
                       {companion.name}
                     </span>
                   ))}
@@ -1341,6 +1435,18 @@ export const Profile: FC<ProfileProps> = ({ toggleView, setActiveLoobricate }) =
             onSave={async (next) => {
               await globalState.setAvatar(next);
               setShowAvatarCustomizer(false);
+            }}
+          />
+        )}
+
+        {showCompanionCustomizer && walkingCompanion && (
+          <CompanionCustomizer
+            isOpen={showCompanionCustomizer}
+            companion={{ id: walkingCompanion.id, name: walkingCompanion.name, icon: walkingCompanion.icon }}
+            looks={user.companionLooks || {}}
+            onClose={() => setShowCompanionCustomizer(false)}
+            onSave={async (companionId, look) => {
+              await globalState.setCompanionLook(companionId, look);
             }}
           />
         )}

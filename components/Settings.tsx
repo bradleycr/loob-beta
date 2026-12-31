@@ -8,6 +8,10 @@ import dynamic from 'next/dynamic';
 import "./Settings.css";
 import { FEATURES } from '@/lib/featureFlags';
 import { FaCog, FaBuilding, FaTelegram, FaBroadcastTower, FaMagic, FaSpinner, FaStar, FaPalette, FaVideo, FaMusic, FaBroom, FaSignOutAlt } from 'react-icons/fa';
+import AvatarCustomizer from './AvatarCustomizer';
+import CompanionCustomizer from './CompanionCustomizer';
+import { getCompanionById } from '@/lib/companions';
+import { normalizeAvatar } from '@/lib/avatar';
 
 // Only keep the essential dynamic imports
 const OmiAccountLink = dynamic(() => import('./OmiAccountLink').then(mod => ({ default: mod.OmiAccountLink })), {
@@ -47,6 +51,11 @@ export const Settings: React.FC<Props> = ({
     isAnonymous,
     userId,
     clearUserState,
+    avatar,
+    companionLooks,
+    activeCompanion,
+    setAvatar,
+    setCompanionLook,
   } = useGlobalState();
 
   const [selectedLlm, setSelectedLlm] = useState("meta-llama/Llama-3.3-70B-Instruct-Turbo-Free");
@@ -56,6 +65,9 @@ export const Settings: React.FC<Props> = ({
   const [activeSection, setActiveSection] = useState<string>('app');
   const [showTelegramLink, setShowTelegramLink] = useState(false);
   const [showOmiLink, setShowOmiLink] = useState(false);
+  const [showAvatarCustomizer, setShowAvatarCustomizer] = useState(false);
+  const [showCompanionCustomizer, setShowCompanionCustomizer] = useState(false);
+  const walkingCompanion = getCompanionById(typeof activeCompanion === 'string' ? activeCompanion : undefined);
   // undefined = still loading config, null = unpinned (user picks), string = pinned model
   const [pinnedModel, setPinnedModel] = useState<string | null | undefined>(undefined);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -105,7 +117,7 @@ export const Settings: React.FC<Props> = ({
 
   // Escape closes Settings (sub-modals stop propagation and handle it first).
   const subModalOpenRef = useRef(false);
-  subModalOpenRef.current = showTelegramLink || showOmiLink;
+  subModalOpenRef.current = showTelegramLink || showOmiLink || showAvatarCustomizer || showCompanionCustomizer;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -263,7 +275,7 @@ export const Settings: React.FC<Props> = ({
                   <div className="settings-card-copy-wrap">
                     <h3 className="settings-card-title">Your profile</h3>
                     <p className="settings-card-hint">
-                      Your name, avatar, email and companions are on your Profile page.
+                      Edit your name on Profile. You can change your avatar and companion look here.
                     </p>
                   </div>
                 </div>
@@ -277,6 +289,22 @@ export const Settings: React.FC<Props> = ({
                 >
                   Open profile
                 </button>
+                <button
+                  type="button"
+                  className="settings-btn settings-btn--ghost settings-btn--full"
+                  onClick={() => setShowAvatarCustomizer(true)}
+                >
+                  Customize avatar
+                </button>
+                {walkingCompanion && !walkingCompanion.isBaseCompanion ? (
+                  <button
+                    type="button"
+                    className="settings-btn settings-btn--ghost settings-btn--full"
+                    onClick={() => setShowCompanionCustomizer(true)}
+                  >
+                    Dress {walkingCompanion.name}
+                  </button>
+                ) : null}
               </div>
 
               <div className="settings-card">
@@ -504,9 +532,7 @@ export const Settings: React.FC<Props> = ({
           <div className="settings-shell">
             <div className="settings-head">
               <div className="settings-head-copy">
-                <p className="settings-eyebrow"><FaStar /> Your Loob space</p>
                 <h1 id="settings-title" className="settings-title">Settings</h1>
-                <p className="settings-subtitle">App preferences, connections and sign-in.</p>
               </div>
               <button
                 type="button"
@@ -568,6 +594,30 @@ export const Settings: React.FC<Props> = ({
             </div>
           </div>
         </div>
+
+        {showAvatarCustomizer && (
+          <AvatarCustomizer
+            isOpen={showAvatarCustomizer}
+            avatar={normalizeAvatar(avatar)}
+            companion={walkingCompanion ? { name: walkingCompanion.name, icon: walkingCompanion.icon } : null}
+            onClose={() => setShowAvatarCustomizer(false)}
+            onSave={async (next) => {
+              await setAvatar(next);
+              setShowAvatarCustomizer(false);
+            }}
+          />
+        )}
+        {showCompanionCustomizer && walkingCompanion && (
+          <CompanionCustomizer
+            isOpen={showCompanionCustomizer}
+            companion={{ id: walkingCompanion.id, name: walkingCompanion.name, icon: walkingCompanion.icon }}
+            looks={companionLooks || {}}
+            onClose={() => setShowCompanionCustomizer(false)}
+            onSave={async (companionId, look) => {
+              await setCompanionLook(companionId, look);
+            }}
+          />
+        )}
 
         {/* Only keep essential modals */}
         {showTelegramLink && (

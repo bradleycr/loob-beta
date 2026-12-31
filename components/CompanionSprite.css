@@ -1,0 +1,37 @@
+.companion-sprite {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: none;
+}
+
+.companion-sprite-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.companion-sprite-hat {
+  position: absolute;
+  left: 50%;
+  top: -18%;
+  width: 70%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.companion-sprite-hat svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.companion-sprite-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

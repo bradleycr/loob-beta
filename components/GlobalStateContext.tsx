@@ -4,6 +4,12 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import type { ViewType } from './HomePage';
 import { getCompanionById, isStarterCompanion, normalizeCompanionIds } from '@/lib/companions';
 import { AvatarConfig, DEFAULT_AVATAR, normalizeAvatar } from '@/lib/avatar';
+import {
+  type CompanionLook,
+  type CompanionLookMap,
+  normalizeCompanionLook,
+  normalizeCompanionLooks,
+} from '@/lib/companionLook';
 import { FEATURES } from '@/lib/featureFlags';
 
 export interface Companion {
@@ -70,6 +76,8 @@ export interface User {
   discoveredCompanions: string[];
   /** Street-level explorer look shown on the 3D map (see lib/avatar). */
   avatar: AvatarConfig;
+  /** Colour and hat for each companion, keyed by companion id. */
+  companionLooks?: CompanionLookMap;
   omiUid?: string;
   /** Display fields used by profile components */
   photoURL?: string;
@@ -100,6 +108,8 @@ export interface GlobalState extends User {
   unlockCompanion: (companion: Companion) => Promise<boolean>;
   /** Save the explorer's look: localStorage for guests, PATCH /api/account for signed-in accounts. */
   setAvatar: (avatar: AvatarConfig) => Promise<void>;
+  /** Save one companion's colour and hat. */
+  setCompanionLook: (companionId: string, look: CompanionLook) => Promise<void>;
   view: ViewType;
   setView: (view: ViewType) => void;
   setEditingEntry: (entry: Entry | null) => void;
@@ -288,6 +298,7 @@ export const GlobalStateProvider: React.FC<{
     hasChosenCompanion: initialState?.hasChosenCompanion ?? false,
     discoveredCompanions: normalizeCompanionIds(initialState?.discoveredCompanions),
     avatar: normalizeAvatar(initialState?.avatar),
+    companionLooks: normalizeCompanionLooks(initialState?.companionLooks),
     omiUid: initialState?.omiUid ?? undefined,
   });
   const [currentView, setCurrentView] = useState<ViewType>(initialState?.view ?? 'Map');
@@ -337,6 +348,7 @@ export const GlobalStateProvider: React.FC<{
               discoveredCompanions: storedDiscovered,
               hasChosenCompanion: !!parsedState.hasChosenCompanion || !!storedActive,
               avatar: normalizeAvatar(parsedState.avatar ?? prev.avatar),
+              companionLooks: normalizeCompanionLooks(parsedState.companionLooks ?? prev.companionLooks),
               isAnonymous: false
             }));
           }
@@ -355,10 +367,14 @@ export const GlobalStateProvider: React.FC<{
               discoveredCompanions?: unknown;
               hasChosenCompanion?: unknown;
               avatar?: unknown;
+              companionLooks?: unknown;
             };
             // The avatar can be saved without a companion, so restore it independently.
             if (parsed.avatar !== undefined) {
               restored = { ...restored, avatar: normalizeAvatar(parsed.avatar) };
+            }
+            if (parsed.companionLooks !== undefined) {
+              restored = { ...restored, companionLooks: normalizeCompanionLooks(parsed.companionLooks) };
             }
             const activeRaw = parsed.activeCompanion;
             const activeId =
@@ -532,6 +548,7 @@ export const GlobalStateProvider: React.FC<{
               !!carriedActive || !!user.hasChosenCompanion || !!finalActive,
             discoveredCompanions: finalDiscovered,
             avatar: normalizeAvatar(user.avatar),
+            companionLooks: normalizeCompanionLooks(user.companionLooks),
             omiUid: sameUser ? prev.omiUid : undefined,
             createdAt: user.createdAt ?? (sameUser ? prev.createdAt ?? null : null),
             isProcessing: sameUser ? prev.isProcessing ?? false : false,
@@ -665,6 +682,7 @@ export const GlobalStateProvider: React.FC<{
             hasChosenCompanion: false,
             discoveredCompanions: [],
             avatar: { ...DEFAULT_AVATAR },
+            companionLooks: {},
             omiUid: undefined,
             createdAt: null,
             isProcessing: false,
@@ -687,6 +705,9 @@ export const GlobalStateProvider: React.FC<{
         activeCompanion: nextActive ?? resolveCompanionId(base.activeCompanion) ?? null,
         hasChosenCompanion: (resolved.hasChosenCompanion ?? base.hasChosenCompanion ?? false) || !!nextActive,
         avatar: resolved.avatar !== undefined ? normalizeAvatar(resolved.avatar) : base.avatar,
+        companionLooks: resolved.companionLooks !== undefined
+          ? normalizeCompanionLooks(resolved.companionLooks)
+          : base.companionLooks,
         isProcessing: resolved.isProcessing ?? base.isProcessing ?? false,
         transcription: resolved.transcription ?? base.transcription ?? null
       };
@@ -723,6 +744,7 @@ export const GlobalStateProvider: React.FC<{
       hasChosenCompanion: false,
       discoveredCompanions: [],
       avatar: { ...DEFAULT_AVATAR },
+      companionLooks: {},
       omiUid: undefined,
     });
     
@@ -855,6 +877,38 @@ export const GlobalStateProvider: React.FC<{
     console.error('Failed to update avatar:', lastError);
     setUserStateData(prev => ({ ...prev, avatar: previous }));
     throw lastError instanceof Error ? lastError : new Error('Could not save avatar.');
+  };
+
+  const setCompanionLook = async (companionId: string, look: CompanionLook): Promise<void> => {
+    const normalized = normalizeCompanionLook(look);
+    const previous = userState.companionLooks ?? {};
+    const nextLooks = { ...previous, [companionId]: normalized };
+    setUserStateData(prev => ({ ...prev, companionLooks: nextLooks }));
+
+    if (isAnonymousSession()) {
+      try {
+        localStorage.setItem(
+          'anonymousUserState',
+          JSON.stringify({ ...readAnonymousState(), companionLooks: nextLooks })
+        );
+      } catch (err) {
+        console.warn('Could not persist anonymous companion look:', err);
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companionLooks: nextLooks }),
+      });
+      if (response.ok) return;
+      throw new Error(`Companion look update failed (${response.status})`);
+    } catch (error) {
+      setUserStateData(prev => ({ ...prev, companionLooks: previous }));
+      throw error instanceof Error ? error : new Error('Could not save companion look.');
+    }
   };
 
   // Shared persistence for the bond and circle: optimistic local state, then the server
@@ -1028,6 +1082,7 @@ export const GlobalStateProvider: React.FC<{
     setActiveCompanion,
     unlockCompanion,
     setAvatar,
+    setCompanionLook,
     view: currentView,
     setView: handleViewChange,
     setEditingEntry,

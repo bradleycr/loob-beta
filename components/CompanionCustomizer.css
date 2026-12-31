@@ -1,0 +1,98 @@
+.companion-customizer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(6, 6, 10, 0.62);
+  padding: 1rem;
+}
+
+.companion-customizer {
+  width: min(440px, 100%);
+  max-height: min(88dvh, 640px);
+  overflow: auto;
+  border-radius: 20px 20px 16px 16px;
+  background: #16141c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 1rem 1rem 1.15rem;
+  color: #f5f5f7;
+}
+
+.companion-customizer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.companion-customizer-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.companion-customizer-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+}
+
+.companion-customizer-preview {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0 0.5rem;
+}
+
+.companion-customizer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.companion-customizer-group > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.companion-customizer-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.companion-customizer-swatch {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+}
+
+.companion-customizer-swatch.is-active {
+  border-color: #ffb2ce;
+  background: rgba(255, 147, 164, 0.16);
+}
+
+.companion-customizer-save {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 700;
+  color: #1a1014;
+  background: linear-gradient(-45deg, #ffb88c, #ff9a9e, #fad0c4, #ffd2bd);
+}
+
+@media (min-width: 720px) {
+  .companion-customizer-overlay {
+    align-items: center;
+  }
+}
