@@ -9,7 +9,10 @@
 // choose in chat who walks with you. Unlocking never changes your companion.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import maplibregl, { Map as MlMap, Marker } from "maplibre-gl";
+import maplibregl, { Map as MlMap, Marker, type MapMouseEvent } from "maplibre-gl";
+import { buildLandmarkIconImage, landmarkIconId } from "@/lib/map/landmarkMapIcons";
+import { fetchLandmarkFootprint, type LandmarkFootprint } from "@/lib/map/landmarkFootprints";
+import { pixelIconKeys, pickSpaceIconKey } from "@/lib/map/spaceIconArt";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./LoobCompanionMap.css";
 import { useGlobalState } from "./GlobalStateContext";
@@ -94,18 +97,74 @@ type Spawn = {
 // same all day, the way a signed-in account's userId is.
 const GUEST_KEY_STORAGE = "loobMapGuestKey";
 
-// Height of the standing pixel building on a map pin, drawn above its real
-// ground point so the building stands on the spot the way it would on a map.
-const LANDMARK_BUILDING_H = 56;
-
-/** Where a landmark is drawn on screen right now: its real projected point. */
-type LandmarkView = {
-  id: string;
-  x: number;
-  y: number;
-  /** Near the right edge: the name plate hangs to the left so it stays on screen. */
-  flip: boolean;
-};
+// Landmark map layers. The block's height is the matched building's own
+// height plus a lift so it reads as the highlighted block, and a little more
+// while its card is open. Everything scales up from the ground between zoom
+// 13 and 14.4, in step with the map's own extruded buildings.
+const LANDMARK_FULL_HEIGHT: any = [
+  "max",
+  18,
+  ["+", ["coalesce", ["get", "height"], 12], ["case", ["==", ["get", "selected"], 1], 16, 6]],
+];
+const LANDMARK_BODY_HEIGHT: any = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  13,
+  0,
+  14.4,
+  LANDMARK_FULL_HEIGHT,
+];
+// MapLibre allows a single zoom-driven expression per paint property, so the
+// crown's top (body + cap thickness) has to live inside one interpolate
+// rather than adding two zoom expressions together.
+const LANDMARK_CROWN_TOP_HEIGHT: any = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  13,
+  0,
+  14.4,
+  [
+    "+",
+    LANDMARK_FULL_HEIGHT,
+    ["case", ["==", ["get", "selected"], 1], 3.2, 2.4],
+  ],
+];
+const LANDMARK_BODY_COLOR: any = [
+  "case",
+  ["==", ["get", "selected"], 1],
+  "#ffdbe2",
+  ["==", ["get", "unlocked"], 1],
+  "#ffc857",
+  "#ef7e95",
+];
+const LANDMARK_CROWN_COLOR: any = [
+  "case",
+  ["==", ["get", "selected"], 1],
+  "#fff7e4",
+  ["==", ["get", "unlocked"], 1],
+  "#fff0b0",
+  "#ffc2ce",
+];
+const LANDMARK_TEXT_COLOR: any = [
+  "case",
+  ["==", ["get", "selected"], 1],
+  "#fff8ec",
+  ["==", ["get", "unlocked"], 1],
+  "#b6ffd8",
+  "#ffd7df",
+];
+const LANDMARK_TEXT_FIELD: any = ["concat", ["get", "name"], "\n", ["get", "status"]];
+const LANDMARK_PIN_ICON: any = [
+  "concat",
+  "loob-pixel-",
+  ["get", "iconKey"],
+  "-",
+  ["case", ["==", ["get", "unlocked"], 1], "u", "l"],
+  "-",
+  ["case", ["==", ["get", "selected"], 1], "s", "n"],
+];
 
 const EARTH_R = 6371000;
 
@@ -426,8 +485,10 @@ export default function LoobCompanionMap({
   const { unlocked: unlockedLoobricates } = useLoobricateUnlocks(signedIn);
   const [loobricates, setLoobricates] = useState<MapLoobricate[]>([]);
   const [loobricatesLoaded, setLoobricatesLoaded] = useState(false);
-  const [landmarkViews, setLandmarkViews] = useState<LandmarkView[]>([]);
   const [selectedLoobricateId, setSelectedLoobricateId] = useState<string | null>(null);
+  const [landmarkFootprints, setLandmarkFootprints] = useState<
+    Record<string, LandmarkFootprint | null>
+  >({});
   const [showCompanionManager, setShowCompanionManager] = useState(false);
   // A wild companion just unlocked: the same small spark toast a place gets,
   // shown over the map where the person is looking.
@@ -1417,51 +1478,292 @@ export default function LoobCompanionMap({
   // placement callback only changes when the unlocked places really do.
   const unlockedKey = [...unlockedLoobricates].sort().join("|");
 
-  // ---- Loobricate landmarks: positions, selection ----------------------------
-  // Every saved place is drawn where it really is: the map projects the place's
-  // own coordinates and that point is where the building stands. Nothing is
-  // clamped to the frame and nothing is nudged around the HUD; a place off the
-  // view is simply not drawn, the way any map handles a landmark out of frame.
-  const computeLandmarks = useCallback(() => {
-    const m = mapRef.current;
-    if (!m || cityLoobricates.length === 0) {
-      setLandmarkViews((prev) => (prev.length === 0 ? prev : []));
+  // ---- Loobricate landmarks: real building footprints on the map ------------
+  // Landmarks live inside the map: a pixel icon at a point source while the
+  // map is far out, then a lit 3D block extruded from the matched building's
+  // real footprint once the map's own 3D buildings rise. Because the map draws
+  // them, they hold their ground exactly while you pan, rotate or tilt.
+  const cityLoobricatesRef = useRef(cityLoobricates);
+  cityLoobricatesRef.current = cityLoobricates;
+
+  useEffect(() => {
+    let cancelled = false;
+    const places = cityLoobricates.filter(
+      (item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude)
+    );
+    if (places.length === 0) {
+      setLandmarkFootprints((prev) => (Object.keys(prev).length ? {} : prev));
       return;
     }
-    const box = m.getContainer();
-    const w = box.clientWidth || 0;
-    const h = box.clientHeight || 0;
-    if (!w || !h) return;
-    const next: LandmarkView[] = [];
-    for (const item of cityLoobricates) {
-      const p = m.project([item.longitude, item.latitude]);
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
-      // A place is drawn while its ground point is in frame, the way any map
-      // shows a pin whose foot is on screen and drops it once it has left.
-      if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
-      next.push({ id: item.id, x: p.x, y: p.y, flip: p.x > w - 150 });
-    }
-    setLandmarkViews((prev) => {
-      if (
-        prev.length === next.length &&
-        prev.every(
-          (v, i) =>
-            v.id === next[i].id &&
-            v.flip === next[i].flip &&
-            Math.abs(v.x - next[i].x) < 0.5 &&
-            Math.abs(v.y - next[i].y) < 0.5
-        )
-      ) {
-        return prev;
-      }
-      return next;
-    });
+    void (async () => {
+      const entries = await Promise.all(
+        places.map(async (item) => {
+          const footprint = await fetchLandmarkFootprint(
+            item.id,
+            item.longitude,
+            item.latitude
+          ).catch(() => null);
+          return [item.id, footprint] as const;
+        })
+      );
+      if (cancelled) return;
+      setLandmarkFootprints((prev) => {
+        let changed = Object.keys(prev).length !== entries.length;
+        const next: Record<string, LandmarkFootprint | null> = {};
+        for (const [id, footprint] of entries) {
+          next[id] = footprint;
+          const old = prev[id] ?? null;
+          if (
+            !old ||
+            !footprint ||
+            old.height !== footprint.height ||
+            old.matched !== footprint.matched ||
+            old.center[0] !== footprint.center[0] ||
+            old.center[1] !== footprint.center[1]
+          ) {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [cityLoobricates]);
 
   useEffect(() => {
-    if (!mapReady) return;
-    computeLandmarks();
-  }, [computeLandmarks, mapReady, loc]);
+    const m = mapRef.current;
+    if (!m || !mapReady) return;
+
+    for (const key of pixelIconKeys()) {
+      for (const unlocked of [false, true]) {
+        for (const selected of [false, true]) {
+          const id = landmarkIconId(key, unlocked, selected);
+          if (m.hasImage(id)) continue;
+          const image = buildLandmarkIconImage(key, unlocked, selected);
+          if (image) m.addImage(id, image);
+        }
+      }
+    }
+
+    const empty = { type: "FeatureCollection", features: [] } as any;
+    if (!m.getSource("loobmap-landmark-blocks")) {
+      m.addSource("loobmap-landmark-blocks", { type: "geojson", data: empty });
+    }
+    if (!m.getSource("loobmap-landmark-crowns")) {
+      m.addSource("loobmap-landmark-crowns", { type: "geojson", data: empty });
+    }
+    if (!m.getSource("loobmap-landmark-points")) {
+      m.addSource("loobmap-landmark-points", { type: "geojson", data: empty });
+    }
+
+    // Extrusions go at the top of the stack so basemap road lines never draw
+    // across the landmark's roof. Pins and labels are added afterwards, above.
+    if (!m.getLayer("loobmap-landmark-blocks")) {
+      m.addLayer(
+        {
+          id: "loobmap-landmark-blocks",
+          type: "fill-extrusion",
+          source: "loobmap-landmark-blocks",
+          minzoom: 13,
+          paint: {
+            "fill-extrusion-color": LANDMARK_BODY_COLOR,
+            "fill-extrusion-height": LANDMARK_BODY_HEIGHT,
+            "fill-extrusion-base": 0,
+            "fill-extrusion-opacity": 0.94,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        } as any
+      );
+    }
+    if (!m.getLayer("loobmap-landmark-crowns")) {
+      m.addLayer(
+        {
+          id: "loobmap-landmark-crowns",
+          type: "fill-extrusion",
+          source: "loobmap-landmark-crowns",
+          minzoom: 13,
+          paint: {
+            "fill-extrusion-color": LANDMARK_CROWN_COLOR,
+            "fill-extrusion-height": LANDMARK_CROWN_TOP_HEIGHT,
+            "fill-extrusion-base": LANDMARK_BODY_HEIGHT,
+            "fill-extrusion-opacity": 0.97,
+          },
+        } as any
+      );
+    }
+    if (!m.getLayer("loobmap-landmark-pins")) {
+      m.addLayer({
+        id: "loobmap-landmark-pins",
+        type: "symbol",
+        source: "loobmap-landmark-points",
+        minzoom: 0,
+        maxzoom: 14,
+        layout: {
+          "icon-image": LANDMARK_PIN_ICON,
+          "icon-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            8,
+            0.2,
+            11,
+            0.32,
+            13,
+            0.44,
+            13.9,
+            0.5,
+          ],
+          "icon-anchor": "bottom",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "text-field": LANDMARK_TEXT_FIELD,
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 8, 8.5, 12, 10.5, 13.9, 11.5],
+          "text-anchor": "top",
+          "text-offset": [0, 0.35],
+          "text-max-width": 9,
+          "text-line-height": 1.15,
+          "text-letter-spacing": 0.02,
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+        },
+        paint: {
+          "text-color": LANDMARK_TEXT_COLOR,
+          "text-halo-color": "rgba(8, 9, 18, 0.92)",
+          "text-halo-width": 1.5,
+          "text-halo-blur": 0.3,
+        },
+      } as any);
+    }
+    if (!m.getLayer("loobmap-landmark-labels")) {
+      m.addLayer({
+        id: "loobmap-landmark-labels",
+        type: "symbol",
+        source: "loobmap-landmark-points",
+        minzoom: 14,
+        layout: {
+          "text-field": LANDMARK_TEXT_FIELD,
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 11.5,
+          "text-anchor": "top",
+          "text-offset": [0, 0.35],
+          "text-max-width": 9,
+          "text-line-height": 1.15,
+          "text-letter-spacing": 0.02,
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
+        },
+        paint: {
+          "text-color": LANDMARK_TEXT_COLOR,
+          "text-halo-color": "rgba(8, 9, 18, 0.92)",
+          "text-halo-width": 1.5,
+          "text-halo-blur": 0.3,
+        },
+      } as any);
+    }
+
+    const layers = [
+      "loobmap-landmark-blocks",
+      "loobmap-landmark-crowns",
+      "loobmap-landmark-pins",
+      "loobmap-landmark-labels",
+    ];
+    const landmarkIdAt = (e: MapMouseEvent): string | null => {
+      const live = layers.filter((layer) => Boolean(m.getLayer(layer)));
+      if (live.length === 0) return null;
+      const hits = m.queryRenderedFeatures(e.point, { layers: live });
+      for (const hit of hits) {
+        const id = hit.properties?.id;
+        if (typeof id === "string" && id) return id;
+      }
+      return null;
+    };
+    const onClick = (e: MapMouseEvent) => {
+      const id = landmarkIdAt(e);
+      if (!id) return;
+      const item = cityLoobricatesRef.current.find((place) => place.id === id);
+      if (!item) return;
+      setSelectedLoobricateId(item.id);
+      // Without a fix there is no explorer to keep centred: the place is
+      // already on screen, so the card alone answers the tap.
+      if (locRef.current) lookToward(item.latitude, item.longitude);
+    };
+    const onEnter = () => {
+      m.getCanvas().style.cursor = "pointer";
+    };
+    const onLeave = () => {
+      m.getCanvas().style.cursor = "";
+    };
+    m.on("click", onClick);
+    for (const layer of layers) {
+      m.on("mouseenter", layer, onEnter);
+      m.on("mouseleave", layer, onLeave);
+    }
+    return () => {
+      m.off("click", onClick);
+      for (const layer of layers) {
+        m.off("mouseenter", layer, onEnter);
+        m.off("mouseleave", layer, onLeave);
+      }
+      if (m.getCanvas().style.cursor === "pointer") m.getCanvas().style.cursor = "";
+    };
+  }, [mapReady, lookToward]);
+
+  // Keep the map's landmark sources in step with selection, unlock state and
+  // freshly matched footprints.
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !mapReady) return;
+    const blocksSource = m.getSource("loobmap-landmark-blocks") as any;
+    const crownsSource = m.getSource("loobmap-landmark-crowns") as any;
+    const pointsSource = m.getSource("loobmap-landmark-points") as any;
+    if (!blocksSource || !crownsSource || !pointsSource) return;
+
+    const unlockedSet = new Set(unlockedKey ? unlockedKey.split("|") : []);
+    const blocks: any[] = [];
+    const crowns: any[] = [];
+    const points: any[] = [];
+    for (const item of cityLoobricates) {
+      if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) continue;
+      const footprint = landmarkFootprints[item.id] ?? null;
+      const unlocked = unlockedSet.has(item.id);
+      const selected = selectedLoobricateId === item.id;
+      const typeLabel = loobricateTypeLabel(item.type);
+      const properties = {
+        id: item.id,
+        iconKey: pickSpaceIconKey(item.name, item.type),
+        unlocked: unlocked ? 1 : 0,
+        selected: selected ? 1 : 0,
+        height: footprint?.height ?? 12,
+        name: item.name,
+        status: `${unlocked ? "Unlocked" : "Locked"} · ${typeLabel}`,
+      };
+      points.push({
+        type: "Feature",
+        properties,
+        geometry: {
+          type: "Point",
+          coordinates: footprint ? footprint.center : [item.longitude, item.latitude],
+        },
+      });
+      if (!footprint) continue;
+      blocks.push({
+        type: "Feature",
+        properties,
+        geometry: { type: "Polygon", coordinates: footprint.coordinates },
+      });
+      crowns.push({
+        type: "Feature",
+        properties,
+        geometry: { type: "Polygon", coordinates: footprint.crownCoordinates },
+      });
+    }
+    blocksSource.setData({ type: "FeatureCollection", features: blocks });
+    crownsSource.setData({ type: "FeatureCollection", features: crowns });
+    pointsSource.setData({ type: "FeatureCollection", features: points });
+  }, [mapReady, cityLoobricates, landmarkFootprints, selectedLoobricateId, unlockedKey]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -1471,7 +1773,6 @@ export default function LoobCompanionMap({
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        computeLandmarks();
         placeSpawnPlates();
       });
     };
@@ -1482,7 +1783,7 @@ export default function LoobCompanionMap({
       m.off("move", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [mapReady, computeLandmarks, placeSpawnPlates]);
+  }, [mapReady, placeSpawnPlates]);
 
   const selectedLoobricate = useMemo(
     () =>
@@ -1763,83 +2064,6 @@ export default function LoobCompanionMap({
           {locating ? "Locating…" : "Locate me"}
         </button>
       )}
-
-      {/* Loobricate landmarks: every saved place at its real coordinates, near
-          or far, locked or unlocked. They show without a location fix too. */}
-      {landmarkViews.length > 0 ? (
-        <div className="loobmap-landmarks">
-          {landmarkViews.map((view) => {
-            const item = cityLoobricates.find((l) => l.id === view.id);
-            if (!item) return null;
-            const unlocked = unlockedLoobricates.has(item.id);
-            const typeLabel = loobricateTypeLabel(item.type);
-            const selected = selectedLoobricateId === item.id;
-            return (
-              <button
-                key={view.id}
-                type="button"
-                className={`loobmap-landmark ${unlocked ? "is-unlocked" : "is-locked"} ${selected ? "is-selected" : ""} ${view.flip ? "is-flipped" : ""}`}
-                style={{ left: `${view.x.toFixed(1)}px`, top: `${view.y.toFixed(1)}px` }}
-                data-loobricate-id={item.id}
-                data-unlocked={unlocked ? "true" : "false"}
-                onClick={() => {
-                  setSelectedLoobricateId(item.id);
-                  // Without a fix there is no explorer to keep centred: the
-                  // place is already on screen, so the card alone answers the tap.
-                  if (locRef.current) lookToward(item.latitude, item.longitude);
-                }}
-                aria-label={`${item.name}, ${typeLabel}, ${unlocked ? "unlocked" : "locked"}`}
-              >
-                <span className="loobmap-landmark__badge" aria-hidden="true">
-                  {/* A standing pixel building, planted on its real point. */}
-                  <SpaceIcon
-                    className="loobmap-landmark__building"
-                    name={item.name}
-                    type={item.type}
-                    image={item.image}
-                    height={LANDMARK_BUILDING_H}
-                  />
-                  <span className="loobmap-landmark__state">
-                    {unlocked ? (
-                      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-                        <path
-                          d="M5 12.5l4.5 4.5L19 7.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    ) : (
-                      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-                        <path
-                          d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                        <rect x="5" y="10.5" width="14" height="9.5" rx="2.4" fill="currentColor" />
-                      </svg>
-                    )}
-                  </span>
-                  <span className="loobmap-landmark__ground" aria-hidden="true" />
-                </span>
-                <span className="loobmap-landmark__plate">
-                  <strong>{item.name}</strong>
-                  <small>
-                    <span className="loobmap-landmark__state-text">
-                      {unlocked ? "Unlocked" : "Locked"}
-                    </span>
-                    {` · ${typeLabel}`}
-                  </small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
 
       {/* Bottom sheet: Loobricates around you, then at most one wild companion */}
       {/* With location off, tapping a place still opens its card; the card says
